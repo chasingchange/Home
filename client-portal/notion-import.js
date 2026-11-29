@@ -6,6 +6,7 @@
 //             status, email, time zone, address, cores, weight, renewal…
 //   homework  Assigned Homework → assignments (linked to a Master Assignment)
 //             and to-dos (plain-text rows)
+//   onboarding their Onboarding Audit → their portal onboarding form (done)
 //   goals     Client Goals (+ sub-items as milestones, Quest) and the
 //             Onboarding Audit goal as The Quest
 //   precall   past Client Pre Call Forms → Check-ins (notion-checkins)
@@ -121,6 +122,12 @@
       replaceLast('<b>Cook Book:</b> ' + (d.created || d.updated ? 'copied to the Body page (' + plural(d.blocks || 0, 'block') + ').' : 'not imported.'));
       notes(d);
     },
+    onboarding: async function(ctx){
+      log('Onboarding form…');
+      var d = await call(FN, { action:'onboarding', client_id:ctx.id, link:ctx.link, overwrite:ctx.overwrite });
+      replaceLast('<b>Onboarding form:</b> ' + onbLine(d));
+      notes(d);
+    },
     cover: async function(ctx){
       log('Cover photo…');
       var d = await call(FN, { action:'cover', client_id:ctx.id, link:ctx.link, overwrite:ctx.overwrite });
@@ -138,8 +145,14 @@
     return (bits.length ? bits.join(' · ') + ' — ' : '') + what + '.';
   }
 
+  function onbLine(d){
+    if (d.created || d.updated) return 'copied from their <a href="' + esc(d.audit_url) + '" target="_blank" rel="noopener">Onboarding Audit</a> — they won’t be asked to fill it in again.';
+    if (d.unchanged) return 'already up to date.';
+    return 'no Onboarding Audit found.';
+  }
+
   // Pre-calls before uploads: uploads are matched from the imported forms.
-  var ORDER = ['crm', 'homework', 'goals', 'precall', 'uploads', 'cookbook', 'cover'];
+  var ORDER = ['crm', 'onboarding', 'homework', 'goals', 'precall', 'uploads', 'cookbook', 'cover'];
 
   // ─── one client ─────────────────────────────────────────────────────────
   function stepBoxes(){ return Array.prototype.slice.call(document.querySelectorAll('[data-ni-step]')); }
@@ -218,6 +231,14 @@
       ok: function(d){ return !!(d.created || d.updated || d.unchanged); },
       line: crmLine
     },
+    onboarding: {
+      title: 'Import onboarding forms', thing: 'onboarding form', none: 'No Onboarding Audit found in Notion for: ',
+      sub: function(n){ return 'Copies each client’s Onboarding Audit from Notion into their portal onboarding form (' + n + '), so clients you onboarded in Notion aren’t asked to fill it in again. Forms already filled in on the portal are kept unless you tick the box below.'; },
+      overwrite: true,
+      skip: function(){ return false; },
+      ok: function(d){ return !!(d.created || d.updated || d.unchanged); },
+      line: onbLine
+    },
     cookbook: {
       title: 'Import Cook Books', thing: 'Cook Book', none: 'No Cook Book found in Notion for: ',
       sub: function(n){ return 'Copies each client’s Cook Book from their Notion dashboard to their Body page (' + n + '). Safe to run again.'; },
@@ -277,7 +298,7 @@
     }
     log('<b>' + plural(ok, b.thing) + ' imported.</b>');
     if (none.length && kind === 'crm') log('No CRM page found in Notion for: ' + esc(none.join(', ')) + '.', 'is-note');
-    if (none.length && kind === 'cookbook') log(b.none + esc(none.join(', ')) + '.', 'is-note');
+    if (none.length && (kind === 'cookbook' || kind === 'onboarding')) log(b.none + esc(none.join(', ')) + '.', 'is-note');
     running = false;
     $('cpNiRun').disabled = false;
     $('cpNiRun').textContent = 'Import again';
@@ -292,6 +313,7 @@
       stepBoxes().forEach(function(el){ el.addEventListener('change', syncToggle); });
       $('cpNiCrmAllBtn').addEventListener('click', function(){ openAll('crm'); });
       $('cpNiCookAllBtn').addEventListener('click', function(){ openAll('cookbook'); });
+      $('cpNiOnbAllBtn').addEventListener('click', function(){ openAll('onboarding'); });
       $('cpNiCoverAllBtn').addEventListener('click', function(){ openAll('cover'); });
       document.querySelectorAll('[data-ni-close]').forEach(function(el){ el.addEventListener('click', close); });
       document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('cpNiOverlay').hidden) close(); });

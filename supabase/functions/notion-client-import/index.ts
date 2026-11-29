@@ -34,6 +34,10 @@
 //   crm_set   The coach changed Testimonial, Case Study or Renewal on the
 //             site: write it to their CRM row in Notion and to client_crm,
 //             so the next "crm" import keeps it.
+//   onboarding Their Onboarding Audit (the "Chasing Change Audit" form) →
+//             their portal onboarding form, marked done, so they aren't asked
+//             to fill it in again. A form they already filled in on the
+//             portal is kept unless overwrite is on.
 //   cover     The cover photo on their Notion dashboard (or, failing that,
 //             their CRM page) → the banner on their portal dashboard. The
 //             image is copied into the vision-boards bucket. A banner already
@@ -46,7 +50,7 @@
 // Actions (POST JSON, signed-in coach required):
 //   { action: "status" }                                → { configured }
 //   { action: "link", client_id }                       → { link, notes }
-//   { action: "homework"|"goals"|"uploads"|"cookbook"|"cover"|"crm", client_id, overwrite? }
+//   { action: "homework"|"goals"|"uploads"|"cookbook"|"cover"|"crm"|"onboarding", client_id, overwrite? }
 //                                                       → { created, updated, unchanged, notes, … }
 //   { action: "crm_set", client_id, field: "testimonial"|"case_study"|"renewal", value }
 //                                                       → { ok, notion }
@@ -74,6 +78,7 @@ const DEFAULT_DBS = {
   crm: "287a17b3a0bb802a9e87cbb7463477c5",      // CRM → Current Clients
   homework: "32ea17b3a0bb8083bba8d90d3099768b", // Assigned Homework
   goals: "29aa17b3a0bb80b8ab63da55b135a60e",    // Client Goals
+  audit: "2dea17b3a0bb80258d18cf403ddbeee2",    // Onboarding Audit (the "Chasing Change Audit" form)
 };
 const CORES = ["body", "mind", "art", "soul", "career", "life"];
 const CORE_BY_LETTER: Record<string, string> = { B: "body", M: "mind", A: "art", S: "soul", C: "career", L: "life" };
@@ -481,6 +486,123 @@ async function loadLink(clientId: string, dbs: Json, who: Who): Promise<Link> {
   const { link, notes } = await doLink(dbs, who);
   if (notes.length && !link.notion_user_id && !link.crm_page_id) throw new Error(notes.join(" "));
   return link;
+}
+
+// ─── onboarding ──────────────────────────────────────────────────────────
+// Their Notion Onboarding Audit (the "Chasing Change Audit" form) → their
+// portal onboarding form (client_program_forms, form_key 'onboarding'), so
+// clients onboarded in Notion don't have to fill it in again. Keys match
+// ONBOARDING_FORM in client-portal/portal.js. Found through the CRM page's
+// "Client | Audit" relation, or by Client Name in the audit database.
+
+// [answer key, Notion property, kind]
+const AUDIT_FIELDS: [string, string, "text" | "multi"][] = [
+  ["emergency_contact", "Contact", "text"],
+  ["ship_address", "Address", "text"],
+  ["cores", "Core", "multi"],
+  ["health", "Health", "text"],
+  ["goal", "Goal", "text"],
+  ["current_weight", "Current Weight", "text"],
+  ["goal_weight", "Goal Weight", "text"],
+  ["nutrition", "Nutrition", "text"],
+  ["gym_type", "Gym Type", "multi"],
+  ["equipment", "Equipment", "multi"],
+  ["gym_days", "Gym Days", "multi"],
+  ["cardio_days", "Cardio Days", "multi"],
+  ["preferred_cardio", "Cardio(s)", "text"],
+  ["cardio_goal", "Cardio Goal", "text"],
+  ["skill_to_master", "What is one skill you have always wanted to learn/master?", "text"],
+  ["passions", "Passions", "text"],
+  ["art_goal", "What is your long term art goal?", "text"],
+  ["religion", "Religion", "text"],
+  ["employment", "Employment", "text"],
+  ["pay", "Pay", "text"],
+  ["problems", "Problems", "text"],
+  ["life_systems", "Life Systems", "multi"],
+  ["ideal_life", "Ideal Life", "text"],
+  ["afraid_to_do", "What is one thing you’re afraid to do but always wanted to do?", "text"],
+  ["additional_notes", "Additional Notes", "text"],
+  ["stress_gauge", "Stress Gauge", "multi"],
+  ["decision_fatigue", "Decision Fatigue", "multi"],
+  ["timeline", "Timeline", "text"],
+  ["job_search", "Job Search", "text"],
+];
+// Notion option spellings → the portal's.
+const AUDIT_OPTION_FIX: Record<string, string> = {
+  "Commerical or Local Gym": "Commercial or Local Gym",
+  "Feeling Unfufilled / Not Challenged": "Feeling Unfulfilled / Not Challenged",
+};
+
+async function findAudit(dbs: Json, who: Who): Promise<Json | null> {
+  const first = norm(who.full).split(" ")[0] || norm(who.preferred);
+  if (!first) return null;
+  const rows = await queryAll(dbs.audit, {
+    filter: { property: "Client Name", title: { contains: first } },
+    sorts: [{ timestamp: "created_time", direction: "descending" }],
+  }, 100);
+  return rows.find((r) => nameMatches(who, text(titleProp(r.properties)))) ?? null;
+}
+
+async function doOnboarding(dbs: Json, clientId: string, link: Link, who: Who, overwrite: boolean) {
+  const out: Json = { created: 0, updated: 0, unchanged: 0, notes: [] as string[], audit_url: "" };
+  let page: Json | null = null;
+  try {
+    page = link.audit_id ? await notion(`/pages/${link.audit_id}`) : await findAudit(dbs, who);
+  } catch (e) {
+    throw new Error(dbError(e, "Onboarding Audit"));
+  }
+  if (!page) {
+    out.notes.push("No Onboarding Audit in Notion for this client — mark them as already onboarded on Client Info if they don't need to fill in the form.");
+    return out;
+  }
+  out.audit_url = page.url ?? notionUrl(page.id);
+
+  const props = page.properties ?? {};
+  const answers: Json = {};
+  for (const [key, name, kind] of AUDIT_FIELDS) {
+    const p = prop(props, name);
+    if (!p) continue;
+    if (kind === "multi") {
+      const vals = (p.multi_select ?? []).map((o: Json) => AUDIT_OPTION_FIX[o.name] ?? o.name).filter(Boolean);
+      if (vals.length) answers[key] = vals;
+    } else {
+      const v = text(p);
+      if (v) answers[key] = v;
+    }
+  }
+  // Uploaded split: Notion file links expire, so note the files and where they are.
+  const files = (prop(props, "Current Split")?.files ?? []).map((f: Json) => f.name).filter(Boolean);
+  if (files.length) answers.current_split = `Uploaded in Notion: ${files.join(", ")} (${out.audit_url})`;
+
+  const { data: rows, error } = await admin.from("client_program_forms")
+    .select("id, answers, status, source").eq("client_id", clientId).eq("form_key", "onboarding").limit(1);
+  if (error) throw new Error(/source|client_program_forms/.test(error.message) ? "Run scripts/client_onboarding_form.sql in Supabase first." : error.message);
+  const cur = (rows ?? [])[0];
+  const row = {
+    answers, status: "reviewed", source: "notion",
+    submitted_at: page.created_time ?? new Date().toISOString(), updated_at: new Date().toISOString(),
+  };
+  if (!cur) {
+    const { error: e } = await admin.from("client_program_forms").insert({ client_id: clientId, form_key: "onboarding", program_start: null, ...row });
+    if (e) throw new Error(/form_key|source/.test(e.message) ? "Run scripts/client_onboarding_form.sql in Supabase first." : e.message);
+    out.created++;
+    return out;
+  }
+  // Keep a form they filled in on the portal unless overwrite is on.
+  const filledHere = cur.source === "portal" && (cur.status === "submitted" || cur.status === "reviewed");
+  if (filledHere && !overwrite) {
+    out.unchanged++;
+    out.notes.push("They already filled in the onboarding form on the portal — kept theirs.");
+    return out;
+  }
+  if (cur.source === "notion" && JSON.stringify(cur.answers ?? {}) === JSON.stringify(answers) && !overwrite) {
+    out.unchanged++;
+    return out;
+  }
+  const { error: e } = await admin.from("client_program_forms").update(row).eq("id", cur.id);
+  if (e) throw new Error(e.message);
+  out.updated++;
+  return out;
 }
 
 // ─── homework ────────────────────────────────────────────────────────────
@@ -1315,6 +1437,7 @@ Deno.serve(async (req) => {
     crm: normalizeId(Deno.env.get("NOTION_CRM_DATABASE_ID")) || DEFAULT_DBS.crm,
     homework: normalizeId(Deno.env.get("NOTION_HOMEWORK_DATABASE_ID")) || DEFAULT_DBS.homework,
     goals: normalizeId(Deno.env.get("NOTION_GOALS_DATABASE_ID")) || DEFAULT_DBS.goals,
+    audit: normalizeId(Deno.env.get("NOTION_AUDIT_DATABASE_ID")) || DEFAULT_DBS.audit,
   };
 
   const clientId = String(body.client_id ?? "");
@@ -1342,6 +1465,7 @@ Deno.serve(async (req) => {
     if (action === "cookbook") return json(await doCookbook(clientId, link));
     if (action === "cover") return json(await doCover(clientId, link, overwrite));
     if (action === "crm") return json(await doCrm(clientId, link, who, overwrite));
+    if (action === "onboarding") return json(await doOnboarding(dbs, clientId, link, who, overwrite));
     return json({ error: "Unknown action." });
   } catch (e) {
     return json({ error: (e as Error).message });
