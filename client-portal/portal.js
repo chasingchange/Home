@@ -172,10 +172,71 @@
         { key:"continuation_signal",    label:"Would you be open to any of these?", type:"multi", options:["Testimonial","Referral","Check-in call later","Next phase coaching"] }
       ] }
   ];
+  // ─── Onboarding form ────────────────────────────────────────────────────
+  // Was the Notion "Chasing Change Audit" form (Onboarding Audit database).
+  // A new client fills it in right after they first sign in and set their
+  // password, before they see anything else (see the onboarding gate). It
+  // shares the milestone forms' machinery (same question types, editor and
+  // client_program_forms table, form_key 'onboarding', program_start NULL)
+  // but isn't tied to a program week, so it isn't in PROGRAM_FORMS.
+  //
+  // Question keys match what Import from Notion writes (notion-client-import,
+  // AUDIT_FIELDS), so a client brought over from Notion shows the same
+  // answers. Like the Notion form, questions for a core only show when the
+  // client picks that core. `legacy` = in the Notion database but no longer
+  // asked; still shown when an imported audit has them.
+  var ONB_CORE_OPTIONS = ['Body', 'Mind', 'Art', 'Soul', 'Career', 'Life'];
+  function onbIf(core){ return { key:'cores', values:[core] }; }
+  var ONBOARDING_FORM = {
+    key:"onboarding", label:"Onboarding form", short:"Onboarding", color:"#77d770",
+    lede:"Before we get started, a few questions so your coach can build your personalized program and make the most of your first session. Plan on 10–15 minutes. You can save a draft and come back.",
+    defaults:[
+      { key:"emergency_contact", label:"Emergency contact", hint:"In the event of a perceived emergency (physical or mental), your coach will contact this person. Ideally someone local to you. Include their name, number and email.", type:"textarea", required:true },
+      { key:"ship_address",      label:"Address to ship required equipment", hint:"Chasing Change covers the cost of required equipment like body scales and food scales. Include an address packages can be delivered to (address, city, state, zip), or a local pick-up location (e.g. Whole Foods Market).", type:"textarea", required:true },
+      { key:"cores",             label:"Which core(s) will you be improving on during the program?", hint:"This should be what you and your coach agreed on during your discovery call.", type:"multi", options:ONB_CORE_OPTIONS, required:true },
+      { key:"health",            label:"Health & life circumstances", hint:"Any medication, medical or mental health conditions, injuries, physical limitations, major life responsibilities, or anything else that may impact your participation in coaching. If none, put NA.", type:"textarea", required:true },
+      { key:"goal",              label:"One goal that would change your identity and life for the better", hint:"Short or long term. e.g. “I want to publish a book that captures gay romance authentically.”", type:"textarea" },
+      // Body
+      { key:"current_weight",    label:"What’s your current weight?", type:"text", showIf:onbIf('Body') },
+      { key:"goal_weight",       label:"What’s your goal weight?", hint:"Safe and realistic fat loss is up to 2 lbs per week. Safe and realistic muscle gain is up to 1 lb per week.", type:"text", showIf:onbIf('Body') },
+      { key:"nutrition",         label:"Dietary restrictions, allergies or foods you avoid", hint:"e.g. gluten, shellfish, dairy, nuts. If none, put NA.", type:"textarea", showIf:onbIf('Body') },
+      { key:"gym_type",          label:"Equipment access", type:"multi", options:["Apartment Gym","Commercial or Local Gym","Home Gym","Currently No Gym Access"], showIf:onbIf('Body') },
+      { key:"equipment",         label:"Select the equipment you have", hint:"As in, you know where it is and it works.", type:"multi", options:["I have a working body scale that tracks my body %","I have a working food scale","I have a wearable (Apple Watch/Garmin/Etc.)","I don't have any of this equipment"], showIf:onbIf('Body') },
+      { key:"gym_days",          label:"Gym days", hint:"Select 3 days you can realistically work out. Plan to set aside at least an hour per session.", type:"multi", options:["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"], showIf:onbIf('Body') },
+      { key:"cardio_days",       label:"Cardio days", hint:"Select 2 days you can realistically do cardio, at least 30 minutes each. They can be the same as or different from your gym days.", type:"multi", options:["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"], showIf:onbIf('Body') },
+      { key:"preferred_cardio",  label:"Preferred cardio", hint:"e.g. bike, swim, run, tennis, volleyball.", type:"text", showIf:onbIf('Body') },
+      { key:"cardio_goal",       label:"Do you have a cardio goal in mind?", hint:"e.g. if the furthest you’ve run is a mile, maybe a 5K, or bike 25 miles, a half marathon, swim yardage, a HYROX competition.", type:"textarea", showIf:onbIf('Body') },
+      { key:"current_split",     label:"Your current split / workout plan", hint:"If you have one, describe it or paste a link (a shared doc, app link or photo link).", type:"textarea", showIf:onbIf('Body') },
+      // Mind
+      { key:"skill_to_master",   label:"What is one skill you have always wanted to learn or master?", hint:"e.g. coding, horseback riding, gymnastics, painting, writing, public speaking, designing.", type:"textarea", showIf:onbIf('Mind') },
+      { key:"passions",          label:"What passions do you have?", hint:"Anything from creative endeavors like writing books to being interested in the mysteries of space.", type:"textarea", showIf:onbIf('Mind') },
+      // Art
+      { key:"art_goal",          label:"What is your long term art goal?", hint:"e.g. publish a book, film a movie, be on Broadway.", type:"textarea", showIf:onbIf('Art') },
+      // Soul
+      { key:"religion",          label:"Are you more interested in religion or general mindfulness? Please explain.", hint:"If religion, describe your current relationship with your faith. If mindfulness, your current strategies.", type:"textarea", showIf:onbIf('Soul') },
+      // Career
+      { key:"employment",        label:"What’s your current role / title / position?", type:"text", showIf:onbIf('Career') },
+      { key:"pay",               label:"What’s your ideal yearly salary?", hint:"Try to be realistic. A good rule of thumb is your monthly expenses × 18.", type:"text", showIf:onbIf('Career') },
+      { key:"problems",          label:"What problems do you enjoy solving?", type:"textarea", showIf:onbIf('Career') },
+      // Life
+      { key:"life_systems",      label:"Which of these systems do you currently have in place?", type:"multi", options:["Calendar system","Task management system","Budget system","Fitness routine","Weekly review or reflection","None of the above"], showIf:onbIf('Life') },
+      { key:"ideal_life",        label:"If your life felt fully aligned, what would be different?", type:"textarea", showIf:onbIf('Life') },
+      { key:"afraid_to_do",      label:"What is one thing you’re afraid to do but always wanted to do?", hint:"e.g. hike Half Dome, skydive, live on my own, start posting on social media, start my own business.", type:"textarea", showIf:onbIf('Life') },
+      { key:"additional_notes",  label:"Anything else your coach should know?", hint:"If none, put NA.", type:"textarea" },
+      // In the Notion database, not on the form any more.
+      { key:"stress_gauge",      label:"Stress gauge", type:"multi", options:["Fitness / Self Image","Artistic Expression / Creation","Mental Health / Emotional Wellbeing","Time Management","Feeling Unfulfilled / Not Challenged","Work / Career","School / Education","Finances","Friendships","Family","Romantic Relationships","Living Environment"], legacy:true },
+      { key:"decision_fatigue",  label:"Decision fatigue", type:"multi", options:["Rarely","Sometimes","Often"], legacy:true },
+      { key:"timeline",          label:"Timeline", type:"text", legacy:true },
+      { key:"job_search",        label:"Job search", type:"text", legacy:true }
+    ]
+  };
+  // Forms that aren't tied to a program week (only onboarding, for now).
+  var EXTRA_FORMS = [ONBOARDING_FORM];
+
   // Live question lists + due rules, replaced by the coach's saved version on load.
   var PF_FIELDS = {}, PF_DUE = {};
 
-  function pfDef(key){ return PROGRAM_FORMS.filter(function(p){ return p.key === key; })[0] || null; }
+  function pfDef(key){ return PROGRAM_FORMS.concat(EXTRA_FORMS).filter(function(p){ return p.key === key; })[0] || null; }
 
   // Cleans a stored question list. Everything here answers into jsonb, so
   // every question is fully editable (custom:true in the editor's terms).
@@ -212,14 +273,15 @@
     PF_FIELDS[p.key] = normalizePfFields(p.defaults);
     PF_DUE[p.key] = normalizePfDue(null, p.due);
   });
+  EXTRA_FORMS.forEach(function(p){ PF_FIELDS[p.key] = normalizePfFields(p.defaults); });
 
   async function loadProgramForms(){
-    var { data, error } = await sb.from('form_settings').select('key, fields').in('key', PROGRAM_FORMS.map(function(p){ return 'pf_' + p.key; }));
+    var { data, error } = await sb.from('form_settings').select('key, fields').in('key', PROGRAM_FORMS.concat(EXTRA_FORMS).map(function(p){ return 'pf_' + p.key; }));
     if (error || !data) return;
     data.forEach(function(r){
       var p = pfDef(String(r.key).replace(/^pf_/, '')); if (!p || !r.fields) return;
       if (Array.isArray(r.fields.questions) && r.fields.questions.length) PF_FIELDS[p.key] = normalizePfFields(r.fields.questions);
-      PF_DUE[p.key] = normalizePfDue(r.fields.due, p.due);
+      if (p.due) PF_DUE[p.key] = normalizePfDue(r.fields.due, p.due);
     });
   }
 
@@ -768,9 +830,134 @@
       // A refresh keeps whichever tab was open (setPortalTab writes it to the hash).
       state.portalTab = tabFromHash() || 'portal';
       ownProfile = profile;
-      loadClientPortal(user.id, preferredNameOf(profile, user));
+      enterClientPortal(user, profile);
     }
   }
+
+  // ─── Onboarding gate ──────────────────────────────────────────────────
+  // A client who hasn't sent their onboarding form (ONBOARDING_FORM) sees
+  // only that form after signing in — no Start Line, calendar or anything
+  // else — until it's sent. Clients who were onboarded before the portal
+  // (marked 'existing' by scripts/client_onboarding_form.sql, imported from
+  // their Notion Onboarding Audit, or marked by the coach) go straight in.
+  // If the onboarding migration hasn't been run, nobody is held back.
+  var onbGate = null; // { user, profile, row } while the gate is up
+
+  function onbDone(row){ return !!(row && (row.status === 'submitted' || row.status === 'reviewed')); }
+
+  async function enterClientPortal(user, profile){
+    $('cpDash').hidden = true;
+    var got = await Promise.all([
+      sb.from('client_program_forms').select('id, form_key, program_start, answers, status, submitted_at, source')
+        .eq('client_id', user.id).eq('form_key', 'onboarding').limit(1),
+      preCallFormReady
+    ]);
+    if (currentUser !== user) return; // signed out / switched meanwhile
+    var r = got[0];
+    var row = r.error ? null : ((r.data || [])[0] || null);
+    if (r.error || onbDone(row)) { openClientPortal(user, profile); return; }
+    onbGate = { user: user, profile: profile, row: row ? mapProgramForm(row) : null };
+    renderOnbGate();
+  }
+
+  function openClientPortal(user, profile){
+    onbGate = null;
+    $('cpOnbGate').hidden = true;
+    $('cpDash').hidden = false;
+    loadClientPortal(user.id, preferredNameOf(profile, user));
+  }
+
+  function renderOnbGate(done){
+    var g = onbGate; if (!g) return;
+    $('cpDash').hidden = true;
+    $('cpOnbGate').hidden = false;
+    var name = preferredNameOf(g.profile, g.user);
+    $('cpOnbSteps').innerHTML = [['Set your password', true], ['Onboarding form', !!done], ['Your portal', false]].map(function(s, i){
+      var cur = !s[1] && (i === 1 || (i === 2 && done));
+      return '<li class="' + (s[1] ? 'is-done' : '') + (cur ? ' is-current' : '') + '"><span class="cp-onb-num">' + (s[1] ? '✓' : (i + 1)) + '</span>' + esc(s[0]) + '</li>';
+    }).join('');
+    if (done) {
+      $('cpOnbTitle').textContent = 'You’re all set, ' + name + '.';
+      $('cpOnbLede').textContent = 'Your coach has your answers and will use them to build your program before your first session.';
+      $('cpOnbBody').innerHTML = '<div class="cp-onb-done"><div class="cp-onb-check" aria-hidden="true">✓</div>'
+        + '<p class="cp-body-text" style="margin:0 0 22px;">Next up: your Start Line, where you’ll find your route, goals and calendar.</p>'
+        + '<button type="button" class="cp-btn-primary" id="cpOnbEnter">Open my portal</button></div>';
+      $('cpOnbEnter').focus();
+      return;
+    }
+    $('cpOnbTitle').textContent = 'Welcome, ' + name + '. Let’s get you set up.';
+    $('cpOnbLede').textContent = ONBOARDING_FORM.lede;
+    var row = g.row;
+    $('cpOnbBody').innerHTML = (row && row.status === 'draft' && pfHasAnswers(row) ? '<p class="cp-ci-hint cp-onb-resume">Picking up where you left off.</p>' : '')
+      + pfFormHtml('onboarding', PF_FIELDS.onboarding, row ? row.answers : {}, { idPrefix: 'cpOnb', noteId: 'cpOnbNote', submitLabel: 'Finish onboarding' });
+    window.scrollTo(0, 0);
+  }
+
+  // Saves the gate form. status 'draft' keeps them on the gate; 'submitted'
+  // lets them in.
+  async function onbSave(status){
+    var g = onbGate; if (!g) return;
+    var form = $('cpOnbBody').querySelector('[data-pf-form="onboarding"]'); if (!form) return;
+    var fields = PF_FIELDS.onboarding;
+    var got = pfCollect(form, fields, g.row ? g.row.answers : {});
+    if (status === 'submitted' && got.missing) {
+      setNote('cpOnbNote', 'Please answer: ' + got.missing.label, true);
+      var wrap = form.querySelector('[data-pf-wrap="' + got.missing.key + '"]');
+      if (wrap) {
+        wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        var inp = wrap.querySelector('textarea, input'); if (inp) inp.focus({ preventScroll: true });
+      }
+      return;
+    }
+    var now = new Date().toISOString();
+    var patch = { answers: got.answers, status: status, source: 'portal', updated_at: now };
+    if (status === 'submitted') patch.submitted_at = now;
+    var buttons = form.querySelectorAll('button');
+    Array.prototype.forEach.call(buttons, function(b){ b.disabled = true; });
+    setNote('cpOnbNote', 'Saving…');
+    var res = g.row
+      ? await sb.from('client_program_forms').update(patch).eq('id', g.row.id).select().single()
+      : await sb.from('client_program_forms').insert(Object.assign({ client_id: g.user.id, form_key: 'onboarding', program_start: null }, patch)).select().single();
+    if (onbGate !== g) return;
+    Array.prototype.forEach.call(buttons, function(b){ b.disabled = false; });
+    if (res.error) { setNote('cpOnbNote', 'Could not save: ' + res.error.message + '. Try again in a moment.', true); return; }
+    g.row = mapProgramForm(res.data);
+    if (status === 'draft') { setNote('cpOnbNote', 'Draft saved. You can come back and finish any time.'); return; }
+    await onbSeedQuest(g.user.id, got.answers.goal);
+    renderOnbGate(true);
+  }
+
+  // Their onboarding goal becomes The Quest (as Import from Notion does with
+  // the Notion audit), unless they already have one. Best-effort.
+  async function onbSeedQuest(clientId, goal){
+    goal = String(goal || '').trim();
+    if (!goal || /^n\/?a$/i.test(goal)) return;
+    try {
+      var cur = await sb.from('client_goals').select('id').eq('client_id', clientId).eq('quest', 'the_quest').limit(1);
+      if (cur.error || (cur.data || []).length) return;
+      var m = goal.match(/^[\s\S]*?[.!?](?=\s|$)/);
+      var first = (m ? m[0] : goal).trim();
+      await sb.from('client_goals').insert({
+        client_id: clientId, created_by: 'client', title: first.length > 140 ? first.slice(0, 137) + '…' : first,
+        description: goal, status: 'in_progress', quest: 'the_quest'
+      });
+    } catch (e) { /* the coach still has the answer on Client Info */ }
+  }
+
+  $('cpOnbBody').addEventListener('change', function(e){
+    var form = e.target.closest('[data-pf-form]');
+    if (form && e.target.matches('input[name^="pf_"]')) pfApplyVisibility(form, PF_FIELDS.onboarding);
+  });
+  $('cpOnbBody').addEventListener('submit', function(e){
+    if (!e.target.closest('[data-pf-form]')) return;
+    e.preventDefault();
+    onbSave('submitted');
+  });
+  $('cpOnbBody').addEventListener('click', function(e){
+    if (e.target.closest('#cpOnbEnter')) { var g = onbGate; if (g) openClientPortal(g.user, g.profile); return; }
+    var btn = e.target.closest('[data-pf-act="draft"]');
+    if (btn) onbSave('draft');
+  });
 
   // ─── Data loading: one client's full portal ────────────────────────────
   async function fetchPortalData(clientId){
@@ -852,7 +1039,7 @@
   // Row -> portal-shape mappers, shared by the initial load and every
   // targeted re-fetch after a save.
   function mapProgramForm(r){
-    return { id:r.id, formKey:r.form_key, programStart:r.program_start || '', answers:r.answers || {}, status:r.status || 'draft', submittedAt:r.submitted_at || null };
+    return { id:r.id, formKey:r.form_key, programStart:r.program_start || '', answers:r.answers || {}, status:r.status || 'draft', submittedAt:r.submitted_at || null, source:r.source || 'portal', updatedAt:r.updated_at || null };
   }
 
   function mapGoal(g){
@@ -990,6 +1177,7 @@
         // Never set a password → still hasn't accepted the portal invite.
         invitePending: p.has_password !== true,
         invitedAt: p.invited_at || null,
+        onboarding: (pfByClient[p.id] || []).filter(function(r){ return r.formKey === 'onboarding'; })[0] || null,
         milestones: pfStates({ onboardDate: d.onboard_date || '', weekNow: t.weekNow, weekTotal: t.weekTotal, startsOn: t.startsOn }, pfByClient[p.id] || [])
       };
     });
@@ -1355,7 +1543,77 @@
           + crmField('Case study', crmSelect(viewingClientId, 'case_study', c.case_study)), 'cp-crm-row--3');
     el.hidden = clientMode;
     syncDetailsTab();
+    renderOnbCard();
   }
+
+  // ─── Coach: the client's onboarding form (Client Info tab) ─────────────
+  function onbRow(){
+    return ((portalData && portalData.programForms) || []).filter(function(r){ return r.formKey === 'onboarding'; })[0] || null;
+  }
+  var ONB_SOURCE = { portal: 'Filled in on the portal', notion: 'Imported from their Notion Onboarding Audit', existing: 'Marked as already onboarded' };
+
+  function renderOnbCard(){
+    var el = $('cpOnbCard'); if (!el) return;
+    if (!isCoachSession || clientMode || !portalData || !viewingClientId) { el.hidden = true; el.innerHTML = ''; return; }
+    var row = onbRow(), done = onbDone(row);
+    var pill = !row ? statusPill('Not started', '#9aa3ad')
+      : row.status === 'draft' ? statusPill('Started · not sent', '#f58b1c')
+      : row.status === 'submitted' ? statusPill('In · to review', '#2a9df0')
+      : statusPill('Reviewed', '#3d9b37');
+    var meta = row && done ? (ONB_SOURCE[row.source] || '') + (row.submittedAt ? ' · ' + shortDate(new Date(row.submittedAt)) : '') : '';
+    var body;
+    if (done && pfHasAnswers(row)) body = pfAnswersHtml(PF_FIELDS.onboarding, row.answers);
+    else if (done) body = '<p class="cp-body-text" style="margin:0;">They don’t have to fill it in. No answers on file yet: Import from Notion copies their Onboarding Audit here if they have one.</p>';
+    else if (row && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0 0 14px;">They’ve started it but haven’t sent it. Until they do, they only see the form when they sign in.</p>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers);
+    else body = '<p class="cp-body-text" style="margin:0;">Not filled in yet. When they sign in, they’ll be asked to fill it in before they can see the rest of their portal. Already onboarded them in Notion? Import from Notion, or mark them as already onboarded.</p>';
+    var btns = '';
+    if (row && row.status === 'submitted') btns += '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-onb-act="review">Mark reviewed</button>';
+    if (row && row.status === 'reviewed' && row.source !== 'existing') btns += '<button type="button" class="cp-btn-sm" data-onb-act="unreview">Mark not reviewed</button>';
+    if (!done) btns += '<button type="button" class="cp-btn-sm" data-onb-act="skip">Mark as already onboarded</button>';
+    if (row) btns += '<button type="button" class="cp-btn-sm" data-onb-act="reset">' + (done ? 'Ask them to fill it in' : 'Clear their answers') + '</button>';
+    btns += '<button type="button" class="cp-btn-sm" data-onb-act="editq">Edit questions</button>';
+    el.innerHTML = '<div class="cp-crm-head"><p>Onboarding form</p><div class="cp-crm-meta">' + pill
+      + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</div></div>'
+      + '<div class="cp-onb-card-body">' + body + '</div>'
+      + '<div class="cp-btn-row" style="margin-top:16px;">' + btns + '<span class="cp-save-note" id="cpOnbCardNote"></span></div>';
+    el.hidden = false;
+  }
+
+  $('cpOnbCard').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-onb-act]'); if (!b || !isCoachSession) return;
+    var act = b.getAttribute('data-onb-act'), cid = viewingClientId, row = onbRow();
+    if (act === 'editq') { openFormEditor('onboarding'); return; }
+    var res;
+    if (act === 'reset') {
+      var msg = onbDone(row)
+        ? 'Ask ' + (viewingClientName || 'this client') + ' to fill in the onboarding form? They’ll see it the next time they sign in, before anything else.' + (pfHasAnswers(row) ? ' The answers on file now will be cleared.' : '')
+        : 'Clear the answers they’ve started? They’ll start the form from scratch.';
+      if (!confirm(msg)) return;
+      b.disabled = true;
+      res = await sb.from('client_program_forms').delete().eq('id', row.id);
+      if (viewingClientId !== cid) return;
+      if (res.error) { b.disabled = false; setNote('cpOnbCardNote', 'Couldn’t update: ' + res.error.message, true); return; }
+      portalData.programForms = portalData.programForms.filter(function(r){ return r.id !== row.id; });
+    } else {
+      var now = new Date().toISOString();
+      var patch = act === 'skip' ? { status: 'reviewed', source: 'existing', submitted_at: now, updated_at: now }
+        : { status: act === 'review' ? 'reviewed' : 'submitted', updated_at: now };
+      b.disabled = true;
+      res = row
+        ? await sb.from('client_program_forms').update(patch).eq('id', row.id).select().single()
+        : await sb.from('client_program_forms').insert(Object.assign({ client_id: cid, form_key: 'onboarding', program_start: null, answers: {} }, patch)).select().single();
+      if (viewingClientId !== cid) return;
+      if (res.error) {
+        b.disabled = false;
+        setNote('cpOnbCardNote', 'Couldn’t update: ' + (/source|form_key/.test(res.error.message) ? 'run scripts/client_onboarding_form.sql in Supabase first' : res.error.message), true);
+        return;
+      }
+      pfStore(cid, res.data);
+    }
+    renderOnbCard();
+    var rc = findRosterClient(cid);
+    if (rc) { rc.onboarding = onbRow(); }
+  });
 
   // Text / number fields save when you leave the field; dates, status and
   // cores save straight away. Renewal / Testimonial / Case study go through
@@ -2921,41 +3179,57 @@
     renderHomeworkCard();
   }
 
-  // Start Line "To Do List" card: only the quick to-dos, as a checklist.
-  // (Assignments have their own card, rendered by renderTasks.)
+  // Start Line "To Do List" card: only the quick to-dos, as a checklist —
+  // a tick box, the core's color dot and the to-do. Ticking one checks it
+  // off in place (struck through) for the rest of the visit, so it reads
+  // like crossing things off a list. (Assignments have their own card,
+  // rendered by renderTasks.)
+  var CARD_TODO_MAX = 5;
+  var cardTodoTicked = {}; // to-do id → ticked on the card this visit
+  var cardTodoFor = null;
   function renderHomeworkCard(){
+    if (cardTodoFor !== viewingClientId) { cardTodoTicked = {}; cardTodoFor = viewingClientId; }
     var todos = hwTodos();
     var open = todos.filter(function(t){ return t.status !== 'complete'; }).sort(sortByDue);
+    var ticked = todos.filter(function(t){ return t.status === 'complete' && cardTodoTicked[t.id]; });
     $('cpHwCardTitle').textContent = open.length
-      ? open.length + ' open to-do' + (open.length === 1 ? '' : 's')
+      ? open.length + ' to-do' + (open.length === 1 ? '' : 's') + ' left'
       : (todos.length ? 'All caught up' : 'Nothing to do yet');
-    $('cpHwCardMeta').textContent = '';
+    $('cpHwCardMeta').textContent = ticked.length ? ticked.length + ' checked off' : '';
     var canCheck = isOwnPortal() || isCoachUser;
-    var h = '';
-    open.slice(0, 4).forEach(function(t){
-      var late = isHwPastDue(t);
-      var meta = t.dueDate ? (late ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(t.dueDate)) : '';
-      h += '<div class="cp-task-row">'
-        + '<button type="button" class="cp-task-check" data-card-todo="'+esc(t.id)+'" role="checkbox" aria-checked="false" aria-label="Done: '+esc(t.title)+'"'+(canCheck ? '' : ' disabled')+'></button>'
-        + '<span class="cp-task-label">'+esc(t.title)+'</span>'
-        + (meta ? '<span class="cp-task-meta'+(late ? ' is-overdue' : '')+'">'+esc(meta)+'</span>' : '')
-        + '</div>';
-    });
-    if (open.length > 4) h += '<div class="cp-task-row"><span class="cp-task-label" style="color:rgba(7,31,53,.45);">+ ' + (open.length - 4) + ' more</span></div>';
+    var shown = open.slice(0, CARD_TODO_MAX), more = open.length - shown.length;
+    var rows = shown.concat(ticked).map(function(t){
+      var done = t.status === 'complete';
+      var late = !done && isHwPastDue(t);
+      var meta = !done && t.dueDate ? (late ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(t.dueDate)) : '';
+      var core = CORE_DEFS.filter(function(c){ return c.key === t.coreKey; })[0];
+      return '<li class="cp-cl-row' + (done ? ' is-done' : '') + '">'
+        + '<button type="button" class="cp-cl-check" data-card-todo="'+esc(t.id)+'" role="checkbox" aria-checked="'+done+'" aria-label="'+(done ? 'Not done: ' : 'Done: ')+esc(t.title)+'"'+(canCheck ? '' : ' disabled')+'>'
+        + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+        + '<span class="cp-dot cp-cl-dot" style="background:' + (core ? core.color : 'rgba(7,31,53,.25)') + '" title="' + esc(core ? core.label : 'General') + '" aria-hidden="true"></span>'
+        + '<span class="cp-cl-text"><span class="cp-cl-label">'+esc(t.title)+'</span>'
+        + (meta ? '<span class="cp-cl-meta'+(late ? ' is-overdue' : '')+'">'+esc(meta)+'</span>' : '')
+        + '</span></li>';
+    }).join('');
+    var h = rows ? '<ul class="cp-cl-list">' + rows + '</ul>' : '';
+    if (more > 0) h += '<p class="cp-cl-more">+ ' + more + ' more</p>';
     $('cpHwCardList').innerHTML = h;
     renderTasks();
   }
 
-  // Ticking a to-do on the Start Line card marks it done without leaving the card.
+  // Ticking a to-do on the Start Line card checks it off without leaving the
+  // card; ticking one checked off this visit un-checks it.
   $('cpHwCardList').addEventListener('click', async function(e){
     var check = e.target.closest('[data-card-todo]'); if (!check) return;
     e.stopPropagation();
     if (check.disabled || !portalData) return;
     var t = findTodo(check.getAttribute('data-card-todo')); if (!t) return;
     var prev = t.status;
-    t.status = 'complete';
+    var next = prev === 'complete' ? 'assigned' : 'complete';
+    t.status = next;
+    if (next === 'complete') cardTodoTicked[t.id] = true;
     renderHomeworkTab();
-    var r = await sb.from('client_assignments').update({ status: 'complete' }).eq('id', t.id).select().single();
+    var r = await sb.from('client_assignments').update({ status: next }).eq('id', t.id).select().single();
     if (r.error) { t.status = prev; renderHomeworkTab(); alert('Could not update the to-do: ' + r.error.message); return; }
     replaceAssignment(r.data); renderHomeworkTab();
   });
@@ -4695,7 +4969,7 @@
     });
     var noteId = opts.noteId || ('cpPfNote_' + formKey);
     h += '<div class="cp-btn-row" style="margin-top:28px;">'
-      + '<button type="submit" class="cp-btn-sm cp-btn-sm--primary">' + (opts.sent ? 'Save changes' : 'Send to your coach') + '</button>'
+      + '<button type="submit" class="cp-btn-sm cp-btn-sm--primary">' + (opts.sent ? 'Save changes' : esc(opts.submitLabel || 'Send to your coach')) + '</button>'
       + (!opts.sent ? '<button type="button" class="cp-btn-sm" data-pf-act="draft" data-pf-key="' + formKey + '">Save draft</button>' : '')
       + (opts.editing ? '<button type="button" class="cp-btn-sm" data-pf-act="cancel" data-pf-key="' + formKey + '">Cancel</button>' : '')
       + '<span class="cp-save-note" id="' + noteId + '"></span></div></form>';
@@ -4875,7 +5149,8 @@
     pre_call: 'Every client fills this out before their call. Reword, reorder or add questions, and use “Only show when” to ask a question based on an earlier answer. Nothing changes for clients until you save.',
     midpoint: 'Shows up on a client’s Check-ins tab at the halfway point of their program, on top of that week’s check-in. Nothing changes for clients until you save.',
     renewal: 'Shows up near the end of a client’s program (clients see it as “Next phase planning”) so you can plan what’s next: continuing, their split, cut or bulk. Nothing changes for clients until you save.',
-    offboarding: 'The end-of-program reflection, in the client’s final week (clients see it as “Program reflection”). Nothing changes for clients until you save.'
+    offboarding: 'The end-of-program reflection, in the client’s final week (clients see it as “Program reflection”). Nothing changes for clients until you save.',
+    onboarding: 'New clients fill this in right after they first sign in and set their password, before they see the rest of their portal (it was the Notion “Chasing Change Audit”). Use “Only show when” on the cores question to ask core-specific questions. Nothing changes for clients until you save.'
   };
 
   async function openFormEditor(formKey){
@@ -4889,7 +5164,7 @@
     if (fmIsPre()) await loadPreCallForm(); else await loadProgramForms();
     if (fmForm !== formKey) return; // switched while loading
     fmDraft = fmCopy(fmLiveFields());
-    fmDue = fmIsPre() ? null : Object.assign({}, PF_DUE[fmForm]);
+    fmDue = fmIsPre() || !PF_DUE[fmForm] ? null : Object.assign({}, PF_DUE[fmForm]);
     fmOpenKey = null;
     fmMode = 'edit';
     fmSetDirty(false);
@@ -4901,7 +5176,7 @@
     $('cpFormTitle').textContent = fmFormLabel(fmForm);
     $('cpFormLede').textContent = FM_LEDES[fmForm] || '';
     $('cpFmSwitch').hidden = !fmIsPre();
-    $('cpFmForms').innerHTML = ['pre_call'].concat(PROGRAM_FORMS.map(function(p){ return p.key; })).map(function(k){
+    $('cpFmForms').innerHTML = ['pre_call', 'onboarding'].concat(PROGRAM_FORMS.map(function(p){ return p.key; })).map(function(k){
       var p = pfDef(k);
       return '<button type="button" class="cp-fm-form' + (k === fmForm ? ' is-active' : '') + '" data-fm-form="' + k + '">'
         + (p ? '<span class="cp-pf-dot" style="--pf:' + p.color + '"></span>' : '') + esc(k === 'pre_call' ? 'Weekly' : p.short) + '</button>';
@@ -4950,7 +5225,7 @@
         + '<div class="cp-fm-preview">' + html + '</div>';
       return;
     }
-    var h = fmIsPre() ? '' : fmDueHtml();
+    var h = fmDue ? fmDueHtml() : '';
     h += '<div class="cp-fm-list">';
     fmDraft.forEach(function(f, i){ h += fmQuestionHtml(f, i); });
     $('cpFormBody').innerHTML = h + '</div>';
@@ -5161,7 +5436,7 @@
   $('cpFormReset').addEventListener('click', function(){
     if (!confirm('Reset to the original questions? Questions you added will be removed when you save, and past answers to them will no longer show.')) return;
     if (fmIsPre()) fmDraft = fmCopy(normalizePreCallFields(DEFAULT_PRECALL_FIELDS));
-    else { fmDraft = fmCopy(normalizePfFields(pfDef(fmForm).defaults)); fmDue = normalizePfDue(null, pfDef(fmForm).due); }
+    else { fmDraft = fmCopy(normalizePfFields(pfDef(fmForm).defaults)); fmDue = pfDef(fmForm).due ? normalizePfDue(null, pfDef(fmForm).due) : null; }
     fmOpenKey = null;
     fmSetDirty(true);
     fmRender();
@@ -5178,7 +5453,7 @@
     setNote('cpFormNote', 'Saving…');
     var row = formKey === 'pre_call'
       ? { key:'pre_call', fields:fields }
-      : { key:'pf_' + formKey, fields:{ questions:fields, due:normalizePfDue(fmDue, pfDef(formKey).due) } };
+      : { key:'pf_' + formKey, fields: pfDef(formKey).due ? { questions:fields, due:normalizePfDue(fmDue, pfDef(formKey).due) } : { questions:fields } };
     row.updated_at = new Date().toISOString();
     var { error } = await sb.from('form_settings').upsert(row);
     btn.disabled = false;
@@ -5187,7 +5462,7 @@
       PRECALL_FIELDS = normalizePreCallFields(fields);
     } else {
       PF_FIELDS[formKey] = normalizePfFields(fields);
-      PF_DUE[formKey] = row.fields.due;
+      if (row.fields.due) PF_DUE[formKey] = row.fields.due;
     }
     if (fmForm !== formKey) return;
     fmDraft = fmCopy(fmLiveFields());
@@ -7446,6 +7721,15 @@
     return '<select class="cp-roster-status" data-status-client="'+c.id+'" aria-label="Status for '+esc(c.name)+'">'+opts+'</select>';
   }
 
+  // Onboarding form still owed (or sent and waiting on review).
+  function onbRosterLine(c){
+    if (isInactiveStatus(c.status)) return '';
+    var r = c.onboarding;
+    if (r && r.status === 'reviewed') return '';
+    var text = !r ? 'Onboarding form not done' : r.status === 'draft' ? 'Onboarding form started' : 'Onboarding form in · review it';
+    return '<div class="cp-roster-onb' + (r && r.status === 'submitted' ? ' is-in' : '') + '">' + esc(text) + '</div>';
+  }
+
   function inviteLine(c){
     if (!c.invitePending) return '';
     var sent = c.invitedAt ? 'Invite sent ' + shortDate(new Date(c.invitedAt)) : 'Hasn\u2019t joined yet';
@@ -7568,7 +7852,7 @@
   function renderRoster(){
     var h='';
     roster.forEach(function(c){
-      h+='<div class="cp-roster-row'+(isInactiveStatus(c.status)?' is-inactive':'')+'" data-view-client="'+c.id+'"><div><span class="cp-roster-name">'+esc(c.name)+'</span>'+inviteLine(c)+'</div>'+statusSelect(c)+'<span class="cp-roster-route">'+esc(c.route)+'</span><span class="cp-roster-week">'+(c.startsOn ? esc(weekLabel(c)) : 'Wk '+c.weekNow+' / '+c.weekTotal)+(isInactiveStatus(c.status) ? '' : pfRosterChips(c))+'</span><div><div class="cp-meter"><div class="cp-meter-fill" style="width:'+c.progress+'%;background:'+c.color+'"></div></div><span class="cp-roster-flag">'+esc(c.flag)+'</span></div><span class="cp-roster-next">'+esc(c.next)+'</span><div class="cp-roster-actions"><button type="button" class="cp-roster-edit" data-edit-client="'+c.id+'">Edit</button><button type="button" class="cp-roster-delete" data-delete-client="'+c.id+'" aria-label="Delete '+esc(c.name)+'">Delete</button></div></div>';
+      h+='<div class="cp-roster-row'+(isInactiveStatus(c.status)?' is-inactive':'')+'" data-view-client="'+c.id+'"><div><span class="cp-roster-name">'+esc(c.name)+'</span>'+inviteLine(c)+onbRosterLine(c)+'</div>'+statusSelect(c)+'<span class="cp-roster-route">'+esc(c.route)+'</span><span class="cp-roster-week">'+(c.startsOn ? esc(weekLabel(c)) : 'Wk '+c.weekNow+' / '+c.weekTotal)+(isInactiveStatus(c.status) ? '' : pfRosterChips(c))+'</span><div><div class="cp-meter"><div class="cp-meter-fill" style="width:'+c.progress+'%;background:'+c.color+'"></div></div><span class="cp-roster-flag">'+esc(c.flag)+'</span></div><span class="cp-roster-next">'+esc(c.next)+'</span><div class="cp-roster-actions"><button type="button" class="cp-roster-edit" data-edit-client="'+c.id+'">Edit</button><button type="button" class="cp-roster-delete" data-delete-client="'+c.id+'" aria-label="Delete '+esc(c.name)+'">Delete</button></div></div>';
     });
     $('cpRosterList').innerHTML = h || '<p class="cp-caption" style="margin:0;">No clients yet.</p>';
   }

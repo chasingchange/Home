@@ -24,7 +24,23 @@
       .cp-auth-card{width:100%;max-width:400px;}
       .cp-boot{min-height:calc(100vh - 5.5rem);display:flex;align-items:center;justify-content:center;opacity:0;animation:cpBootIn .2s ease .35s forwards;}
       .cp-boot-spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(7,31,53,.12);border-top-color:rgba(7,31,53,.55);animation:cpBootSpin .8s linear infinite;}
-      #cpRoot:has(> #cpAuth:not([hidden])) > .cp-boot,#cpRoot:has(> #cpDash:not([hidden])) > .cp-boot{display:none;}
+      #cpRoot:has(> #cpAuth:not([hidden])) > .cp-boot,#cpRoot:has(> #cpDash:not([hidden])) > .cp-boot,#cpRoot:has(> #cpOnbGate:not([hidden])) > .cp-boot{display:none;}
+      /* Onboarding gate: new clients fill in the onboarding form before anything else */
+      .cp-onb{min-height:calc(100vh - 5.5rem);display:flex;justify-content:center;padding:40px 16px 80px;}
+      .cp-onb-wrap{width:100%;max-width:720px;}
+      .cp-onb .cp-h1{font-size:clamp(30px,5vw,44px);}
+      .cp-onb-steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:26px 0 22px;padding:0;font-size:13px;font-weight:700;color:rgba(7,31,53,.42);}
+      .cp-onb-steps li{display:flex;align-items:center;gap:8px;}
+      .cp-onb-steps li.is-done{color:#3d9b37;}
+      .cp-onb-steps li.is-current{color:#071f35;}
+      .cp-onb-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:12px;border:1.5px solid currentColor;}
+      .cp-onb-steps li.is-done .cp-onb-num{background:#3d9b37;border-color:#3d9b37;color:#fff;}
+      .cp-onb-steps li.is-current .cp-onb-num{background:#071f35;border-color:#071f35;color:#fff;}
+      .cp-onb-panel{padding:28px;}
+      .cp-onb-resume{margin:0 0 18px;font-weight:700;color:#3d9b37;}
+      .cp-onb-done{text-align:center;padding:12px 0 4px;max-width:360px;margin:0 auto;}
+      .cp-onb-check{width:56px;height:56px;border-radius:50%;background:#77d770;color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;}
+      @media(max-width:560px){.cp-onb{padding-top:24px;}.cp-onb-panel{padding:20px 16px;}}
       @keyframes cpBootIn{to{opacity:1;}}
       @keyframes cpBootSpin{to{transform:rotate(360deg);}}
       @media(prefers-reduced-motion:reduce){.cp-boot-spin{animation:none;}}
@@ -837,9 +853,25 @@
       .cp-plan-hw:first-child,.cp-hw-card-todos .cp-task-row:first-child{border-top:0;}
       .cp-plan-hw .cp-dot{flex-shrink:0;}
       .cp-task-meta.is-overdue{color:#c92a2a;}
-      .cp-hw-card-todos{margin-top:14px;}
-      .cp-hw-card-todos .cp-task-check{width:20px;height:20px;}
-      .cp-hw-card-todos .cp-task-check[disabled]{cursor:default;opacity:.6;}
+      .cp-hw-card-todos{margin-top:14px;display:block;}
+      /* Start Line To Do card: a checklist (tick box · core dot · to-do) */
+      .cp-cl-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;}
+      .cp-cl-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(7,31,53,.035);border:1px solid rgba(7,31,53,.06);transition:background .15s ease,opacity .2s ease;}
+      .cp-cl-check{all:unset;box-sizing:border-box;cursor:pointer;flex-shrink:0;width:24px;height:24px;border-radius:8px;border:1.5px solid rgba(7,31,53,.28);background:#fff;display:flex;align-items:center;justify-content:center;color:transparent;transition:background .15s ease,border-color .15s ease,color .15s ease;}
+      .cp-cl-check svg{width:15px;height:15px;}
+      .cp-cl-check:hover:not([disabled]){border-color:#071f35;}
+      .cp-cl-check:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .cp-cl-check[disabled]{cursor:default;opacity:.6;}
+      .cp-cl-row.is-done{background:transparent;}
+      .cp-cl-row.is-done .cp-cl-check{background:#3d9b37;border-color:#3d9b37;color:#fff;}
+      .cp-cl-dot{width:10px;height:10px;}
+      .cp-cl-text{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;}
+      .cp-cl-label{font-size:15px;line-height:1.45;color:#071f35;font-weight:600;overflow-wrap:anywhere;}
+      .cp-cl-row.is-done .cp-cl-label{text-decoration:line-through;color:rgba(7,31,53,.4);font-weight:500;}
+      .cp-cl-row.is-done .cp-cl-dot{opacity:.4;}
+      .cp-cl-meta{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.42);white-space:nowrap;}
+      .cp-cl-meta.is-overdue{color:#c92a2a;}
+      .cp-cl-more{margin:10px 0 0 4px;font-size:13px;font-weight:700;color:rgba(7,31,53,.45);}
       .cp-task-meta{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);}
       .cp-cta-row{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;}
       .cp-cta-primary{display:inline-flex;align-items:center;height:40px;padding:0 20px;border-radius:20px;background:#071f35;color:#fff;font-size:14px;font-weight:700;text-decoration:none;cursor:pointer;}
@@ -1019,6 +1051,10 @@
       .cp-roster-invite button{all:unset;cursor:pointer;color:rgba(7,31,53,.55);text-decoration:underline;text-underline-offset:3px;}
       .cp-roster-invite button:hover{color:rgba(7,31,53,.85);}
       .cp-roster-invite button[disabled]{cursor:default;opacity:.5;}
+      .cp-roster-onb{margin-top:4px;font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
+      .cp-roster-onb.is-in{color:#2a9df0;}
+      .cp-onb-card{margin-top:18px;}
+      .cp-onb-card-body{margin-top:14px;}
       .cp-invite-note{margin:0 0 16px;font-size:14px;line-height:1.5;color:#3d9b37;font-weight:700;}
       .cp-invite-note[hidden]{display:none;}
       .cp-coach-aside{display:grid;gap:20px;}
@@ -1299,6 +1335,22 @@
         </div>
       </section>
 
+      <!-- ONBOARDING GATE (new clients: the onboarding form, before anything else) -->
+      <section class="cp-onb" id="cpOnbGate" hidden>
+        <div class="cp-onb-wrap">
+          <div class="cp-dots">
+            <span style="background:#77d770"></span><span style="background:#ffbd59"></span>
+            <span style="background:#2a9df0"></span><span style="background:#aa70d7"></span>
+            <span style="background:#f02348"></span><span style="background:#f58b1c"></span>
+          </div>
+          <p class="cp-kicker">Chasing Change · Onboarding</p>
+          <h1 class="cp-h1" id="cpOnbTitle">Let’s get you set up.</h1>
+          <p class="cp-lede" id="cpOnbLede"></p>
+          <ol class="cp-onb-steps" id="cpOnbSteps" aria-label="Getting started"></ol>
+          <div class="cp-panel cp-onb-panel" id="cpOnbBody"></div>
+        </div>
+      </section>
+
       <!-- DASHBOARD -->
       <section class="cp-dash" id="cpDash" hidden>
         <div class="cp-vision-band" id="cpVisionBand" hidden>
@@ -1550,6 +1602,7 @@
             <div><h2 class="cp-goals-title">Client Info</h2></div>
           </div>
           <section class="cp-crm-card" id="cpCrmCard" aria-label="Client details from the CRM" hidden></section>
+          <section class="cp-crm-card cp-onb-card" id="cpOnbCard" aria-label="Onboarding form" hidden></section>
         </div>
 
         <!-- CALENDAR TAB -->
@@ -1631,6 +1684,7 @@
             <div class="cp-ni-steps" id="cpNiSteps">
               <button type="button" class="cp-ni-toggle" id="cpNiToggleAll">Deselect all</button>
               <label class="cp-ni-step"><input type="checkbox" data-ni-step="crm" checked /><span><b>Client details (CRM)</b><small>Their Current Clients row: program start and end dates (which set their week and route), status, email, time zone, address, cores, weight and goal, renewal, testimonial and case study.</small></span></label>
+              <label class="cp-ni-step"><input type="checkbox" data-ni-step="onboarding" checked /><span><b>Onboarding form</b><small>Their Onboarding Audit (the Chasing Change Audit form) becomes their portal onboarding form, marked done, so they aren’t asked to fill it in again.</small></span></label>
               <label class="cp-ni-step"><input type="checkbox" data-ni-step="homework" checked /><span><b>Homework &amp; to-dos</b><small>Rows linked to a Master Assignment come in as assignments; plain-text rows as to-dos. Status and due dates carry over.</small></span></label>
               <label class="cp-ni-step"><input type="checkbox" data-ni-step="goals" checked /><span><b>Goals</b><small>Their goal from onboarding (The Quest), every goal with its status, core and Main / Side Quest; sub-items become milestones.</small></span></label>
               <label class="cp-ni-step"><input type="checkbox" data-ni-step="precall" checked /><span><b>Past pre-call forms</b><small>Into Check-ins, with their uploads.</small></span></label>
@@ -1845,6 +1899,7 @@
               <div><p class="cp-kicker">Roster</p><h3 class="cp-card-title">Active clients</h3></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
               <button type="button" class="cp-btn-sm" id="cpNiCrmAllBtn" title="Copy every client's CRM row from Notion: dates, week, status, email and more">Import client details</button>
+              <button type="button" class="cp-btn-sm" id="cpNiOnbAllBtn" title="Copy every client's Onboarding Audit from Notion so clients you onboarded there aren't asked to fill in the onboarding form again">Import onboarding forms</button>
               <button type="button" class="cp-btn-sm" id="cpNiCookAllBtn" title="Copy every client's Cook Book from Notion to their Body page">Import Cook Books</button>
               <button type="button" class="cp-btn-sm" id="cpNiCoverAllBtn" title="Copy the cover photo on each client's Notion dashboard to the banner on their portal dashboard">Import cover photos</button>
               <button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpInviteOpenBtn"><span aria-hidden="true" style="margin-right:6px;font-size:16px;line-height:1;">+</span>Invite client</button>
