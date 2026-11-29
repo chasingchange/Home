@@ -1231,6 +1231,13 @@ async function doCrm(clientId: string, link: Link, who: Who, overwrite: boolean)
   };
   const { data: prev, error: cErr } = await admin.from("client_crm").select("*").eq("client_id", clientId).maybeSingle();
   if (cErr) throw new Error(/client_crm/.test(cErr.message) ? "Run scripts/client_crm.sql in Supabase first." : cErr.message);
+  // Fields the coach edited on the Client Info tab keep the portal's value,
+  // unless overwrite is on (then Notion's wins and the marks are cleared).
+  const edited: string[] = Array.isArray(prev?.edited_fields) ? prev.edited_fields : [];
+  const kept = overwrite ? [] : edited.filter((k) => k in row && String(prev?.[k] ?? "") !== String(row[k] ?? ""));
+  for (const k of kept) row[k] = prev[k];
+  if (kept.length) out.notes.push(`Kept the ${kept.join(", ").replace(/_/g, " ")} set in the portal (tick “Replace…” to take Notion’s).`);
+  if (overwrite && edited.length) row.edited_fields = [];
   const same = prev && Object.keys(row).every((k) => String(prev[k] ?? "") === String(row[k] ?? ""));
   if (!same) {
     const now = new Date().toISOString();

@@ -27,6 +27,11 @@ create table if not exists public.client_crm (
   updated_at     timestamptz not null default now()
 );
 
+-- Fields the coach edited on the Client Info tab (e.g. {address, cores}).
+-- Import from Notion leaves these alone unless "Replace…" is ticked.
+alter table public.client_crm
+  add column if not exists edited_fields text[] not null default '{}';
+
 alter table public.client_crm enable row level security;
 
 drop policy if exists "coach manages crm" on public.client_crm;
