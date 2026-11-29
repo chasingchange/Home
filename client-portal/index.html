@@ -284,7 +284,7 @@
       select.cp-goal-form-input{padding:0 10px;}
       /* ── Core pop-up (Six Cores rail) ───── */
       .cp-modal-overlay.cp-core-pop{z-index:10350;}
-      .cp-core-pop .cp-core-pop-sheet{position:relative;z-index:1;width:100%;max-width:1040px;height:88vh;height:88dvh;background:#eaeaee;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 70px rgba(7,31,53,.3);animation:cpCorePopIn .22s ease-out;}
+      .cp-core-pop .cp-core-pop-sheet{position:relative;z-index:1;width:100%;max-width:1220px;height:88vh;height:88dvh;background:#eaeaee;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 70px rgba(7,31,53,.3);animation:cpCorePopIn .22s ease-out;}
       .cp-core-pop-head{flex:none;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 22px;background:#fff;border-bottom:1px solid rgba(7,31,53,.08);}
       .cp-core-pop-head .cp-dot{width:10px;height:10px;}
       .cp-core-pop-title{flex:1;margin:0;font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;color:#071f35;}
@@ -802,6 +802,17 @@
       .cp-task-check.is-done{background:#071f35;}
       .cp-task-label{flex:1;font-size:15px;line-height:1.5;color:rgba(7,31,53,.8);}
       .cp-task-label.is-done{text-decoration:line-through;color:rgba(7,31,53,.4);}
+      .cp-plan-sub{margin:18px 0 0;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.4);}
+      .cp-plan-sub + .cp-task-list{margin-top:6px;}
+      #cpPlanAssignments:empty,#cpTaskList:empty{display:none;}
+      .cp-plan-hw{cursor:pointer;}
+      .cp-plan-hw:hover .cp-task-label{color:#071f35;}
+      .cp-plan-hw:first-child,.cp-hw-card-todos .cp-task-row:first-child{border-top:0;}
+      .cp-plan-hw .cp-dot{flex-shrink:0;}
+      .cp-task-meta.is-overdue{color:#c92a2a;}
+      .cp-hw-card-todos{margin-top:14px;}
+      .cp-hw-card-todos .cp-task-check{width:20px;height:20px;}
+      .cp-hw-card-todos .cp-task-check[disabled]{cursor:default;opacity:.6;}
       .cp-task-meta{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);}
       .cp-cta-row{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;}
       .cp-cta-primary{display:inline-flex;align-items:center;height:40px;padding:0 20px;border-radius:20px;background:#071f35;color:#fff;font-size:14px;font-weight:700;text-decoration:none;cursor:pointer;}
@@ -1348,19 +1359,22 @@
                 <button type="button" class="cp-toggle" id="cpRemToggle"><span class="cp-toggle-knob"></span></button>
               </div>
             </div>
-            <div class="cp-card cp-card--wide" id="cpPlanCard">
+            <div class="cp-card cp-card--wide" id="cpPlanCard" data-goto-tab="homework">
               <div class="cp-card-head">
-                <div><p class="cp-kicker">This Week</p><h3 class="cp-card-title">Your plan · <span id="cpWeekLine2"></span></h3></div>
+                <div><p class="cp-kicker">Assignments</p><h3 class="cp-card-title" id="cpPlanTitle"></h3><span id="cpWeekLine2" hidden></span></div>
                 <span class="cp-meta" id="cpTaskCount"></span>
               </div>
+              <div class="cp-task-list" id="cpPlanAssignments"></div>
+              <p class="cp-plan-sub" id="cpTaskListLabel" hidden>This week’s plan</p>
               <div class="cp-task-list" id="cpTaskList"></div>
+              <div class="cp-cta-row"><span class="cp-cta-primary">Open assignments</span></div>
             </div>
             <div class="cp-card" id="cpHomeworkCard" data-goto-tab="homework">
               <div class="cp-card-head">
                 <div><p class="cp-kicker">To Do List</p><h3 class="cp-card-title" id="cpHwCardTitle"></h3></div>
                 <span class="cp-meta" id="cpHwCardMeta"></span>
               </div>
-              <div class="cp-note-list" id="cpHwCardList"></div>
+              <div class="cp-task-list cp-hw-card-todos" id="cpHwCardList"></div>
               <div class="cp-cta-row"><span class="cp-cta-primary">Open To Do List</span></div>
             </div>
             <div class="cp-card" id="cpPreCallCard" data-goto-tab="checkins">
@@ -2064,6 +2078,6 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261125c"></script>
-    <script src="portal.js?v=20261129a"></script>
+    <script src="portal.js?v=20261129b"></script>
   </body>
 </html>

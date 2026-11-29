@@ -80,6 +80,18 @@
       .rt-share-foot{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.4);}
       .rt-share-foot img{width:18px;height:18px;border-radius:4px;vertical-align:-4px;margin-right:6px;}
 
+      /* ─── Fitness · Nutrition · Trainerize navigator (same look as the portal tabs) ── */
+      .bd-tabs{display:flex;gap:6px;margin:0 0 20px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+      .bd-tabs::-webkit-scrollbar{display:none;}
+      .bd-tab{all:unset;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:12px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);text-decoration:none;}
+      .bd-tab:hover{color:rgba(7,31,53,.8);}
+      .bd-tab:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .bd-tab.is-active{background:#071f35;color:#fff;}
+      .bd-tab small{font-size:12px;opacity:.7;}
+      .bd-panel[hidden]{display:none !important;}
+      .cb-none{margin:0;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.6);}
+      #cbSection:not([hidden]) + .cb-none{display:none;}
+
       .rt-gate{margin:0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.68);}
 
       /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
@@ -133,12 +145,22 @@
         <h1 class="cp-h1">Body</h1>
       </div>
 
+      <!-- Navigator: Training Week (Fitness + Trainerize review), Cook Book (Nutrition),
+           and a Trainerize tab that just opens Trainerize. -->
+      <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
+        <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Training Week</button>
+        <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Cook Book</button>
+        <a class="bd-tab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
+      </nav>
+
+      <div class="bd-panel" data-body-panel="fitness">
+
       <!-- TRAINING WEEK (built from the client's calendar) -->
       <section class="rt-section" id="rtSection">
         <div class="rt-head">
           <div>
-            <p class="cp-kicker">Training week</p>
-            <h2 class="cp-card-title" style="margin-top:6px;">Your training week</h2>
+            <p class="cp-kicker">Fitness</p>
+            <h2 class="cp-card-title" style="margin-top:6px;">Training week</h2>
             <p class="rt-sub" id="rtSub">Pulled from your calendar. Screenshot the card or save it as an image to send to a friend.</p>
           </div>
           <div class="rt-seg" id="rtWeekToggle" role="tablist" aria-label="Which week">
@@ -167,6 +189,17 @@
         </div>
       </section>
 
+      <div class="cp-card-grid">
+        <a class="cp-card cp-card--wide cp-trainerize-card" id="cpTrainerizeCard" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">
+          <p class="cp-kicker">Review</p>
+          <h3 class="cp-card-title">Workouts &amp; training stats</h3>
+          <p class="cp-body-text">Log in to Trainerize to see your workouts, programs and progress.</p>
+          <div class="cp-cta-row"><span class="cp-cta-primary">Open Trainerize ↗</span></div>
+        </a>
+      </div>
+      </div>
+
+      <div class="bd-panel" data-body-panel="nutrition" hidden>
       <!-- COOK BOOK (client_cookbooks, imported from Notion) -->
       <section class="cb-section" id="cbSection" hidden>
         <div class="cb-head">
@@ -183,14 +216,7 @@
         <p class="rt-status" id="cbStatus" role="status"></p>
         <div class="cb-body" id="cbBody"></div>
       </section>
-
-      <div class="cp-card-grid">
-        <a class="cp-card cp-card--wide cp-trainerize-card" id="cpTrainerizeCard" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">
-          <p class="cp-kicker">Trainerize</p>
-          <h3 class="cp-card-title">Workouts &amp; training stats</h3>
-          <p class="cp-body-text">Log in to Trainerize to see your workouts, programs and progress.</p>
-          <div class="cp-cta-row"><span class="cp-cta-primary">Open Trainerize ↗</span></div>
-        </a>
+        <p class="cb-none">No Cook Book yet. Your coach will add your go-to meals here.</p>
       </div>
     </main>
 
@@ -214,6 +240,30 @@
         if (e.key === 'Escape') window.parent.postMessage({ type: 'cp-core-close' }, location.origin);
       });
     }
+    </script>
+    <script>
+    (function(){
+      // Body navigator: Fitness / Nutrition panels, remembered in the URL hash
+      // (#nutrition) so a refresh or a shared link lands on the same tab.
+      var tabs = document.querySelectorAll('[data-body-tab]');
+      function show(name){
+        if (name !== 'nutrition') name = 'fitness';
+        tabs.forEach(function(t){
+          var on = t.getAttribute('data-body-tab') === name;
+          t.classList.toggle('is-active', on);
+          t.setAttribute('aria-selected', on);
+        });
+        document.querySelectorAll('[data-body-panel]').forEach(function(p){ p.hidden = p.getAttribute('data-body-panel') !== name; });
+      }
+      tabs.forEach(function(t){
+        t.addEventListener('click', function(){
+          var name = t.getAttribute('data-body-tab');
+          show(name);
+          try { history.replaceState(null, '', name === 'fitness' ? location.pathname + location.search : '#' + name); } catch (e) {}
+        });
+      });
+      show(location.hash.slice(1));
+    })();
     </script>
     <script>
     (function(){

@@ -2393,15 +2393,45 @@
     renderCoreList(); renderHabitsTab();
   });
 
+  // Start Line "Assignments" card: the client's open and submitted
+  // assignments (client_assignments, not to-dos), then any weekly plan
+  // tasks (client_tasks) underneath if the coach still uses them.
   function renderTasks(){
-    var h='';
-    portalData.tasks.forEach(function(t,i){
-      var color = t.color || coreColor(t.coreKey);
-      h+='<div class="cp-task-row"><button type="button" class="cp-task-check'+(t.done?' is-done':'')+'" data-idx="'+i+'">'+(t.done?'✓':'')+'</button><span class="cp-dot" style="background:'+color+'"></span><span class="cp-task-label'+(t.done?' is-done':'')+'">'+esc(t.label)+'</span><span class="cp-task-meta">'+esc(t.coreKey||'')+'</span></div>';
+    var list = (portalData.assignments || []).filter(function(a){ return !isTodo(a); });
+    var active = list.filter(function(a){ return isHwOpen(a) || isHwAwaitingCoach(a); }).sort(sortByDue);
+    var h = '';
+    active.forEach(function(a){
+      var waiting = isHwAwaitingCoach(a);
+      var when = waiting ? (isCoachUser ? 'Needs review' : 'Submitted')
+        : a.dueDate ? (isHwPastDue(a) ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(a.dueDate))
+        : hwStatusDef(a.status).label;
+      h += '<div class="cp-task-row cp-plan-hw" data-plan-hw="'+esc(a.id)+'" role="button" tabindex="0">'
+        + '<span class="cp-dot" style="background:'+coreColor(a.coreKey)+'"></span>'
+        + '<span class="cp-task-label">'+esc(a.title)+'</span>'
+        + '<span class="cp-task-meta'+(!waiting && isHwPastDue(a) ? ' is-overdue' : '')+'">'+esc(when)+'</span></div>';
     });
-    $('cpTaskList').innerHTML = h || '<p class="cp-caption" style="margin:0;">No assignments yet.</p>';
-    $('cpTaskCount').textContent = portalData.tasks.length + (portalData.tasks.length===1?' assignment':' assignments');
+    $('cpPlanAssignments').innerHTML = h;
+    var open = active.filter(isHwOpen).length;
+    $('cpPlanTitle').textContent = open ? open + ' due' : (active.length ? 'All submitted' : (list.length ? 'All caught up' : 'No assignments yet'));
+    $('cpTaskCount').textContent = active.length ? active.length + (active.length === 1 ? ' assignment' : ' assignments') : '';
+
+    var t = '';
+    portalData.tasks.forEach(function(task,i){
+      var color = task.color || coreColor(task.coreKey);
+      t+='<div class="cp-task-row"><button type="button" class="cp-task-check'+(task.done?' is-done':'')+'" data-idx="'+i+'">'+(task.done?'✓':'')+'</button><span class="cp-dot" style="background:'+color+'"></span><span class="cp-task-label'+(task.done?' is-done':'')+'">'+esc(task.label)+'</span><span class="cp-task-meta">'+esc(task.coreKey||'')+'</span></div>';
+    });
+    $('cpTaskList').innerHTML = t;
+    $('cpTaskListLabel').hidden = !t || !h;
   }
+
+  function onPlanHwActivate(e){
+    var row = e.target.closest('[data-plan-hw]'); if (!row) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopPropagation();
+    openHwSheet(row.getAttribute('data-plan-hw'));
+  }
+  $('cpPlanAssignments').addEventListener('click', onPlanHwActivate);
+  $('cpPlanAssignments').addEventListener('keydown', onPlanHwActivate);
 
   // (Its Start Line card was removed; kept so it can come back.)
   function renderNotesCard(){
@@ -2743,21 +2773,44 @@
     renderHomeworkCard();
   }
 
+  // Start Line "To Do List" card: only the quick to-dos, as a checklist.
+  // (Assignments have their own card, rendered by renderTasks.)
   function renderHomeworkCard(){
-    var list = portalData.assignments || [];
-    var open = list.filter(isHwOpen).sort(sortByDue);
-    var submitted = list.filter(isHwAwaitingCoach).length;
+    var todos = hwTodos();
+    var open = todos.filter(function(t){ return t.status !== 'complete'; }).sort(sortByDue);
     $('cpHwCardTitle').textContent = open.length
       ? open.length + ' open to-do' + (open.length === 1 ? '' : 's')
-      : (list.length ? 'All caught up' : 'Nothing assigned yet');
-    $('cpHwCardMeta').textContent = submitted ? submitted + ' awaiting review' : '';
+      : (todos.length ? 'All caught up' : 'Nothing to do yet');
+    $('cpHwCardMeta').textContent = '';
+    var canCheck = isOwnPortal() || isCoachUser;
     var h = '';
-    open.slice(0, 3).forEach(function(a){
-      var when = a.dueDate ? (isHwPastDue(a) ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(a.dueDate)) : hwStatusDef(a.status).label;
-      h += '<div class="cp-note-row"><span class="cp-note-label">'+esc(a.title)+'</span><span class="cp-note-meta">'+esc(when)+'</span></div>';
+    open.slice(0, 4).forEach(function(t){
+      var late = isHwPastDue(t);
+      var meta = t.dueDate ? (late ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(t.dueDate)) : '';
+      h += '<div class="cp-task-row">'
+        + '<button type="button" class="cp-task-check" data-card-todo="'+esc(t.id)+'" role="checkbox" aria-checked="false" aria-label="Done: '+esc(t.title)+'"'+(canCheck ? '' : ' disabled')+'></button>'
+        + '<span class="cp-task-label">'+esc(t.title)+'</span>'
+        + (meta ? '<span class="cp-task-meta'+(late ? ' is-overdue' : '')+'">'+esc(meta)+'</span>' : '')
+        + '</div>';
     });
+    if (open.length > 4) h += '<div class="cp-task-row"><span class="cp-task-label" style="color:rgba(7,31,53,.45);">+ ' + (open.length - 4) + ' more</span></div>';
     $('cpHwCardList').innerHTML = h;
+    renderTasks();
   }
+
+  // Ticking a to-do on the Start Line card marks it done without leaving the card.
+  $('cpHwCardList').addEventListener('click', async function(e){
+    var check = e.target.closest('[data-card-todo]'); if (!check) return;
+    e.stopPropagation();
+    if (check.disabled || !portalData) return;
+    var t = findTodo(check.getAttribute('data-card-todo')); if (!t) return;
+    var prev = t.status;
+    t.status = 'complete';
+    renderHomeworkTab();
+    var r = await sb.from('client_assignments').update({ status: 'complete' }).eq('id', t.id).select().single();
+    if (r.error) { t.status = prev; renderHomeworkTab(); alert('Could not update the to-do: ' + r.error.message); return; }
+    replaceAssignment(r.data); renderHomeworkTab();
+  });
 
   function onHwCardActivate(e){
     if (e.type === 'click' && e.target.closest('[data-hw-done-toggle]')) {
