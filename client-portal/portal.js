@@ -1193,7 +1193,7 @@
     if (err) return { error: err };
     var row = crmByClient[clientId] || (crmRow && viewingClientId === clientId ? crmRow : null);
     if (row) row[field] = value;
-    if (crmRow && viewingClientId === clientId && crmRow !== row) crmRow[field] = value;
+    if (viewingClientId === clientId) { if (!crmRow) crmRow = row || { client_id: clientId }; crmRow[field] = value; }
     return { ok: true, notion: !!(r.data && r.data.notion) };
   }
 
@@ -1211,55 +1211,203 @@
       alert('Couldn\'t save ' + CRM_FIELDS[field].label.toLowerCase() + ': ' + out.error);
       return;
     }
-    if (viewingClientId === cid && state.view === 'client') renderCrmCard();
+    if (viewingClientId === cid && state.view === 'client') { renderCrmCard(); crmSetStatus('ok', 'Saved'); }
     if (state.view === 'coach') renderDatabase();
   });
 
+  var crmLoaded = false, crmMissing = false;
+
   async function loadCrmCard(clientId){
     crmRow = null;
+    crmLoaded = false;
     $('cpCrmCard').hidden = true;
     syncDetailsTab();
     if (!isCoachSession) return;
     var r = await sb.from('client_crm').select('*').eq('client_id', clientId).maybeSingle();
     if (viewingClientId !== clientId) return;
-    crmRow = r.data || null; // missing table (client_crm.sql not run) → no card
+    crmMissing = !!(r.error && /client_crm/.test(r.error.message || '')); // client_crm.sql not run
+    crmRow = r.data || null;
+    crmLoaded = true;
     renderCrmCard();
   }
 
-  function renderCrmCard(){
-    var el = $('cpCrmCard'), c = crmRow;
-    if (!c) { el.hidden = true; el.innerHTML = ''; syncDetailsTab(); return; }
-    var d = portalData || {};
-    var items = [];
-    function add(label, html){ if (html) items.push('<div><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
-    add('Email', c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '');
-    var on = parseDay(d.onboardDate), off = parseDay(d.offboardDate);
-    if (on || off) add('Program', esc((on ? shortDate(on) : '?') + ' → ' + (off ? shortDate(off) : '?')));
-    if (d.weekTotal) add('Week', esc(weekLabel(d)));
-    if (off) {
-      var left = daysBetween(todayStart(), off);
-      add('Days left', esc(left >= 0 ? String(left) : 'Ended ' + shortDate(off)));
+  // Free-text / number CRM fields the coach edits on the Client Info tab.
+  // Import from Notion seeds them (CRM + Onboarding Audit), but most are
+  // rollups / formulas in Notion, so edits stay in the portal. Each edited
+  // field is added to client_crm.edited_fields so a later import leaves it
+  // alone (unless "Replace…" is ticked).
+  var CRM_TEXT_FIELDS = {
+    email:       { type: 'email',  max: 320 },
+    time_zone:   { type: 'text',   max: 120, placeholder: 'e.g. America/New_York' },
+    address:     { type: 'text',   max: 500 },
+    weight:      { type: 'number' },
+    goal_weight: { type: 'number' }
+  };
+
+  // "Body, Mind" (Notion rollup or our own save) ↔ ['body', 'mind'].
+  function crmCoreKeys(v){
+    var parts = String(v || '').toLowerCase().split(/[,;\/]+/).map(function(x){ return x.trim(); });
+    return CORE_DEFS.filter(function(c){ return parts.indexOf(c.key) !== -1; }).map(function(c){ return c.key; });
+  }
+  function crmCoresText(keys){
+    return CORE_DEFS.filter(function(c){ return keys.indexOf(c.key) !== -1; }).map(function(c){ return c.label; }).join(', ');
+  }
+
+  function crmSetStatus(kind, text){
+    var el = $('cpCrmSaveState'); if (!el) return;
+    el.className = 'cp-crm-save' + (kind ? ' is-' + kind : '');
+    el.textContent = text || '';
+  }
+
+  // → { ok } or { error }. Portal-only fields, straight to client_crm.
+  async function saveCrmLocal(clientId, patch){
+    var row = crmByClient[clientId] || (viewingClientId === clientId ? crmRow : null);
+    var edited = ((row && row.edited_fields) || []).slice();
+    Object.keys(patch).forEach(function(k){ if (edited.indexOf(k) === -1) edited.push(k); });
+    var body = Object.assign({ client_id: clientId, updated_at: new Date().toISOString(), edited_fields: edited }, patch);
+    var r = await sb.from('client_crm').upsert(body, { onConflict: 'client_id' }).select('*').maybeSingle();
+    if (r.error && /edited_fields/.test(r.error.message || '')) {
+      // client_crm.sql not re-run yet: still save, but a re-import may undo it.
+      delete body.edited_fields;
+      r = await sb.from('client_crm').upsert(body, { onConflict: 'client_id' }).select('*').maybeSingle();
     }
-    add('Notion status', esc(c.notion_status));
-    add('Time zone', esc(c.time_zone));
-    add('Cores', esc(c.cores));
-    add('Weight → goal', esc(weightGoal(c)));
-    add('Address', esc(c.address));
-    add('Renewal', esc(c.renewal));
-    add('Testimonial', crmSelect(viewingClientId, 'testimonial', c.testimonial));
-    add('Case study', crmSelect(viewingClientId, 'case_study', c.case_study));
-    el.innerHTML = '<div class="cp-crm-head"><p>Client details</p>'
-      + (c.synced_at ? '<span>Synced ' + esc(shortDate(new Date(c.synced_at))) + '</span>' : '')
-      + '</div><dl class="cp-crm-grid">' + items.join('') + '</dl>';
-    el.hidden = clientMode || !items.length;
+    if (r.error) return { error: /client_crm/.test(r.error.message) ? 'Run scripts/client_crm.sql in Supabase first.' : r.error.message };
+    if (r.data) {
+      crmByClient[clientId] = r.data;
+      if (viewingClientId === clientId) crmRow = r.data;
+    }
+    return { ok: true };
+  }
+
+  // The same status the roster and the Chasing Change Dashboard CRM use.
+  async function saveClientStatus(clientId, value){
+    var { error } = await sb.from('client_status').upsert(
+      { client_id: clientId, status: value, updated_at: new Date().toISOString() },
+      { onConflict: 'client_id' }
+    );
+    if (error) return { error: 'run scripts/client_status.sql in Supabase (' + error.message + ')' };
+    var c = findRosterClient(clientId);
+    if (c) c.status = value;
+    return { ok: true };
+  }
+
+  function crmField(label, html, cls){
+    return '<label class="cp-crm-field' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span>' + html + '</label>';
+  }
+  function crmReadout(label, text){
+    return '<div class="cp-crm-field cp-crm-readout"><span>' + esc(label) + '</span><b>' + esc(text) + '</b></div>';
+  }
+  function crmInput(field, value){
+    var f = CRM_TEXT_FIELDS[field];
+    var v = value == null ? '' : String(f.type === 'number' ? +value : value);
+    return '<input class="cp-crm-input" type="' + f.type + '"'
+      + (f.type === 'number' ? ' step="0.1" min="0" inputmode="decimal"' : '')
+      + (f.max ? ' maxlength="' + f.max + '"' : '')
+      + (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '')
+      + ' data-crm-text="' + field + '" value="' + esc(v) + '">';
+  }
+
+  function renderCrmCard(){
+    var el = $('cpCrmCard');
+    if (!crmLoaded || !viewingClientId) { el.hidden = true; el.innerHTML = ''; syncDetailsTab(); return; }
+    if (crmMissing) {
+      el.innerHTML = '<p class="cp-caption" style="margin:0;">Run scripts/client_crm.sql in Supabase to turn on Client Info.</p>';
+      el.hidden = clientMode; syncDetailsTab(); return;
+    }
+    var c = crmRow || {}, d = portalData || {};
+    var rc = findRosterClient(viewingClientId) || {};
+
+    // Program: dates + status are editable; week and days left follow from the dates.
+    var on = parseDay(d.onboardDate), off = parseDay(d.offboardDate);
+    var left = off ? daysBetween(todayStart(), off) : null;
+    var statusOpts = '<option value="">No status</option>';
+    CLIENT_STATUSES.forEach(function(s){ statusOpts += '<option' + (s === rc.status ? ' selected' : '') + '>' + s + '</option>'; });
+    var program = crmField('Client status', '<select class="cp-crm-input" data-crm-status>' + statusOpts + '</select>')
+      + crmField('Program start', '<input class="cp-crm-input" type="date" data-crm-date="onboard_date" value="' + esc(d.onboardDate || '') + '">')
+      + crmField('Program end', '<input class="cp-crm-input" type="date" data-crm-date="offboard_date" value="' + esc(d.offboardDate || '') + '">')
+      + crmReadout('Week', d.weekTotal ? weekLabel(d) : '—')
+      + crmReadout('Days left', left == null ? '—' : left >= 0 ? String(left) : 'Ended ' + shortDate(off));
+    var hint = on && off && off <= on ? '<p class="cp-crm-hint">Program end needs to be after the start.</p>' : '';
+
+    var keys = crmCoreKeys(c.cores);
+    var chips = CORE_DEFS.map(function(core){
+      var sel = keys.indexOf(core.key) !== -1;
+      return '<button type="button" class="cp-crm-core' + (sel ? ' is-on' : '') + '" data-crm-core="' + core.key + '" aria-pressed="' + sel + '" style="--core:' + core.color + '">' + esc(core.label) + '</button>';
+    }).join('');
+
+    function section(title, body, cls){
+      return '<div class="cp-crm-section"><h3>' + esc(title) + '</h3><div class="cp-crm-row' + (cls ? ' ' + cls : '') + '">' + body + '</div></div>';
+    }
+    el.innerHTML = '<div class="cp-crm-head"><p>Client details</p><div class="cp-crm-meta">'
+      + '<span id="cpCrmSaveState" class="cp-crm-save"></span>'
+      + '<span>' + (c.synced_at ? 'Imported from Notion ' + esc(shortDate(new Date(c.synced_at))) : 'Not imported from Notion yet') + '</span>'
+      + (c.notion_url ? '<a href="' + esc(c.notion_url) + '" target="_blank" rel="noopener">Open in Notion ↗</a>' : '')
+      + '</div></div>'
+      + section('Program', program, 'cp-crm-row--5') + hint
+      + section('Contact', crmField('Email', crmInput('email', c.email))
+          + crmField('Time zone', crmInput('time_zone', c.time_zone))
+          + crmField('Address', crmInput('address', c.address), 'cp-crm-wide'))
+      + section('Coaching', '<div class="cp-crm-field cp-crm-wide"><span>Cores</span><div class="cp-crm-cores" role="group" aria-label="Cores">' + chips + '</div></div>'
+          + crmField('Start weight', crmInput('weight', c.weight))
+          + crmField('Goal weight', crmInput('goal_weight', c.goal_weight)))
+      + section('Follow-up', crmField('Renewal', crmSelect(viewingClientId, 'renewal', c.renewal))
+          + crmField('Testimonial', crmSelect(viewingClientId, 'testimonial', c.testimonial))
+          + crmField('Case study', crmSelect(viewingClientId, 'case_study', c.case_study)), 'cp-crm-row--3');
+    el.hidden = clientMode;
     syncDetailsTab();
   }
 
-  // The Client Info tab shows only to the coach (not in client mode), and
-  // only once there's a CRM row to show. Switching to client mode while
-  // it's open drops back to Start Line.
+  // Text / number fields save when you leave the field; dates, status and
+  // cores save straight away. Renewal / Testimonial / Case study go through
+  // the document-level [data-crm-field] handler (which also writes Notion).
+  $('cpCrmCard').addEventListener('change', async function(e){
+    var cid = viewingClientId; if (!cid) return;
+    var t = e.target, out;
+    if (t.hasAttribute('data-crm-text')) {
+      var field = t.getAttribute('data-crm-text'), v = t.value.trim();
+      if (CRM_TEXT_FIELDS[field].type === 'number') v = v === '' || !isFinite(+v) ? null : +v;
+      var cur = crmRow ? crmRow[field] : null;
+      if (String(cur == null ? '' : cur) === String(v == null ? '' : v)) return;
+      var patch = {}; patch[field] = v;
+      crmSetStatus('saving', 'Saving…');
+      out = await saveCrmLocal(cid, patch);
+    } else if (t.hasAttribute('data-crm-status')) {
+      crmSetStatus('saving', 'Saving…');
+      out = await saveClientStatus(cid, t.value);
+      if (out.ok && state.view === 'coach') renderRoster();
+    } else if (t.hasAttribute('data-crm-date')) {
+      if (!portalData) return;
+      portalData[t.getAttribute('data-crm-date') === 'onboard_date' ? 'onboardDate' : 'offboardDate'] = t.value;
+      var p = timelinePatch(portalData.onboardDate, portalData.offboardDate);
+      Object.assign(portalData, programTimeline(Object.assign({ route: portalData.route, week_now: portalData.weekNow, week_total: portalData.weekTotal }, p)));
+      crmSetStatus('saving', 'Saving…');
+      var r = await persistDashPatch(p);
+      out = r && r.error ? { error: r.error.message } : { ok: true };
+      if (viewingClientId === cid) { renderDashBehind(); renderCrmCard(); }
+    } else return;
+    if (viewingClientId !== cid) return;
+    crmSetStatus(out.error ? 'error' : 'ok', out.error ? 'Couldn’t save: ' + out.error : 'Saved');
+  });
+
+  $('cpCrmCard').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-crm-core]'); if (!b || !viewingClientId) return;
+    var cid = viewingClientId, k = b.getAttribute('data-crm-core');
+    var keys = crmCoreKeys(crmRow && crmRow.cores);
+    keys = keys.indexOf(k) === -1 ? keys.concat(k) : keys.filter(function(x){ return x !== k; });
+    b.classList.toggle('is-on');
+    b.setAttribute('aria-pressed', b.classList.contains('is-on') ? 'true' : 'false');
+    crmSetStatus('saving', 'Saving…');
+    var out = await saveCrmLocal(cid, { cores: crmCoresText(keys) });
+    if (viewingClientId !== cid) return;
+    if (out.error) { renderCrmCard(); crmSetStatus('error', 'Couldn’t save: ' + out.error); return; }
+    crmSetStatus('ok', 'Saved');
+  });
+
+  // The Client Info tab shows only to the coach (not in client mode), once
+  // the CRM lookup is done (an empty row is fine: everything's editable).
+  // Switching to client mode while it's open drops back to Start Line.
   function syncDetailsTab(){
-    var show = isCoachSession && !clientMode && state.view === 'client' && !!viewingClientId && !!crmRow;
+    var show = isCoachSession && !clientMode && state.view === 'client' && !!viewingClientId && crmLoaded;
     $('cpTabDetails').hidden = !show;
     // Don't bounce while the CRM row is still loading (e.g. a refresh on #details).
     if (state.portalTab === 'details' && state.view === 'client' && (clientMode || !isCoachSession)) setPortalTab('portal');
@@ -1282,7 +1430,7 @@
     var btn = $('cpClientModeBtn');
     btn.hidden = !inClient;
     $('cpNotionImportBtn').hidden = !inClient || clientMode;
-    $('cpCrmCard').hidden = !inClient || clientMode || !crmRow;
+    $('cpCrmCard').hidden = !inClient || clientMode || !crmLoaded;
     syncDetailsTab();
     btn.textContent = clientMode ? 'Exit client mode' : '👁 Client mode';
     btn.classList.toggle('is-on', clientMode);
@@ -7695,7 +7843,8 @@
     function add(label, html){ if (html) items.push('<div><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>'); }
     if (crm) {
       add('Email', crm.email ? '<a href="mailto:' + esc(crm.email) + '">' + esc(crm.email) + '</a>' : '');
-      add('Notion status', esc(crm.notion_status));
+      var rcs = findRosterClient(clientId);
+      add('Client status', esc((rcs && rcs.status) || ''));
       add('Time zone', esc(crm.time_zone));
       add('Cores', esc(crm.cores));
       add('Weight → goal', esc(weightGoal(crm)));
@@ -7988,7 +8137,7 @@
         route: portalData.route, week_now: portalData.weekNow, week_total: portalData.weekTotal
       }, patch)));
       $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate);
-      if (crmRow) renderCrmCard();
+      if (crmLoaded) renderCrmCard();
       col = 'dates';
     }
     if (col === 'flag_status') { portalData.flagColor = FLAG_COLORS[val] || '#77d770'; patch.flag_color = portalData.flagColor; }
