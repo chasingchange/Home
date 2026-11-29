@@ -398,6 +398,8 @@
   var remQueue = [];
   var hwReviewQueue = [];   // coach view: homework clients have submitted
   var ciWeekByClient = {};  // coach view: client_id -> this week's latest pre-call submission time
+  var ciCoachByClient = {}; // coach view: client_id -> this week's coach note { reviewed, next } (next null = go by calendar)
+  var ciCalNext = { status:'idle', ids:{} };  // coach view: clients with a meeting on the calendar after this week
 
   var viewingClientId = null;   // client_id currently shown in the client view
   var viewingClientName = '';   // their first name, for coach-facing copy
@@ -1111,7 +1113,7 @@
     var clients = (profs || []).filter(function(p){ return p.role !== 'coach' && p.email !== COACH_EMAIL; });
     var ids = clients.map(function(p){ return p.id; });
 
-    var dashRows = [], taskRows = [], hwRows = [], ciRows = [], statusRows = [], crmRows = [], pfRows = [];
+    var dashRows = [], taskRows = [], hwRows = [], ciRows = [], statusRows = [], crmRows = [], pfRows = [], cnRows = [];
     if (ids.length) {
       var results = await Promise.all([
         sb.from('client_dashboard').select('*').in('client_id', ids),
@@ -1123,7 +1125,10 @@
         // Missing table (client_crm.sql not run yet) just leaves the database's CRM columns blank.
         sb.from('client_crm').select('*').in('client_id', ids),
         // Missing table (client_program_forms.sql not run yet) just leaves milestone chips off.
-        sb.from('client_program_forms').select('id, client_id, form_key, program_start, status, submitted_at').in('client_id', ids)
+        sb.from('client_program_forms').select('id, client_id, form_key, program_start, status, submitted_at').in('client_id', ids),
+        // This week's coach side (Went over routine / Next meeting scheduled). '*' so a
+        // missing scheduling column (client_checkin_scheduling.sql not run) just reads as unticked.
+        sb.from('client_checkin_coach_notes').select('*').in('client_id', ids).eq('week_start', weekKeyOf(new Date()))
       ]);
       dashRows = results[0].data || [];
       taskRows = results[1].data || [];
@@ -1132,7 +1137,12 @@
       statusRows = results[4].data || [];
       crmRows = results[5].data || [];
       pfRows = results[6].data || [];
+      cnRows = results[7].data || [];
     }
+    ciCoachByClient = {};
+    cnRows.forEach(function(r){
+      ciCoachByClient[r.client_id] = { reviewed: !!r.calendar_reviewed, next: r.next_scheduled == null ? null : !!r.next_scheduled };
+    });
     crmByClient = {};
     crmRows.forEach(function(r){ crmByClient[r.client_id] = r; });
     var statusByClient = {};
@@ -1199,6 +1209,38 @@
     });
 
     renderRoster(); renderDatabase(); renderQueue(); renderHwQueue(); renderCiQueue();
+    ciLoadRosterCalendar();
+  }
+
+  // "Next meeting scheduled" left on auto → follow the coach's Google Calendar,
+  // as Check-in Notes does: any meeting with them after this week counts.
+  async function ciLoadRosterCalendar(){
+    if (!isCoachUser || ciCalNext.status === 'loading') return;
+    var need = roster.filter(function(c){ var n = ciCoachByClient[c.id]; return !n || n.next == null; });
+    if (!need.length) return;
+    ciCalNext.status = 'loading';
+    var ids = {};
+    try {
+      var token = await ciCoachGoogleToken();
+      if (!token) throw new Error('not connected');
+      var from = addDays(startOfWeek(new Date()), 7), to = addDays(from, CI_CAL_WEEKS * 7), pageToken = '';
+      for (var i = 0; i < 5; i++) {
+        var r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250'
+          + '&timeMin=' + encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString())
+          + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''), { headers: { Authorization: 'Bearer ' + token } });
+        if (!r.ok) throw new Error('Google Calendar said ' + r.status);
+        var d = await r.json();
+        (d.items || []).forEach(function(ev){
+          need.forEach(function(c){ if (!ids[c.id] && ciEventIsClient(ev, c)) ids[c.id] = true; });
+        });
+        if (!d.nextPageToken) break;
+        pageToken = d.nextPageToken;
+      }
+      ciCalNext = { status:'on', ids: ids };
+    } catch (e) {
+      ciCalNext = { status:'off', ids:{} };
+    }
+    if (state.view === 'coach') renderCiQueue();
   }
 
   // ─── Coach: homework review + weekly check-in queues ───────────────────
@@ -1212,28 +1254,43 @@
   }
 
   function renderCiQueue(){
-    var done = roster.filter(function(c){ return ciWeekByClient[c.id]; }).length;
+    // Your side of the week: went over their routine and the next meeting is booked
+    // (same two ticks as Check-in Notes; "next" left on auto follows your calendar).
+    function ciReviewed(c){ var n = ciCoachByClient[c.id]; return !!(n && n.reviewed); }
+    function ciBooked(c){
+      var n = ciCoachByClient[c.id];
+      if (n && n.next != null) return n.next;
+      return ciCalNext.status === 'on' && !!ciCalNext.ids[c.id];
+    }
+    // Both ticked and no milestone form waiting → folded under "Completed".
+    // The client's own form is still shown but no longer completes it.
+    function isDone(c){
+      return ciReviewed(c) && ciBooked(c) && !(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
+    }
+    var forms = roster.filter(function(c){ return ciWeekByClient[c.id]; }).length;
+    var pending = roster.filter(function(c){ return !isDone(c); });
+    var completed = roster.filter(isDone);
     var due = roster.filter(function(c){ return !isInactiveStatus(c.status) && pfAttention(c.milestones).length; }).length;
     $('cpCiQueueSummary').textContent = roster.length
-      ? (done + ' of ' + roster.length + ' submitted since Monday.' + (due ? ' ' + due + ' with a milestone check-in.' : ''))
+      ? (completed.length + ' of ' + roster.length + ' completed this week · ' + forms + ' form' + (forms === 1 ? '' : 's') + ' in since Monday.'
+        + (due ? ' ' + due + ' with a milestone check-in.' : ''))
       : '';
     function ciRow(c){
       var at = ciWeekByClient[c.id];
       var wk = c.weekTotal && !c.startsOn ? 'Week ' + c.weekNow + ' of ' + c.weekTotal : (c.startsOn ? weekLabel(c) : '');
       var chips = isInactiveStatus(c.status) ? '' : pfRosterChips(c);
+      var left = [];
+      if (!ciReviewed(c)) left.push('go over routine');
+      if (!ciBooked(c)) left.push('book next meeting');
+      var todo = left.length && !isInactiveStatus(c.status) ? 'To do: ' + left.join(' · ') : '';
+      var why = [wk, todo].filter(Boolean).join(' · ');
       return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
         + '<div class="cp-nn-row"><p class="cp-flag-name">'+esc(c.name)+'</p>'
-        + (at ? statusPill('In · ' + shortDate(new Date(at)), '#3d9b37') : statusPill('Not yet', '#5b6b7a'))
+        + (at ? statusPill('Form in · ' + shortDate(new Date(at)), '#3d9b37') : statusPill('No form yet', '#5b6b7a'))
         + '</div>'
-        + (wk || chips ? '<p class="cp-flag-why cp-pf-why">' + esc(wk) + chips + '</p>' : '')
+        + (why || chips ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + chips + '</p>' : '')
         + '</div>';
     }
-    // In this week and no milestone form waiting → folded under "Completed".
-    function isDone(c){
-      return !!ciWeekByClient[c.id] && !(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
-    }
-    var pending = roster.filter(function(c){ return !isDone(c); });
-    var completed = roster.filter(isDone);
     var wasOpen = !!document.querySelector('#cpCiQueueList .cp-ci-done[open]');
     $('cpCiQueueList').innerHTML = pending.map(ciRow).join('')
       + (completed.length
