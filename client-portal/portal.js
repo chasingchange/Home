@@ -666,6 +666,26 @@
     $('cpUseEmailToggle').textContent = open ? 'Hide email sign-in' : 'Use email instead';
   }
 
+  // ─── Remember me: prefill the last address signed in on this device ───
+  var REMEMBER_KEY     = 'cpRememberEmail';
+  var REMEMBER_OFF_KEY = 'cpRememberOff';      // '1' = they unticked it
+  function rememberOn(){ return lsGet(REMEMBER_OFF_KEY) !== '1'; }
+  function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
+  function rememberLogin(addr){
+    if (!addr) return;
+    if (rememberOn()) lsSet(REMEMBER_KEY, addr); else lsDel(REMEMBER_KEY);
+  }
+  (function(){
+    var box = $('cpRememberMe');
+    box.checked = rememberOn();
+    var last = rememberOn() ? lsGet(REMEMBER_KEY) : null;
+    if (last && !$('cpEmailInput').value) $('cpEmailInput').value = last;
+    box.addEventListener('change', function(){
+      if (box.checked) { lsDel(REMEMBER_OFF_KEY); rememberLogin($('cpEmailInput').value.trim()); }
+      else { lsSet(REMEMBER_OFF_KEY, '1'); lsDel(REMEMBER_KEY); }
+    });
+  })();
+
   if (biometricSupported()) {
     $('cpPasskeyLabel').textContent = 'Sign in with ' + BIOMETRIC_NAME;
     $('cpBiometricLede').textContent = 'Unlock with ' + BIOMETRIC_NAME + ' to continue.';
@@ -776,6 +796,7 @@
 
   // ─── Show dashboard ───────────────────────────────────────────────────
   async function showDash(user){
+    rememberLogin(user && user.email);
     document.dispatchEvent(new CustomEvent('cc-auth-change'));
     // Get profile from Supabase (role + name)
     var { data: profile } = await sb.from('profiles').select('*').eq('id', user.id).single();

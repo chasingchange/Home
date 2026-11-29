@@ -57,6 +57,8 @@
       .cp-pw-field{overflow:hidden;max-height:0;transition:max-height .25s ease;}
       .cp-pw-field.is-open{max-height:110px;}
       .cp-pw-field .cp-input{margin-top:10px;}
+      .cp-remember{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:700;color:rgba(7,31,53,.6);cursor:pointer;user-select:none;width:max-content;}
+      .cp-remember input{width:16px;height:16px;margin:0;accent-color:#071f35;cursor:pointer;}
       .cp-forgot-link{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:rgba(7,31,53,.5);text-decoration:underline;text-underline-offset:3px;}
       .cp-forgot-link:hover{color:rgba(7,31,53,.8);}
       .cp-actions{margin-top:12px;display:grid;gap:12px;}
@@ -1254,6 +1256,7 @@
               <input type="password" id="cpPasswordInput" placeholder="Password" class="cp-input" autocomplete="current-password" />
               <a href="#" id="cpForgotPassword" class="cp-forgot-link">Forgot password?</a>
             </div>
+            <label class="cp-remember"><input type="checkbox" id="cpRememberMe" checked /> Remember me</label>
             <div class="cp-pw-reveal">
               <div class="cp-pw-reveal-line"></div>
               <button type="button" class="cp-pw-reveal-btn" id="cpPwRevealBtn">Email me a sign-in link instead</button>
@@ -1885,6 +1888,7 @@
                 <div class="cp-menu">
                   <button type="button" class="cp-btn-sm" id="cpNiMenuBtn" aria-haspopup="true" aria-expanded="false">Import from Notion ▾</button>
                   <div class="cp-menu-pop" id="cpNiMenu" hidden>
+                    <button type="button" id="cpNiEverythingAllBtn">Everything<small>Every import step, for every client on the roster</small></button>
                     <button type="button" id="cpNiCrmAllBtn">Client details<small>Dates, week, status, email and more from the CRM</small></button>
                     <button type="button" id="cpNiOnbAllBtn">Onboarding forms<small>So clients onboarded in Notion aren't asked again</small></button>
                     <button type="button" id="cpNiCookAllBtn">Cook Books<small>Onto each client's Body page</small></button>
@@ -2147,7 +2151,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-coach-nav.js?v=20261129b"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
-    <script src="notion-import.js?v=20261125c"></script>
-    <script src="portal.js?v=20261129e"></script>
+    <script src="notion-import.js?v=20261129a"></script>
+    <script src="portal.js?v=20261129f"></script>
   </body>
 </html>
