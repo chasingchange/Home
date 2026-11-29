@@ -133,8 +133,10 @@
         { key:"second_half_focus", label:"What do you want the second half to focus on?", type:"textarea" },
         { key:"more_or_less",      label:"Anything you’d like more (or less) of from me?", type:"textarea" }
       ] },
-    { key:"renewal", label:"Renewal questionnaire", short:"Renewal", color:"#aa70d7",
-      lede:"Your program wraps up soon. A few questions about what comes next so we can plan it together.",
+    // Client-facing names stay neutral: "Next phase" and "Reflection" read the
+    // same whether or not the client keeps going (keys stay renewal / offboarding).
+    { key:"renewal", label:"Next phase planning", short:"Next phase", color:"#aa70d7",
+      lede:"Let’s look ahead. A few questions about where you want to go from here, so we can map out your next phase together.",
       due:{ mode:"before_end", weeks:2 },
       defaults:[
         { key:"continue",         label:"Are you thinking about continuing coaching after this program?", type:"choice", options:["Yes","Maybe — I’d like to talk it through","No, I’m ready to go solo"], required:true },
@@ -146,8 +148,8 @@
         { key:"plan_around",      label:"Anything coming up (travel, schedule, life changes) we should plan around?", type:"textarea" },
         { key:"questions",        label:"Any questions about next steps?", type:"textarea" }
       ] },
-    { key:"offboarding", label:"Offboarding reflection", short:"Offboarding", color:"#f02348",
-      lede:"A few questions to close out the program. Answer whenever you’re ready, your coach sees your responses.",
+    { key:"offboarding", label:"Program reflection", short:"Reflection", color:"#f02348",
+      lede:"A few questions to look back on everything you’ve built so far. Answer whenever you’re ready, your coach sees your responses.",
       due:{ mode:"before_end", weeks:0 },
       defaults:[
         { key:"hoped_for",              label:"When you started, what were you hoping would change most?", type:"textarea" },
@@ -1729,9 +1731,10 @@
       : '<i'+(g.status === 'achieved' ? ' style="background:'+color+'"' : '')+'></i>';
     var h = '<div class="cp-gl-goal'+(open ? ' is-open' : '')+(g.status === 'achieved' ? ' is-achieved' : '')+'" data-goal-id="'+esc(g.id)+'">'
       + '<button type="button" class="cp-gl-row" data-goal-toggle aria-expanded="'+open+'">'
-        + '<span class="cp-gl-row-main" style="min-width:0;"><span class="cp-gl-row-title">'+esc(g.title)+(g.quest === 'main' || g.quest === 'side' ? ' <span class="cp-gl-quest cp-gl-quest--'+g.quest+'">'+GOAL_QUESTS[g.quest]+'</span>' : '')+'</span>'
+        + '<span class="cp-gl-row-main" style="min-width:0;"><span class="cp-gl-row-title">'+esc(g.title)+'</span>'
           + (g.description ? '<span class="cp-gl-row-desc">'+esc(g.description)+'</span>' : '') + '</span>'
         + '<span class="cp-gl-row-meta">'
+          + '<span class="cp-gl-quest-col">'+(g.quest === 'main' || g.quest === 'side' ? '<span class="cp-gl-quest cp-gl-quest--'+g.quest+'">'+GOAL_QUESTS[g.quest]+'</span>' : '')+'</span>'
           + '<span class="cp-gl-progress"><span class="cp-gl-segs">'+segs+'</span><span class="cp-gl-small">'
             + (g.milestones.length ? done + ' of ' + g.milestones.length + ' milestones' : 'No milestones') + '</span></span>'
           + '<span class="cp-gl-due"><b>'+(g.targetDate ? esc(goalDateLabel(g.targetDate)) : '—')+'</b><span class="'+due.cls+'">'+esc(due.text)+'</span></span>'
@@ -2055,9 +2058,11 @@
     closeGoalForm();
   });
 
-  // ─── Preferred cardio + goal (set by the coach, seen by the client) ───
+  // ─── Preferred cardio + goal (set by the coach) ───
+  // No longer shown under the Six Cores; still edited and kept in Client Info.
   function renderCardioBox(){
     var box = $('cpCardioBox');
+    if (!box) return;
     if (!portalData.preferredCardio && !portalData.cardioGoal) { box.hidden = true; return; }
     box.hidden = false;
     $('cpCardioType').textContent = portalData.preferredCardio ? cardioLabel(portalData.preferredCardio) : 'Not set yet';
@@ -2120,7 +2125,9 @@
   });
 
   // ─── Archive: non-negotiables the coach has confirmed ──────────────────
+  // (Its Start Line card was removed; kept so it can come back.)
   function renderArchive(){
+    if (!$('cpArchiveList')) return;
     var items = (portalData.nonNegotiables || []).filter(function(t){ return t.status === 'archived'; });
     var h = '';
     items.forEach(function(t){
@@ -2396,7 +2403,9 @@
     $('cpTaskCount').textContent = portalData.tasks.length + (portalData.tasks.length===1?' assignment':' assignments');
   }
 
+  // (Its Start Line card was removed; kept so it can come back.)
   function renderNotesCard(){
+    if (!$('cpNoteList')) return;
     var recent = portalData.notes.slice(0,4);
     var h=''; recent.forEach(function(n){ h+='<div class="cp-note-row"><span class="cp-note-label">'+esc(n.label)+'</span><span class="cp-note-meta">'+esc(n.meta)+'</span></div>'; });
     $('cpNoteList').innerHTML = h || '<p class="cp-caption" style="margin:0;">No session notes yet.</p>';
@@ -2406,6 +2415,10 @@
   function parseLocalDate(iso){ return iso ? new Date(iso + 'T00:00:00') : null; }
   function shortDate(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
   function longDate(d){ return d.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric', year:'numeric' }); }
+  // Check-in dates: "Sunday, 11/29/26".
+  function ciDate(d){
+    return d.toLocaleDateString('en-US', { weekday:'long' }) + ', ' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + String(d.getFullYear()).slice(-2);
+  }
   function todayStart(){ var t = new Date(); t.setHours(0,0,0,0); return t; }
 
   // ─── Program timeline: onboarding/offboarding dates drive route + week ─
@@ -3578,7 +3591,7 @@
   }
   function weekKeyLabel(wk){
     var p = wk.split('-').map(Number);
-    return 'Week of ' + new Date(p[0], p[1]-1, p[2]).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+    return 'Week of ' + ciDate(new Date(p[0], p[1]-1, p[2]));
   }
   function fmtMeeting(d){
     return d.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })
@@ -3865,21 +3878,25 @@
     if (isCoachUser) ciLoadCalendar(viewingClientId);
   }
 
-  // "Week 6 of 12 · Week of Mon, Nov 23" (+ that week's milestone chip),
-  // the tab badge, and the weekly panel's accent on a milestone week.
+  // "Week 6 of 12 · Week of Monday, 11/23/26" (+ a chip for each milestone
+  // form that's open and not sent yet), the tab badge, and the weekly panel's
+  // accent while one is open. A milestone form stays open past its week until
+  // it's sent, so one missed in week 7 carries into week 8 and says so.
   function renderCheckinsHeader(){
     var own = isOwnPortal();
     var ws = startOfWeek(new Date());
     var t = portalData;
     var prog = t.startsOn ? weekLabel(t) + ' · ' : (t.weekTotal ? 'Week ' + t.weekNow + ' of ' + t.weekTotal + ' · ' : '');
-    var miles = t.startsOn ? [] : pfFormsForWeek(t.weekNow, t.weekTotal);
-    $('cpCiWeekLabel').innerHTML = esc(prog + 'Week of ' + ws.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })
+    var open = t.startsOn ? [] : pfCurrentStates().filter(function(m){ return m.state === 'due'; });
+    $('cpCiWeekLabel').innerHTML = esc(prog + 'Week of ' + ciDate(ws)
       + (own ? ' — fill this out before your call.' : ''))
-      + (miles.length ? ' ' + miles.map(function(p){ return pfChip(p, p.label + ' week', true); }).join(' ') : '');
+      + (open.length ? ' ' + open.map(function(m){
+          return pfChip(m.p, m.thisWeek ? m.p.label + ' this week' : m.p.label + ' · from week ' + m.dueWeek, true);
+        }).join(' ') : '');
     var panel = $('cpCiWeekPanel');
-    panel.classList.toggle('cp-ci-week--mile', !!miles.length);
-    panel.style.setProperty('--pf', miles.length ? miles[0].color : '');
-    var pfDue = own ? pfCurrentStates().filter(function(m){ return m.state === 'due'; }).length : 0;
+    panel.classList.toggle('cp-ci-week--mile', !!open.length);
+    panel.style.setProperty('--pf', open.length ? open[0].p.color : '');
+    var pfDue = own ? open.length : 0;
     setBadge('cpTabBadgeCheckins', (own && !thisWeeksPreCall() ? 1 : 0) + pfDue);
   }
 
@@ -3912,7 +3929,7 @@
     subs.forEach(function(sub){
       var reviewed = isReviewedStatus(sub.status);
       h += '<div class="cp-ci-sub"><div class="cp-ci-subhead">'
-        + '<span class="cp-ci-date">' + esc(sub.submittedAt ? longDate(new Date(sub.submittedAt)) : 'Undated') + '</span>'
+        + '<span class="cp-ci-date">' + esc(sub.submittedAt ? ciDate(new Date(sub.submittedAt)) : 'Undated') + '</span>'
         + statusPill(sub.status || 'Submitted', reviewed ? '#3d9b37' : '#aa70d7')
         + (isCoachUser ? '<button type="button" class="cp-btn-sm cp-ci-review" data-ci-review="' + esc(sub.id) + '">' + (reviewed ? 'Mark not reviewed' : 'Mark reviewed') + '</button>' : '')
         + '</div>' + subAnswersHtml(sub) + '</div>';
@@ -4238,7 +4255,7 @@
       if (isThis) subs = subs.filter(function(s){ return isReviewedStatus(s.status); });
       var first = subs[0];
       var oid = 'wk:' + wk;
-      var date = first ? longDate(new Date(first.submittedAt)) : weekKeyLabel(wk);
+      var date = first ? ciDate(new Date(first.submittedAt)) : weekKeyLabel(wk);
       var pill = first
         ? statusPill(first.status || 'Submitted', isReviewedStatus(first.status) ? '#3d9b37' : '#aa70d7')
         : statusPill('No check-in', '#9aa3ad');
@@ -4403,7 +4420,7 @@
       + pfChip(p, p.label, m.state === 'due')
       + '<span class="cp-pf-weekchip">Week ' + m.dueWeek + ' of ' + portalData.weekTotal + '</span>'
       + statusPill(pfStateText(m), pfPillColor(m))
-      + (row && row.submittedAt ? '<span class="cp-ci-date cp-pf-sent">' + esc(shortDate(new Date(row.submittedAt))) + '</span>' : '')
+      + (row && row.submittedAt ? '<span class="cp-ci-date cp-pf-sent">' + esc(ciDate(new Date(row.submittedAt))) + '</span>' : '')
       + '</summary><div class="cp-ci-body cp-pf-body">' + body
       + '<div class="cp-btn-row" style="margin-top:16px;">' + btns + '<span class="cp-save-note" id="cpPfNote_' + p.key + '"></span></div>'
       + '</div></details>';
@@ -4414,7 +4431,7 @@
     var sent = !!(row && (row.status === 'submitted' || row.status === 'reviewed'));
     if (!sent || pfEditing[p.key]) {
       return '<div class="cp-panel cp-pf-card" style="--pf:' + p.color + '">'
-        + '<div class="cp-pf-card-head">' + pfChip(p, m.thisWeek ? 'This week' : 'Week ' + m.dueWeek + ' of ' + portalData.weekTotal, true)
+        + '<div class="cp-pf-card-head">' + pfChip(p, m.thisWeek ? 'This week' : (sent ? 'Week ' + m.dueWeek + ' of ' + portalData.weekTotal : 'Carried over from week ' + m.dueWeek), true)
         + '<h3 class="cp-card-title" style="margin:0;">' + esc(p.label) + '</h3></div>'
         + '<p class="cp-body-text" style="margin:8px 0 22px;">' + esc(p.lede) + '</p>'
         + pfFormHtml(p.key, PF_FIELDS[p.key], row ? row.answers : {}, { sent: sent, editing: !!pfEditing[p.key] })
@@ -4424,7 +4441,7 @@
     return '<details class="cp-ci-item cp-pf-item" style="--pf:' + p.color + '" data-pf-item="' + p.key + '"' + (open ? ' open' : '') + '><summary>'
       + pfChip(p, p.label)
       + statusPill(row.status === 'reviewed' ? 'Reviewed by your coach' : 'Sent', row.status === 'reviewed' ? '#3d9b37' : '#2a9df0')
-      + (row.submittedAt ? '<span class="cp-ci-date cp-pf-sent">' + esc(shortDate(new Date(row.submittedAt))) + '</span>' : '')
+      + (row.submittedAt ? '<span class="cp-ci-date cp-pf-sent">' + esc(ciDate(new Date(row.submittedAt))) + '</span>' : '')
       + '</summary><div class="cp-ci-body cp-pf-body">' + pfAnswersHtml(PF_FIELDS[p.key], row.answers)
       + (row.status === 'submitted' ? '<div class="cp-btn-row" style="margin-top:16px;"><button type="button" class="cp-btn-sm" data-pf-act="edit" data-pf-key="' + p.key + '">Edit answers</button></div>' : '')
       + '</div></details>';
@@ -4656,8 +4673,8 @@
   var FM_LEDES = {
     pre_call: 'Every client fills this out before their call. Reword, reorder or add questions, and use “Only show when” to ask a question based on an earlier answer. Nothing changes for clients until you save.',
     midpoint: 'Shows up on a client’s Check-ins tab at the halfway point of their program, on top of that week’s check-in. Nothing changes for clients until you save.',
-    renewal: 'Shows up near the end of a client’s program so you can plan what’s next: renewing, their split, cut or bulk. Nothing changes for clients until you save.',
-    offboarding: 'The end-of-program reflection, in the client’s final week. Nothing changes for clients until you save.'
+    renewal: 'Shows up near the end of a client’s program (clients see it as “Next phase planning”) so you can plan what’s next: continuing, their split, cut or bulk. Nothing changes for clients until you save.',
+    offboarding: 'The end-of-program reflection, in the client’s final week (clients see it as “Program reflection”). Nothing changes for clients until you save.'
   };
 
   async function openFormEditor(formKey){
@@ -7001,6 +7018,7 @@
     } else {
       img.hidden = true; img.removeAttribute('src');
       backdrop.hidden = true; backdrop.removeAttribute('src');
+      $('cpVisionFill').hidden = true;
       band.classList.remove('is-contained');
       img.style.width = '';
     }
@@ -7023,7 +7041,6 @@
   // image to the widest crisp size, centre it, and let the blurred backdrop
   // fill the sides. Photos big enough to fill the band are left full-bleed.
   var VISION_MAX_UPSCALE = 1.5;
-  var VISION_MIN_SHARE = 0.45; // never narrower than this share of the band, however small the photo
   function fitVisionImage(){
     var band = $('cpVisionBand'), img = $('cpVisionImg'), backdrop = $('cpVisionBackdrop');
     if (img.hidden || !img.naturalWidth) return;
@@ -7034,12 +7051,59 @@
     var maxScale = VISION_MAX_UPSCALE / (window.devicePixelRatio || 1);
     // object-fit:cover scale for a box of width w is max(w/nw, bh/nh). Height
     // alone sets a floor on the scale that narrowing the width can't lower.
-    var crispW = Math.max(nw * maxScale, bh * nw / nh);
-    var w = Math.max(crispW, bw * VISION_MIN_SHARE);
+    var aspectW = bh * nw / nh;          // the photo's own shape at the band's height
+    var crispW = Math.max(nw * maxScale, aspectW);
+    // On a wide desktop band, filling edge to edge would crop a normal photo
+    // down to a thin strip and blow it up (it reads as stretched). Never crop
+    // away more than VISION_MAX_CROP of its height; show it closer to its own
+    // shape instead and fill the sides.
+    var w = Math.min(crispW, aspectW / (1 - VISION_MAX_CROP));
     var contain = w < bw - 1;
     band.classList.toggle('is-contained', contain);
     img.style.width = contain ? Math.round(w) + 'px' : '';
-    backdrop.hidden = !contain;
+    var fill = $('cpVisionFill');
+    var sampled = contain && visionFillFor === img.currentSrc;
+    fill.hidden = !sampled;
+    backdrop.hidden = !contain || sampled;
+    if (contain && visionFillFor !== img.currentSrc) sampleVisionEdges(img.currentSrc);
+  }
+  var VISION_MAX_CROP = 0.18;
+
+  // Side fill for a centred photo: the colours down its left and right edges,
+  // each carried outward as a soft vertical gradient (no stretched or zoomed
+  // copy of the photo). Needs the image to allow CORS (Supabase storage does);
+  // if it doesn't, the blurred backdrop stays as the fallback.
+  var visionFillFor = '';
+  function sampleVisionEdges(src){
+    if (!src || sampleVisionEdges.pending === src || sampleVisionEdges.failed === src) return;
+    sampleVisionEdges.pending = src;
+    var probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.onload = function(){
+      sampleVisionEdges.pending = '';
+      try {
+        var rows = 8, cols = 48;
+        var c = document.createElement('canvas'); c.width = cols; c.height = rows;
+        var ctx = c.getContext('2d');
+        ctx.drawImage(probe, 0, 0, cols, rows);
+        var px = ctx.getImageData(0, 0, cols, rows).data;
+        var side = function(x0, x1){
+          var stops = [];
+          for (var y = 0; y < rows; y++) {
+            var r = 0, g = 0, b = 0, n = 0;
+            for (var x = x0; x < x1; x++) { var i = (y * cols + x) * 4; r += px[i]; g += px[i+1]; b += px[i+2]; n++; }
+            stops.push('rgb(' + Math.round(r/n) + ',' + Math.round(g/n) + ',' + Math.round(b/n) + ') ' + Math.round((y + .5) / rows * 100) + '%');
+          }
+          return 'linear-gradient(to bottom,' + stops.join(',') + ')';
+        };
+        var fill = $('cpVisionFill');
+        fill.style.backgroundImage = side(0, 3) + ',' + side(cols - 3, cols);
+        visionFillFor = src;
+      } catch (e) { visionFillFor = ''; sampleVisionEdges.failed = src; return; } // tainted canvas: keep the blurred backdrop
+      if ($('cpVisionImg').currentSrc === src) fitVisionImage();
+    };
+    probe.onerror = function(){ sampleVisionEdges.pending = ''; sampleVisionEdges.failed = src; };
+    probe.src = src;
   }
   $('cpVisionImg').addEventListener('load', fitVisionImage);
   (function(){
