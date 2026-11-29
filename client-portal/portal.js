@@ -395,7 +395,6 @@
   var nicknameProfile = null;
 
   var roster = [];          // coach view: [{id,name,route,weekNow,weekTotal,adh,flag,color,next,...}]
-  var flags = [];
   var remQueue = [];
   var hwReviewQueue = [];   // coach view: homework clients have submitted
   var ciWeekByClient = {};  // coach view: client_id -> this week's latest pre-call submission time
@@ -1184,10 +1183,6 @@
     // Graduated / Terminated clients sink to the bottom of the roster.
     roster.sort(function(a, b){ return isInactiveStatus(a.status) - isInactiveStatus(b.status); });
 
-    flags = roster.filter(function(c){ return c.flag !== 'On track'; }).map(function(c){
-      return { name: c.name, why: weekLabel(c) + ' · flagged "' + c.flag + '"' };
-    });
-
     remQueue = roster.filter(function(c){ return c.reminderOn; }).map(function(c){
       var tc = c.taskCounts;
       return { name: c.name, why: tc.open + ' of ' + tc.total + ' open · sends ' + c.reminderDay + ' by ' + c.reminderChannel, color: c.color };
@@ -1203,7 +1198,7 @@
       if (!ciWeekByClient[r.client_id] || r.submitted_at > ciWeekByClient[r.client_id]) ciWeekByClient[r.client_id] = r.submitted_at;
     });
 
-    renderRoster(); renderDatabase(); renderFlags(); renderQueue(); renderHwQueue(); renderCiQueue();
+    renderRoster(); renderDatabase(); renderQueue(); renderHwQueue(); renderCiQueue();
   }
 
   // ─── Coach: homework review + weekly check-in queues ───────────────────
@@ -1222,7 +1217,7 @@
     $('cpCiQueueSummary').textContent = roster.length
       ? (done + ' of ' + roster.length + ' submitted since Monday.' + (due ? ' ' + due + ' with a milestone check-in.' : ''))
       : '';
-    $('cpCiQueueList').innerHTML = roster.map(function(c){
+    function ciRow(c){
       var at = ciWeekByClient[c.id];
       var wk = c.weekTotal && !c.startsOn ? 'Week ' + c.weekNow + ' of ' + c.weekTotal : (c.startsOn ? weekLabel(c) : '');
       var chips = isInactiveStatus(c.status) ? '' : pfRosterChips(c);
@@ -1232,7 +1227,18 @@
         + '</div>'
         + (wk || chips ? '<p class="cp-flag-why cp-pf-why">' + esc(wk) + chips + '</p>' : '')
         + '</div>';
-    }).join('');
+    }
+    // In this week and no milestone form waiting → folded under "Completed".
+    function isDone(c){
+      return !!ciWeekByClient[c.id] && !(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
+    }
+    var pending = roster.filter(function(c){ return !isDone(c); });
+    var completed = roster.filter(isDone);
+    var wasOpen = !!document.querySelector('#cpCiQueueList .cp-ci-done[open]');
+    $('cpCiQueueList').innerHTML = pending.map(ciRow).join('')
+      + (completed.length
+        ? '<details class="cp-ci-done"' + (wasOpen ? ' open' : '') + '><summary>Completed · ' + completed.length + '</summary>' + completed.map(ciRow).join('') + '</details>'
+        : '');
   }
 
   // ─── Milestone check-ins: where each client is on midpoint / renewal /
@@ -1927,7 +1933,6 @@
     renderCoreList();
     renderTasks();
     renderNotesCard();
-    renderChips();
     renderSessionCard();
     renderReminder();
     renderCardioBox();
@@ -5183,7 +5188,6 @@
     }).join('');
   }
 
-  $('cpEditFormsBtn').addEventListener('click', function(){ openFormEditor('pre_call'); });
 
   $('cpFmForms').addEventListener('click', function(e){
     var b = e.target.closest('[data-fm-form]'); if (!b) return;
@@ -5330,11 +5334,16 @@
   // opens this editor once the coach dashboard is up.
   function openDeepLinkedTool(){
     var q = new URLSearchParams(window.location.search);
-    if (q.get('open') !== 'checkin-form') return;
+    // ?open=curriculum / ?open=database come from the coach nav on other pages.
+    var open = q.get('open');
+    if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database') return;
     q.delete('open');
     var search = q.toString() ? '?' + q.toString() : '';
     try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
-    if (isCoachUser && state.view === 'coach') openFormEditor('pre_call');
+    if (!(isCoachUser && state.view === 'coach')) return;
+    if (open === 'checkin-form') openFormEditor('pre_call');
+    else if (open === 'curriculum') openCurriculum();
+    else setCoachSection('database');
   }
   $('cpFormOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-form]')) closeFormEditor(); });
 
@@ -5606,7 +5615,6 @@
     $('cpCurCompetencyList').innerHTML = groups.map(function(g){ return '<option value="'+esc(g.name)+'"></option>'; }).join('');
   }
 
-  $('cpCurOpenBtn').addEventListener('click', openCurriculum);
   $('cpEduAddBtn').addEventListener('click', openCurriculum);
   $('cpCurOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-cur]')) closeCurriculum(); });
 
@@ -5693,10 +5701,6 @@
     curRender();
   });
 
-  function renderChips(){
-    var h=''; portalData.resources.forEach(function(r){ h+='<span class="cp-chip"><span class="cp-dot" style="background:'+(r.color||'#2a9df0')+'"></span>'+esc(r.label)+'</span>'; });
-    $('cpResourceChips').innerHTML = h || '<p class="cp-caption" style="margin:0;">Nothing assigned yet.</p>';
-  }
 
   function renderSessionCard(){
     $('cpSessionLabel').textContent = portalData.nextSessionLabel || 'Not scheduled yet';
@@ -7514,8 +7518,8 @@
   // Keep small photos sharp: never enlarge the image past VISION_MAX_UPSCALE
   // times its real pixels on this screen (devicePixelRatio counts, so Retina
   // needs twice the pixels). If filling the band would go past that, narrow the
-  // image to the widest crisp size, centre it, and let the blurred backdrop
-  // fill the sides. Photos big enough to fill the band are left full-bleed.
+  // image to the widest crisp size and centre it; its sides fade into the
+  // page. Photos big enough to fill the band are left full-bleed.
   var VISION_MAX_UPSCALE = 1.5;
   function fitVisionImage(){
     var band = $('cpVisionBand'), img = $('cpVisionImg'), backdrop = $('cpVisionBackdrop');
@@ -7537,50 +7541,13 @@
     var contain = w < bw - 1;
     band.classList.toggle('is-contained', contain);
     img.style.width = contain ? Math.round(w) + 'px' : '';
-    var fill = $('cpVisionFill');
-    var sampled = contain && visionFillFor === img.currentSrc;
-    fill.hidden = !sampled;
-    backdrop.hidden = !contain || sampled;
-    if (contain && visionFillFor !== img.currentSrc) sampleVisionEdges(img.currentSrc);
+    // No blurred copy or colour wash behind a small photo any more: it sits
+    // centred, sharp, and its edges fade into the page.
+    $('cpVisionFill').hidden = true;
+    backdrop.hidden = true;
   }
   var VISION_MAX_CROP = 0.18;
 
-  // Side fill for a centred photo: the colours down its left and right edges,
-  // each carried outward as a soft vertical gradient (no stretched or zoomed
-  // copy of the photo). Needs the image to allow CORS (Supabase storage does);
-  // if it doesn't, the blurred backdrop stays as the fallback.
-  var visionFillFor = '';
-  function sampleVisionEdges(src){
-    if (!src || sampleVisionEdges.pending === src || sampleVisionEdges.failed === src) return;
-    sampleVisionEdges.pending = src;
-    var probe = new Image();
-    probe.crossOrigin = 'anonymous';
-    probe.onload = function(){
-      sampleVisionEdges.pending = '';
-      try {
-        var rows = 8, cols = 48;
-        var c = document.createElement('canvas'); c.width = cols; c.height = rows;
-        var ctx = c.getContext('2d');
-        ctx.drawImage(probe, 0, 0, cols, rows);
-        var px = ctx.getImageData(0, 0, cols, rows).data;
-        var side = function(x0, x1){
-          var stops = [];
-          for (var y = 0; y < rows; y++) {
-            var r = 0, g = 0, b = 0, n = 0;
-            for (var x = x0; x < x1; x++) { var i = (y * cols + x) * 4; r += px[i]; g += px[i+1]; b += px[i+2]; n++; }
-            stops.push('rgb(' + Math.round(r/n) + ',' + Math.round(g/n) + ',' + Math.round(b/n) + ') ' + Math.round((y + .5) / rows * 100) + '%');
-          }
-          return 'linear-gradient(to bottom,' + stops.join(',') + ')';
-        };
-        var fill = $('cpVisionFill');
-        fill.style.backgroundImage = side(0, 3) + ',' + side(cols - 3, cols);
-        visionFillFor = src;
-      } catch (e) { visionFillFor = ''; sampleVisionEdges.failed = src; return; } // tainted canvas: keep the blurred backdrop
-      if ($('cpVisionImg').currentSrc === src) fitVisionImage();
-    };
-    probe.onerror = function(){ sampleVisionEdges.pending = ''; sampleVisionEdges.failed = src; };
-    probe.src = src;
-  }
   $('cpVisionImg').addEventListener('load', fitVisionImage);
   (function(){
     var raf = 0;
@@ -7762,6 +7729,16 @@
     }
   }
 
+  // Roster: the four "Import … from Notion" actions live in one menu.
+  (function(){
+    var btn = $('cpNiMenuBtn'), pop = $('cpNiMenu');
+    function setOpen(on){ pop.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); setOpen(pop.hidden); });
+    pop.addEventListener('click', function(e){ if (e.target.closest('button')) setOpen(false); });
+    document.addEventListener('click', function(e){ if (!pop.hidden && !e.target.closest('.cp-menu')) setOpen(false); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !pop.hidden) { setOpen(false); btn.focus(); } });
+  })();
+
   $('cpInviteOpenBtn').addEventListener('click', function(){
     $('cpInviteName').value = '';
     $('cpInviteEmail').value = '';
@@ -7907,16 +7884,27 @@
     });
   });
 
-  function renderFlags(){
-    var h=''; flags.forEach(function(f){ h+='<div class="cp-flag-row"><p class="cp-flag-name">'+esc(f.name)+'</p><p class="cp-flag-why">'+esc(f.why)+'</p></div>'; });
-    $('cpFlagList').innerHTML = h || '<p class="cp-caption" style="margin:0;">Nobody flagged.</p>';
-  }
 
   function renderQueue(){
     var h=''; remQueue.forEach(function(q){ h+='<div class="cp-queue-row"><span class="cp-dot" style="background:'+q.color+'"></span><div><p class="cp-queue-name">'+esc(q.name)+'</p><p class="cp-queue-why">'+esc(q.why)+'</p></div></div>'; });
     $('cpQueueList').innerHTML=h;
     $('cpQueueSummary').textContent = remQueue.length + ' queued';
   }
+
+  // Coach nav (shared-coach-nav.js): Dashboard and Master Database are two
+  // sections of the coach view; Education Curriculum opens its sheet.
+  var coachSection = 'dashboard';
+  function setCoachSection(key){
+    coachSection = key === 'database' ? 'database' : 'dashboard';
+    $('cpCoachView').classList.toggle('is-database', coachSection === 'database');
+    $('cpDbCard').hidden = coachSection !== 'database';
+    if (window.ccCoachNav) window.ccCoachNav.setActive(coachSection);
+  }
+  $('cpCoachNav').addEventListener('coachnav', function(e){
+    var key = e.detail && e.detail.key;
+    if (key === 'curriculum') { openCurriculum(); return; }
+    setCoachSection(key);
+  });
 
   function renderViewToggle(){
     $('cpCoachView').hidden = state.view !== 'coach';
