@@ -801,7 +801,8 @@
       .cp-cur-row-actions button[data-cur-del]:hover{background:rgba(240,35,72,.1);color:#c01a38;}
       .cp-queue-click:hover{background:rgba(7,31,53,.03);}
       .cp-client-view{display:grid;grid-template-columns:264px 1fr;gap:28px;align-items:start;}
-      .cp-core-rail{position:sticky;top:24px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:22px;}
+      .cp-rail-col{position:sticky;top:24px;display:grid;gap:20px;min-width:0;}
+      .cp-core-rail{background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:22px;}
       .cp-core-list{margin-top:16px;display:grid;gap:2px;}
       .cp-core-row{display:grid;gap:7px;padding:11px 10px;border-radius:12px;}
       .cp-core-row-top{display:flex;align-items:center;gap:8px;}
@@ -1010,20 +1011,22 @@
       .cp-cal-form-repeat .cp-goal-form-input{padding:0 10px;}
       @media(max-width:600px){.cp-cal-toolbar{padding:14px 16px;}.cp-cal-agenda{padding:6px 16px 14px;}.cp-cal-agenda-item{grid-template-columns:1fr auto;}.cp-cal-agenda-time{grid-column:1 / -1;}.cp-cal-footer-window{margin-left:0;}}
       .cp-coach-view{display:grid;grid-template-columns:1fr 300px;gap:28px;align-items:start;}
-      .cp-coach-tools{grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
-      .cp-tool{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;padding:18px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:16px;color:#071f35;text-decoration:none;transition:box-shadow .18s,border-color .18s,transform .18s;}
-      .cp-tool:hover{border-color:rgba(7,31,53,.2);box-shadow:0 12px 28px rgba(7,31,53,.08);transform:translateY(-1px);}
-      .cp-tool:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
-      .cp-tool-icon{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:rgba(7,31,53,.06);color:#071f35;transition:background-color .18s,color .18s;}
-      .cp-tool:hover .cp-tool-icon{background:#071f35;color:#fff;}
-      .cp-tool-text{display:grid;gap:3px;min-width:0;flex:1;}
-      .cp-tool-title{font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;line-height:1.25;}
-      .cp-tool-desc{font-size:12.5px;line-height:1.4;color:rgba(7,31,53,.55);}
-      .cp-tool-arrow{flex-shrink:0;font-size:16px;color:rgba(7,31,53,.3);transition:transform .18s,color .18s;}
-      .cp-tool:hover .cp-tool-arrow{transform:translateX(3px);color:#071f35;}
-      @media(max-width:860px){.cp-coach-tools{grid-template-columns:1fr;gap:10px;}}
-      @media(max-width:520px){.cp-coach-tools{grid-template-columns:1fr;gap:10px;}.cp-tool{padding:14px 16px;}}
-      @media(prefers-reduced-motion:reduce){.cp-tool,.cp-tool-arrow{transition:none;}.cp-tool:hover{transform:none;}}
+      .cp-coach-nav{grid-column:1 / -1;margin-bottom:0 !important;}
+      .cp-coach-view.is-database .cp-roster-card:not(.cp-db-card),.cp-coach-view.is-database .cp-coach-aside{display:none;}
+      .cp-roster-actions{display:flex;gap:8px;flex-shrink:0;justify-content:flex-end;align-items:center;}
+      @media(max-width:520px){.cp-roster-actions{flex-shrink:1;flex-wrap:wrap;}}
+      .cp-menu{position:relative;}
+      .cp-menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:260px;background:#fff;border:1px solid rgba(7,31,53,.12);border-radius:14px;box-shadow:0 16px 40px rgba(7,31,53,.16);padding:6px;display:grid;}
+      .cp-menu-pop[hidden]{display:none;}
+      .cp-menu-pop button{all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:700;color:#071f35;}
+      .cp-menu-pop button:hover,.cp-menu-pop button:focus-visible{background:rgba(7,31,53,.06);}
+      .cp-menu-pop button small{display:block;margin-top:2px;font-size:12px;font-weight:400;line-height:1.35;color:rgba(7,31,53,.55);}
+      .cp-ci-done{border-top:1px solid rgba(7,31,53,.08);}
+      .cp-ci-done > summary{cursor:pointer;list-style:none;padding:12px 0;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
+      .cp-ci-done > summary::-webkit-details-marker{display:none;}
+      .cp-ci-done > summary::before{content:"▸";font-size:11px;transition:transform .15s;}
+      .cp-ci-done[open] > summary::before{transform:rotate(90deg);}
+      .cp-ci-done > summary:hover{color:#071f35;}
       .cp-roster-actions{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
       .cp-roster-delete{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:rgba(192,26,56,.6);text-decoration:underline;text-underline-offset:3px;}
       .cp-roster-delete:hover{color:#c01a38;}
@@ -1210,7 +1213,7 @@
       .cp-vision-btn--primary:hover{background:#0d2e4d;}
       .cp-vision-btn--danger{color:#c01a38;}
       @media(max-width:600px){.cp-vision-band-inner{height:230px;}.cp-vision-band.has-image{margin-bottom:-48px;}.cp-vision-empty{left:16px;right:16px;}.cp-vision-controls{right:16px;}}
-      @media(max-width:900px){.cp-client-view,.cp-card-grid,.cp-coach-view{grid-template-columns:1fr !important;}.cp-core-rail{position:static;}.cp-roster-row{grid-template-columns:1fr;gap:4px;}}
+      @media(max-width:900px){.cp-client-view,.cp-card-grid,.cp-coach-view{grid-template-columns:1fr !important;}.cp-rail-col{position:static;}.cp-roster-row{grid-template-columns:1fr;gap:4px;}}
     </style>
   </head>
   <body class="cc-page">
@@ -1419,12 +1422,20 @@
         </div>
 
         <div class="cp-client-view" id="cpClientView">
+          <div class="cp-rail-col">
           <aside class="cp-core-rail">
             <p class="cp-kicker" id="cpCoreKicker">The Six Cores</p>
             <div class="cp-core-list" id="cpCoreList"></div>
             <p class="cp-kicker cp-habit-rail-kicker" id="cpHabitKicker" hidden>Habits</p>
             <div class="cp-task-list" id="cpHabitList" hidden></div>
           </aside>
+            <div class="cp-card" id="cpSessionCard">
+              <p class="cp-kicker">Next Session</p>
+              <h3 class="cp-card-title" id="cpSessionLabel"></h3>
+              <p class="cp-body-text" id="cpSessionAgenda"></p>
+              <div class="cp-cta-row"><a class="cp-cta-primary" id="cpJoinCallBtn" href="#" target="_blank" rel="noopener">Join call</a><span class="cp-cta-secondary">Reschedule</span></div>
+            </div>
+          </div>
           <div class="cp-card-grid">
             <!-- Weekly reminder is switched off for now; markup and data kept so it can come back. -->
             <div class="cp-reminder-bar" hidden>
@@ -1438,6 +1449,12 @@
                 <button type="button" class="cp-toggle" id="cpRemToggle"><span class="cp-toggle-knob"></span></button>
               </div>
             </div>
+            <div class="cp-card cp-card--wide" id="cpPreCallCard" data-goto-tab="checkins">
+              <p class="cp-kicker">Weekly Check-in</p>
+              <h3 class="cp-card-title" id="cpCiCardTitle"></h3>
+              <p class="cp-body-text" id="cpCiCardBody"></p>
+              <div class="cp-cta-row"><span class="cp-cta-primary" id="cpCiCardCta">Open check-ins</span></div>
+            </div>
             <div class="cp-card cp-card--wide" id="cpPlanCard" data-goto-tab="homework">
               <div class="cp-card-head">
                 <div><p class="cp-kicker">Assignments</p><h3 class="cp-card-title" id="cpPlanTitle"></h3><span id="cpWeekLine2" hidden></span></div>
@@ -1448,7 +1465,7 @@
               <div class="cp-task-list" id="cpTaskList"></div>
               <div class="cp-cta-row"><span class="cp-cta-primary">Open assignments</span></div>
             </div>
-            <div class="cp-card" id="cpHomeworkCard" data-goto-tab="homework">
+            <div class="cp-card cp-card--wide" id="cpHomeworkCard" data-goto-tab="homework">
               <div class="cp-card-head">
                 <div><p class="cp-kicker">To Do List</p><h3 class="cp-card-title" id="cpHwCardTitle"></h3></div>
                 <span class="cp-meta" id="cpHwCardMeta"></span>
@@ -1456,29 +1473,12 @@
               <div class="cp-task-list cp-hw-card-todos" id="cpHwCardList"></div>
               <div class="cp-cta-row"><span class="cp-cta-primary">Open To Do List</span></div>
             </div>
-            <div class="cp-card" id="cpPreCallCard" data-goto-tab="checkins">
-              <p class="cp-kicker">Weekly Check-in</p>
-              <h3 class="cp-card-title" id="cpCiCardTitle"></h3>
-              <p class="cp-body-text" id="cpCiCardBody"></p>
-              <div class="cp-cta-row"><span class="cp-cta-primary" id="cpCiCardCta">Open check-ins</span></div>
-            </div>
             <div class="cp-card cp-card--wide" id="cpEduCard" data-goto-tab="education" hidden>
               <div class="cp-card-head">
                 <div><p class="cp-kicker">Education</p><h3 class="cp-card-title" id="cpEduCardTitle"></h3></div>
                 <span class="cp-meta" id="cpEduCardMeta"></span>
               </div>
               <p class="cp-body-text" id="cpEduCardBody"></p>
-            </div>
-            <div class="cp-card" id="cpSessionCard">
-              <p class="cp-kicker">Next Session</p>
-              <h3 class="cp-card-title" id="cpSessionLabel"></h3>
-              <p class="cp-body-text" id="cpSessionAgenda"></p>
-              <div class="cp-cta-row"><a class="cp-cta-primary" id="cpJoinCallBtn" href="#" target="_blank" rel="noopener">Join call</a><span class="cp-cta-secondary">Reschedule</span></div>
-            </div>
-            <div class="cp-card" id="cpLibraryCard">
-              <p class="cp-kicker">Resource Library</p>
-              <h3 class="cp-card-title">Assigned to you</h3>
-              <div class="cp-chip-row" id="cpResourceChips"></div>
             </div>
             <div class="cp-card cp-card--wide" id="cpOnboardingCard" hidden>
               <div class="cp-card-head">
@@ -1877,50 +1877,37 @@
         </div>
 
         <div class="cp-coach-view" id="cpCoachView" hidden>
-          <div class="cp-coach-tools" role="navigation" aria-label="Coach tools">
-              <a class="cp-tool" href="../assignment-library/">
-                <span class="cp-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
-                <span class="cp-tool-text"><span class="cp-tool-title">Assignment library</span><span class="cp-tool-desc">Templates to send as homework</span></span>
-                <span class="cp-tool-arrow" aria-hidden="true">→</span>
-              </a>
-              <a class="cp-tool" href="../checkin-notes/">
-                <span class="cp-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></svg></span>
-                <span class="cp-tool-text"><span class="cp-tool-title">Check-ins</span><span class="cp-tool-desc">Your notes and the pre-call form</span></span>
-                <span class="cp-tool-arrow" aria-hidden="true">→</span>
-              </a>
-              <button class="cp-tool" type="button" id="cpCurOpenBtn">
-                <span class="cp-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span>
-                <span class="cp-tool-text"><span class="cp-tool-title">Education curriculum</span><span class="cp-tool-desc">Questions every client works through</span></span>
-                <span class="cp-tool-arrow" aria-hidden="true">→</span>
-              </button>
-          </div>
-          <div class="cp-card cp-roster-card">
+          <nav class="cp-coach-nav" id="cpCoachNav" data-coach-nav="dashboard" data-coach-nav-local></nav>
+          <div class="cp-card cp-roster-card" id="cpRosterCard">
             <div class="cp-card-head" style="align-items:center;">
               <div><p class="cp-kicker">Roster</p><h3 class="cp-card-title">Active clients</h3></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-              <button type="button" class="cp-btn-sm" id="cpNiCrmAllBtn" title="Copy every client's CRM row from Notion: dates, week, status, email and more">Import client details</button>
-              <button type="button" class="cp-btn-sm" id="cpNiOnbAllBtn" title="Copy every client's Onboarding Audit from Notion so clients you onboarded there aren't asked to fill in the onboarding form again">Import onboarding forms</button>
-              <button type="button" class="cp-btn-sm" id="cpNiCookAllBtn" title="Copy every client's Cook Book from Notion to their Body page">Import Cook Books</button>
-              <button type="button" class="cp-btn-sm" id="cpNiCoverAllBtn" title="Copy the cover photo on each client's Notion dashboard to the banner on their portal dashboard">Import cover photos</button>
-              <button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpInviteOpenBtn"><span aria-hidden="true" style="margin-right:6px;font-size:16px;line-height:1;">+</span>Invite client</button>
+              <div class="cp-roster-actions">
+                <div class="cp-menu">
+                  <button type="button" class="cp-btn-sm" id="cpNiMenuBtn" aria-haspopup="true" aria-expanded="false">Import from Notion ▾</button>
+                  <div class="cp-menu-pop" id="cpNiMenu" hidden>
+                    <button type="button" id="cpNiCrmAllBtn">Client details<small>Dates, week, status, email and more from the CRM</small></button>
+                    <button type="button" id="cpNiOnbAllBtn">Onboarding forms<small>So clients onboarded in Notion aren't asked again</small></button>
+                    <button type="button" id="cpNiCookAllBtn">Cook Books<small>Onto each client's Body page</small></button>
+                    <button type="button" id="cpNiCoverAllBtn">Cover photos<small>The banner on each client's dashboard</small></button>
+                  </div>
+                </div>
+                <button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpInviteOpenBtn"><span aria-hidden="true" style="margin-right:6px;font-size:16px;line-height:1;">+</span>Invite client</button>
               </div>
             </div>
             <div class="cp-roster-list" id="cpRosterList"></div>
           </div>
-          <aside class="cp-coach-aside">
-            <div class="cp-card cp-roster-card"><p class="cp-kicker">Needs Attention</p><div class="cp-flag-list" id="cpFlagList"></div></div>
-            <div class="cp-card cp-roster-card">
-              <p class="cp-kicker">To Do List</p>
-              <h3 class="cp-card-title">To review</h3>
-              <p class="cp-body-text" id="cpHwQueueSummary"></p>
-              <div class="cp-flag-list" id="cpHwQueueList"></div>
-            </div>
+          <aside class="cp-coach-aside" id="cpCoachAside">
             <div class="cp-card cp-roster-card">
               <p class="cp-kicker">Pre-call forms</p>
               <h3 class="cp-card-title">Check-ins this week</h3>
               <p class="cp-body-text" id="cpCiQueueSummary"></p>
               <div class="cp-flag-list" id="cpCiQueueList"></div>
-              <div class="cp-btn-row" style="margin-top:14px;"><button type="button" class="cp-btn-sm" id="cpEditFormsBtn">Edit check-in forms</button></div>
+            </div>
+            <div class="cp-card cp-roster-card">
+              <p class="cp-kicker">To Do List</p>
+              <h3 class="cp-card-title">To review</h3>
+              <p class="cp-body-text" id="cpHwQueueSummary"></p>
+              <div class="cp-flag-list" id="cpHwQueueList"></div>
             </div>
             <div class="cp-reminder-queue" hidden>
               <div class="cp-card-head">
@@ -1930,7 +1917,7 @@
               <div class="cp-queue-list" id="cpQueueList"></div>
             </div>
           </aside>
-          <div class="cp-card cp-roster-card cp-db-card">
+          <div class="cp-card cp-roster-card cp-db-card" id="cpDbCard" hidden>
             <div class="cp-card-head" style="align-items:center;">
               <div><p class="cp-kicker">Master database</p><h3 class="cp-card-title">Client database</h3></div>
               <div class="cp-db-filter" role="group" aria-label="Show">
@@ -2158,6 +2145,7 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js" defer></script>
     <script src="../shared-supabase-config.js"></script>
+    <script src="../shared-coach-nav.js?v=20261129a"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261125c"></script>
     <script src="portal.js?v=20261129b"></script>
