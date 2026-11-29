@@ -71,6 +71,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-coach-nav]'), render);
   }
 
+  // Coach pages hold a live Supabase session; a copy restored by Back
+  // (bfcache) comes back stale, so reload it fresh.
+  window.addEventListener('pageshow', function(e){ if (e.persisted) location.reload(); });
+
   window.ccCoachNav = { setActive: setActive, init: init };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

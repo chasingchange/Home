@@ -196,10 +196,8 @@
           <div>
             <p class="cp-kicker">Nutrition</p>
             <h2 class="cp-card-title" style="margin-top:6px;" id="cbTitle">Cook Book</h2>
-            <p class="rt-sub" id="cbSub">Your go-to meals, with their macros.</p>
           </div>
           <div class="cb-actions">
-            <a class="rt-btn" id="cbNotionLink" href="#" target="_blank" rel="noopener" hidden>Open in Notion ↗</a>
             <button type="button" class="rt-btn" id="cbImport" hidden>Import from Notion</button>
           </div>
         </div>
@@ -690,16 +688,13 @@
         }
         var blocks = row && Array.isArray(row.blocks) ? row.blocks : [];
         $('cbTitle').textContent = (row && row.title) || 'Cook Book';
-        $('cbNotionLink').hidden = !(st.isCoach && row && safeUrl(row.notion_url));
-        if (row && safeUrl(row.notion_url)) $('cbNotionLink').href = row.notion_url;
-        $('cbImport').textContent = row ? 'Re-import from Notion' : 'Import from Notion';
+        // Import lives on the roster; the button only shows here while there's nothing to show yet.
+        $('cbImport').hidden = !(st.isCoach && !blocks.length);
         if (!blocks.length) {
           if (!st.isCoach) { $('cbSection').hidden = true; return; }
-          $('cbSub').textContent = 'This client’s go-to meals, from their Notion dashboard.';
           $('cbBody').innerHTML = '<p class="cb-empty">No Cook Book yet. Import it from their Notion dashboard.</p>';
           return;
         }
-        if (st.isCoach) $('cbSub').textContent = 'This client’s go-to meals' + (row.synced_at ? ' · imported from Notion ' + new Date(row.synced_at).toLocaleDateString(undefined, { month:'short', day:'numeric' }) : '') + '.';
         var paths = collectPaths(blocks, []);
         var urls = {};
         if (paths.length) {
@@ -749,7 +744,6 @@
         var param = new URLSearchParams(location.search).get('client');
         if (st.isCoach && !param) return;
         st.clientId = st.isCoach ? param : user.id;
-        $('cbImport').hidden = !st.isCoach;
         load();
       })();
     })();
