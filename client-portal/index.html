@@ -84,7 +84,9 @@
       .cp-client-mode-btn{all:unset;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:.02em;padding:7px 14px;border-radius:980px;border:1.5px solid rgba(7,31,53,.18);color:rgba(7,31,53,.75);white-space:nowrap;}
       .cp-client-mode-btn:hover{border-color:rgba(7,31,53,.45);color:#071f35;}
       .cp-client-mode-btn.is-on{background:#071f35;border-color:#071f35;color:#fff;}
-      .cp-gl-quest{display:inline-block;vertical-align:2px;margin-left:8px;padding:2px 8px;border-radius:999px;font-family:"Muli",sans-serif;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(26,111,168,.1);color:#1a6fa8;white-space:nowrap;}
+      .cp-gl-quest-col{display:flex;align-items:center;}
+      @media(max-width:720px){ .cp-gl-quest-col:empty{display:none;} }
+      .cp-gl-quest{display:inline-block;padding:2px 8px;border-radius:999px;font-family:"Muli",sans-serif;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(26,111,168,.1);color:#1a6fa8;white-space:nowrap;}
       .cp-gl-quest--side{background:rgba(160,120,32,.12);color:#8a6716;}
       /* Import from Notion (client-portal/notion-import.js) */
       .cp-ni-steps{display:flex;flex-direction:column;gap:8px;}
@@ -563,7 +565,7 @@
       .cp-ci-item > summary::-webkit-details-marker{display:none;}
       .cp-ci-item > summary::after{content:"+";margin-left:auto;font-size:20px;font-weight:300;color:rgba(7,31,53,.35);transition:transform .2s;}
       .cp-ci-item[open] > summary::after{transform:rotate(45deg);}
-      .cp-ci-date{font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;}
+      .cp-ci-date{font-family:"Muli","Mulish",sans-serif;font-weight:700;font-size:15px;font-variant-numeric:lining-nums tabular-nums;}
       .cp-ci-snippet{flex-basis:100%;margin:0;font-size:14px;color:rgba(7,31,53,.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
       .cp-ci-body{padding:0 20px 18px;border-top:1px solid rgba(7,31,53,.08);}
       .cp-ci-row{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:16px;padding:11px 0;border-bottom:1px solid rgba(7,31,53,.06);}
@@ -672,7 +674,7 @@
       .cp-gl-section-head b{font-family:"Raleway",sans-serif;font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase;}
       .cp-gl-section-head span{font-size:12px;font-weight:700;color:rgba(7,31,53,.4);}
       .cp-gl-goal + .cp-gl-goal{border-top:1px solid rgba(7,31,53,.08);}
-      .cp-gl-row{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 120px 118px 112px 18px;gap:20px;align-items:center;padding:18px 22px;}
+      .cp-gl-row{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 104px 120px 118px 112px 18px;gap:20px;align-items:center;padding:18px 22px;}
       .cp-gl-row:hover{background:rgba(7,31,53,.02);}
       .cp-gl-row-title{display:block;font-family:"Raleway",sans-serif;font-weight:800;font-size:16px;line-height:1.3;}
       .cp-gl-goal.is-achieved .cp-gl-row-title{color:rgba(7,31,53,.55);}
@@ -1091,11 +1093,16 @@
       /* "Smart" fit: a photo too small to fill the band sharply is shown no bigger
          than it can stay crisp (portal.js sets its width), centred, with its sides
          feathered into a blurred, enlarged copy of itself that fills the rest. */
-      .cp-vision-band-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;
-        /* Stretched (not zoomed) to the band, so the colour beside each edge of the photo
-           is that edge's own colour carried outward, with no ghost copies of the subject.
-           Scaling it slightly pushes the blur's faded rim outside the clipped band. */
-        transform:scale(1.12);filter:blur(48px) saturate(1.3);
+      /* Usual side fill: each half of the band is a vertical gradient of the colours
+         down that edge of the photo (portal.js samples them), so nothing is stretched. */
+      .cp-vision-band-fill{position:absolute;inset:0;pointer-events:none;
+        background-repeat:no-repeat;background-size:50.5% 100%;background-position:left top,right top;
+        -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 100%);
+        mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 100%);}
+      /* Fallback when the photo's colours can't be read: a heavily blurred copy,
+         kept in proportion (cover), never stretched. */
+      .cp-vision-band-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none;
+        transform:scale(1.3);filter:blur(72px) saturate(1.2);
         -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 64%,transparent 96%);
         mask-image:linear-gradient(to bottom,#000 0%,#000 64%,transparent 96%);}
       .cp-vision-band.is-contained .cp-vision-band-img{left:50%;right:auto;transform:translateX(-50%);
@@ -1258,6 +1265,7 @@
       <section class="cp-dash" id="cpDash" hidden>
         <div class="cp-vision-band" id="cpVisionBand" hidden>
           <div class="cp-vision-band-inner">
+            <div class="cp-vision-band-fill" id="cpVisionFill" aria-hidden="true" hidden></div>
             <img class="cp-vision-band-backdrop" id="cpVisionBackdrop" alt="" aria-hidden="true" draggable="false" hidden />
             <img class="cp-vision-band-img" id="cpVisionImg" alt="Vision board" draggable="false" hidden />
             <span class="cp-vision-hint" id="cpVisionHint" hidden>Drag to reposition</span>
@@ -1326,11 +1334,6 @@
             <div class="cp-core-list" id="cpCoreList"></div>
             <p class="cp-kicker cp-habit-rail-kicker" id="cpHabitKicker" hidden>Habits</p>
             <div class="cp-task-list" id="cpHabitList" hidden></div>
-            <div class="cp-route-box" id="cpCardioBox" hidden>
-              <p class="cp-label">Preferred Cardio</p>
-              <p class="cp-route" id="cpCardioType"></p>
-              <p class="cp-week" id="cpCardioGoal"></p>
-            </div>
           </aside>
           <div class="cp-card-grid">
             <!-- Weekly reminder is switched off for now; markup and data kept so it can come back. -->
@@ -1379,11 +1382,6 @@
               <p class="cp-body-text" id="cpSessionAgenda"></p>
               <div class="cp-cta-row"><a class="cp-cta-primary" id="cpJoinCallBtn" href="#" target="_blank" rel="noopener">Join call</a><span class="cp-cta-secondary">Reschedule</span></div>
             </div>
-            <div class="cp-card" data-open="notes">
-              <p class="cp-kicker">Session Notes</p>
-              <h3 class="cp-card-title">Recaps &amp; decisions</h3>
-              <div class="cp-note-list" id="cpNoteList"></div>
-            </div>
             <div class="cp-card" id="cpLibraryCard">
               <p class="cp-kicker">Resource Library</p>
               <h3 class="cp-card-title">Assigned to you</h3>
@@ -1403,11 +1401,6 @@
               </div>
               <p class="cp-body-text">Check one off when you've done it. Your coach does a final review before it's archived.</p>
               <div class="cp-task-list" id="cpNonNegList"></div>
-            </div>
-            <div class="cp-card" id="cpArchiveCard">
-              <p class="cp-kicker">Archive</p>
-              <h3 class="cp-card-title">Confirmed non-negotiables</h3>
-              <div class="cp-note-list" id="cpArchiveList"></div>
             </div>
           </div>
         </div>
@@ -2071,6 +2064,6 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261125c"></script>
-    <script src="portal.js?v=20261127a"></script>
+    <script src="portal.js?v=20261129a"></script>
   </body>
 </html>
