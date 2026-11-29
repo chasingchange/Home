@@ -398,6 +398,7 @@
   var remQueue = [];
   var hwReviewQueue = [];   // coach view: homework clients have submitted
   var ciWeekByClient = {};  // coach view: client_id -> this week's latest pre-call submission time
+  var ciClosedByClient = {}; // coach view: client_id -> every form this week marked Completed
   var ciCoachByClient = {}; // coach view: client_id -> this week's coach note { reviewed, next } (next null = go by calendar)
   var ciCalNext = { status:'idle', ids:{} };  // coach view: clients with a meeting on the calendar after this week
 
@@ -419,7 +420,9 @@
   // before handing back a session. See scripts/client_passkeys.sql.
   var PASSKEY_FUNCTION      = 'passkey-auth';
   var PASSKEY_EMAIL_KEY     = 'cpPasskeyEmail';     // who turned it on, on this device
-  var PASSKEY_OFFERED_KEY   = 'cpPasskeyOffered';   // emails already asked on this device
+  // emails already asked on this device ("2": asks once more, since the sign-in
+  // service wasn't live when the first offer went out).
+  var PASSKEY_OFFERED_KEY   = 'cpPasskeyOffered2';
   // After a sign-in the portal stays open on this device for 24 hours; only
   // then does it ask for Face ID again.
   var BIOMETRIC_UNLOCKED_KEY = 'cpBiometricUnlockedAt';
@@ -604,6 +607,10 @@
     lsSet(PASSKEY_OFFERED_KEY, JSON.stringify(list));
   }
 
+  function forgetBiometricAnswer(email){
+    lsSet(PASSKEY_OFFERED_KEY, JSON.stringify(biometricAnsweredList().filter(function(e){ return e !== email; })));
+  }
+
   function maybeOfferBiometric(user){
     if (biometricOfferedThisLoad || !user || !user.email) return;
     if (biometricAnsweredList().indexOf(user.email) !== -1) return;
@@ -620,6 +627,11 @@
   var $ = function(id){ return document.getElementById(id); };
 
   function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+  // Back / forward can hand back a frozen copy of this page (bfcache) whose
+  // auth lock, realtime socket and half-done loads are stale, and it shows
+  // up broken. Start fresh instead.
+  window.addEventListener('pageshow', function(e){ if (e.persisted) location.reload(); });
 
   // ─── Check existing session on load ───────────────────────────────────
   (async function(){
@@ -1119,7 +1131,7 @@
         sb.from('client_dashboard').select('*').in('client_id', ids),
         sb.from('client_tasks').select('client_id, done').in('client_id', ids),
         sb.from('client_assignments').select('id, client_id, title, submitted_at').in('client_id', ids).in('status',['submitted','review']).order('submitted_at'),
-        sb.from('client_pre_call_submissions').select('client_id, submitted_at').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
+        sb.from('client_pre_call_submissions').select('client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
         // Missing table (client_status.sql not run yet) just leaves statuses blank.
         sb.from('client_status').select('client_id, status, updated_at').in('client_id', ids),
         // Missing table (client_crm.sql not run yet) just leaves the database's CRM columns blank.
@@ -1204,7 +1216,11 @@
       return { clientId: r.client_id, clientName: nameById[r.client_id] || 'Client', title: r.title, submittedAt: r.submitted_at };
     });
     ciWeekByClient = {};
+    // This week's form(s) all marked Completed (reviewed) on their Check-ins tab.
+    ciClosedByClient = {};
     ciRows.forEach(function(r){
+      var closed = isReviewedStatus(r.status);
+      ciClosedByClient[r.client_id] = (ciClosedByClient[r.client_id] !== false) && closed;
       if (!ciWeekByClient[r.client_id] || r.submitted_at > ciWeekByClient[r.client_id]) ciWeekByClient[r.client_id] = r.submitted_at;
     });
 
@@ -1264,8 +1280,9 @@
     }
     // Both ticked and no milestone form waiting → folded under "Completed".
     // The client's own form is still shown but no longer completes it.
+    // Completed = this week's form marked Completed, or both of your ticks.
     function isDone(c){
-      return ciReviewed(c) && ciBooked(c) && !(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
+      return (ciClosedByClient[c.id] || (ciReviewed(c) && ciBooked(c))) &&!(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
     }
     var forms = roster.filter(function(c){ return ciWeekByClient[c.id]; }).length;
     var pending = roster.filter(function(c){ return !isDone(c); });
@@ -1282,7 +1299,7 @@
       var left = [];
       if (!ciReviewed(c)) left.push('go over routine');
       if (!ciBooked(c)) left.push('book next meeting');
-      var todo = left.length && !isInactiveStatus(c.status) ? 'To do: ' + left.join(' · ') : '';
+      var todo = left.length && !ciClosedByClient[c.id] && !isInactiveStatus(c.status) ?'To do: ' + left.join(' · ') : '';
       var why = [wk, todo].filter(Boolean).join(' · ');
       return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
         + '<div class="cp-nn-row"><p class="cp-flag-name">'+esc(c.name)+'</p>'
@@ -1976,7 +1993,16 @@
       $('cpBiometricBanner').querySelector('.cp-biometric-banner-actions').style.display = 'none';
       $('cpBiometricBanner').hidden = false;
       setTimeout(function(){ $('cpBiometricBanner').hidden = true; }, 5000);
-    } catch (e) { /* user cancelled or unsupported — nothing to do */ }
+    } catch (e) {
+      // A cancelled prompt stays answered. Anything else (server down, not set
+      // up yet) shouldn't count, so the offer comes back on the next sign-in.
+      if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return;
+      forgetBiometricAnswer(currentUser.email);
+      $('cpBiometricBannerText').textContent = "Couldn't turn on " + BIOMETRIC_NAME + ' right now. We’ll offer it again next time you sign in.';
+      $('cpBiometricBanner').querySelector('.cp-biometric-banner-actions').style.display = 'none';
+      $('cpBiometricBanner').hidden = false;
+      setTimeout(function(){ $('cpBiometricBanner').hidden = true; }, 6000);
+    }
   });
 
   $('cpBiometricDecline').addEventListener('click', function(){
@@ -7886,7 +7912,7 @@
   function renderRoster(){
     var h='';
     roster.forEach(function(c){
-      h+='<div class="cp-roster-row'+(isInactiveStatus(c.status)?' is-inactive':'')+'" data-view-client="'+c.id+'"><div><span class="cp-roster-name">'+esc(c.name)+'</span>'+inviteLine(c)+onbRosterLine(c)+'</div>'+statusSelect(c)+'<span class="cp-roster-route">'+esc(c.route)+'</span><span class="cp-roster-week">'+(c.startsOn ? esc(weekLabel(c)) : 'Wk '+c.weekNow+' / '+c.weekTotal)+(isInactiveStatus(c.status) ? '' : pfRosterChips(c))+'</span><div><div class="cp-meter"><div class="cp-meter-fill" style="width:'+c.progress+'%;background:'+c.color+'"></div></div><span class="cp-roster-flag">'+esc(c.flag)+'</span></div><span class="cp-roster-next">'+esc(c.next)+'</span><div class="cp-roster-actions"><button type="button" class="cp-roster-edit" data-edit-client="'+c.id+'">Edit</button><button type="button" class="cp-roster-delete" data-delete-client="'+c.id+'" aria-label="Delete '+esc(c.name)+'">Delete</button></div></div>';
+      h+='<div class="cp-roster-row'+(isInactiveStatus(c.status)?' is-inactive':'')+'" data-view-client="'+c.id+'"><div><span class="cp-roster-name">'+esc(c.name)+'</span>'+inviteLine(c)+onbRosterLine(c)+'</div>'+statusSelect(c)+'<span class="cp-roster-week">'+(c.startsOn ? esc(weekLabel(c)) : c.weekTotal ? 'Wk '+c.weekNow+' / '+c.weekTotal : '—')+(isInactiveStatus(c.status) ? '' : pfRosterChips(c))+'</span><div class="cp-roster-actions"><button type="button" class="cp-roster-edit" data-edit-client="'+c.id+'">Edit</button></div></div>';
     });
     $('cpRosterList').innerHTML = h || '<p class="cp-caption" style="margin:0;">No clients yet.</p>';
   }
