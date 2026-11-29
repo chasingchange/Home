@@ -305,12 +305,63 @@
     if (hooks.rosterDone) { try { await hooks.rosterDone(); } catch (e) { /* reload is best-effort */ } }
   }
 
+  // ─── every step for every client (roster → "Everything") ────────────────
+  function openEverything(){
+    var list = (hooks.clients && hooks.clients()) || [];
+    lines = []; paint();
+    $('cpNiTitle').textContent = 'Import everything from Notion';
+    $('cpNiSub').textContent = 'Runs every import step — client details, onboarding form, homework, goals, pre-call forms, uploads, Cook Book and cover photo — for each client on the roster (' + plural(list.length, 'client') + '). Safe to run again — nothing is duplicated. Anything already set in the portal is kept unless you tick the box below.';
+    $('cpNiSteps').hidden = true;
+    $('cpNiOverwrite').checked = false;
+    $('cpNiOverwrite').parentNode.hidden = false;
+    $('cpNiRun').hidden = false;
+    $('cpNiRun').disabled = !list.length;
+    $('cpNiRun').textContent = 'Import everything';
+    $('cpNiRun').onclick = runEverything;
+    $('cpNiOverlay').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  async function runEverything(){
+    if (running) return;
+    var list = (hooks.clients && hooks.clients()) || [];
+    var overwrite = $('cpNiOverwrite').checked;
+    running = true;
+    $('cpNiRun').disabled = true;
+    $('cpNiRun').textContent = 'Importing…';
+    lines = []; paint();
+    var clean = 0, problems = [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      var ctx = { id:c.id, name:c.name || 'this client', overwrite:overwrite, link:null };
+      log('<b>— ' + esc(ctx.name) + ' (' + (i + 1) + ' of ' + list.length + ') —</b>');
+      var failed = false;
+      try {
+        await STEPS.link(ctx);
+        for (var j = 0; j < ORDER.length; j++) {
+          try { await STEPS[ORDER[j]](ctx); }
+          catch (e) { replaceLast('<b>' + esc(ORDER[j]) + ':</b> ' + esc(e.message), 'is-error'); failed = true; }
+        }
+      } catch (e) {
+        replaceLast(esc(e.message), 'is-error'); failed = true;
+      }
+      if (failed) problems.push(ctx.name); else clean++;
+    }
+    log('<b>Done: ' + plural(clean, 'client') + ' imported cleanly.</b>');
+    if (problems.length) log('Had problems (see above): ' + esc(problems.join(', ')) + '.', 'is-error');
+    running = false;
+    $('cpNiRun').disabled = false;
+    $('cpNiRun').textContent = 'Import again';
+    if (hooks.rosterDone) { try { await hooks.rosterDone(); } catch (e) { /* reload is best-effort */ } }
+  }
+
   window.NotionClientImport = {
     start: function(client, h){
       sb = client; hooks = h || {};
       $('cpNotionImportBtn').addEventListener('click', open);
       $('cpNiToggleAll').addEventListener('click', toggleAll);
       stepBoxes().forEach(function(el){ el.addEventListener('change', syncToggle); });
+      $('cpNiEverythingAllBtn').addEventListener('click', openEverything);
       $('cpNiCrmAllBtn').addEventListener('click', function(){ openAll('crm'); });
       $('cpNiCookAllBtn').addEventListener('click', function(){ openAll('cookbook'); });
       $('cpNiOnbAllBtn').addEventListener('click', function(){ openAll('onboarding'); });
