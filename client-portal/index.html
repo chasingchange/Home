@@ -107,6 +107,7 @@
       .cp-gl-quest{display:inline-block;padding:2px 8px;border-radius:999px;font-family:"Muli",sans-serif;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(26,111,168,.1);color:#1a6fa8;white-space:nowrap;}
       .cp-gl-quest--side{background:rgba(160,120,32,.12);color:#8a6716;}
       /* Import from Notion (client-portal/notion-import.js) */
+      .cp-ni-who{margin:4px 0 14px;}
       .cp-ni-steps{display:flex;flex-direction:column;gap:8px;}
       .cp-ni-toggle{all:unset;align-self:flex-end;cursor:pointer;font-size:13px;font-weight:700;color:#1a6fa8;padding:2px 4px;border-radius:6px;}
       .cp-ni-toggle:hover{text-decoration:underline;}
@@ -1017,12 +1018,6 @@
       .cp-coach-view.is-database .cp-roster-card:not(.cp-db-card),.cp-coach-view.is-database .cp-coach-aside{display:none;}
       .cp-roster-actions{display:flex;gap:8px;flex-shrink:0;justify-content:flex-end;align-items:center;}
       @media(max-width:520px){.cp-roster-actions{flex-shrink:1;flex-wrap:wrap;}}
-      .cp-menu{position:relative;}
-      .cp-menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:260px;background:#fff;border:1px solid rgba(7,31,53,.12);border-radius:14px;box-shadow:0 16px 40px rgba(7,31,53,.16);padding:6px;display:grid;}
-      .cp-menu-pop[hidden]{display:none;}
-      .cp-menu-pop button{all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:700;color:#071f35;}
-      .cp-menu-pop button:hover,.cp-menu-pop button:focus-visible{background:rgba(7,31,53,.06);}
-      .cp-menu-pop button small{display:block;margin-top:2px;font-size:12px;font-weight:400;line-height:1.35;color:rgba(7,31,53,.55);}
       .cp-ci-done{border-top:1px solid rgba(7,31,53,.08);}
       .cp-ci-done > summary{cursor:pointer;list-style:none;padding:12px 0;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
       .cp-ci-done > summary::-webkit-details-marker{display:none;}
@@ -1684,6 +1679,10 @@
             <div class="cp-goal-form-handle"></div>
             <p class="cp-goal-form-title" id="cpNiTitle">Import from Notion</p>
             <p class="cp-goal-form-subtitle" id="cpNiSub"></p>
+            <div class="cp-goal-form-field cp-ni-who">
+              <label for="cpNiClient">Import for</label>
+              <select class="cp-goal-form-input" id="cpNiClient"></select>
+            </div>
             <div class="cp-ni-steps" id="cpNiSteps">
               <button type="button" class="cp-ni-toggle" id="cpNiToggleAll">Deselect all</button>
               <label class="cp-ni-step"><input type="checkbox" data-ni-step="crm" checked /><span><b>Client details (CRM)</b><small>Their Current Clients row: program start and end dates (which set their week and route), status, email, time zone, address, cores, weight and goal, renewal, testimonial and case study.</small></span></label>
@@ -1885,16 +1884,7 @@
             <div class="cp-card-head" style="align-items:center;">
               <div><p class="cp-kicker">Roster</p><h3 class="cp-card-title">Active clients</h3></div>
               <div class="cp-roster-actions">
-                <div class="cp-menu">
-                  <button type="button" class="cp-btn-sm" id="cpNiMenuBtn" aria-haspopup="true" aria-expanded="false">Import from Notion ▾</button>
-                  <div class="cp-menu-pop" id="cpNiMenu" hidden>
-                    <button type="button" id="cpNiEverythingAllBtn">Everything<small>Every import step, for every client on the roster</small></button>
-                    <button type="button" id="cpNiCrmAllBtn">Client details<small>Dates, week, status, email and more from the CRM</small></button>
-                    <button type="button" id="cpNiOnbAllBtn">Onboarding forms<small>So clients onboarded in Notion aren't asked again</small></button>
-                    <button type="button" id="cpNiCookAllBtn">Cook Books<small>Onto each client's Body page</small></button>
-                    <button type="button" id="cpNiCoverAllBtn">Cover photos<small>The banner on each client's dashboard</small></button>
-                  </div>
-                </div>
+                <button type="button" class="cp-btn-sm" id="cpNiRosterBtn">Import from Notion</button>
                 <button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpInviteOpenBtn"><span aria-hidden="true" style="margin-right:6px;font-size:16px;line-height:1;">+</span>Invite client</button>
               </div>
             </div>
@@ -2151,7 +2141,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-coach-nav.js?v=20261129b"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
-    <script src="notion-import.js?v=20261129a"></script>
-    <script src="portal.js?v=20261129f"></script>
+    <script src="notion-import.js?v=20261130a"></script>
+    <script src="portal.js?v=20261130a"></script>
   </body>
 </html>
