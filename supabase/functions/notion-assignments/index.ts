@@ -164,7 +164,7 @@ function weekFrom(raw: string): number | null {
 }
 
 function codeFrom(raw: string): { core_key: string; week: number | null; category?: string } | null {
-  const a = String(raw ?? "").trim().match(/^([BMASCLW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
+  const a = String(raw ?? "").trim().match(/^([BMASCLGW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
   if (a) return { core_key: LETTER_CORE[a[1].toUpperCase()] ?? "", week: a[2] ? weekFrom(a[2]) : null, category: "Article" };
   const m = String(raw ?? "").trim().match(/^([A-Za-z])\s*[.\-]?\s*(\d{1,2})$/);
   const week = m ? weekFrom(m[2]) : null;

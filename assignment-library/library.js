@@ -22,6 +22,8 @@
     { key:'career', label:'Career', color:'#f02348' },
     { key:'life',   label:'Life',   color:'#f58b1c' }
   ];
+  // No core_key ('') = the General core: shown as "General", code letter G.
+  var GENERAL_COLOR = '#8a96a3';
   var CORE_BY_KEY = {}, CORE_BY_LETTER = {};
   CORE_DEFS.forEach(function(c){ CORE_BY_KEY[c.key] = c; CORE_BY_LETTER[c.label[0]] = c.key; });
 
@@ -87,14 +89,15 @@
     var hasWeek = !(week == null || week === '');
     if (!hasWeek && !art) return '';
     var c = CORE_BY_KEY[coreKey];
-    return (c ? c.label[0] : 'W') + (art ? 'A' : '') + (hasWeek ? '.' + week : '');
+    // No core = the General core, letter G (GA = General article).
+    return (c ? c.label[0] : 'G') + (art ? 'A' : '') + (hasWeek ? '.' + week : '');
   }
   function itemCode(i){ return codeFor(i.core_key, i.week, i.category); }
   // "B.1" / "b 1" / "B1" → { core_key:'body', week:1 }
   // "BA" / "BA.1" → { core_key:'body', week:null|1, category:'Article' }
   function parseCode(v){
     var s = String(v || '').trim();
-    var a = s.match(/^([BMASCLW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
+    var a = s.match(/^([BMASCLGW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
     if (a) return { core_key: CORE_BY_LETTER[a[1].toUpperCase()] || '', week: a[2] ? weekNum(a[2]) : null, category: 'Article' };
     var m = s.match(/^([A-Za-z])\s*[.\-]?\s*(\d{1,2})$/);
     if (!m) return null;
@@ -104,7 +107,7 @@
   }
   // "B.1 Journal" / "[B.1] Journal" / "B.1 - Journal" → { title:'Journal', code:{…} }.
   // The code is shown on its own, so it shouldn't repeat in the title.
-  var TITLE_CODE_RE = /^\s*[\[(]?\s*([BMASCL])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])\s*[\])]?\s*(?:[-–—:·|.)]\s*)?(?=\S)/i;
+  var TITLE_CODE_RE = /^\s*[\[(]?\s*([BMASCLG])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])\s*[\])]?\s*(?:[-–—:·|.)]\s*)?(?=\S)/i;
   function splitTitleCode(raw){
     var title = String(raw || '').trim();
     var m = title.match(TITLE_CODE_RE);
@@ -275,7 +278,7 @@
 
   function renderFilters(){
     var core = $('alCoreFilter').value, cat = $('alCatFilter').value;
-    $('alCoreFilter').innerHTML = '<option value="">All cores</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('') + '<option value="none">No core</option>';
+    $('alCoreFilter').innerHTML = '<option value="">All cores</option>' + '<option value="none">General</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
     $('alCoreFilter').value = core;
     var cats = categories();
     $('alCatFilter').innerHTML = '<option value="">All categories</option>' + cats.map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('');
@@ -321,7 +324,8 @@
       return true;
     });
     var sort = $('alSort').value;
-    var coreIdx = function(k){ var n = CORE_DEFS.map(function(c){ return c.key; }).indexOf(k); return n === -1 ? 99 : n; };
+    // General (no core) sorts first, then the six cores in order.
+    var coreIdx = function(k){ return k ? CORE_DEFS.map(function(c){ return c.key; }).indexOf(k) : -1; };
     list.sort(function(a, b){
       if (sort === 'updated') return String(b.updated_at).localeCompare(String(a.updated_at));
       if (sort === 'used') return useCount(b.id) - useCount(a.id) || a.title.localeCompare(b.title);
@@ -337,7 +341,7 @@
 
   function coreChip(key){
     var c = CORE_BY_KEY[key];
-    return c ? '<span class="al-chip al-chip--core" style="--core:'+c.color+'">'+c.label+'</span>' : '<span class="al-row-meta">—</span>';
+    return '<span class="al-chip al-chip--core" style="--core:'+(c ? c.color : GENERAL_COLOR)+'">'+(c ? c.label : 'General')+'</span>';
   }
 
   function renderList(){
@@ -438,7 +442,7 @@
   });
 
   // ─── editor ─────────────────────────────────────────────────────────────
-  $('alEdCore').innerHTML = '<option value="">— none —</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
+  $('alEdCore').innerHTML = '<option value="">General</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
 
   $('alEdSections').innerHTML = SECTIONS.map(function(x){
     var id = x.key === 'instructions' ? 'alEdInstructions' : 'alEd_' + x.key;
@@ -783,7 +787,9 @@
   var HW_HEADINGS = { 'ARTICLE':1, 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
   var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
   function hwLinkify(text){
-    return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    // Links, plus Markdown **bold** within a line (Notion bold comes over as **…**).
+    return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+      .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
   }
   function hwHeading(line){
     var t = String(line).trim().replace(/^#{1,3}\s*/, '').replace(/\s*[:|]\s*$/, '').toUpperCase();
@@ -1585,7 +1591,7 @@
     $('alImRows').innerHTML = importRows.map(function(r, idx){
       return '<tr><td><input type="checkbox" data-im-row="'+idx+'"'+(r.include ? ' checked' : '')+' style="accent-color:#071f35;" aria-label="Include '+esc(r.title)+'" /></td>'
         + '<td><b>'+(codeFor(r.core_key, r.week) ? esc(codeFor(r.core_key, r.week)) + ' · ' : '')+esc(r.title)+'</b></td>'
-        + '<td>'+esc((CORE_BY_KEY[r.core_key] || {}).label || '—')+'</td>'
+        + '<td>'+esc((CORE_BY_KEY[r.core_key] || {}).label || 'General')+'</td>'
         + '<td>'+esc((r.tags || []).join(', '))+'</td>'
         + '<td class="al-snip">'+esc(String(r.outcome || r.instructions || '').replace(/\s+/g, ' ').slice(0, 120))+'</td>'
         + '<td>'+(r.match ? '<span class="al-badge al-badge--upd">Exists</span>' : '<span class="al-badge al-badge--new">New</span>')+'</td></tr>';
