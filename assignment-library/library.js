@@ -27,7 +27,10 @@
 
   // Editor sections, in order. `instructions` (TO DO) is the original column,
   // so homework sent before sections existed still reads fine.
+  // `article` is the one body of an Article (category "Article"): reading,
+  // not homework, so it has no To Do and renders as plain prose.
   var SECTIONS = [
+    { key:'article',        label:'Article', article:true },
     { key:'relevance',      label:'Relevance' },
     { key:'outcome',        label:'Outcome' },
     { key:'instructions',   label:'To Do', main:true },
@@ -40,10 +43,10 @@
     'relevance':'relevance', 'outcome':'outcome', 'outcomes':'outcome',
     'to do':'instructions', 'todo':'instructions', 'to-do':'instructions', 'instructions':'instructions', 'steps':'instructions',
     'implementation':'implementation', 'alternative':'alternative', 'alternatives':'alternative',
-    'example':'examples', 'examples':'examples'
+    'example':'examples', 'examples':'examples', 'article':'article'
   };
   // "RELEVANCE | text", "## Relevance", "**To Do:**", "EXAMPLES |" …
-  var SECTION_RE = /^\s*(?:#{1,3}\s*)?\**\s*(relevance|outcomes?|to[ -]?do|instructions|steps|implementation|alternatives?|examples?)\s*\**\s*(?:[|:]\s*(.*))?$/i;
+  var SECTION_RE = /^\s*(?:#{1,3}\s*)?\**\s*(article|relevance|outcomes?|to[ -]?do|instructions|steps|implementation|alternatives?|examples?)\s*\**\s*(?:[|:]\s*(.*))?$/i;
 
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var $ = function(id){ return document.getElementById(id); };
@@ -129,6 +132,12 @@
     return res;
   }
   function hasSections(r){ return SECTION_KEYS.some(function(k){ return k !== 'instructions' && String(r[k] || '').trim(); }); }
+  // An Article imported as a plain body (no section headings) lands in To Do;
+  // it belongs in the Article box.
+  function articleBody(r){
+    if (isArticle(r.category) && !hasSections(r) && String(r.instructions || '').trim()) { r.article = r.instructions; r.instructions = ''; }
+    return r;
+  }
   // What the client sees: filled sections under UPPERCASE labels (plain text).
   function clientText(r){
     if (!hasSections(r)) return String(r.instructions || '').trim();
@@ -340,7 +349,7 @@
     } else {
       $('alList').innerHTML = list.map(function(i){
         var n = useCount(i.id);
-        var snippet = String(i.outcome || i.relevance || i.instructions || '').replace(/\s+/g, ' ').slice(0, 160);
+        var snippet = String(i.outcome || i.relevance || i.instructions || i.article || '').replace(/\s+/g, ' ').slice(0, 160);
         var sub = [i.category, snippet].filter(Boolean).join(' · ');
         return '<div class="al-row'+(selected[i.id] ? ' is-selected' : '')+(i.archived_at ? ' is-archived' : '')+'" data-id="'+i.id+'">'
           + '<input type="checkbox" data-sel="'+i.id+'"'+(selected[i.id] ? ' checked' : '')+' aria-label="Select '+esc(i.title)+'" />'
@@ -433,12 +442,40 @@
 
   $('alEdSections').innerHTML = SECTIONS.map(function(x){
     var id = x.key === 'instructions' ? 'alEdInstructions' : 'alEd_' + x.key;
-    return '<section class="al-ed-section'+(x.main ? ' al-ed-section--main' : '')+'">'
+    return '<section class="al-ed-section'+(x.main ? ' al-ed-section--main' : '')+(x.article ? ' al-ed-section--article' : '')+'" data-sec="'+x.key+'">'
       + '<h3 class="al-ed-section-h"><label for="'+id+'">'+esc(x.label)+'</label>'
       + '<button type="button" class="al-ed-attach" data-attach="'+x.key+'" title="Upload a PNG, JPG or PDF into this section">+ Image / PDF</button></h3>'
       + '<textarea class="al-input" id="'+id+'" data-section="'+x.key+'"></textarea></section>';
   }).join('');
   function secEl(k){ return $(k === 'instructions' ? 'alEdInstructions' : 'alEd_' + k); }
+
+  // ─── Assignment / Article ───────────────────────────────────────────────
+  // An Article is one body of text — no Relevance, no To Do. Picking Article
+  // sets the category to "Article" (which also gives it its BA-style code)
+  // and shows only the Article box; Assignment shows the usual sections.
+  // A box that already has text always stays visible, so nothing is hidden.
+  function edIsArticle(){ return isArticle($('alEdCategory').value); }
+  function renderEdKind(){
+    var art = edIsArticle();
+    $('alEdKindAssignment').setAttribute('aria-checked', String(!art));
+    $('alEdKindArticle').setAttribute('aria-checked', String(art));
+    SECTIONS.forEach(function(x){
+      var box = document.querySelector('[data-sec="' + x.key + '"]');
+      var filled = !!secEl(x.key).value.trim();
+      box.hidden = !filled && (art ? !x.article : !!x.article);
+    });
+  }
+  function setEdKind(article){
+    var cat = $('alEdCategory');
+    if (article && !isArticle(cat.value)) cat.value = 'Article';
+    if (!article && isArticle(cat.value)) cat.value = '';
+    renderEdCode(); renderEdKind();
+    if (!$('alEdPreview').hidden) renderEdPreview();
+    else if (article) secEl('article').focus();
+  }
+  $('alEdKindAssignment').addEventListener('click', function(){ setEdKind(false); });
+  $('alEdKindArticle').addEventListener('click', function(){ setEdKind(true); });
+  $('alEdCategory').addEventListener('input', renderEdKind);
 
   // ─── Cover image ────────────────────────────────────────────────────────
   // A banner across the top of the assignment, like a Notion page cover.
@@ -677,6 +714,7 @@
     $('alEdDue').value = src.default_due_days == null ? '' : src.default_due_days;
     $('alEdTags').value = (src.tags || []).join(', ');
     SECTION_KEYS.forEach(function(k){ secEl(k).value = src[k] || ''; });
+    renderEdKind();
     edCover = src.cover_url || '';
     renderEdCover();
     $('alEdDelete').hidden = $('alEdArchive').hidden = $('alEdDuplicate').hidden = !item;
@@ -709,7 +747,8 @@
       outcome: secEl('outcome').value.replace(/\s+$/, ''),
       implementation: secEl('implementation').value.replace(/\s+$/, ''),
       alternative: secEl('alternative').value.replace(/\s+$/, ''),
-      examples: secEl('examples').value.replace(/\s+$/, '')
+      examples: secEl('examples').value.replace(/\s+$/, ''),
+      article: secEl('article').value.replace(/\s+$/, '')
     }, hasCover ? { cover_url: edCover } : {});
   }
 
@@ -721,6 +760,11 @@
       note('alEdNote', 'Run the latest scripts/assignment_library.sql to save sections — or leave only To Do filled.', true); return null;
     }
     if (!items.some(function(i){ return 'relevance' in i; })) SECTION_KEYS.forEach(function(k){ if (k !== 'instructions') delete f[k]; });
+    // Before the article column exists (SQL not re-run).
+    if (items.length && !items.some(function(i){ return 'article' in i; })) {
+      if (f.article) { note('alEdNote', 'Run the latest scripts/assignment_library.sql to save articles.', true); return null; }
+      delete f.article;
+    }
     note('alEdNote', 'Saving…');
     var res = editingId
       ? await sb.from('assignment_library').update(f).eq('id', editingId).select().single()
@@ -736,7 +780,7 @@
   // ─── Write / Preview ────────────────────────────────────────────────────
   // Mirrors hwParse / hwInstructionsHtml in client-portal/portal.js so the
   // preview matches the client's To Do sheet. Keep the two in step.
-  var HW_HEADINGS = { 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
+  var HW_HEADINGS = { 'ARTICLE':1, 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
   var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
   function hwLinkify(text){
     return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -756,6 +800,34 @@
     }
     return '<a class="hw-embed hw-embed--img" href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + n + '" loading="lazy" /></a>';
   }
+  // Plain (non-step) text: "# / ## / ###" lines become subheadings, "---" a
+  // rule, and runs of "| a | b |" lines a table (first row = header). The
+  // rest stays as pre-wrapped text. Mirrors hwProse in client-portal/portal.js.
+  var HW_ROW_RE = /^\s*\|.*\|\s*$/;
+  function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
+  function hwProse(text){
+    var out = '', buf = [], rows = [];
+    function flushText(){ var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="hw-text">' + hwLinkify(t) + '</div>'; buf = []; }
+    function flushTable(){
+      if (!rows.length) return;
+      var body = rows.filter(function(r){ return !/^[\s|:\-]+$/.test(r); }).map(hwCells);
+      out += '<div class="hw-table-wrap"><table class="hw-table">' + body.map(function(cells, i){
+        var tag = i === 0 && body.length > 1 ? 'th' : 'td';
+        return '<tr>' + cells.map(function(c){ return '<' + tag + '>' + hwLinkify(c) + '</' + tag + '>'; }).join('') + '</tr>';
+      }).join('') + '</table></div>';
+      rows = [];
+    }
+    String(text).split('\n').forEach(function(l){
+      if (HW_ROW_RE.test(l)) { flushText(); rows.push(l); return; }
+      flushTable();
+      var hm = l.match(/^\s*#{1,3}\s+(.+)$/);
+      if (hm) { flushText(); out += '<p class="hw-sub">' + hwLinkify(hm[1].trim()) + '</p>'; return; }
+      if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="hw-hr" />'; return; }
+      buf.push(l);
+    });
+    flushTable(); flushText();
+    return out;
+  }
   function hwHtml(text){
     var sections = [], cur = { heading: '', lines: [] };
     String(text || '').split('\n').forEach(function(line){
@@ -765,8 +837,9 @@
     });
     sections.push(cur);
     var hasHeadings = sections.some(function(x){ return x.heading; });
-    return sections.filter(function(x){ return x.heading || x.lines.some(function(l){ return l.trim(); }); }).map(function(x){
-      var stepsOk = x.heading === 'TO DO' || !hasHeadings;
+    return sections.filter(function(x){ return x.lines.some(function(l){ return l.trim(); }); }).map(function(x){
+      var art = x.heading === 'ARTICLE';
+      var stepsOk = !art && (x.heading === 'TO DO' || !hasHeadings);
       var marked = x.lines.filter(function(l){ return HW_STEP_RE.test(l); }).length;
       var nonEmpty = x.lines.filter(function(l){ return l.trim() && !HW_EMBED_RE.test(l); });
       var everyLine = stepsOk && x.heading === 'TO DO' && !marked && nonEmpty.length > 1;
@@ -779,13 +852,14 @@
         return { step: false, text: l };
       });
       var steps = its.filter(function(it){ return it.step; });
-      var h = '<div class="hw-block">';
-      if (x.heading) h += '<p class="hw-head">' + esc(x.heading === 'TO DO' ? 'To Do' : x.heading.charAt(0) + x.heading.slice(1).toLowerCase())
+      var h = '<div class="hw-block' + (art ? ' hw-block--article' : '') + '">';
+      // The article is the body itself — the title above already names it.
+      if (x.heading && !art) h += '<p class="hw-head">' + esc(x.heading === 'TO DO' ? 'To Do' : x.heading.charAt(0) + x.heading.slice(1).toLowerCase())
         + (steps.length ? ' <span class="hw-progress">0 of ' + steps.length + ' done</span>' : '') + '</p>';
       var para = [];
       function flush(){
         var t = para.join('\n').replace(/^\n+|\n+$/g, '');
-        if (t) h += '<div class="hw-text">' + hwLinkify(t) + '</div>';
+        if (t) h += hwProse(t);
         para = [];
       }
       its.forEach(function(it){
@@ -795,16 +869,17 @@
         h += '<label class="hw-step"><input type="checkbox" disabled /><span>' + hwLinkify(it.text) + '</span></label>';
       });
       flush();
-      return h + '</div>';
+      // Two or more images in a row sit side by side, like Notion columns.
+      return h.replace(/(?:<a class="hw-embed hw-embed--img"[^>]*><img[^>]*\/><\/a>){2,}/g, '<div class="hw-gallery">$&</div>') + '</div>';
     }).join('');
   }
   function renderEdPreview(){
     var f = editorFields();
     var text = clientText(f).trim();
-    $('alEdPreview').innerHTML = coverHtml(edCover, 'hw-cover') + '<p class="al-kicker">To Do\'s</p>'
+    $('alEdPreview').innerHTML = coverHtml(edCover, 'hw-cover') + '<p class="al-kicker">' + (isArticle(f.category) ? 'Article' : 'To Do\'s') + '</p>'
       + '<h3 class="al-ed-preview-title">' + (f.title ? esc(f.title) : '<span style="color:rgba(7,31,53,.35)">Untitled assignment</span>') + '</h3>'
       + '<p class="al-ed-preview-note">This is how it will look to the client.</p>'
-      + (text ? hwHtml(text) : '<div class="hw-text"><span style="color:rgba(7,31,53,.45)">No written instructions.</span></div>');
+      + (text ? hwHtml(text) : '<p class="al-ed-preview-note">Nothing written yet — empty sections don\'t show up for the client.</p>');
   }
   function setEdView(view){
     var preview = view === 'preview';
@@ -1041,7 +1116,7 @@
     var stamp = todayKey();
     if (kind === 'csv') download('assignment-library-' + stamp + '.csv', new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
     if (kind === 'json') {
-      var clean = rows.map(function(i){ return { title: i.title, code: itemCode(i), week: i.week, relevance: i.relevance || '', outcome: i.outcome || '', instructions: i.instructions, implementation: i.implementation || '', alternative: i.alternative || '', examples: i.examples || '', core_key: i.core_key, category: i.category, tags: i.tags, default_due_days: i.default_due_days, notion_page_id: i.notion_page_id, notion_url: i.notion_url, cover_url: i.cover_url || '' }; });
+      var clean = rows.map(function(i){ return { title: i.title, code: itemCode(i), week: i.week, relevance: i.relevance || '', outcome: i.outcome || '', instructions: i.instructions, implementation: i.implementation || '', alternative: i.alternative || '', examples: i.examples || '', article: i.article || '', core_key: i.core_key, category: i.category, tags: i.tags, default_due_days: i.default_due_days, notion_page_id: i.notion_page_id, notion_url: i.notion_url, cover_url: i.cover_url || '' }; });
       download('assignment-library-' + stamp + '.json', new Blob([JSON.stringify({ type: 'cc-assignment-library', version: 1, exported_at: new Date().toISOString(), assignments: clean }, null, 2)], { type: 'application/json' }));
     }
     if (kind === 'md') {
@@ -1358,11 +1433,12 @@
       implementation: cleanMd(pick(rec, ['implementation'])),
       alternative: cleanMd(pick(rec, ['alternative','alternatives'])),
       examples: cleanMd(pick(rec, ['examples','example'])),
+      article: cleanMd(pick(rec, ['article','article text'])),
       notion_page_id: ''
     };
     // A single body column that itself holds "RELEVANCE | …" sections.
     if (!hasSections(out) && SECTION_RE.test(out.instructions.split('\n')[0] || '')) Object.assign(out, splitSections(out.instructions));
-    return out;
+    return articleBody(out);
   }
 
   function rowsFromCsv(text, delim){
@@ -1401,7 +1477,7 @@
     if (!title) title = base.replace(/\s[0-9a-f]{32}$/i, '').trim();
     if (!title) return null;
     var split = splitTitleCode(title);
-    var row = { title: split.title, relevance: '', outcome: '', implementation: '', alternative: '', examples: '', core_key: split.code ? split.code.core_key : '', week: split.code ? split.code.week : null, category: '', tags: [], default_due_days: null, instructions: '', notion_page_id: pid.toLowerCase() };
+    var row = { title: split.title, article: '', relevance: '', outcome: '', implementation: '', alternative: '', examples: '', core_key: split.code ? split.code.core_key : '', week: split.code ? split.code.week : null, category: '', tags: [], default_due_days: null, instructions: '', notion_page_id: pid.toLowerCase() };
     // Notion writes "Property: value" lines right under the title.
     while (i < lines.length && !lines[i].trim()) i++;
     while (i < lines.length) {
@@ -1421,7 +1497,7 @@
       i++;
     }
     Object.assign(row, splitSections(cleanMd(lines.slice(i).join('\n'))));
-    return row;
+    return articleBody(row);
   }
 
   function rowsFromJson(text){
@@ -1438,7 +1514,7 @@
         week: wk != null ? wk : (pc ? pc.week : null),
         category: String(r.category || '') || (pc && pc.category) || '', tags: parseTags(r.tags), default_due_days: dueNum(r.default_due_days),
         instructions: String(r.instructions || ''), relevance: String(r.relevance || ''), outcome: String(r.outcome || ''),
-        implementation: String(r.implementation || ''), alternative: String(r.alternative || ''), examples: String(r.examples || ''), notion_page_id: notionId(r.notion_page_id), notion_url: r.notion_url || '',
+        implementation: String(r.implementation || ''), alternative: String(r.alternative || ''), examples: String(r.examples || ''), article: String(r.article || ''), notion_page_id: notionId(r.notion_page_id), notion_url: r.notion_url || '',
         cover_url: /^https:\/\//i.test(String(r.cover_url || '')) ? String(r.cover_url) : ''
       };
     }).filter(Boolean);
@@ -1551,8 +1627,10 @@
     var mode = $('alImDupe').value;
     var inserts = [], updates = [], skipped = 0;
     importRows.filter(function(r){ return r.include; }).forEach(function(r){
-      var f = Object.assign(sectionFields(r), { title: r.title, week: r.week == null ? null : r.week, core_key: r.core_key || '', category: r.category || '', tags: r.tags || [], default_due_days: r.default_due_days });
+      var f = Object.assign(sectionFields(articleBody(r)), { title: r.title, week: r.week == null ? null : r.week, core_key: r.core_key || '', category: r.category || '', tags: r.tags || [], default_due_days: r.default_due_days });
       if (hasCover && r.cover_url) f.cover_url = r.cover_url;
+      // Article column not added yet (SQL not re-run): keep the text in To Do.
+      if (items.length && !items.some(function(x){ return 'article' in x; })) { if (f.article && !f.instructions) f.instructions = f.article; delete f.article; }
       if (r.match && mode === 'skip') { skipped++; return; }
       if (r.match && mode === 'update') { updates.push({ id: r.match.id, fields: f, pid: r.notion_page_id }); return; }
       var pid = r.notion_page_id && !items.some(function(i){ return i.notion_page_id === r.notion_page_id; }) ? r.notion_page_id : null;

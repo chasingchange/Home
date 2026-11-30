@@ -153,3 +153,19 @@ create policy "assignment files coach delete" on storage.objects for delete
 -- cover. Copied onto the client's to-do when assigned.
 alter table public.assignment_library add column if not exists cover_url text not null default '';
 alter table public.client_assignments  add column if not exists cover_url text not null default '';
+
+-- ─── Article section ────────────────────────────────────────────────────
+-- Articles (category "Article") are reading, not homework: one long body of
+-- text with no Relevance / To Do structure. The editor shows only this box
+-- for an article (plus any other section that already has text), and the
+-- client sees it as plain prose — no checkboxes. Notion pages filed as
+-- articles with no section headings import their whole body here.
+alter table public.assignment_library add column if not exists article text not null default '';
+
+-- One-time: articles written before this column existed kept their body in
+-- Relevance. Move it over when Relevance is the only text section in use.
+update public.assignment_library
+   set article = relevance, relevance = ''
+ where lower(btrim(category)) in ('article', 'articles')
+   and article = '' and relevance <> ''
+   and outcome = '' and instructions = '' and implementation = '' and alternative = '';

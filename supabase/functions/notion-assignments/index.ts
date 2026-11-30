@@ -43,10 +43,18 @@
 //                              uploaded to Notion are copied into the
 //                              assignment-files bucket (Notion's file links
 //                              expire after an hour). Push sets the cover.
-//   Relevance / Outcome / Implementation / Alternative / Examples (text) →
-//                              editor sections. The page body is also split on
+//   Relevance / Outcome / Implementation / Alternative / Examples / Article
+//                              (text) → editor sections. The page body is also split on
 //                              "## Relevance", "## To Do", … headings (or
 //                              "RELEVANCE | …" lines); push writes it that way.
+//                              An Article (category "Article") whose body has
+//                              no section headings imports into `article`.
+//   Page body files          → images, PDFs and files uploaded to Notion are
+//                              copied into the assignment-files bucket (their
+//                              Notion links expire) and written as
+//                              ![name](url) lines the library and client
+//                              portal show inline. Tables become "| a | b |"
+//                              rows; columns and synced blocks are read through.
 //
 // Secrets: NOTION_TOKEN (an internal integration secret; share the database
 // with that integration in Notion), optionally NOTION_ASSIGNMENTS_DATABASE_ID
@@ -191,6 +199,7 @@ function codeFor(coreKey: string, week: number | null, category?: string | null)
 // "## Examples" headings ("RELEVANCE | text" lines are read too). Text before
 // any heading, or a body with none, is treated as To Do (instructions).
 const SECTIONS: { key: string; label: string }[] = [
+  { key: "article", label: "Article" },
   { key: "relevance", label: "Relevance" },
   { key: "outcome", label: "Outcome" },
   { key: "instructions", label: "To Do" },
@@ -205,8 +214,9 @@ const SECTION_ALIASES: Record<string, string> = {
   "implementation": "implementation",
   "alternative": "alternative", "alternatives": "alternative",
   "example": "examples", "examples": "examples",
+  "article": "article",
 };
-const SECTION_RE = /^\s*(?:#{1,3}\s*)?\**\s*(relevance|why|outcomes?|to[ -]?do|instructions|steps|implementation|alternatives?|examples?)\s*\**\s*(?:[|:]\s*(.*))?$/i;
+const SECTION_RE = /^\s*(?:#{1,3}\s*)?\**\s*(article|relevance|why|outcomes?|to[ -]?do|instructions|steps|implementation|alternatives?|examples?)\s*\**\s*(?:[|:]\s*(.*))?$/i;
 
 function splitSections(text: string): Record<string, string> {
   const out: Record<string, string[]> = {};
@@ -255,28 +265,50 @@ function blockText(b: Json): string {
     case "code": return rt;
     case "divider": return "---";
     case "bookmark": case "embed": case "link_preview": return v.url ?? "";
-    case "image": case "video": case "file": case "pdf": {
+    case "image": case "pdf": {
+      // Uploaded files are handled in pageBody (copied to storage first).
+      const url = v.external?.url ?? "";
+      if (/^https:\/\//i.test(url)) return `![${richText(v.caption) || (b.type === "pdf" ? "Document.pdf" : "Image")}](${url})`;
+      return richText(v.caption);
+    }
+    case "video": case "file": {
       const url = v.external?.url ?? "";
       const caption = richText(v.caption);
       return [caption, url].filter(Boolean).join(" ") || "";
     }
+    case "table_row": return "| " + (v.cells ?? []).map((c: Json[]) => richText(c).replace(/\|/g, "/").replace(/\n/g, " ")).join(" | ") + " |";
     case "child_page": return v.title ?? "";
     default: return rt;
   }
 }
 
-async function pageBody(blockId: string, depth = 0): Promise<string[]> {
+// Layout-only blocks: their children are read at the same indent, so an
+// image inside a column reads like any other line of the section.
+const CONTAINERS = new Set(["column_list", "column", "synced_block", "table"]);
+
+async function pageBody(blockId: string, depth = 0, level = 0): Promise<string[]> {
   const lines: string[] = [];
   let cursor: string | undefined;
   do {
     const q = "?page_size=100" + (cursor ? "&start_cursor=" + cursor : "");
     const data = await notion(`/blocks/${blockId}/children${q}`);
     for (const b of data.results ?? []) {
-      const text = blockText(b);
+      const container = CONTAINERS.has(b.type);
+      const text = (b.type === "image" || b.type === "pdf" || b.type === "file") && b[b.type]?.type === "file"
+        ? await fileLine(b)
+        : blockText(b);
       const indent = "  ".repeat(depth);
       if (text || b.type === "paragraph") lines.push(text ? indent + text : "");
-      if (b.has_children && depth < 2 && b.type !== "child_page" && b.type !== "child_database") {
-        lines.push(...await pageBody(b.id, depth + 1));
+      // A synced copy holds no children of its own; read the original's.
+      const childOf = b.type === "synced_block" && b.synced_block?.synced_from?.block_id
+        ? b.synced_block.synced_from.block_id : (b.has_children ? b.id : "");
+      if (childOf && level < 5 && (container || depth < 2) && b.type !== "child_page" && b.type !== "child_database") {
+        try {
+          lines.push(...await pageBody(childOf, container ? depth : depth + 1, level + 1));
+        } catch (e) {
+          // A synced original the integration can't see — skip it, keep the rest.
+          if ((e as Json).status !== 404 && (e as Json).status !== 403) throw e;
+        }
       }
     }
     cursor = data.has_more ? data.next_cursor : undefined;
@@ -331,6 +363,37 @@ async function coverFromPage(page: Json): Promise<string> {
   }
 }
 
+// ─── Files in the page body ──────────────────────────────────────────────
+// Notion's links to uploaded files die after an hour, so images and PDFs are
+// copied into the assignment-files bucket (same bucket the editor's
+// "+ Image / PDF" uses) and written as  ![name](url)  lines. Re-syncing
+// overwrites the same object, keyed on the Notion block id.
+const FILE_TYPES: Record<string, string> = { ...COVER_TYPES, "application/pdf": "pdf" };
+const FILE_MAX = 25 * 1024 * 1024; // bucket limit
+
+async function fileLine(b: Json): Promise<string> {
+  const v = b[b.type] ?? {};
+  const src = String(v.file?.url ?? "");
+  const rawName = decodeURIComponent((src.split("?")[0].split("/").pop() ?? "").replace(/\+/g, " "));
+  const name = (richText(v.caption) || v.name || rawName || (b.type === "pdf" ? "Document.pdf" : "Image")).replace(/[\[\]]/g, "");
+  if (!storage || !src) return richText(v.caption);
+  try {
+    const res = await fetch(src);
+    if (!res.ok) return richText(v.caption);
+    const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const ext = FILE_TYPES[type];
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (!ext || buf.length > FILE_MAX) return name + " (open the Notion page to see this file)";
+    const path = `notion-files/${normalizeId(b.id)}.${ext}`;
+    const up = await storage.from(COVER_BUCKET).upload(path, buf, { contentType: type, upsert: true });
+    if (up.error) return richText(v.caption);
+    const stamp = Date.parse(b.last_edited_time ?? "") || Date.now();
+    return `![${name}](${storage.from(COVER_BUCKET).getPublicUrl(path).data.publicUrl}?v=${stamp})`;
+  } catch {
+    return richText(v.caption);
+  }
+}
+
 async function rowFromPage(page: Json) {
   const props = page.properties ?? {};
   const titleProp = Object.values(props).find((p: Json) => p?.type === "title");
@@ -348,9 +411,17 @@ async function rowFromPage(page: Json) {
   const due = dueRaw && /^\d+$/.test(dueRaw.trim()) ? Number(dueRaw.trim()) : null;
   const propInstructions = propText(findProp(props, ["instructions", "description", "details", "body"])).trim();
   const body = splitSections(tidy(await pageBody(page.id)));
+  const cat = category || code?.category || "";
+  // An article written as one body (no section headings) is the article.
+  if (isArticle(cat) && !body.article && body.instructions &&
+      SECTIONS.every((x) => x.key === "instructions" || !body[x.key])) {
+    body.article = body.instructions;
+    body.instructions = "";
+  }
 
   return {
     title: title || "Untitled assignment",
+    article: body.article || propText(findProp(props, ["article"])).trim(),
     instructions: body.instructions || propInstructions,
     relevance: body.relevance || propText(findProp(props, ["relevance"])).trim(),
     outcome: body.outcome || propText(findProp(props, ["outcome", "outcomes"])).trim(),
@@ -360,7 +431,7 @@ async function rowFromPage(page: Json) {
     cover_url: await coverFromPage(page),
     core_key: coreKeyFrom(coreLabel) || code?.core_key || "",
     week: week ?? code?.week ?? null,
-    category: category || code?.category || "",
+    category: cat,
     tags,
     default_due_days: due,
     source: "notion",
@@ -388,6 +459,10 @@ function textBlocks(instructions: string): Json[] {
     const block = (type: string, text: string, extra: Json = {}) =>
       blocks.push({ object: "block", type, [type]: { rich_text: chunks(text), ...extra } });
     if (t === "---") blocks.push({ object: "block", type: "divider", divider: {} });
+    else if ((m = t.match(/^!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)$/))) {
+      const kind = /\.pdf(?:[?#]|$)/i.test(m[2]) ? "pdf" : "image";
+      blocks.push({ object: "block", type: kind, [kind]: { type: "external", external: { url: m[2] } } });
+    }
     else if ((m = t.match(/^###\s+(.*)/))) block("heading_3", m[1]);
     else if ((m = t.match(/^##\s+(.*)/))) block("heading_2", m[1]);
     else if ((m = t.match(/^#\s+(.*)/))) block("heading_1", m[1]);
@@ -560,6 +635,11 @@ Deno.serve(async (req) => {
       let created = 0, updated = 0;
       if (rows.length) {
         let { error } = await admin.from("assignment_library").upsert(rows, { onConflict: "notion_page_id" });
+        if (error && /\barticle\b/.test(error.message)) {
+          // scripts/assignment_library.sql not re-run yet — keep articles in To Do.
+          rows.forEach((r: Json) => { if (r.article && !r.instructions) r.instructions = r.article; delete r.article; });
+          ({ error } = await admin.from("assignment_library").upsert(rows, { onConflict: "notion_page_id" }));
+        }
         if (error && /cover_url/.test(error.message)) {
           // scripts/assignment_library.sql not re-run yet — sync without covers.
           rows.forEach((r: Json) => delete r.cover_url);
