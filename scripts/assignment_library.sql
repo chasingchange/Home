@@ -121,11 +121,11 @@ alter table public.assignment_library
 -- is part of the text, it is copied to clients with the rest of the
 -- assignment. Public read so clients can see them; only the coach can write.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('assignment-files', 'assignment-files', true, 26214400,
+values ('assignment-files', 'assignment-files', true, 52428800,
         array['image/png','image/jpeg','image/webp','image/gif','application/pdf'])
 on conflict (id) do update set
   public = true,
-  file_size_limit = 26214400,
+  file_size_limit = 52428800,
   allowed_mime_types = array['image/png','image/jpeg','image/webp','image/gif','application/pdf'];
 
 drop policy if exists "assignment files public read" on storage.objects;

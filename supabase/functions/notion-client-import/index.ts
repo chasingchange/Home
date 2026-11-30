@@ -73,7 +73,7 @@ const CORS = {
 };
 const NOTION_VERSION = "2022-06-28";
 const UPLOAD_BUCKET = "client-uploads";
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const DEFAULT_DBS = {
   crm: "287a17b3a0bb802a9e87cbb7463477c5",      // CRM → Current Clients
   homework: "32ea17b3a0bb8083bba8d90d3099768b", // Assigned Homework
@@ -1191,7 +1191,7 @@ async function doCookbook(clientId: string, link: Link) {
 
 const VISION_BUCKET = "vision-boards";
 const VISION_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const VISION_MAX_BYTES = 16 * 1024 * 1024;
+const VISION_MAX_BYTES = 50 * 1024 * 1024;
 
 function coverUrl(page: Json): string {
   const c = page?.cover;
@@ -1235,7 +1235,7 @@ async function doCover(clientId: string, link: Link, overwrite: boolean) {
   }
   if (type === "image/jpg") type = "image/jpeg";
   if (!VISION_TYPES.includes(type)) { out.notes.push(`The Notion cover is a ${type || "non-image"} file, which the banner can't show.`); return out; }
-  if (buf.length > VISION_MAX_BYTES) { out.notes.push("The Notion cover photo is over 16MB, too large for the banner."); return out; }
+  if (buf.length > VISION_MAX_BYTES) { out.notes.push("The Notion cover photo is over 50MB, too large for the banner."); return out; }
 
   const path = `${clientId}/vision-board`;
   const up = await admin.storage.from(VISION_BUCKET).upload(path, buf, { contentType: type, upsert: true });

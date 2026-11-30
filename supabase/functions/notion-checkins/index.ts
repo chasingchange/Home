@@ -72,7 +72,7 @@ const NOTION_VERSION = "2022-06-28";
 const PAGE_SIZE = 25;
 const TZ = "America/Chicago";
 const UPLOAD_BUCKET = "client-uploads";
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const DEFAULT_DBS = {
   precall: "365a17b3a0bb8001aa88d797ae2f935b", // Client Pre Call Form
   checkin: "33ba17b3a0bb80d5bf90fba786fa015a", // Check In

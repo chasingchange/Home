@@ -601,7 +601,7 @@
   coverInput.addEventListener('change', async function(){
     var f = coverInput.files && coverInput.files[0]; if (!f) return;
     if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) { toast('Use a PNG, JPG, WebP or GIF for the cover.', true); return; }
-    if (f.size > FILE_MAX) { toast(f.name + ' is over 25 MB.', true); return; }
+    if (f.size > FILE_MAX) { toast(f.name + ' is over 50 MB.', true); return; }
     note('alEdNote', 'Uploading cover…');
     var ext = f.type === 'image/jpeg' ? 'jpg' : f.type.split('/')[1];
     var path = 'covers/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.' + ext;
@@ -630,7 +630,7 @@
   // the client's To Do sheet show the image / PDF itself.
   var FILE_BUCKET = 'assignment-files';
   var FILE_TYPES = { 'image/png':1, 'image/jpeg':1, 'image/webp':1, 'image/gif':1, 'application/pdf':1 };
-  var FILE_MAX = 25 * 1024 * 1024;
+  var FILE_MAX = 50 * 1024 * 1024;
   var attachInput = document.createElement('input');
   attachInput.type = 'file'; attachInput.multiple = true; attachInput.hidden = true;
   attachInput.accept = 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf';
@@ -653,7 +653,7 @@
     var bad = files.filter(function(f){ return !FILE_TYPES[f.type] && !/\.pdf$/i.test(f.name); });
     if (bad.length) { toast('Only PNG, JPG, WebP, GIF or PDF files can be embedded.', true); return; }
     var big = files.filter(function(f){ return f.size > FILE_MAX; });
-    if (big.length) { toast(big[0].name + ' is over 25 MB.', true); return; }
+    if (big.length) { toast(big[0].name + ' is over 50 MB.', true); return; }
     note('alEdNote', 'Uploading ' + plural(files.length, 'file') + '…');
     var lines = [];
     for (var i = 0; i < files.length; i++) {
