@@ -5440,14 +5440,14 @@
     var q = new URLSearchParams(window.location.search);
     // ?open=curriculum / ?open=database come from the coach nav on other pages.
     var open = q.get('open');
-    if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database') return;
+    if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database' && open !== 'forms') return;
     q.delete('open');
     var search = q.toString() ? '?' + q.toString() : '';
     try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
     if (!(isCoachUser && state.view === 'coach')) return;
     if (open === 'checkin-form') openFormEditor('pre_call');
     else if (open === 'curriculum') openCurriculum();
-    else setCoachSection('database');
+    else setCoachSection(open);
   }
   $('cpFormOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-form]')) closeFormEditor(); });
 
@@ -5581,6 +5581,7 @@
     fmDraft = fmCopy(fmLiveFields());
     fmSetDirty(false);
     setNote('cpFormNote', 'Saved — clients see the new form next time they open it.');
+    if (coachSection === 'forms') renderFormsList(false);
     fmRender();
     // Re-read open check-ins against the new questions.
     if (portalData && portalData.preCallSubmissions) {
@@ -7989,11 +7990,44 @@
   // sections of the coach view; Education Curriculum opens its sheet.
   var coachSection = 'dashboard';
   function setCoachSection(key){
-    coachSection = key === 'database' ? 'database' : 'dashboard';
+    coachSection = key === 'database' || key === 'forms' ? key : 'dashboard';
     $('cpCoachView').classList.toggle('is-database', coachSection === 'database');
+    $('cpCoachView').classList.toggle('is-forms', coachSection === 'forms');
     $('cpDbCard').hidden = coachSection !== 'database';
+    $('cpFormsCard').hidden = coachSection !== 'forms';
+    if (coachSection === 'forms') renderFormsList(true);
     if (window.ccCoachNav) window.ccCoachNav.setActive(coachSection);
   }
+
+  // Forms tab: every form clients fill in (weekly check-in, onboarding and
+  // the program milestone forms), each opening the form editor.
+  var FORMS_TAB_DESC = {
+    pre_call: 'Every client fills this out before their weekly call.',
+    onboarding: 'New clients fill this in right after they first sign in, before they see the rest of their portal.',
+    midpoint: 'Shows up on a client’s Check-ins tab halfway through their program.',
+    renewal: 'Near the end of a program, to plan what’s next (clients see it as “Next phase planning”).',
+    offboarding: 'The end-of-program reflection (clients see it as “Program reflection”).'
+  };
+  function formsTabKeys(){ return ['pre_call', 'onboarding'].concat(PROGRAM_FORMS.map(function(p){ return p.key; })); }
+  function renderFormsList(reload){
+    var el = $('cpFormsList'); if (!el) return;
+    el.innerHTML = formsTabKeys().map(function(k){
+      var p = pfDef(k);
+      var qs = (k === 'pre_call' ? PRECALL_FIELDS : PF_FIELDS[k]).filter(function(f){ return !f.legacy && !f.hidden; }).length;
+      var when = k === 'pre_call' ? 'Every week' : k === 'onboarding' ? 'Once, at sign-up' : pfDueLabel(k);
+      return '<div class="cp-forms-row"><span class="cp-pf-dot" style="--pf:' + (p ? p.color : '#071f35') + '"></span>'
+        + '<div class="cp-forms-main"><p class="cp-forms-name">' + esc(fmFormLabel(k)) + '</p>'
+        + '<p class="cp-forms-desc">' + esc(FORMS_TAB_DESC[k] || '') + '</p>'
+        + '<p class="cp-forms-meta">' + qs + ' question' + (qs === 1 ? '' : 's') + ' · ' + esc(when) + '</p></div>'
+        + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="' + k + '">Edit</button></div>';
+    }).join('');
+    // Pick up the coach's saved versions (question counts, due weeks).
+    if (reload) Promise.all([loadPreCallForm(), loadProgramForms()]).then(function(){ if (coachSection === 'forms') renderFormsList(false); }).catch(function(){});
+  }
+  $('cpFormsList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-forms-edit]'); if (!b) return;
+    openFormEditor(b.getAttribute('data-forms-edit'));
+  });
   $('cpCoachNav').addEventListener('coachnav', function(e){
     var key = e.detail && e.detail.key;
     if (key === 'curriculum') { openCurriculum(); return; }

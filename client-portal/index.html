@@ -1016,6 +1016,17 @@
       .cp-coach-view{display:grid;grid-template-columns:1fr 300px;gap:28px;align-items:start;}
       .cp-coach-nav{grid-column:1 / -1;margin-bottom:0 !important;}
       .cp-coach-view.is-database .cp-roster-card:not(.cp-db-card),.cp-coach-view.is-database .cp-coach-aside{display:none;}
+      .cp-coach-view.is-forms .cp-roster-card:not(.cp-forms-card),.cp-coach-view.is-forms .cp-coach-aside{display:none;}
+      /* Forms tab (coach): every form clients fill in, each opens the form editor */
+      .cp-forms-card{grid-column:1 / -1;min-width:0;}
+      .cp-forms-list{margin-top:16px;display:grid;gap:10px;}
+      .cp-forms-row{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid rgba(7,31,53,.1);border-radius:14px;}
+      .cp-forms-row .cp-pf-dot{width:10px;height:10px;}
+      .cp-forms-main{flex:1;min-width:0;}
+      .cp-forms-name{margin:0;font-weight:700;font-size:15px;color:#071f35;}
+      .cp-forms-desc{margin:4px 0 0;font-size:13px;line-height:1.45;color:rgba(7,31,53,.62);}
+      .cp-forms-meta{margin:6px 0 0;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
+      @media(max-width:600px){.cp-forms-row{flex-wrap:wrap;}.cp-forms-row .cp-btn-sm{margin-left:26px;}}
       .cp-roster-actions{display:flex;gap:8px;flex-shrink:0;justify-content:flex-end;align-items:center;}
       @media(max-width:520px){.cp-roster-actions{flex-shrink:1;flex-wrap:wrap;}}
       .cp-ci-done{border-top:1px solid rgba(7,31,53,.08);}
@@ -1921,6 +1932,11 @@
             </div>
             <div class="cp-db-scroll"><table class="cp-db-table" id="cpDbTable"></table></div>
           </div>
+          <div class="cp-card cp-roster-card cp-forms-card" id="cpFormsCard" hidden>
+            <div><p class="cp-kicker">Forms</p><h3 class="cp-card-title">Client forms</h3></div>
+            <p class="cp-body-text" style="margin-top:6px;">Every form your clients fill in. Edit one to reword, reorder or add questions; nothing changes for clients until you save.</p>
+            <div class="cp-forms-list" id="cpFormsList"></div>
+          </div>
         </div>
       </section>
     </main>
@@ -2139,9 +2155,9 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js" defer></script>
     <script src="../shared-supabase-config.js"></script>
-    <script src="../shared-coach-nav.js?v=20261129b"></script>
+    <script src="../shared-coach-nav.js?v=20261130a"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261130a"></script>
-    <script src="portal.js?v=20261130a"></script>
+    <script src="portal.js?v=20261130b"></script>
   </body>
 </html>
