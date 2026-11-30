@@ -1065,7 +1065,54 @@
       .cp-roster-onb{margin-top:4px;font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
       .cp-roster-onb.is-in{color:#2a9df0;}
       .cp-onb-card{margin-top:18px;}
-      .cp-onb-card-body{margin-top:14px;}
+      /* Onboarding card (Client Info): collapsible; checklist cards, then the onboarding form */
+      .cp-onb-wrap > summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center;flex-wrap:wrap;}
+      .cp-onb-wrap > summary::-webkit-details-marker,.cp-ocl-sec > summary::-webkit-details-marker,.cp-onb-answers > summary::-webkit-details-marker{display:none;}
+      .cp-onb-wrap[open] > summary{margin-bottom:14px;}
+      .cp-onb-wrap > summary p{display:flex;align-items:center;gap:8px;}
+      .cp-onb-wrap > summary .cp-crm-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+      .cp-ocl-caret{display:inline-block;width:0;height:0;border-left:5px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .15s;flex-shrink:0;}
+      details[open] > summary .cp-ocl-caret{transform:rotate(90deg);}
+      .cp-ocl-total{font-weight:700;}
+      .cp-ocl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start;}
+      .cp-ocl-sec{border:1px solid rgba(7,31,53,.1);border-radius:14px;background:#fbfcfd;overflow:hidden;}
+      .cp-ocl-sec[style*="--core"]{background:color-mix(in srgb,var(--core) 9%,#fff);border-color:color-mix(in srgb,var(--core) 35%,transparent);}
+      .cp-ocl-sec > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px 14px;font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;color:#071f35;}
+      .cp-ocl-sec-title{flex:1;min-width:0;}
+      .cp-ocl-n{font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
+      .cp-ocl-body{padding:0 14px 12px;}
+      .cp-ocl-h{margin:12px 0 2px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(7,31,53,.5);}
+      .cp-ocl-h:first-child{margin-top:0;}
+      .cp-ocl-task{display:flex;align-items:flex-start;gap:10px;padding:6px 0;font-size:14px;line-height:1.4;color:#071f35;cursor:pointer;}
+      .cp-ocl-task input{width:17px;height:17px;margin:1px 0 0;flex-shrink:0;accent-color:#071f35;cursor:pointer;}
+      .cp-ocl-task.is-done span{color:rgba(7,31,53,.45);text-decoration:line-through;}
+      .cp-ocl-task a{color:#1a6fa8;font-weight:700;text-decoration:none;}
+      .cp-onb-form{margin-top:18px;padding-top:16px;border-top:1px solid rgba(7,31,53,.08);}
+      .cp-onb-form-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
+      .cp-onb-form-head h3{margin:0;font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;color:#071f35;}
+      .cp-onb-form-head span{font-size:12px;color:rgba(7,31,53,.5);}
+      .cp-onb-answers > summary{list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:#1a6fa8;padding:4px 0;}
+      .cp-onb-answers[open] > summary{margin-bottom:10px;}
+      /* Onboarding checklist editor */
+      .cp-ocl-ed-list{margin-top:24px;display:grid;gap:8px;}
+      .cp-ocl-ed-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px;border-radius:12px;border:1px solid rgba(7,31,53,.08);}
+      .cp-ocl-ed-row.is-section{margin-top:14px;background:color-mix(in srgb,var(--core,#071f35) 10%,#fff);border-color:color-mix(in srgb,var(--core,#071f35) 30%,transparent);}
+      .cp-ocl-ed-row.is-section .cp-ocl-ed-main > input{font-weight:800;}
+      .cp-ocl-ed-row.is-heading{margin-left:14px;background:#fbfcfd;}
+      .cp-ocl-ed-row.is-heading .cp-ocl-ed-main > input{text-transform:uppercase;letter-spacing:.06em;font-size:12px;}
+      .cp-ocl-ed-row.is-task{margin-left:28px;}
+      .cp-ocl-ed-main{display:grid;gap:6px;min-width:0;}
+      .cp-ocl-ed-main input[type=url]{font-weight:500;font-size:13px;min-height:32px;}
+      .cp-ocl-ed-btns{display:flex;gap:4px;}
+      .cp-ocl-ed-btns button{all:unset;cursor:pointer;box-sizing:border-box;width:30px;height:38px;border-radius:8px;text-align:center;line-height:38px;font-size:15px;color:rgba(7,31,53,.6);}
+      .cp-ocl-ed-btns button:hover{background:rgba(7,31,53,.06);color:#071f35;}
+      .cp-ocl-ed-btns button:focus-visible{outline:2px solid #071f35;}
+      .cp-ocl-ed-btns button[disabled]{opacity:.25;cursor:default;background:none;}
+      @media(max-width:600px){
+        .cp-ocl-ed-row{grid-template-columns:1fr auto;}
+        .cp-ocl-ed-type{grid-column:1 / -1;}
+        .cp-ocl-ed-row.is-heading,.cp-ocl-ed-row.is-task{margin-left:0;}
+      }
       .cp-invite-note{margin:0 0 16px;font-size:14px;line-height:1.5;color:#3d9b37;font-weight:700;}
       .cp-invite-note[hidden]{display:none;}
       .cp-coach-aside{display:grid;gap:20px;}
@@ -1611,7 +1658,7 @@
             <div><h2 class="cp-goals-title">Client Info</h2></div>
           </div>
           <section class="cp-crm-card" id="cpCrmCard" aria-label="Client details from the CRM" hidden></section>
-          <section class="cp-crm-card cp-onb-card" id="cpOnbCard" aria-label="Onboarding form" hidden></section>
+          <section class="cp-crm-card cp-onb-card" id="cpOnbCard" aria-label="Onboarding" hidden></section>
         </div>
 
         <!-- CALENDAR TAB -->
@@ -1982,6 +2029,29 @@
       </div>
     </div>
 
+    <!-- ONBOARDING CHECKLIST EDITOR (coach) — the template new clients' checklists start from -->
+    <div class="cp-sheet-overlay" id="cpOclOverlay" hidden>
+      <div class="cp-sheet-backdrop" data-close-ocl></div>
+      <div class="cp-sheet cp-fm-sheet" role="dialog" aria-modal="true" aria-labelledby="cpOclTitle">
+        <div class="cp-sheet-head">
+          <div><p class="cp-kicker">Forms</p><h2 class="cp-sheet-title" id="cpOclTitle">Onboarding checklist</h2></div>
+          <button type="button" class="cp-sheet-close" data-close-ocl aria-label="Close">×</button>
+        </div>
+        <p class="cp-sheet-lede">Your to-dos for each new client, on their Client Info tab. A <b>Card</b> starts a new box (like Body Onboarding), a <b>Heading</b> groups the tasks under it. Reword, reorder or add tasks; saving changes the checklist for new clients. Clients you’ve already started ticking keep theirs.</p>
+        <div class="cp-ocl-ed-list" id="cpOclEdList"></div>
+        <div class="cp-btn-row" style="margin-top:14px;">
+          <button type="button" class="cp-btn-sm" data-ocl-new="task">+ Task</button>
+          <button type="button" class="cp-btn-sm" data-ocl-new="heading">+ Heading</button>
+          <button type="button" class="cp-btn-sm" data-ocl-new="section">+ Card</button>
+        </div>
+        <div class="cp-fm-foot">
+          <button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpOclSave">Save checklist</button>
+          <button type="button" class="cp-btn-sm cp-btn-sm--danger" id="cpOclReset">Reset to default</button>
+          <span class="cp-save-note" id="cpOclEdNote"></span>
+        </div>
+      </div>
+    </div>
+
     <!-- CHECK-IN FORM EDITOR (coach) — the weekly pre-call form and the midpoint / renewal / offboarding forms, shared by every client -->
     <div class="cp-sheet-overlay" id="cpFormOverlay" hidden>
       <div class="cp-sheet-backdrop" data-close-form></div>
@@ -2158,6 +2228,6 @@
     <script src="../shared-coach-nav.js?v=20261130a"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261130a"></script>
-    <script src="portal.js?v=20261130b"></script>
+    <script src="portal.js?v=20261130c"></script>
   </body>
 </html>
