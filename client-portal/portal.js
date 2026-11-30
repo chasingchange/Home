@@ -350,6 +350,9 @@
   var HW_CLIENT_STATUSES = ["assigned","in_progress","submitted"];
   // Statuses the client can't move an assignment out of on their own.
   var HW_COACH_LOCKED = ["complete","review","on_hold"];
+  // Articles are read, not handed in: the only statuses that make sense.
+  var HW_ARTICLE_STATUSES = ["assigned","in_progress","complete"];
+  function hwIsArticle(a){ return hwParse(a.instructions).some(function(s){ return s.heading === 'ARTICLE'; }); }
   function isHwAwaitingCoach(a){ return a.status === 'submitted' || a.status === 'review'; }
 
   var GOAL_STATUSES = [
@@ -3404,6 +3407,11 @@
     return '<span class="cp-core-tag" style="--core:'+coreColor(key)+'">'+esc(key.charAt(0).toUpperCase()+key.slice(1))+'</span>';
   }
 
+  // Assignments with no core belong to the General core (code letter G).
+  function hwCoreChip(key){
+    return key ? coreChip(key) : '<span class="cp-todo-general">General</span>';
+  }
+
   function statusPill(label, color){
     return '<span class="cp-status-pill" style="--pill:'+color+'">'+esc(label)+'</span>';
   }
@@ -3574,7 +3582,7 @@
 
   function hwCardHtml(a){
     var def = hwStatusDef(a.status);
-    var foot = coreChip(a.coreKey);
+    var foot = hwCoreChip(a.coreKey);
     if (a.files.length) foot += '<span class="cp-due-chip">📎 '+a.files.length+'</span>';
     if (a.coachFeedback) foot += '<span class="cp-due-chip">💬 Feedback</span>';
     return '<div class="cp-hw-card" role="button" tabindex="0" data-hw-id="'+esc(a.id)+'">'
@@ -3993,21 +4001,37 @@
     var h = hwCoverHtml(a.coverUrl)
       + '<div class="cp-sheet-head"><div><p class="cp-kicker">To Do\'s</p><h2 class="cp-sheet-title" id="cpHwSheetTitle">'+esc(a.title)+'</h2></div>'
       + '<button type="button" class="cp-sheet-close" data-close-hw-sheet aria-label="Close">×</button></div>';
-    h += '<div class="cp-hw-meta">'+hwStatusPills(a)+coreChip(a.coreKey)+hwDatesChip(a)+'</div>';
+    h += '<div class="cp-hw-meta">'+hwStatusPills(a)+hwCoreChip(a.coreKey)+hwDatesChip(a)+'</div>';
 
     h += '<div class="cp-hw-section"><h4>Instructions</h4>'
       + (a.instructions ? hwInstructionsHtml(a.instructions, own) : '')
       + '</div>';
 
+    // An article is just reading: no work to hand in, no uploads, no coach
+    // feedback. The client marks it complete themselves.
+    var article = hwIsArticle(a);
     var statusOpts = HW_STATUSES.filter(function(s){
+      if (article) return HW_ARTICLE_STATUSES.indexOf(s.key) !== -1 || s.key === a.status;
       return isCoachUser || HW_CLIENT_STATUSES.indexOf(s.key) !== -1 || s.key === a.status;
     });
-    var lockStatus = !isCoachUser && HW_COACH_LOCKED.indexOf(a.status) !== -1;
+    var lockStatus = !isCoachUser && !article && HW_COACH_LOCKED.indexOf(a.status) !== -1;
     // Status sits in the action row: for the client it's last, right of
     // Withdraw submission; for the coach, right of Mark complete.
     var statusSelHtml = '<select class="cp-hw-status-sel" id="cpHwStatusSel" aria-label="Status"'+(lockStatus?' disabled':'')+'>'
       + statusOpts.map(function(s){ return '<option value="'+s.key+'"'+(s.key===a.status?' selected':'')+'>'+esc(s.label)+'</option>'; }).join('')
       + '</select>';
+
+    if (article) {
+      h += '<div class="cp-btn-row" style="margin-top:28px;">';
+      if (a.status !== 'complete' && (own || isCoachUser)) h += '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-hw-action="complete">Mark complete</button>';
+      if (own || isCoachUser) h += statusSelHtml;
+      if (isCoachUser) h += '<button type="button" class="cp-btn-sm" data-hw-action="edit">Edit details</button>'
+        + '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-hw-action="delete">Delete</button>';
+      h += '<span class="cp-save-note" id="cpHwSaveNote"></span></div>';
+      $('cpHwSheet').innerHTML = h;
+      $('cpHwSheet').setAttribute('data-for', a.id);
+      return;
+    }
 
     h += '<div class="cp-hw-section"><h4>'+(own ? 'Your work' : 'Client’s work')+'</h4>';
     if (own) {
@@ -4102,16 +4126,20 @@
   // rule, and runs of "| a | b |" lines a table (first row = header).
   // Mirrors hwProse in assignment-library/library.js.
   var HW_ROW_RE = /^\s*\|.*\|\s*$/;
+  // linkify + Markdown **bold** within a line (Notion bold comes over as **…**).
+  function hwInline(text){
+    return linkify(text).replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
+  }
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
   function hwProse(text){
     var out = '', buf = [], rows = [];
-    function flushText(){ var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="cp-hw-instructions">' + linkify(t) + '</div>'; buf = []; }
+    function flushText(){ var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="cp-hw-instructions">' + hwInline(t) + '</div>'; buf = []; }
     function flushTable(){
       if (!rows.length) return;
       var body = rows.filter(function(r){ return !/^[\s|:\-]+$/.test(r); }).map(hwCells);
       out += '<div class="cp-hw-table-wrap"><table class="cp-hw-table">' + body.map(function(cells, i){
         var tag = i === 0 && body.length > 1 ? 'th' : 'td';
-        return '<tr>' + cells.map(function(c){ return '<' + tag + '>' + linkify(c) + '</' + tag + '>'; }).join('') + '</tr>';
+        return '<tr>' + cells.map(function(c){ return '<' + tag + '>' + hwInline(c) + '</' + tag + '>'; }).join('') + '</tr>';
       }).join('') + '</table></div>';
       rows = [];
     }
@@ -4119,7 +4147,7 @@
       if (HW_ROW_RE.test(l)) { flushText(); rows.push(l); return; }
       flushTable();
       var hm = l.match(/^\s*#{1,3}\s+(.+)$/);
-      if (hm) { flushText(); out += '<p class="cp-hw-sub">' + linkify(hm[1].trim()) + '</p>'; return; }
+      if (hm) { flushText(); out += '<p class="cp-hw-sub">' + hwInline(hm[1].trim()) + '</p>'; return; }
       if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="cp-hw-hr" />'; return; }
       buf.push(l);
     });
@@ -4147,7 +4175,7 @@
         flush();
         h += '<label class="cp-hw-step' + (it.done ? ' is-done' : '') + '">'
           + '<input type="checkbox" data-hw-step="' + it.idx + '"' + (it.done ? ' checked' : '') + (canTick ? '' : ' disabled') + ' />'
-          + '<span>' + linkify(it.text) + '</span></label>';
+          + '<span>' + hwInline(it.text) + '</span></label>';
       });
       flush();
       // Two or more images in a row sit side by side, like Notion columns.
@@ -4284,7 +4312,7 @@
 
   // Coach: create / edit an assignment.
   (function(){
-    var h = '<option value="">— none —</option>';
+    var h = '<option value="">General</option>';
     CORE_DEFS.forEach(function(c){ h += '<option value="'+c.key+'">'+esc(c.label)+'</option>'; });
     $('cpHwCore').innerHTML = h;
   })();
@@ -4308,7 +4336,7 @@
     var art = /^articles?$/i.test(String(t.category || '').trim());
     if (t.week == null && !art) return '';
     var c = CORE_DEFS.filter(function(d){ return d.key === t.core_key; })[0];
-    return (c ? c.label[0] : 'W') + (art ? 'A' : '') + (t.week == null ? '' : '.' + t.week);
+    return (c ? c.label[0] : 'G') + (art ? 'A' : '') + (t.week == null ? '' : '.' + t.week);
   }
 
   async function loadHwLibrary(){
@@ -4319,7 +4347,7 @@
       hwLibrary = r.data || [];
     }
     var h = '<option value="">' + (hwLibrary.length ? '— Start from scratch —' : 'Library is empty — write one below') + '</option>';
-    CORE_DEFS.concat([{ key:'', label:'No core' }]).forEach(function(c){
+    [{ key:'', label:'General' }].concat(CORE_DEFS).forEach(function(c){
       var group = hwLibrary.filter(function(t){ return (t.core_key || '') === c.key; });
       if (!group.length) return;
       h += '<optgroup label="'+esc(c.label)+'">' + group.map(function(t){
