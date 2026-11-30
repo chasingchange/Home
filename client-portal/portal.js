@@ -7833,16 +7833,6 @@
     }
   }
 
-  // Roster: the four "Import … from Notion" actions live in one menu.
-  (function(){
-    var btn = $('cpNiMenuBtn'), pop = $('cpNiMenu');
-    function setOpen(on){ pop.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
-    btn.addEventListener('click', function(e){ e.stopPropagation(); setOpen(pop.hidden); });
-    pop.addEventListener('click', function(e){ if (e.target.closest('button')) setOpen(false); });
-    document.addEventListener('click', function(e){ if (!pop.hidden && !e.target.closest('.cp-menu')) setOpen(false); });
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !pop.hidden) { setOpen(false); btn.focus(); } });
-  })();
-
   $('cpInviteOpenBtn').addEventListener('click', function(){
     $('cpInviteName').value = '';
     $('cpInviteEmail').value = '';
