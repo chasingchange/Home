@@ -351,7 +351,7 @@ async function coverFromPage(page: Json): Promise<string> {
     const ext = COVER_TYPES[type];
     if (!ext) return "";
     const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.length > 25 * 1024 * 1024) return "";
+    if (buf.length > 50 * 1024 * 1024) return "";
     const path = `notion-covers/${normalizeId(page.id)}.${ext}`;
     const up = await storage.from(COVER_BUCKET).upload(path, buf, { contentType: type, upsert: true });
     if (up.error) return "";
@@ -369,7 +369,7 @@ async function coverFromPage(page: Json): Promise<string> {
 // "+ Image / PDF" uses) and written as  ![name](url)  lines. Re-syncing
 // overwrites the same object, keyed on the Notion block id.
 const FILE_TYPES: Record<string, string> = { ...COVER_TYPES, "application/pdf": "pdf" };
-const FILE_MAX = 25 * 1024 * 1024; // bucket limit
+const FILE_MAX = 50 * 1024 * 1024; // bucket limit
 
 async function fileLine(b: Json): Promise<string> {
   const v = b[b.type] ?? {};

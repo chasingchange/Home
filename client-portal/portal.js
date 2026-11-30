@@ -369,7 +369,7 @@
 
   // Private bucket for homework + check-in uploads (see scripts/client_portal_alpha.sql).
   var UPLOAD_BUCKET = 'client-uploads';
-  var MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+  var MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
   // ─── Runtime state ──────────────────────────────────────────────────────
   var state = { view:"client", openCard:null, openRows:{} };
@@ -975,7 +975,7 @@
         client_id: clientId, created_by: 'client', title: first.length > 140 ? first.slice(0, 137) + '…' : first,
         description: goal, status: 'in_progress', quest: 'the_quest'
       });
-    } catch (e) { /* the coach still has the answer on Client Info */ }
+    } catch (e) { /* the coach still has the answer on the Onboarding & Offboarding tab */ }
   }
 
   $('cpOnbBody').addEventListener('change', function(e){
@@ -1486,7 +1486,7 @@
     return { ok: true, notion: !!(r.data && r.data.notion) };
   }
 
-  // Any Testimonial / Case study select (Client Info card or Client database).
+  // Any Testimonial / Case study select (Info card or Client database).
   document.addEventListener('change', async function(e){
     var sel = e.target.closest && e.target.closest('[data-crm-field]'); if (!sel) return;
     var cid = sel.getAttribute('data-crm-client'), field = sel.getAttribute('data-crm-field');
@@ -1521,7 +1521,7 @@
     loadOclClient(clientId);
   }
 
-  // Free-text / number CRM fields the coach edits on the Client Info tab.
+  // Free-text / number CRM fields the coach edits on the Info tab.
   // Import from Notion seeds them (CRM + Onboarding Audit), but most are
   // rollups / formulas in Notion, so edits stay in the portal. Each edited
   // field is added to client_crm.edited_fields so a later import leaves it
@@ -1601,7 +1601,7 @@
     var el = $('cpCrmCard');
     if (!crmLoaded || !viewingClientId) { el.hidden = true; el.innerHTML = ''; syncDetailsTab(); return; }
     if (crmMissing) {
-      el.innerHTML = '<p class="cp-caption" style="margin:0;">Run scripts/client_crm.sql in Supabase to turn on Client Info.</p>';
+      el.innerHTML = '<p class="cp-caption" style="margin:0;">Run scripts/client_crm.sql in Supabase to turn on the Info tab.</p>';
       el.hidden = clientMode; syncDetailsTab(); return;
     }
     var c = crmRow || {}, d = portalData || {};
@@ -1649,7 +1649,7 @@
     onbSyncCrm();
   }
 
-  // ─── Coach: onboarding checklist (Client Info → Onboarding card) ───────
+  // ─── Coach: onboarding checklist (Onboarding & Offboarding tab) ───────
   // Was the "Onboarding" page under each client in the Notion CRM. The
   // template is edited from the Forms tab ("Onboarding checklist") and saved
   // in public.form_settings (key 'onboarding_checklist'). A client gets their
@@ -1780,7 +1780,7 @@
     }).join('') + '</div>';
   }
 
-  // ─── Coach: the client's onboarding (Client Info tab) ──────────────────
+  // ─── Coach: the client's onboarding (Onboarding & Offboarding tab) ──────────────────
   // One collapsible card: the onboarding checklist, then their onboarding
   // form (answers, mark reviewed, ask again, edit questions).
   function onbRow(){
@@ -1788,10 +1788,10 @@
   }
   var ONB_SOURCE = { portal: 'Filled in on the portal', notion: 'Imported from their Notion Onboarding Audit', existing: 'Marked as already onboarded' };
 
-  // ─── Coach: Onboarding & Offboarding answers (Client Info, right side) ─
+  // ─── Coach: Onboarding & Offboarding answers (its tab, right side) ─
   // Read only. What the client wrote on their onboarding form and on their
-  // end-of-program reflection (form key "offboarding"), side by side with
-  // their details. Reviewing, asking again and editing questions stay on the
+  // end-of-program reflection (form key "offboarding"), beside the
+  // Onboarding card. Reviewing, asking again and editing questions stay on the
   // Onboarding card and the Check-ins tab.
   function renderIntakeCard(){
     var el = $('cpIntakeCard'); if (!el) return;
@@ -1836,7 +1836,7 @@
     var meta = row && done ? (ONB_SOURCE[row.source] || '') + (row.submittedAt ? ' · ' + shortDate(new Date(row.submittedAt)) : '') : '';
     var body;
     // The answers themselves are on the read-only card to the right.
-    if (done && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0;">Their answers are on the Onboarding &amp; Offboarding card.</p>';
+    if (done && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0;">Their answers are on the right.</p>';
     else if (done) body = '<p class="cp-body-text" style="margin:0;">They don’t have to fill it in. No answers on file yet: Import from Notion copies their Onboarding Audit here if they have one.</p>';
     else if (row && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0 0 10px;">They’ve started it but haven’t sent it. Until they do, they only see the form when they sign in.</p><details class="cp-onb-answers"><summary>What they’ve filled in so far</summary>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers) + '</details>';
     else body = '<p class="cp-body-text" style="margin:0;">Not filled in yet. When they sign in, they’ll be asked to fill it in before they can see the rest of their portal. Already onboarded them in Notion? Import from Notion, or mark them as already onboarded.</p>';
@@ -1951,7 +1951,7 @@
     crmSetStatus('ok', 'Filled in from their onboarding form');
   }
 
-  // ─── Coach: onboarding checklist editor (Forms tab / Client Info) ──────
+  // ─── Coach: onboarding checklist editor (Forms tab / Onboarding tab) ──────
   // Edits a draft of the template. Saving changes the checklist for every
   // client who hasn't ticked anything yet (new clients); clients already
   // under way keep their own copy.
@@ -2106,14 +2106,17 @@
     crmSetStatus('ok', 'Saved');
   });
 
-  // The Client Info tab shows only to the coach (not in client mode), once
+  // The Info tab shows only to the coach (not in client mode), once
   // the CRM lookup is done (an empty row is fine: everything's editable).
   // Switching to client mode while it's open drops back to Start Line.
+  // The Onboarding & Offboarding tab follows the same rule, but doesn't wait
+  // on the CRM row.
   function syncDetailsTab(){
-    var show = isCoachSession && !clientMode && state.view === 'client' && !!viewingClientId && crmLoaded;
-    $('cpTabDetails').hidden = !show;
+    var coachHere = isCoachSession && !clientMode && state.view === 'client' && !!viewingClientId;
+    $('cpTabDetails').hidden = !(coachHere && crmLoaded);
+    $('cpTabOnboarding').hidden = !coachHere;
     // Don't bounce while the CRM row is still loading (e.g. a refresh on #details).
-    if (state.portalTab === 'details' && state.view === 'client' && (clientMode || !isCoachSession)) setPortalTab('portal');
+    if ((state.portalTab === 'details' || state.portalTab === 'onboarding') && state.view === 'client' && (clientMode || !isCoachSession)) setPortalTab('portal');
   }
 
   // ─── Coach: client mode ───────────────────────────────────────────────
@@ -2397,8 +2400,9 @@
   var PORTAL_TABS = {
     portal:'cpClientView', homework:'cpHomeworkView', goals:'cpGoalsView', habits:'cpHabitsView',
     checkins:'cpCheckinsView', education:'cpEducationView', calendar:'cpCalendarView',
-    details:'cpDetailsView'
+    details:'cpDetailsView', onboarding:'cpOnboardingView'
   };
+  var COACH_TABS = { details: true, onboarding: true }; // coach only, never in client mode
 
   function tabFromHash(){
     var h = (window.location.hash || '').replace(/^#/, '');
@@ -2414,7 +2418,7 @@
 
   function setPortalTab(tab){
     if (!PORTAL_TABS[tab]) tab = 'portal';
-    if (tab === 'details' && !isCoachUser) tab = 'portal'; // coach only, never in client mode
+    if (COACH_TABS[tab] && !isCoachUser) tab = 'portal';
     state.portalTab = tab;
     writeTabHash(tab);
     $('cpPortalTabs').querySelectorAll('[data-portal-tab]').forEach(function(btn){
@@ -2918,7 +2922,7 @@
   });
 
   // ─── Preferred cardio + goal (set by the coach) ───
-  // No longer shown under the Six Cores; still edited and kept in Client Info.
+  // No longer shown under the Six Cores; still edited and kept on the Info tab.
   function renderCardioBox(){
     var box = $('cpCardioBox');
     if (!box) return;
@@ -3415,7 +3419,7 @@
   }
 
   async function uploadClientFile(clientId, folder, file){
-    if (file.size > MAX_UPLOAD_BYTES) throw new Error('"' + file.name + '" is over 25MB.');
+    if (file.size > MAX_UPLOAD_BYTES) throw new Error('"' + file.name + '" is over 50MB.');
     var path = clientId + '/' + folder + '/' + Date.now() + '-' + safeFileName(file.name);
     var { error } = await sb.storage.from(UPLOAD_BUCKET).upload(path, file, { contentType: file.type || undefined });
     if (error) throw new Error('Upload failed for "' + file.name + '": ' + error.message);
@@ -4012,7 +4016,7 @@
       h += a.clientNote ? '<div class="cp-hw-instructions" style="font-size:15px;">'+linkify(a.clientNote)+'</div>' : '<p class="cp-caption" style="margin:0;">Nothing written yet.</p>';
     }
     h += '<div class="cp-file-list">'+fileRowsHtml(a.files, 'hw', canUpload)+'</div>';
-    if (canUpload) h += '<div class="cp-btn-row" style="margin-top:10px;"><button type="button" class="cp-btn-sm" data-hw-action="upload">+ Upload files</button><span class="cp-caption" style="margin:0;">Up to 25MB each</span></div>';
+    if (canUpload) h += '<div class="cp-btn-row" style="margin-top:10px;"><button type="button" class="cp-btn-sm" data-hw-action="upload">+ Upload files</button><span class="cp-caption" style="margin:0;">Up to 50MB each</span></div>';
     h += '</div>';
 
     h += '<div class="cp-hw-section"><h4>Coach feedback</h4>';
@@ -5035,7 +5039,7 @@
     var tooBig = files.filter(function(f){ return f.size > MAX_UPLOAD_BYTES; });
     ciDraft.pending[key] = ciDraft.pending[key].concat(files.filter(function(f){ return f.size <= MAX_UPLOAD_BYTES; }));
     renderCiFiles(key);
-    setNote('cpCiNote', tooBig.length ? ('Skipped (over 25MB): ' + tooBig.map(function(f){ return f.name; }).join(', ')) : '', !!tooBig.length);
+    setNote('cpCiNote', tooBig.length ? ('Skipped (over 50MB): ' + tooBig.map(function(f){ return f.name; }).join(', ')) : '', !!tooBig.length);
   });
 
   $('cpCiFormCard').addEventListener('click', function(e){
@@ -8129,7 +8133,7 @@
     this.value = '';
     if (!file || !viewingClientId) return;
     if (!/^image\//.test(file.type)) { alert('Please choose an image file.'); return; }
-    if (file.size > 16 * 1024 * 1024) { alert('That image is too large — please choose one under 16MB.'); return; }
+    if (file.size > 50 * 1024 * 1024) { alert('That image is too large — please choose one under 50MB.'); return; }
 
     setVisionBusy(true);
     var path = viewingClientId + '/vision-board';
@@ -8410,7 +8414,7 @@
     var n = oclCount(oclTemplate).total;
     return '<div class="cp-forms-row"><span class="cp-pf-dot" style="--pf:#071f35"></span>'
       + '<div class="cp-forms-main"><p class="cp-forms-name">Onboarding checklist</p>'
-      + '<p class="cp-forms-desc">Your to-dos for each new client (Pre/Post Onboarding, Body Onboarding), on their Client Info tab. Only you see it.</p>'
+      + '<p class="cp-forms-desc">Your to-dos for each new client (Pre/Post Onboarding, Body Onboarding), on their Onboarding &amp; Offboarding tab. Only you see it.</p>'
       + '<p class="cp-forms-meta">' + n + ' task' + (n === 1 ? '' : 's') + ' · For new clients</p></div>'
       + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="onboarding_checklist">Edit</button></div>';
   }

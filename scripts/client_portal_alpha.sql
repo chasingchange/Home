@@ -191,10 +191,10 @@ grant insert, update on public.client_pre_call_submissions to authenticated;
 --        "<client_id>/check-ins/<timestamp>/<file>".
 -- Private: the portal reads files through short-lived signed URLs.
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('client-uploads', 'client-uploads', false, 26214400)
+values ('client-uploads', 'client-uploads', false, 52428800)
 on conflict (id) do update set
   public = false,
-  file_size_limit = 26214400;
+  file_size_limit = 52428800;
 
 drop policy if exists "client uploads own or coach read" on storage.objects;
 create policy "client uploads own or coach read" on storage.objects for select

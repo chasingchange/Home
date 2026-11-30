@@ -134,7 +134,7 @@
       .cp-crm-grid dt{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:rgba(7,31,53,.45);}
       .cp-crm-grid dd{margin:2px 0 0;font-size:14px;line-height:1.4;color:#071f35;overflow-wrap:anywhere;}
       .cp-crm-grid dd a{color:#1a6fa8;text-decoration:none;}
-      /* Client Info tab: editable sections */
+      /* Info tab: editable sections */
       .cp-crm-meta{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:4px 14px;}
       .cp-crm-save{font-weight:700;}
       .cp-crm-save.is-saving{color:rgba(7,31,53,.5);}
@@ -153,7 +153,7 @@
       .cp-crm-input:focus,.cp-crm-field .cp-crm-select:focus{outline:2px solid rgba(26,111,168,.35);outline-offset:1px;border-color:#1a6fa8;}
       .cp-crm-readout b{display:flex;align-items:center;min-height:38px;font-size:14px;font-weight:700;color:#071f35;}
       .cp-crm-hint{margin:-2px 0 8px;font-size:13px;color:#c01a38;}
-      /* Client Info: details on the left, onboarding / offboarding answers on the right */
+      /* Onboarding & Offboarding tab: checklist + form on the left, answers on the right */
       .cp-details-grid{display:block;}
       .cp-details-main,.cp-details-side{min-width:0;}
       @media(min-width:1100px){
@@ -1091,7 +1091,7 @@
       .cp-roster-onb{margin-top:4px;font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
       .cp-roster-onb.is-in{color:#2a9df0;}
       .cp-onb-card{margin-top:18px;}
-      /* Onboarding card (Client Info): collapsible; checklist cards, then the onboarding form */
+      /* Onboarding card (Onboarding & Offboarding tab): collapsible; checklist cards, then the onboarding form */
       .cp-onb-wrap > summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center;flex-wrap:wrap;}
       .cp-onb-wrap > summary::-webkit-details-marker,.cp-ocl-sec > summary::-webkit-details-marker,.cp-onb-answers > summary::-webkit-details-marker{display:none;}
       .cp-onb-wrap[open] > summary{margin-bottom:14px;}
@@ -1500,7 +1500,8 @@
           <button type="button" class="cp-portal-tab" data-portal-tab="checkins">Check-ins<span class="cp-tab-badge" id="cpTabBadgeCheckins" hidden></span></button>
           <button type="button" class="cp-portal-tab" data-portal-tab="education">Education</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="calendar" id="cpTabCalendar" hidden>Calendar</button>
-          <button type="button" class="cp-portal-tab" data-portal-tab="details" id="cpTabDetails" hidden>Client Info</button>
+          <button type="button" class="cp-portal-tab" data-portal-tab="details" id="cpTabDetails" hidden>Info</button>
+          <button type="button" class="cp-portal-tab" data-portal-tab="onboarding" id="cpTabOnboarding" hidden>Onboarding &amp; Offboarding</button>
         </div>
 
         <div class="cp-client-view" id="cpClientView">
@@ -1678,18 +1679,25 @@
           <div id="cpEduList"></div>
         </div>
 
-        <!-- CLIENT INFO TAB (coach only; client_crm, filled by Import from Notion) -->
+        <!-- INFO TAB (coach only; client_crm, filled by Import from Notion) -->
         <div class="cp-goals-view" id="cpDetailsView" hidden>
           <div class="cp-goals-header">
-            <div><h2 class="cp-goals-title">Client Info</h2></div>
+            <div><h2 class="cp-goals-title">Info</h2></div>
+          </div>
+          <section class="cp-crm-card" id="cpCrmCard" aria-label="Client details from the CRM" hidden></section>
+        </div>
+
+        <!-- ONBOARDING & OFFBOARDING TAB (coach only, never in client mode):
+             the onboarding checklist and form on the left, and the read-only
+             onboarding / end-of-program reflection answers on the right. -->
+        <div class="cp-goals-view" id="cpOnboardingView" hidden>
+          <div class="cp-goals-header">
+            <div><h2 class="cp-goals-title">Onboarding &amp; Offboarding</h2></div>
           </div>
           <div class="cp-details-grid">
             <div class="cp-details-main">
-              <section class="cp-crm-card" id="cpCrmCard" aria-label="Client details from the CRM" hidden></section>
               <section class="cp-crm-card cp-onb-card" id="cpOnbCard" aria-label="Onboarding" hidden></section>
             </div>
-            <!-- Read only: what the client wrote on their onboarding form and
-                 end-of-program reflection. Coach only, like the rest of the tab. -->
             <aside class="cp-details-side">
               <section class="cp-crm-card cp-intake-card" id="cpIntakeCard" aria-label="Onboarding and offboarding answers" hidden></section>
             </aside>
@@ -2072,7 +2080,7 @@
           <div><p class="cp-kicker">Forms</p><h2 class="cp-sheet-title" id="cpOclTitle">Onboarding checklist</h2></div>
           <button type="button" class="cp-sheet-close" data-close-ocl aria-label="Close">×</button>
         </div>
-        <p class="cp-sheet-lede">Your to-dos for each new client, on their Client Info tab. A <b>Card</b> starts a new box (like Body Onboarding), a <b>Heading</b> groups the tasks under it. Reword, reorder or add tasks; saving changes the checklist for new clients. Clients you’ve already started ticking keep theirs.</p>
+        <p class="cp-sheet-lede">Your to-dos for each new client, on their Onboarding &amp; Offboarding tab. A <b>Card</b> starts a new box (like Body Onboarding), a <b>Heading</b> groups the tasks under it. Reword, reorder or add tasks; saving changes the checklist for new clients. Clients you’ve already started ticking keep theirs.</p>
         <div class="cp-ocl-ed-list" id="cpOclEdList"></div>
         <div class="cp-btn-row" style="margin-top:14px;">
           <button type="button" class="cp-btn-sm" data-ocl-new="task">+ Task</button>
