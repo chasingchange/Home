@@ -1788,7 +1788,44 @@
   }
   var ONB_SOURCE = { portal: 'Filled in on the portal', notion: 'Imported from their Notion Onboarding Audit', existing: 'Marked as already onboarded' };
 
+  // ─── Coach: Onboarding & Offboarding answers (Client Info, right side) ─
+  // Read only. What the client wrote on their onboarding form and on their
+  // end-of-program reflection (form key "offboarding"), side by side with
+  // their details. Reviewing, asking again and editing questions stay on the
+  // Onboarding card and the Check-ins tab.
+  function renderIntakeCard(){
+    var el = $('cpIntakeCard'); if (!el) return;
+    if (!isCoachSession || clientMode || !portalData || !viewingClientId) { el.hidden = true; el.innerHTML = ''; return; }
+    var forms = portalData.programForms || [];
+    function when(r){ return r.submittedAt || r.updatedAt || ''; }
+    function meta(r){
+      if (!r) return '';
+      var bits = [r.status === 'reviewed' ? 'Reviewed' : r.status === 'submitted' ? 'Sent' : 'Started, not sent'];
+      if (r.formKey === 'onboarding' && ONB_SOURCE[r.source] && r.source !== 'portal') bits.push(ONB_SOURCE[r.source]);
+      if (when(r)) bits.push(shortDate(new Date(when(r))));
+      return bits.join(' · ');
+    }
+    function sec(title, r, emptyText){
+      return '<div class="cp-intake-sec"><div class="cp-intake-sec-head"><h3>' + esc(title) + '</h3>'
+        + (r ? '<span>' + esc(meta(r)) + '</span>' : '') + '</div>'
+        + (r && pfHasAnswers(r) ? pfAnswersHtml(PF_FIELDS[r.formKey] || [], r.answers) : '<p class="cp-intake-empty">' + esc(emptyText) + '</p>')
+        + '</div>';
+    }
+    var onb = onbRow();
+    var offs = forms.filter(function(r){ return r.formKey === 'offboarding'; })
+      .sort(function(a, b){ return String(when(b)).localeCompare(String(when(a))); });
+    var h = '<div class="cp-crm-head"><p>Onboarding &amp; Offboarding</p><div class="cp-crm-meta"><span>Read only</span></div></div>'
+      + sec('Onboarding', onb, 'No onboarding answers yet.');
+    if (!offs.length) h += sec('Offboarding', null, 'Their end-of-program reflection shows here once they fill it in, in their final week.');
+    else offs.forEach(function(r){
+      h += sec(offs.length > 1 && r.programStart ? 'Offboarding · program from ' + shortDate(parseDay(r.programStart)) : 'Offboarding', r, 'No answers yet.');
+    });
+    el.innerHTML = h;
+    el.hidden = false;
+  }
+
   function renderOnbCard(){
+    renderIntakeCard();
     var el = $('cpOnbCard'); if (!el) return;
     if (!isCoachSession || clientMode || !portalData || !viewingClientId) { el.hidden = true; el.innerHTML = ''; return; }
     var row = onbRow(), done = onbDone(row);
@@ -1798,7 +1835,8 @@
       : statusPill('Form reviewed', '#3d9b37');
     var meta = row && done ? (ONB_SOURCE[row.source] || '') + (row.submittedAt ? ' · ' + shortDate(new Date(row.submittedAt)) : '') : '';
     var body;
-    if (done && pfHasAnswers(row)) body = '<details class="cp-onb-answers"><summary>Their answers</summary>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers) + '</details>';
+    // The answers themselves are on the read-only card to the right.
+    if (done && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0;">Their answers are on the Onboarding &amp; Offboarding card.</p>';
     else if (done) body = '<p class="cp-body-text" style="margin:0;">They don’t have to fill it in. No answers on file yet: Import from Notion copies their Onboarding Audit here if they have one.</p>';
     else if (row && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0 0 10px;">They’ve started it but haven’t sent it. Until they do, they only see the form when they sign in.</p><details class="cp-onb-answers"><summary>What they’ve filled in so far</summary>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers) + '</details>';
     else body = '<p class="cp-body-text" style="margin:0;">Not filled in yet. When they sign in, they’ll be asked to fill it in before they can see the rest of their portal. Already onboarded them in Notion? Import from Notion, or mark them as already onboarded.</p>';
@@ -3954,7 +3992,7 @@
     h += '<div class="cp-hw-meta">'+hwStatusPills(a)+coreChip(a.coreKey)+hwDatesChip(a)+'</div>';
 
     h += '<div class="cp-hw-section"><h4>Instructions</h4>'
-      + (a.instructions ? hwInstructionsHtml(a.instructions, own) : '<div class="cp-hw-instructions"><span style="color:rgba(7,31,53,.45)">No written instructions.</span></div>')
+      + (a.instructions ? hwInstructionsHtml(a.instructions, own) : '')
       + '</div>';
 
     var statusOpts = HW_STATUSES.filter(function(s){
@@ -4011,7 +4049,7 @@
   // Section headings render bold; steps under TO DO (or anywhere, when the
   // text has no sections) are checkboxes the client can tick. Ticks are saved
   // back into this client's own copy of the text as [x] / [ ].
-  var HW_HEADINGS = { 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
+  var HW_HEADINGS = { 'ARTICLE':1, 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
   var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
   function hwHeading(line){
     var t = String(line).trim().replace(/^#{1,3}\s*/, '').replace(/\s*[:|]\s*$/, '').toUpperCase();
@@ -4039,8 +4077,8 @@
     });
     sections.push(cur);
     var hasHeadings = sections.some(function(x){ return x.heading; });
-    return sections.filter(function(x){ return x.heading || x.lines.some(function(l){ return l.text.trim(); }); }).map(function(x){
-      var stepsOk = x.heading === 'TO DO' || !hasHeadings;
+    return sections.filter(function(x){ return x.lines.some(function(l){ return l.text.trim(); }); }).map(function(x){
+      var stepsOk = x.heading !== 'ARTICLE' && (x.heading === 'TO DO' || !hasHeadings);
       var marked = x.lines.filter(function(l){ return HW_STEP_RE.test(l.text); }).length;
       var nonEmpty = x.lines.filter(function(l){ return l.text.trim() && !HW_EMBED_RE.test(l.text); });
       // A To Do with no markers but several lines → one step per line.
@@ -4056,17 +4094,47 @@
       return x;
     });
   }
+  // Plain (non-step) text: "# / ## / ###" lines become subheadings, "---" a
+  // rule, and runs of "| a | b |" lines a table (first row = header).
+  // Mirrors hwProse in assignment-library/library.js.
+  var HW_ROW_RE = /^\s*\|.*\|\s*$/;
+  function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
+  function hwProse(text){
+    var out = '', buf = [], rows = [];
+    function flushText(){ var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="cp-hw-instructions">' + linkify(t) + '</div>'; buf = []; }
+    function flushTable(){
+      if (!rows.length) return;
+      var body = rows.filter(function(r){ return !/^[\s|:\-]+$/.test(r); }).map(hwCells);
+      out += '<div class="cp-hw-table-wrap"><table class="cp-hw-table">' + body.map(function(cells, i){
+        var tag = i === 0 && body.length > 1 ? 'th' : 'td';
+        return '<tr>' + cells.map(function(c){ return '<' + tag + '>' + linkify(c) + '</' + tag + '>'; }).join('') + '</tr>';
+      }).join('') + '</table></div>';
+      rows = [];
+    }
+    String(text).split('\n').forEach(function(l){
+      if (HW_ROW_RE.test(l)) { flushText(); rows.push(l); return; }
+      flushTable();
+      var hm = l.match(/^\s*#{1,3}\s+(.+)$/);
+      if (hm) { flushText(); out += '<p class="cp-hw-sub">' + linkify(hm[1].trim()) + '</p>'; return; }
+      if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="cp-hw-hr" />'; return; }
+      buf.push(l);
+    });
+    flushTable(); flushText();
+    return out;
+  }
   function hwInstructionsHtml(text, canTick){
     return hwParse(text).map(function(sec){
       var steps = sec.items.filter(function(it){ return it.step; });
       var done = steps.filter(function(it){ return it.done; }).length;
-      var h = '<div class="cp-hw-block">';
-      if (sec.heading) h += '<p class="cp-hw-block-head">' + esc(sec.heading === 'TO DO' ? 'To Do' : sec.heading.charAt(0) + sec.heading.slice(1).toLowerCase())
+      var art = sec.heading === 'ARTICLE';
+      var h = '<div class="cp-hw-block' + (art ? ' cp-hw-block--article' : '') + '">';
+      // An article is the body itself — the title above already names it.
+      if (sec.heading && !art) h += '<p class="cp-hw-block-head">' + esc(sec.heading === 'TO DO' ? 'To Do' : sec.heading.charAt(0) + sec.heading.slice(1).toLowerCase())
         + (steps.length ? ' <span class="cp-hw-progress" data-hw-progress>' + done + ' of ' + steps.length + ' done</span>' : '') + '</p>';
       var para = [];
       function flush(){
         var t = para.join('\n').replace(/^\n+|\n+$/g, '');
-        if (t) h += '<div class="cp-hw-instructions">' + linkify(t) + '</div>';
+        if (t) h += hwProse(t);
         para = [];
       }
       sec.items.forEach(function(it){
@@ -4078,7 +4146,8 @@
           + '<span>' + linkify(it.text) + '</span></label>';
       });
       flush();
-      return h + '</div>';
+      // Two or more images in a row sit side by side, like Notion columns.
+      return h.replace(/(?:<a class="cp-hw-embed cp-hw-embed--img"[^>]*><img[^>]*\/><\/a>){2,}/g, '<div class="cp-hw-gallery">$&</div>') + '</div>';
     }).join('');
   }
   function hwToggleStep(text, idx, done){
@@ -4224,7 +4293,7 @@
 
   // Library sections → the plain text the client reads (same as
   // assignment-library/library.js clientText).
-  var LIB_SECTIONS = [['relevance','RELEVANCE'],['outcome','OUTCOME'],['instructions','TO DO'],['implementation','IMPLEMENTATION'],['alternative','ALTERNATIVE'],['examples','EXAMPLES']];
+  var LIB_SECTIONS = [['article','ARTICLE'],['relevance','RELEVANCE'],['outcome','OUTCOME'],['instructions','TO DO'],['implementation','IMPLEMENTATION'],['alternative','ALTERNATIVE'],['examples','EXAMPLES']];
   function libClientText(t){
     var filled = LIB_SECTIONS.filter(function(x){ return String(t[x[0]] || '').trim(); });
     if (!filled.length) return '';
@@ -5458,6 +5527,7 @@
     var saved = mapProgramForm(data);
     var list = (portalData.programForms || []).filter(function(r){ return r.id !== saved.id; });
     portalData.programForms = [saved].concat(list);
+    renderIntakeCard();
   }
 
   async function pfSaveAnswers(key, status){
