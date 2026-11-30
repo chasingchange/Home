@@ -3,13 +3,14 @@
 //
 // Usage: <nav data-coach-nav="library"></nav> where the value is the active
 // tab key. On the coach dashboard add data-coach-nav-local: the dashboard,
-// curriculum and database tabs then stay on the page and fire a "coachnav"
+// forms, curriculum and database tabs then stay on the page and fire a "coachnav"
 // event ({ detail: { key } }) instead of following their link.
 (function(){
   var ITEMS = [
     { key: 'dashboard',  label: 'Dashboard',            href: '../client-portal/',                  local: true },
     { key: 'library',    label: 'Assignment Library',   href: '../assignment-library/' },
     { key: 'checkins',   label: 'Check-ins',            href: '../checkin-notes/' },
+    { key: 'forms',      label: 'Forms',                href: '../client-portal/?open=forms',       local: true },
     { key: 'curriculum', label: 'Education Curriculum', href: '../client-portal/?open=curriculum',  local: true },
     { key: 'database',   label: 'Master Database',      href: '../client-portal/?open=database',    local: true }
   ];

@@ -1518,6 +1518,7 @@
     crmRow = r.data || null;
     crmLoaded = true;
     renderCrmCard();
+    loadOclClient(clientId);
   }
 
   // Free-text / number CRM fields the coach edits on the Client Info tab.
@@ -1645,9 +1646,143 @@
     el.hidden = clientMode;
     syncDetailsTab();
     renderOnbCard();
+    onbSyncCrm();
   }
 
-  // ─── Coach: the client's onboarding form (Client Info tab) ─────────────
+  // ─── Coach: onboarding checklist (Client Info → Onboarding card) ───────
+  // Was the "Onboarding" page under each client in the Notion CRM. The
+  // template is edited from the Forms tab ("Onboarding checklist") and saved
+  // in public.form_settings (key 'onboarding_checklist'). A client gets their
+  // own copy (public.client_onboarding_checklist,
+  // scripts/client_onboarding_checklist.sql) the first time one of their
+  // tasks is ticked, so template edits reach clients who haven't started.
+  //
+  // Item types: section (a card; `core` colours it), heading, task (`url`
+  // turns its label into a link).
+  var ONB_CHECKLIST_DEFAULT = [
+    { id:'pre',            type:'section', label:'Pre/Post Onboarding' },
+    { id:'payment',        type:'task',    label:'Payment' },
+    { id:'waiver',         type:'task',    label:'Waiver' },
+    { id:'welcome_letter', type:'task',    label:'Welcome Letter' },
+    { id:'portal_mailer',  type:'task',    label:'Portal Mailer' },
+    { id:'fitness_mailer', type:'task',    label:'Fitness App Mailer' },
+    { id:'updated_crm',    type:'task',    label:'Updated CRM' },
+    { id:'expectations',   type:'task',    label:'Client Expectations' },
+    { id:'weekly_checkin', type:'task',    label:'Set Weekly Check-in' },
+    { id:'body',           type:'section', label:'Body Onboarding', core:'body' },
+    { id:'h_review',       type:'heading', label:'Review System' },
+    { id:'review_tracker', type:'task',    label:'Review Progress Tracker' },
+    { id:'review_home',    type:'task',    label:'Review Notion Homepage' },
+    { id:'h_equipment',    type:'heading', label:'Equipment Procurement' },
+    { id:'body_scale',     type:'task',    label:'Body Scale', url:'https://www.amazon.com/dp/B095YJW56C' },
+    { id:'food_scale',     type:'task',    label:'Food Scale', url:'https://www.amazon.com/dp/B0B2R6VG5Z' },
+    { id:'h_nutrition',    type:'heading', label:'Nutrition' },
+    { id:'weight_goal',    type:'task',    label:'Weight Goal' },
+    { id:'macro_target',   type:'task',    label:'Calorie & Macro Target' },
+    { id:'cardio_goal',    type:'task',    label:'Cardio Goal' },
+    { id:'h_fitness',      type:'heading', label:'Fitness' },
+    { id:'first_week',     type:'task',    label:'The First Week Checklist' },
+    { id:'exercise_1',     type:'task',    label:'Set Exercise Day 1' },
+    { id:'cardio_1',       type:'task',    label:'Set Cardio Day 1' },
+    { id:'exercise_2',     type:'task',    label:'Set Exercise Day 2' },
+    { id:'cardio_2',       type:'task',    label:'Set Cardio Day 2' },
+    { id:'exercise_3',     type:'task',    label:'Set Exercise Day 3' }
+  ];
+  var OCL_TYPES = [{ key:'task', label:'Task' }, { key:'heading', label:'Heading' }, { key:'section', label:'Card' }];
+
+  function oclNewId(){ return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function oclCoreDef(k){ return CORE_DEFS.filter(function(c){ return c.key === k; })[0] || null; }
+  // Cleans a stored list. keepDone keeps a client's ticks; the template has none.
+  function oclNormalize(list, keepDone){
+    var out = [], seen = {};
+    (Array.isArray(list) ? list : []).forEach(function(it){
+      if (!it || typeof it.label !== 'string') return;
+      var label = it.label.trim().slice(0, 200); if (!label) return;
+      var type = it.type === 'section' || it.type === 'heading' ? it.type : 'task';
+      var id = typeof it.id === 'string' && it.id && !seen[it.id] ? it.id : oclNewId();
+      seen[id] = true;
+      var o = { id:id, type:type, label:label };
+      var url = typeof it.url === 'string' ? it.url.trim() : '';
+      if (type === 'task' && /^https?:\/\/\S+$/i.test(url)) o.url = url.slice(0, 1000);
+      if (type === 'section' && oclCoreDef(it.core)) o.core = it.core;
+      if (keepDone && type === 'task' && it.done) o.done = true;
+      out.push(o);
+    });
+    return out;
+  }
+  var oclTemplate = oclNormalize(ONB_CHECKLIST_DEFAULT);
+
+  async function loadOclTemplate(){
+    var r = await sb.from('form_settings').select('fields').eq('key', 'onboarding_checklist').maybeSingle();
+    if (r.error || !r.data || !r.data.fields) return;
+    var items = oclNormalize(r.data.fields.items);
+    if (items.length) oclTemplate = items;
+  }
+
+  var oclClient = null;   // { clientId, items (null until their first tick), missing }
+  async function loadOclClient(clientId){
+    oclClient = null;
+    var res = await Promise.all([
+      sb.from('client_onboarding_checklist').select('items').eq('client_id', clientId).maybeSingle(),
+      loadOclTemplate().catch(function(){})
+    ]);
+    if (viewingClientId !== clientId) return;
+    var r = res[0];
+    oclClient = {
+      clientId: clientId,
+      missing: !!(r.error && /client_onboarding_checklist/.test(r.error.message || '')),
+      items: r.data ? oclNormalize(r.data.items, true) : null
+    };
+    renderOnbCard();
+  }
+  function oclItems(){ return oclClient && oclClient.items ? oclClient.items : oclTemplate; }
+  function oclCount(items){
+    var t = items.filter(function(i){ return i.type === 'task'; });
+    return { done: t.filter(function(i){ return i.done; }).length, total: t.length };
+  }
+
+  // Sections (cards) with their headings and tasks.
+  function oclGroups(items){
+    var groups = [], cur = null;
+    items.forEach(function(it){
+      if (it.type === 'section') { cur = { sec: it, items: [] }; groups.push(cur); return; }
+      if (!cur) { cur = { sec: null, items: [] }; groups.push(cur); }
+      cur.items.push(it);
+    });
+    return groups;
+  }
+
+  // Which cards the coach has collapsed (this browser only).
+  function oclClosed(){ try { return JSON.parse(localStorage.getItem('cp_onb_closed') || '{}') || {}; } catch (e) { return {}; } }
+  function oclSetClosed(id, closed){
+    var m = oclClosed();
+    if (closed) m[id] = 1; else delete m[id];
+    try { localStorage.setItem('cp_onb_closed', JSON.stringify(m)); } catch (e) {}
+  }
+
+  function oclHtml(){
+    if (!oclClient) return '<p class="cp-caption" style="margin:0;">Loading checklist…</p>';
+    if (oclClient.missing) return '<p class="cp-caption" style="margin:0;">Run scripts/client_onboarding_checklist.sql in Supabase to turn on the onboarding checklist.</p>';
+    var closed = oclClosed();
+    return '<div class="cp-ocl-grid">' + oclGroups(oclItems()).map(function(g){
+      var core = g.sec && oclCoreDef(g.sec.core);
+      var n = oclCount(g.items);
+      var body = g.items.map(function(it){
+        if (it.type === 'heading') return '<p class="cp-ocl-h">' + esc(it.label) + '</p>';
+        var text = it.url ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.label) + ' ↗</a>' : esc(it.label);
+        return '<label class="cp-ocl-task' + (it.done ? ' is-done' : '') + '"><input type="checkbox" data-ocl-id="' + esc(it.id) + '"' + (it.done ? ' checked' : '') + ' /><span>' + text + '</span></label>';
+      }).join('') || '<p class="cp-caption" style="margin:0;">No tasks yet.</p>';
+      var id = g.sec ? g.sec.id : '_top';
+      return '<details class="cp-ocl-sec" data-ocl-sec="' + esc(id) + '"' + (closed['sec:' + id] ? '' : ' open') + (core ? ' style="--core:' + core.color + '"' : '') + '>'
+        + '<summary><span class="cp-ocl-caret" aria-hidden="true"></span><span class="cp-ocl-sec-title">' + esc(g.sec ? g.sec.label : 'Checklist') + '</span>'
+        + '<span class="cp-ocl-n">' + n.done + '/' + n.total + '</span></summary>'
+        + '<div class="cp-ocl-body">' + body + '</div></details>';
+    }).join('') + '</div>';
+  }
+
+  // ─── Coach: the client's onboarding (Client Info tab) ──────────────────
+  // One collapsible card: the onboarding checklist, then their onboarding
+  // form (answers, mark reviewed, ask again, edit questions).
   function onbRow(){
     return ((portalData && portalData.programForms) || []).filter(function(r){ return r.formKey === 'onboarding'; })[0] || null;
   }
@@ -1657,15 +1792,15 @@
     var el = $('cpOnbCard'); if (!el) return;
     if (!isCoachSession || clientMode || !portalData || !viewingClientId) { el.hidden = true; el.innerHTML = ''; return; }
     var row = onbRow(), done = onbDone(row);
-    var pill = !row ? statusPill('Not started', '#9aa3ad')
-      : row.status === 'draft' ? statusPill('Started · not sent', '#f58b1c')
-      : row.status === 'submitted' ? statusPill('In · to review', '#2a9df0')
-      : statusPill('Reviewed', '#3d9b37');
+    var pill = !row ? statusPill('Form not started', '#9aa3ad')
+      : row.status === 'draft' ? statusPill('Form started · not sent', '#f58b1c')
+      : row.status === 'submitted' ? statusPill('Form in · to review', '#2a9df0')
+      : statusPill('Form reviewed', '#3d9b37');
     var meta = row && done ? (ONB_SOURCE[row.source] || '') + (row.submittedAt ? ' · ' + shortDate(new Date(row.submittedAt)) : '') : '';
     var body;
-    if (done && pfHasAnswers(row)) body = pfAnswersHtml(PF_FIELDS.onboarding, row.answers);
+    if (done && pfHasAnswers(row)) body = '<details class="cp-onb-answers"><summary>Their answers</summary>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers) + '</details>';
     else if (done) body = '<p class="cp-body-text" style="margin:0;">They don’t have to fill it in. No answers on file yet: Import from Notion copies their Onboarding Audit here if they have one.</p>';
-    else if (row && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0 0 14px;">They’ve started it but haven’t sent it. Until they do, they only see the form when they sign in.</p>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers);
+    else if (row && pfHasAnswers(row)) body = '<p class="cp-body-text" style="margin:0 0 10px;">They’ve started it but haven’t sent it. Until they do, they only see the form when they sign in.</p><details class="cp-onb-answers"><summary>What they’ve filled in so far</summary>' + pfAnswersHtml(PF_FIELDS.onboarding, row.answers) + '</details>';
     else body = '<p class="cp-body-text" style="margin:0;">Not filled in yet. When they sign in, they’ll be asked to fill it in before they can see the rest of their portal. Already onboarded them in Notion? Import from Notion, or mark them as already onboarded.</p>';
     var btns = '';
     if (row && row.status === 'submitted') btns += '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-onb-act="review">Mark reviewed</button>';
@@ -1673,17 +1808,51 @@
     if (!done) btns += '<button type="button" class="cp-btn-sm" data-onb-act="skip">Mark as already onboarded</button>';
     if (row) btns += '<button type="button" class="cp-btn-sm" data-onb-act="reset">' + (done ? 'Ask them to fill it in' : 'Clear their answers') + '</button>';
     btns += '<button type="button" class="cp-btn-sm" data-onb-act="editq">Edit questions</button>';
-    el.innerHTML = '<div class="cp-crm-head"><p>Onboarding form</p><div class="cp-crm-meta">' + pill
-      + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</div></div>'
-      + '<div class="cp-onb-card-body">' + body + '</div>'
-      + '<div class="cp-btn-row" style="margin-top:16px;">' + btns + '<span class="cp-save-note" id="cpOnbCardNote"></span></div>';
+    var n = oclClient && !oclClient.missing ? oclCount(oclItems()) : null;
+    el.innerHTML = '<details class="cp-onb-wrap"' + (oclClosed().card ? '' : ' open') + ' data-ocl-card>'
+      + '<summary class="cp-crm-head"><p><span class="cp-ocl-caret" aria-hidden="true"></span>Onboarding</p><div class="cp-crm-meta">'
+      + (n ? '<span class="cp-ocl-total">' + n.done + ' of ' + n.total + ' done</span>' : '') + pill + '</div></summary>'
+      + oclHtml()
+      + '<div class="cp-btn-row" style="margin-top:12px;"><button type="button" class="cp-btn-sm" data-onb-act="editcl">Edit checklist</button><span class="cp-save-note" id="cpOclNote"></span></div>'
+      + '<div class="cp-onb-form"><div class="cp-onb-form-head"><h3>Onboarding form</h3>' + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</div>'
+      + body
+      + '<div class="cp-btn-row" style="margin-top:14px;">' + btns + '<span class="cp-save-note" id="cpOnbCardNote"></span></div></div>'
+      + '</details>';
     el.hidden = false;
   }
+
+  // Remember which cards are collapsed. (toggle doesn't bubble: capture it.)
+  $('cpOnbCard').addEventListener('toggle', function(e){
+    var d = e.target;
+    if (!d.hasAttribute) return;
+    if (d.hasAttribute('data-ocl-card')) oclSetClosed('card', !d.open);
+    else if (d.hasAttribute('data-ocl-sec')) oclSetClosed('sec:' + d.getAttribute('data-ocl-sec'), !d.open);
+  }, true);
+
+  // Ticking a task: the client's first tick saves their copy of the checklist.
+  $('cpOnbCard').addEventListener('change', async function(e){
+    var box = e.target.closest('[data-ocl-id]'); if (!box || !oclClient || !isCoachSession) return;
+    var cid = oclClient.clientId, id = box.getAttribute('data-ocl-id');
+    var prev = oclClient.items;
+    var items = JSON.parse(JSON.stringify(oclItems()));
+    var it = items.filter(function(x){ return x.id === id; })[0]; if (!it) return;
+    if (box.checked) it.done = true; else delete it.done;
+    oclClient.items = items;
+    renderOnbCard();
+    var r = await sb.from('client_onboarding_checklist').upsert({ client_id: cid, items: items, updated_at: new Date().toISOString() }, { onConflict: 'client_id' });
+    if (!oclClient || oclClient.clientId !== cid) return;
+    if (r.error) {
+      oclClient.items = prev;
+      renderOnbCard();
+      setNote('cpOclNote', 'Couldn’t save: ' + (/client_onboarding_checklist/.test(r.error.message) ? 'run scripts/client_onboarding_checklist.sql in Supabase first' : r.error.message), true);
+    }
+  });
 
   $('cpOnbCard').addEventListener('click', async function(e){
     var b = e.target.closest('[data-onb-act]'); if (!b || !isCoachSession) return;
     var act = b.getAttribute('data-onb-act'), cid = viewingClientId, row = onbRow();
     if (act === 'editq') { openFormEditor('onboarding'); return; }
+    if (act === 'editcl') { openOclEditor(); return; }
     var res;
     if (act === 'reset') {
       var msg = onbDone(row)
@@ -1712,8 +1881,145 @@
       pfStore(cid, res.data);
     }
     renderOnbCard();
+    onbSyncCrm();
     var rc = findRosterClient(cid);
     if (rc) { rc.onboarding = onbRow(); }
+  });
+
+  // Client details pull from the onboarding form: any blank address, cores,
+  // start weight or goal weight is filled from their answers (once per
+  // client per visit). Fields that already have a value are left alone.
+  var onbCrmSynced = {};
+  function onbNum(v){ var m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : null; }
+  async function onbSyncCrm(){
+    var cid = viewingClientId;
+    if (!isCoachSession || clientMode || !cid || !crmLoaded || crmMissing || onbCrmSynced[cid]) return;
+    var row = onbRow(); if (!row || !pfHasAnswers(row)) return;
+    onbCrmSynced[cid] = true;
+    var a = row.answers || {}, c = crmRow || {}, patch = {};
+    if (!String(c.address || '').trim() && typeof a.ship_address === 'string' && a.ship_address.trim()) patch.address = a.ship_address.trim().slice(0, 500);
+    if (!crmCoreKeys(c.cores).length) {
+      var keys = crmCoreKeys([].concat(a.cores || []).join(','));
+      if (keys.length) patch.cores = crmCoresText(keys);
+    }
+    if (c.weight == null && onbNum(a.current_weight) != null) patch.weight = onbNum(a.current_weight);
+    if (c.goal_weight == null && onbNum(a.goal_weight) != null) patch.goal_weight = onbNum(a.goal_weight);
+    if (!Object.keys(patch).length) return;
+    var r = await sb.from('client_crm').upsert(Object.assign({ client_id: cid, updated_at: new Date().toISOString() }, patch), { onConflict: 'client_id' }).select('*').maybeSingle();
+    if (r.error || !r.data || viewingClientId !== cid) return;
+    crmRow = r.data;
+    crmByClient[cid] = r.data;
+    renderCrmCard();
+    crmSetStatus('ok', 'Filled in from their onboarding form');
+  }
+
+  // ─── Coach: onboarding checklist editor (Forms tab / Client Info) ──────
+  // Edits a draft of the template. Saving changes the checklist for every
+  // client who hasn't ticked anything yet (new clients); clients already
+  // under way keep their own copy.
+  var oclDraft = [], oclDirty = false;
+  function oclSetDirty(d){ oclDirty = d; setNote('cpOclEdNote', d ? 'Unsaved changes' : ''); }
+
+  async function openOclEditor(){
+    if (!isCoachSession) return;
+    $('cpOclOverlay').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('cpOclEdList').innerHTML = '<p class="cp-caption">Loading…</p>';
+    await loadOclTemplate().catch(function(){});
+    oclDraft = JSON.parse(JSON.stringify(oclTemplate));
+    oclSetDirty(false);
+    renderOclEditor();
+  }
+  function closeOclEditor(){
+    if (oclDirty && !confirm('Discard your unsaved changes to the onboarding checklist?')) return;
+    $('cpOclOverlay').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  function renderOclEditor(){
+    var last = oclDraft.length - 1;
+    $('cpOclEdList').innerHTML = oclDraft.map(function(it, i){
+      var types = OCL_TYPES.map(function(t){ return '<option value="' + t.key + '"' + (t.key === it.type ? ' selected' : '') + '>' + t.label + '</option>'; }).join('');
+      var extra = '';
+      if (it.type === 'task') extra = '<input class="cp-crm-input" type="url" data-ocl-ed="url" placeholder="Link (optional)" value="' + esc(it.url || '') + '" aria-label="Link" />';
+      if (it.type === 'section') extra = '<select class="cp-crm-input" data-ocl-ed="core" aria-label="Colour"><option value="">No colour</option>'
+        + CORE_DEFS.map(function(c){ return '<option value="' + c.key + '"' + (c.key === it.core ? ' selected' : '') + '>' + c.label + ' colour</option>'; }).join('') + '</select>';
+      var core = it.type === 'section' && oclCoreDef(it.core);
+      return '<div class="cp-ocl-ed-row is-' + it.type + '" data-ocl-i="' + i + '"' + (core ? ' style="--core:' + core.color + '"' : '') + '>'
+        + '<select class="cp-crm-input cp-ocl-ed-type" data-ocl-ed="type" aria-label="Type">' + types + '</select>'
+        + '<div class="cp-ocl-ed-main"><input class="cp-crm-input" type="text" maxlength="200" data-ocl-ed="label" value="' + esc(it.label) + '" placeholder="' + (it.type === 'section' ? 'Card name' : it.type === 'heading' ? 'Heading' : 'Task') + '" aria-label="Text" />' + extra + '</div>'
+        + '<div class="cp-ocl-ed-btns">'
+        + '<button type="button" data-ocl-mv="-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">↑</button>'
+        + '<button type="button" data-ocl-mv="1"' + (i === last ? ' disabled' : '') + ' aria-label="Move down">↓</button>'
+        + '<button type="button" data-ocl-add aria-label="Add a task below" title="Add a task below">+</button>'
+        + '<button type="button" data-ocl-del aria-label="Delete" title="Delete">×</button></div></div>';
+    }).join('') || '<p class="cp-caption">No tasks. Add one below.</p>';
+  }
+
+  $('cpOclOverlay').addEventListener('click', function(e){
+    if (e.target.closest('[data-close-ocl]')) { closeOclEditor(); return; }
+    var row = e.target.closest('[data-ocl-i]'), i = row ? +row.getAttribute('data-ocl-i') : -1, b, focusAt = -1;
+    if ((b = e.target.closest('[data-ocl-mv]')) && row) {
+      var j = i + (+b.getAttribute('data-ocl-mv'));
+      if (j < 0 || j >= oclDraft.length) return;
+      var t = oclDraft[i]; oclDraft[i] = oclDraft[j]; oclDraft[j] = t;
+    } else if (e.target.closest('[data-ocl-add]') && row) {
+      oclDraft.splice(i + 1, 0, { id: oclNewId(), type: 'task', label: '' });
+      focusAt = i + 1;
+    } else if (e.target.closest('[data-ocl-del]') && row) {
+      oclDraft.splice(i, 1);
+    } else if ((b = e.target.closest('[data-ocl-new]'))) {
+      oclDraft.push({ id: oclNewId(), type: b.getAttribute('data-ocl-new'), label: '' });
+      focusAt = oclDraft.length - 1;
+    } else return;
+    oclSetDirty(true);
+    renderOclEditor();
+    if (focusAt !== -1) {
+      var inp = document.querySelector('#cpOclEdList [data-ocl-i="' + focusAt + '"] [data-ocl-ed="label"]');
+      if (inp) inp.focus();
+    }
+  });
+  $('cpOclOverlay').addEventListener('input', function(e){
+    var f = e.target.getAttribute('data-ocl-ed'), row = e.target.closest('[data-ocl-i]'); if (!f || !row) return;
+    var it = oclDraft[+row.getAttribute('data-ocl-i')]; if (!it) return;
+    if (f === 'label') it.label = e.target.value;
+    else if (f === 'url') it.url = e.target.value;
+    else return;
+    oclSetDirty(true);
+  });
+  $('cpOclOverlay').addEventListener('change', function(e){
+    var f = e.target.getAttribute('data-ocl-ed'), row = e.target.closest('[data-ocl-i]'); if (!f || !row) return;
+    var it = oclDraft[+row.getAttribute('data-ocl-i')]; if (!it) return;
+    if (f === 'type') { it.type = e.target.value; if (it.type !== 'task') delete it.url; if (it.type !== 'section') delete it.core; }
+    else if (f === 'core') { if (e.target.value) it.core = e.target.value; else delete it.core; }
+    else return;
+    oclSetDirty(true);
+    renderOclEditor();
+  });
+
+  $('cpOclSave').addEventListener('click', async function(){
+    var bad = oclDraft.filter(function(it){ return it.type === 'task' && it.url && String(it.url).trim() && !/^https?:\/\/\S+$/i.test(String(it.url).trim()); })[0];
+    if (bad) { setNote('cpOclEdNote', 'The link on “' + (bad.label || 'a task') + '” needs to start with https://', true); return; }
+    var items = oclNormalize(oclDraft);
+    if (!items.some(function(it){ return it.type === 'task'; })) { setNote('cpOclEdNote', 'Keep at least one task.', true); return; }
+    var btn = $('cpOclSave'); btn.disabled = true;
+    setNote('cpOclEdNote', 'Saving…');
+    var r = await sb.from('form_settings').upsert({ key: 'onboarding_checklist', fields: { items: items }, updated_at: new Date().toISOString() });
+    btn.disabled = false;
+    if (r.error) { setNote('cpOclEdNote', 'Could not save: ' + r.error.message, true); return; }
+    oclTemplate = items;
+    oclDraft = JSON.parse(JSON.stringify(items));
+    oclSetDirty(false);
+    renderOclEditor();
+    setNote('cpOclEdNote', 'Saved. New clients get this checklist; clients you’ve already started keep theirs.');
+    renderOnbCard();
+    if (coachSection === 'forms') renderFormsList(false);
+  });
+  $('cpOclReset').addEventListener('click', function(){
+    if (!confirm('Reset the checklist to the default tasks? Nothing changes until you save.')) return;
+    oclDraft = oclNormalize(ONB_CHECKLIST_DEFAULT);
+    oclSetDirty(true);
+    renderOclEditor();
   });
 
   // Text / number fields save when you leave the field; dates, status and
@@ -5440,14 +5746,14 @@
     var q = new URLSearchParams(window.location.search);
     // ?open=curriculum / ?open=database come from the coach nav on other pages.
     var open = q.get('open');
-    if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database') return;
+    if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database' && open !== 'forms') return;
     q.delete('open');
     var search = q.toString() ? '?' + q.toString() : '';
     try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
     if (!(isCoachUser && state.view === 'coach')) return;
     if (open === 'checkin-form') openFormEditor('pre_call');
     else if (open === 'curriculum') openCurriculum();
-    else setCoachSection('database');
+    else setCoachSection(open);
   }
   $('cpFormOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-form]')) closeFormEditor(); });
 
@@ -5581,6 +5887,7 @@
     fmDraft = fmCopy(fmLiveFields());
     fmSetDirty(false);
     setNote('cpFormNote', 'Saved — clients see the new form next time they open it.');
+    if (coachSection === 'forms') renderFormsList(false);
     fmRender();
     // Re-read open check-ins against the new questions.
     if (portalData && portalData.preCallSubmissions) {
@@ -7989,10 +8296,53 @@
   // sections of the coach view; Education Curriculum opens its sheet.
   var coachSection = 'dashboard';
   function setCoachSection(key){
-    coachSection = key === 'database' ? 'database' : 'dashboard';
+    coachSection = key === 'database' || key === 'forms' ? key : 'dashboard';
     $('cpCoachView').classList.toggle('is-database', coachSection === 'database');
+    $('cpCoachView').classList.toggle('is-forms', coachSection === 'forms');
     $('cpDbCard').hidden = coachSection !== 'database';
+    $('cpFormsCard').hidden = coachSection !== 'forms';
+    if (coachSection === 'forms') renderFormsList(true);
     if (window.ccCoachNav) window.ccCoachNav.setActive(coachSection);
+  }
+
+  // Forms tab: every form clients fill in (weekly check-in, onboarding and
+  // the program milestone forms), each opening the form editor.
+  var FORMS_TAB_DESC = {
+    pre_call: 'Every client fills this out before their weekly call.',
+    onboarding: 'New clients fill this in right after they first sign in, before they see the rest of their portal.',
+    midpoint: 'Shows up on a client’s Check-ins tab halfway through their program.',
+    renewal: 'Near the end of a program, to plan what’s next (clients see it as “Next phase planning”).',
+    offboarding: 'The end-of-program reflection (clients see it as “Program reflection”).'
+  };
+  function formsTabKeys(){ return ['pre_call', 'onboarding'].concat(PROGRAM_FORMS.map(function(p){ return p.key; })); }
+  function renderFormsList(reload){
+    var el = $('cpFormsList'); if (!el) return;
+    el.innerHTML = formsTabKeys().map(function(k){
+      var p = pfDef(k);
+      var qs = (k === 'pre_call' ? PRECALL_FIELDS : PF_FIELDS[k]).filter(function(f){ return !f.legacy && !f.hidden; }).length;
+      var when = k === 'pre_call' ? 'Every week' : k === 'onboarding' ? 'Once, at sign-up' : pfDueLabel(k);
+      return '<div class="cp-forms-row"><span class="cp-pf-dot" style="--pf:' + (p ? p.color : '#071f35') + '"></span>'
+        + '<div class="cp-forms-main"><p class="cp-forms-name">' + esc(fmFormLabel(k)) + '</p>'
+        + '<p class="cp-forms-desc">' + esc(FORMS_TAB_DESC[k] || '') + '</p>'
+        + '<p class="cp-forms-meta">' + qs + ' question' + (qs === 1 ? '' : 's') + ' · ' + esc(when) + '</p></div>'
+        + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="' + k + '">Edit</button></div>';
+    }).join('') + formsTabChecklistRow();
+    // Pick up the coach's saved versions (question counts, due weeks).
+    if (reload) Promise.all([loadPreCallForm(), loadProgramForms(), loadOclTemplate()]).then(function(){ if (coachSection === 'forms') renderFormsList(false); }).catch(function(){});
+  }
+  $('cpFormsList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-forms-edit]'); if (!b) return;
+    var k = b.getAttribute('data-forms-edit');
+    if (k === 'onboarding_checklist') openOclEditor(); else openFormEditor(k);
+  });
+  // The coach's onboarding checklist (a to-do list, not a client form).
+  function formsTabChecklistRow(){
+    var n = oclCount(oclTemplate).total;
+    return '<div class="cp-forms-row"><span class="cp-pf-dot" style="--pf:#071f35"></span>'
+      + '<div class="cp-forms-main"><p class="cp-forms-name">Onboarding checklist</p>'
+      + '<p class="cp-forms-desc">Your to-dos for each new client (Pre/Post Onboarding, Body Onboarding), on their Client Info tab. Only you see it.</p>'
+      + '<p class="cp-forms-meta">' + n + ' task' + (n === 1 ? '' : 's') + ' · For new clients</p></div>'
+      + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="onboarding_checklist">Edit</button></div>';
   }
   $('cpCoachNav').addEventListener('coachnav', function(e){
     var key = e.detail && e.detail.key;
