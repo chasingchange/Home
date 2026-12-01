@@ -12,8 +12,18 @@
     { key: 'checkins',   label: 'Check-ins',            href: '../checkin-notes/' },
     { key: 'forms',      label: 'Forms',                href: '../client-portal/?open=forms',       local: true },
     { key: 'curriculum', label: 'Education Curriculum', href: '../client-portal/?open=curriculum',  local: true },
-    { key: 'database',   label: 'Master Database',      href: '../client-portal/?open=database',    local: true }
+    { key: 'database',   label: 'Master Database',      href: '../client-portal/?open=database',    local: true },
+    { key: 'workspace',  label: 'Workspace',            href: '../coach-workspace/',                workspace: true }
   ];
+
+  // Inside a Workspace tab (../coach-workspace/ shows coach pages in frames,
+  // like a mini browser) the site nav, footer and the Workspace link itself
+  // are hidden so each tab shows just the page.
+  var IN_WORKSPACE = false;
+  try {
+    IN_WORKSPACE = window.self !== window.top && /\/coach-workspace\/?$/.test(window.parent.location.pathname);
+  } catch (e) {}
+  if (IN_WORKSPACE) document.documentElement.classList.add('cc-in-workspace');
 
   var CSS = ''
     + '.cc-coach-nav{display:flex;gap:6px;margin:0 0 20px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
@@ -22,7 +32,12 @@
     + '.cc-coach-nav-tab:hover{color:rgba(7,31,53,.8);}'
     + '.cc-coach-nav-tab:focus-visible{outline:2px solid #071f35;outline-offset:2px;}'
     + '.cc-coach-nav-tab.is-active{background:#071f35;color:#fff;}'
+    + '.cc-coach-nav-tab--ws{margin-left:auto;display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(7,31,53,.16);padding:9px 16px;}'
+    + '.cc-coach-nav-tab--ws svg{width:15px;height:15px;flex:none;}'
+    + '.cc-in-workspace .cc-global-nav-wrap,.cc-in-workspace .cc-global-footer,.cc-in-workspace .cc-coach-nav-tab--ws{display:none !important;}'
     + '@media(max-width:600px){.cc-coach-nav-tab{padding:9px 14px;font-size:13.5px;}}';
+
+  var WS_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 5.5v8M1.5 5.5h13"/></svg>';
 
   function injectCss(){
     if (document.getElementById('ccCoachNavCss')) return;
@@ -42,6 +57,9 @@
     nav.innerHTML = ITEMS.map(function(it){
       var cls = 'cc-coach-nav-tab' + (it.key === active ? ' is-active' : '');
       var cur = it.key === active ? ' aria-current="page"' : '';
+      if (it.workspace) {
+        return '<a class="' + cls + ' cc-coach-nav-tab--ws" href="' + esc(it.href) + '" data-coach-nav-key="' + it.key + '" title="Open coach pages in tabs, side by side">' + WS_ICON + esc(it.label) + '</a>';
+      }
       if (local && it.local) {
         return '<button type="button" class="' + cls + '" data-coach-nav-key="' + it.key + '"' + cur + '>' + esc(it.label) + '</button>';
       }

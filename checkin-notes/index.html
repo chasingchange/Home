@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../shared.css" />
     <script src="../shared-global-nav.js" defer></script>
-    <script src="../shared-coach-nav.js?v=20261130a" defer></script>
+    <script src="../shared-coach-nav.js?v=20261201a" defer></script>
     <script src="../shared-global-footer.js" defer></script>
     <style>
       body.cc-page{margin:0;background:#eaeaee;color:#071f35;font-family:"Muli","Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:lining-nums;}
@@ -67,9 +67,30 @@
       .cn-day-title{margin:0;padding:12px 14px 4px;font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
       .cn-day.is-today .cn-day-title{color:#1a6fa8;}
       .cn-day-count{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(7,31,53,.06);letter-spacing:0;}
+      .cn-day-title{padding:0;}
+      .cn-day-toggle{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:8px;padding:12px 14px 6px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;}
+      .cn-day-toggle:hover{color:#071f35;}
+      .cn-day-toggle:focus-visible{outline:2px solid #1a6fa8;outline-offset:-2px;border-radius:8px;}
+      .cn-day-caret{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 3px 2px;transition:transform .15s;flex:none;}
+      .cn-day.is-folded .cn-day-caret{transform:rotate(-45deg);margin-bottom:0;}
+      .cn-day.is-folded .cn-day-toggle{padding-bottom:12px;}
+      .cn-day-names{display:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:"Muli","Mulish",sans-serif;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:rgba(7,31,53,.45);}
+      .cn-day.is-folded .cn-day-names{display:block;}
+      .cn-sub{margin:0 0 12px;border:1px solid rgba(7,31,53,.1);border-radius:12px;background:#fff;}
+      .cn-sub>summary{cursor:pointer;padding:10px 14px;font-size:14px;font-weight:700;color:#1a6fa8;list-style-position:inside;}
+      .cn-sub>summary:hover{text-decoration:underline;}
+      .cn-sub>summary .cn-hint{font-weight:600;margin-left:6px;}
+      .cn-ans{padding:0 14px 6px;border-top:1px solid rgba(7,31,53,.06);}
+      .cn-ans-row{display:grid;grid-template-columns:minmax(130px,220px) 1fr;gap:14px;padding:10px 0;border-bottom:1px solid rgba(7,31,53,.06);}
+      .cn-ans-row:last-child{border-bottom:0;}
+      .cn-ans-key{font-size:13px;font-weight:700;color:rgba(7,31,53,.5);}
+      .cn-ans-val{font-size:14.5px;line-height:1.55;color:rgba(7,31,53,.85);white-space:pre-wrap;overflow-wrap:anywhere;}
+      .cn-ans-val a{color:#1a6fa8;}
+      .cn-file{display:inline-block;margin:0 10px 4px 0;font-size:13.5px;}
+      @media (max-width:600px){ .cn-ans-row{grid-template-columns:1fr;gap:4px;} }
       .cn-notion-toggle{font-size:12.5px;}
       .cn-claude{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(26,111,168,.06);}
-      .cn-input--claude{min-height:64px;background:#fff;}
+      .cn-input--claude{min-height:96px;background:#fff;}
       .cn-notion-state{margin:8px 0 0;}
       .cn-hint.is-error{color:#c01a38;}
       .cn-row-link{margin-left:auto;font-size:13px;font-weight:700;color:#1a6fa8;text-decoration:none;white-space:nowrap;}
@@ -81,7 +102,7 @@
       .cn-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
       .cn-field{display:grid;gap:6px;align-content:start;}
       .cn-label{font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;}
-      .cn-input{width:100%;box-sizing:border-box;min-height:84px;border-radius:12px;border:1px solid rgba(7,31,53,.16);background:#fff;padding:10px 12px;font:inherit;font-size:15px;line-height:1.5;color:#071f35;outline:none;resize:vertical;}
+      .cn-input{width:100%;box-sizing:border-box;min-height:150px;overflow:hidden;border-radius:12px;border:1px solid rgba(7,31,53,.16);background:#fff;padding:10px 12px;font:inherit;font-size:15px;line-height:1.5;color:#071f35;outline:none;resize:vertical;}
       .cn-input:focus{border-color:rgba(7,31,53,.45);}
       .cn-prev{font-size:12.5px;line-height:1.45;color:rgba(7,31,53,.5);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
       .cn-prev button{all:unset;cursor:pointer;font-weight:700;color:#1a6fa8;margin-left:4px;}
@@ -264,6 +285,7 @@
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="form.js?v=20261119a"></script>
     <script src="import.js?v=20261119a"></script>
-    <script src="notes.js?v=20261201a"></script>
+    <script src="../shared-note-box.js?v=20261201a"></script>
+    <script src="notes.js?v=20261201b"></script>
   </body>
 </html>

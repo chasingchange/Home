@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="../Logo.png" />
+    <link rel="apple-touch-icon" href="../Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Workspace | Chasing Change</title>
+    <meta name="description" content="Coach workspace: open coach pages in tabs and view two side by side." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Muli:wght@400;600;700&family=Raleway:wght@700;800&display=swap" rel="stylesheet" />
+    <style>
+      /* Coach workspace: a mini browser for the coach pages. Each tab is a
+         same-origin frame (kept alive while hidden, so nothing reloads when
+         you switch). "Split" shows two tabs side by side; click a pane to
+         make it the one the tab strip fills. Inside a frame,
+         shared-coach-nav.js hides the site nav and footer. */
+      :root{--navy:#071f35;--bg:#eaeaee;--line:rgba(7,31,53,.12);--muted:rgba(7,31,53,.55);--accent:#2a9df0;}
+      *{box-sizing:border-box;}
+      [hidden]{display:none !important;}
+      html,body{height:100%;}
+      body{margin:0;background:var(--bg);color:var(--navy);font-family:"Muli","Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden;}
+      button{font:inherit;color:inherit;}
+
+      .ws-bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px 0;background:var(--navy);}
+      .ws-brand{flex:none;display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-family:"Raleway",sans-serif;font-weight:800;font-size:14px;padding:0 6px 8px;}
+      .ws-brand img{width:22px;height:22px;border-radius:6px;}
+      .ws-tabs{flex:1;min-width:0;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:none;}
+      .ws-tabs::-webkit-scrollbar{display:none;}
+      .ws-tab{all:unset;box-sizing:border-box;cursor:pointer;flex:0 1 210px;min-width:120px;height:38px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;border-radius:10px 10px 0 0;color:rgba(255,255,255,.7);font-size:13px;font-weight:700;position:relative;}
+      .ws-tab:hover{background:rgba(255,255,255,.08);color:#fff;}
+      .ws-tab.is-shown{background:rgba(255,255,255,.14);color:#fff;}
+      .ws-tab.is-active{background:var(--bg);color:var(--navy);}
+      .ws-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+      .ws-tab-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .ws-tab-side{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 5px;border-radius:5px;background:rgba(42,157,240,.18);color:inherit;}
+      .ws-tab-close{all:unset;flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:16px;line-height:1;opacity:.6;}
+      .ws-tab-close:hover{opacity:1;background:rgba(7,31,53,.1);}
+      .ws-tab:not(.is-active) .ws-tab-close:hover{background:rgba(255,255,255,.15);}
+      .ws-tab-close:focus-visible{outline:2px solid var(--accent);opacity:1;}
+      .ws-tab.is-loading .ws-tab-title::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:wsSpin .7s linear infinite;vertical-align:-1px;}
+      @keyframes wsSpin{to{transform:rotate(360deg);}}
+
+      .ws-actions{flex:none;display:flex;gap:6px;padding-bottom:8px;position:relative;}
+      .ws-btn{all:unset;box-sizing:border-box;cursor:pointer;height:30px;display:inline-flex;align-items:center;gap:7px;padding:0 12px;border-radius:9px;color:#fff;font-size:13px;font-weight:700;background:rgba(255,255,255,.1);white-space:nowrap;}
+      .ws-btn:hover{background:rgba(255,255,255,.18);}
+      .ws-btn[aria-pressed="true"]{background:#fff;color:var(--navy);}
+      .ws-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+      .ws-btn svg{width:15px;height:15px;flex:none;}
+      .ws-btn--icon{width:30px;padding:0;justify-content:center;font-size:18px;}
+
+      .ws-menu{position:absolute;right:0;top:36px;z-index:20;min-width:220px;background:#fff;border-radius:14px;box-shadow:0 14px 40px rgba(7,31,53,.22);padding:6px;}
+      .ws-menu-label{margin:6px 10px 4px;font-family:"Raleway",sans-serif;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(7,31,53,.45);}
+      .ws-menu-item{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:10px 12px;border-radius:9px;font-size:14px;font-weight:700;color:var(--navy);}
+      .ws-menu-item:hover,.ws-menu-item:focus-visible{background:rgba(7,31,53,.06);}
+
+      .ws-stage{flex:1;min-height:0;display:flex;padding:10px;gap:0;}
+      .ws-pane{min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;border:2px solid transparent;}
+      .ws-stage.is-split .ws-pane.is-focus{border-color:var(--accent);}
+      .ws-pane-head{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);background:#fafafb;cursor:default;}
+      .ws-pane-title{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .ws-stage.is-split .ws-pane.is-focus .ws-pane-title{color:var(--navy);}
+      .ws-pane-btn{all:unset;box-sizing:border-box;cursor:pointer;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted);text-decoration:none;}
+      .ws-pane-btn:hover{background:rgba(7,31,53,.07);color:var(--navy);}
+      .ws-pane-btn:focus-visible{outline:2px solid var(--accent);}
+      .ws-pane-btn svg{width:15px;height:15px;}
+      .ws-pane-body{flex:1;min-height:0;position:relative;background:var(--bg);}
+      .ws-frame{position:absolute;border:0;display:block;background:var(--bg);border-radius:0 0 12px 12px;}
+      .ws-divider{flex:none;width:10px;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none;}
+      .ws-divider::after{content:"";width:4px;height:44px;border-radius:4px;background:rgba(7,31,53,.18);}
+      .ws-divider:hover::after,.ws-divider.is-drag::after,.ws-divider:focus-visible::after{background:var(--accent);}
+      .ws-divider:focus-visible{outline:none;}
+      body.is-dragging{cursor:col-resize;user-select:none;}
+      body.is-dragging .ws-frame{pointer-events:none;}
+
+      @media (max-width:860px){
+        .ws-brand span,.ws-btn-label{display:none;}
+        .ws-btn{padding:0 9px;}
+        .ws-split-btn{display:none;}
+        .ws-stage{padding:6px;}
+        .ws-tab{flex-basis:160px;min-width:104px;}
+      }
+    </style>
+  </head>
+  <body>
+    <header class="ws-bar">
+      <a class="ws-brand" href="../client-portal/" title="Back to the coach dashboard"><img src="../Logo.png" alt="" /><span>Workspace</span></a>
+      <div class="ws-tabs" id="wsTabs" role="tablist" aria-label="Open pages"></div>
+      <div class="ws-actions">
+        <button type="button" class="ws-btn ws-btn--icon" id="wsNewBtn" aria-haspopup="menu" aria-expanded="false" aria-label="New tab" title="New tab">+</button>
+        <button type="button" class="ws-btn ws-split-btn" id="wsSplitBtn" aria-pressed="false" title="Show two tabs side by side">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/></svg>
+          <span class="ws-btn-label">Side by side</span>
+        </button>
+        <div class="ws-menu" id="wsMenu" role="menu" hidden></div>
+      </div>
+    </header>
+
+    <main class="ws-stage" id="wsStage">
+      <section class="ws-pane is-focus" id="wsPane0" data-pane="0" aria-label="Left pane">
+        <div class="ws-pane-head">
+          <span class="ws-pane-title"></span>
+          <button type="button" class="ws-pane-btn" data-act="reload" title="Reload" aria-label="Reload"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M13.5 2v3.5H10"/></svg></button>
+          <a class="ws-pane-btn" data-act="open" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg></a>
+          <button type="button" class="ws-pane-btn" data-act="unsplit" title="Close this side" aria-label="Close this side" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </div>
+        <div class="ws-pane-body"></div>
+      </section>
+      <div class="ws-divider" id="wsDivider" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0" hidden></div>
+      <section class="ws-pane" id="wsPane1" data-pane="1" aria-label="Right pane" hidden>
+        <div class="ws-pane-head">
+          <span class="ws-pane-title"></span>
+          <button type="button" class="ws-pane-btn" data-act="reload" title="Reload" aria-label="Reload"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M13.5 2v3.5H10"/></svg></button>
+          <a class="ws-pane-btn" data-act="open" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg></a>
+          <button type="button" class="ws-pane-btn" data-act="unsplit" title="Close this side" aria-label="Close this side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </div>
+        <div class="ws-pane-body"></div>
+      </section>
+    </main>
+
+    <script src="workspace.js?v=20261201a"></script>
+  </body>
+</html>
