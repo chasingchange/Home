@@ -8009,24 +8009,33 @@
   // The client's chosen focal point is stored as a "#pos=x,y" fragment (percentages,
   // fed straight into object-position) on vision_board_url itself, so recentering
   // needs no extra column. The fragment never reaches the storage server.
-  var visionEdit = null; // { x, y } draft position while repositioning, else null
+  // An optional third number is the zoom in % (100 = fill the band, the
+  // default; older links have none). Zoom scales around the focal point,
+  // like assignment covers in the library.
+  var visionEdit = null; // { x, y, z } draft framing while repositioning, else null
+  var VISION_MAX_ZOOM = 300; // %
 
   function parseVisionUrl(url){
-    var m = /#pos=(-?[\d.]+),(-?[\d.]+)$/.exec(url || '');
+    var m = /#pos=(-?[\d.]+),(-?[\d.]+)(?:,([\d.]+))?$/.exec(url || '');
     return {
       src: (url || '').replace(/#.*$/, ''),
       x: m ? clampPct(parseFloat(m[1])) : 50,
-      y: m ? clampPct(parseFloat(m[2])) : 50
+      y: m ? clampPct(parseFloat(m[2])) : 50,
+      z: m && m[3] ? clampZoom(parseFloat(m[3])) : 100
     };
   }
   function clampPct(n){ return isFinite(n) ? Math.min(100, Math.max(0, n)) : 50; }
-  function buildVisionUrl(src, x, y){
-    return src + '#pos=' + Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10;
+  function clampZoom(n){ return isFinite(n) ? Math.min(VISION_MAX_ZOOM, Math.max(100, n)) : 100; }
+  function buildVisionUrl(src, x, y, z){
+    z = Math.round(clampZoom(z || 100));
+    return src + '#pos=' + Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10 + (z > 100 ? ',' + z : '');
   }
 
-  function applyVisionPos(x, y){
-    var pos = x + '% ' + y + '%';
-    $('cpVisionImg').style.objectPosition = pos;
+  function applyVisionPos(x, y, z){
+    var pos = x + '% ' + y + '%', img = $('cpVisionImg');
+    img.style.objectPosition = pos;
+    img.style.transformOrigin = pos;
+    img.style.transform = z > 100 ? 'scale(' + z / 100 + ')' : '';
   }
 
   function renderVisionBand(){
@@ -8050,14 +8059,14 @@
       if (img.getAttribute('src') !== parsed.src) { img.src = parsed.src; backdrop.src = parsed.src; }
       img.hidden = false;
       fitVisionImage();
-      if (visionEdit) applyVisionPos(visionEdit.x, visionEdit.y);
-      else applyVisionPos(parsed.x, parsed.y);
+      if (visionEdit) applyVisionPos(visionEdit.x, visionEdit.y, visionEdit.z);
+      else applyVisionPos(parsed.x, parsed.y, parsed.z);
     } else {
       img.hidden = true; img.removeAttribute('src');
       backdrop.hidden = true; backdrop.removeAttribute('src');
       $('cpVisionFill').hidden = true;
       band.classList.remove('is-contained');
-      img.style.width = '';
+      $('cpVisionFrame').style.width = '';
     }
 
     var editing = !!visionEdit;
@@ -8081,7 +8090,7 @@
   function fitVisionImage(){
     var band = $('cpVisionBand'), img = $('cpVisionImg'), backdrop = $('cpVisionBackdrop');
     if (img.hidden || !img.naturalWidth) return;
-    var inner = img.parentNode;
+    var frame = $('cpVisionFrame'), inner = frame.parentNode;
     var bw = inner.clientWidth, bh = inner.clientHeight;
     if (!bw || !bh) return;
     var nw = img.naturalWidth, nh = img.naturalHeight;
@@ -8097,7 +8106,7 @@
     var w = Math.min(crispW, aspectW / (1 - VISION_MAX_CROP));
     var contain = w < bw - 1;
     band.classList.toggle('is-contained', contain);
-    img.style.width = contain ? Math.round(w) + 'px' : '';
+    frame.style.width = contain ? Math.round(w) + 'px' : '';
     // No blurred copy or colour wash behind a small photo any more: it sits
     // centred, sharp, and its edges fade into the page.
     $('cpVisionFill').hidden = true;
@@ -8117,7 +8126,7 @@
   function startVisionReposition(){
     if (!portalData || !portalData.visionBoardUrl) return;
     var parsed = parseVisionUrl(portalData.visionBoardUrl);
-    visionEdit = { x: parsed.x, y: parsed.y };
+    visionEdit = { x: parsed.x, y: parsed.y, z: parsed.z };
     renderVisionBand();
   }
 
@@ -8129,7 +8138,7 @@
   $('cpVisionSavePosBtn').addEventListener('click', async function(){
     if (!visionEdit || !portalData || !portalData.visionBoardUrl) return;
     var prevUrl = portalData.visionBoardUrl;
-    var url = buildVisionUrl(parseVisionUrl(prevUrl).src, visionEdit.x, visionEdit.y);
+    var url = buildVisionUrl(parseVisionUrl(prevUrl).src, visionEdit.x, visionEdit.y, visionEdit.z);
     portalData.visionBoardUrl = url;
     visionEdit = null;
     setVisionBusy(true);
@@ -8142,22 +8151,26 @@
     renderVisionBand();
   });
 
-  // Drag the image to move its focal point. With object-fit:cover only the axis
-  // that overflows the band can move; dragging by the full overflow distance
+  // Drag the image to move its focal point; scroll (or pinch on a trackpad)
+  // over it to zoom. With object-fit:cover only the axis that overflows the
+  // band can move until you zoom in; dragging by the full overflow distance
   // sweeps object-position from 0% to 100% on that axis.
   (function(){
     var img = $('cpVisionImg');
     var drag = null;
+    // How far the (zoomed) photo overhangs its frame on each axis, in px.
+    function overhang(z){
+      var w = img.clientWidth, h = img.clientHeight;
+      var fit = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      return { x: img.naturalWidth * fit * z / 100 - w, y: img.naturalHeight * fit * z / 100 - h };
+    }
     img.addEventListener('pointerdown', function(e){
       if (!visionEdit || !img.naturalWidth) return;
       e.preventDefault();
-      var box = img.getBoundingClientRect();
-      var scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
+      var o = overhang(visionEdit.z || 100);
       drag = {
         id: e.pointerId, startX: e.clientX, startY: e.clientY,
-        x0: visionEdit.x, y0: visionEdit.y,
-        overX: img.naturalWidth * scale - box.width,
-        overY: img.naturalHeight * scale - box.height
+        x0: visionEdit.x, y0: visionEdit.y, overX: o.x, overY: o.y
       };
       img.setPointerCapture(e.pointerId);
       $('cpVisionBand').classList.add('is-dragging');
@@ -8166,7 +8179,7 @@
       if (!drag || e.pointerId !== drag.id || !visionEdit) return;
       if (drag.overX > 1) visionEdit.x = clampPct(drag.x0 - (e.clientX - drag.startX) / drag.overX * 100);
       if (drag.overY > 1) visionEdit.y = clampPct(drag.y0 - (e.clientY - drag.startY) / drag.overY * 100);
-      applyVisionPos(visionEdit.x, visionEdit.y);
+      applyVisionPos(visionEdit.x, visionEdit.y, visionEdit.z);
     });
     function endDrag(e){
       if (!drag || e.pointerId !== drag.id) return;
@@ -8175,6 +8188,18 @@
     }
     img.addEventListener('pointerup', endDrag);
     img.addEventListener('pointercancel', endDrag);
+
+    img.addEventListener('wheel', function(e){
+      if (!visionEdit || drag || !img.naturalWidth) return;
+      var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      var z0 = visionEdit.z || 100;
+      var z = clampZoom(z0 * Math.exp(-dy * 0.002));
+      // At either end of the range, let the page scroll as normal.
+      if (Math.abs(z - z0) < 0.01 && (z0 <= 100 ? dy > 0 : dy < 0)) return;
+      e.preventDefault();
+      visionEdit.z = z;
+      applyVisionPos(visionEdit.x, visionEdit.y, visionEdit.z);
+    }, { passive: false });
   })();
 
   function setVisionBusy(busy){
@@ -8230,7 +8255,7 @@
     }
     // Fresh upload starts centered; drop straight into reposition mode so the
     // client can frame it before moving on.
-    visionEdit = { x: 50, y: 50 };
+    visionEdit = { x: 50, y: 50, z: 100 };
     renderVisionBand();
   });
 
