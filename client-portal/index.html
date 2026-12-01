@@ -96,28 +96,10 @@
       /* dashboard */
       .cp-dash{width:min(100%,1120px);margin:0 auto;padding:0 24px 96px;}
       .cp-dash-head{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;padding:24px 0 36px;flex-wrap:wrap;}
-      .cp-route-line{margin:14px 0 0;font-size:17px;line-height:1.6;color:rgba(7,31,53,.62);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;}
-      /* Race header: route badge, start → finish dates, mini running track */
-      .cp-race-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#071f35;color:#fff;font-family:"Raleway",sans-serif;font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;}
-      .cp-race-dates{display:inline-flex;align-items:center;gap:12px;}
-      .cp-race-date{display:inline-flex;flex-direction:column;line-height:1.15;font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;color:#071f35;}
-      .cp-race-k{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:rgba(7,31,53,.45);}
-      .cp-race-arrow{position:relative;width:34px;height:2px;margin-top:12px;background:repeating-linear-gradient(90deg,rgba(7,31,53,.35) 0 5px,transparent 5px 9px);}
+      .cp-route-line{margin:14px 0 0;font-size:17px;line-height:1.6;color:rgba(7,31,53,.62);}
+      /* dashed arrow between the start and finish dates in the route line */
+      .cp-race-arrow{position:relative;display:inline-block;vertical-align:middle;width:28px;height:2px;margin:0 8px 2px 6px;background:repeating-linear-gradient(90deg,rgba(7,31,53,.35) 0 5px,transparent 5px 9px);}
       .cp-race-arrow::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid rgba(7,31,53,.45);border-right:0;}
-      .cp-race-track{margin-top:14px;width:min(100%,400px);}
-      .cp-race-track svg{display:block;width:100%;height:auto;overflow:visible;}
-      .cp-track-surface{fill:#c9573f;}
-      .cp-track-lane{stroke:rgba(255,255,255,.55);stroke-width:.8;}
-      .cp-track-start{stroke:#fff;stroke-width:2;}
-      .cp-track-trail{stroke:#77d770;stroke-width:3.2;stroke-linecap:round;}
-      .cp-track-check{fill:#fff;}
-      .cp-track-check--dark{fill:#071f35;}
-      .cp-track-big{fill:#071f35;font-family:"Raleway",sans-serif;font-weight:800;font-size:14px;letter-spacing:-.01em;}
-      .cp-track-small{fill:rgba(7,31,53,.55);font-family:"Muli","Mulish",sans-serif;font-weight:600;font-size:9.5px;text-anchor:end;letter-spacing:.04em;}
-      .cp-track-runner{fill:#fff;stroke:#3d9b37;stroke-width:2.5;}
-      .cp-track-pulse{fill:#77d770;opacity:.6;transform-box:fill-box;transform-origin:center;animation:cpTrackPulse 1.8s ease-out infinite;}
-      @keyframes cpTrackPulse{0%{transform:scale(.7);opacity:.7;}100%{transform:scale(2.2);opacity:0;}}
-      @media (prefers-reduced-motion:reduce){.cp-track-pulse{animation:none;opacity:0;}}
       .cp-back-roster-btn{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);letter-spacing:.02em;}
       .cp-back-roster-btn:hover{color:rgba(7,31,53,.85);}
       .cp-client-mode-btn{all:unset;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:.02em;padding:7px 14px;border-radius:980px;border:1.5px solid rgba(7,31,53,.18);color:rgba(7,31,53,.75);white-space:nowrap;}
@@ -1492,7 +1474,6 @@
               <button type="button" class="cp-nickname-cancel" id="cpNicknameCancel">Cancel</button>
             </div>
             <p class="cp-route-line" id="cpRouteLine"></p>
-            <div class="cp-race-track" id="cpRaceTrack" hidden></div>
           </div>
           <div style="display:flex;align-items:center;gap:16px;">
             <button type="button" class="cp-client-mode-btn" id="cpNotionImportBtn" title="Bring this client's homework, goals, pre-call forms and Cook Book over from Notion" hidden>Import from Notion</button>
