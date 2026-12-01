@@ -210,22 +210,30 @@
     return (notionRows || []).filter(function(r){ return !r.portal_id || !onPortal[r.portal_id]; });
   }
 
+  // Graduated / Terminated count as offboarded (the same clients the roster
+  // folds to the bottom); everyone else is current. A portal client with no
+  // status yet falls back to their Notion CRM status.
+  function isOffboarded(status){ return status === 'Graduated' || status === 'Terminated'; }
+  function byName(a, b){ return a.name.localeCompare(b.name, undefined, { sensitivity:'base' }); }
+
   function fillSelect(keep){
     var list = clientList(), sel = $('cpNiClient');
     var fresh = newFromNotion();
+    var notionStatus = {};
+    (notionRows || []).forEach(function(r){ if (r.portal_id && r.status) notionStatus[r.portal_id] = r.status; });
+    var rows = list.map(function(c){
+      var name = c.name || 'Unnamed client';
+      return { name: name, off: isOffboarded(c.status || notionStatus[c.id] || ''),
+        html: '<option value="' + esc(c.id) + '">' + esc(name) + '</option>' };
+    }).concat(fresh.map(function(r){
+      return { name: r.name, off: isOffboarded(r.status),
+        html: '<option value="' + NOTION + esc(r.page_id) + '">' + esc(r.name) + ' · not on the portal yet' + (r.notion_status ? ' · ' + esc(r.notion_status) : '') + '</option>' };
+    }));
+    var current = rows.filter(function(r){ return !r.off; }).sort(byName);
+    var gone = rows.filter(function(r){ return r.off; }).sort(byName);
     var h = '<option value="">Choose a client…</option>';
-    if (list.length) {
-      h += '<optgroup label="On the portal">'
-        + list.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name || 'Unnamed client') + '</option>'; }).join('')
-        + '</optgroup>';
-    }
-    if (fresh.length) {
-      h += '<optgroup label="In Notion — not on the portal yet">'
-        + fresh.map(function(r){
-          return '<option value="' + NOTION + esc(r.page_id) + '">' + esc(r.name) + (r.notion_status ? ' · ' + esc(r.notion_status) : '') + '</option>';
-        }).join('')
-        + '</optgroup>';
-    }
+    if (current.length) h += '<optgroup label="Current clients (' + current.length + ')">' + current.map(function(r){ return r.html; }).join('') + '</optgroup>';
+    if (gone.length) h += '<optgroup label="Offboarded clients (' + gone.length + ')">' + gone.map(function(r){ return r.html; }).join('') + '</optgroup>';
     if (list.length) h += '<optgroup label="Everyone"><option value="' + ALL + '">All clients on the portal (' + list.length + ')</option></optgroup>';
     sel.innerHTML = h;
     sel.value = keep && sel.querySelector('option[value="' + keep.replace(/"/g, '') + '"]') ? keep : '';

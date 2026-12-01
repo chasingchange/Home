@@ -1455,7 +1455,7 @@
     notionImportStarted = true;
     window.NotionClientImport.start(sb, {
       client: function(){ return viewingClientId ? { id: viewingClientId, name: viewingClientFullName || viewingClientName } : null; },
-      clients: function(){ return roster.map(function(c){ return { id: c.id, name: c.name }; }); },
+      clients: function(){ return roster.map(function(c){ return { id: c.id, name: c.name, status: c.status || '' }; }); },
       done: function(id){ if (state.view === 'client' && viewingClientId === id) return loadClientPortal(id, viewingClientFullName); },
       rosterDone: function(){ if (state.view === 'coach') return loadRoster(); },
       invite: function(email){ return sendPortalInvite({ email: email }); }
