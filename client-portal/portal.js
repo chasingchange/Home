@@ -1312,6 +1312,9 @@
     var pending = roster.filter(function(c){ return !isDone(c); });
     var completed = roster.filter(isDone);
     var due = roster.filter(function(c){ return !isInactiveStatus(c.status) && pfAttention(c.milestones).length; }).length;
+    var currentCi = roster.filter(function(c){ return !isInactiveStatus(c.status); });
+    rosterCiDone = { done: currentCi.filter(isDone).length, total: currentCi.length };
+    renderRosterStats();
     $('cpCiQueueSummary').textContent = roster.length
       ? (completed.length + ' of ' + roster.length + ' completed this week · ' + forms + ' form' + (forms === 1 ? '' : 's') + ' in since Monday.'
         + (due ? ' ' + due + ' with a milestone check-in.' : ''))
@@ -8335,13 +8338,102 @@
     loadRoster();
   });
 
-  function renderRoster(){
-    var h='';
-    roster.forEach(function(c){
-      h+='<div class="cp-roster-row'+(isInactiveStatus(c.status)?' is-inactive':'')+'" data-view-client="'+c.id+'"><div><span class="cp-roster-name">'+esc(c.name)+'</span>'+inviteLine(c)+onbRosterLine(c)+'</div>'+statusSelect(c)+'<span class="cp-roster-week">'+(c.startsOn ? esc(weekLabel(c)) : c.weekTotal ? 'Wk '+c.weekNow+' / '+c.weekTotal : '—')+(isInactiveStatus(c.status) ? '' : pfRosterChips(c))+'</span><div class="cp-roster-actions"><button type="button" class="cp-roster-edit" data-edit-client="'+c.id+'">Edit</button></div></div>';
-    });
-    $('cpRosterList').innerHTML = h || '<p class="cp-caption" style="margin:0;">No clients yet.</p>';
+  // Avatar / progress colour for each status.
+  var STATUS_COLORS = { 'Onboarding':'#2a9df0', 'Core Client':'#3d9b37', 'College Client':'#aa70d7', 'Paused':'#f58b1c', 'Graduated':'#5b6b7a', 'Terminated':'#5b6b7a' };
+  function initialsOf(name){
+    var w = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '?';
+    return ((w[0][0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
   }
+  // Roster filter chips: everyone current, or one status. Past clients
+  // (Graduated / Terminated) always sit folded at the bottom.
+  var ROSTER_FILTERS = [
+    { key:'all', label:'All current' },
+    { key:'Onboarding', label:'Onboarding' },
+    { key:'Core Client', label:'Core' },
+    { key:'College Client', label:'College' },
+    { key:'Paused', label:'Paused' }
+  ];
+  var rosterFilter = 'all';
+  var rosterQuery = '';
+  function rosterRow(c){
+    var inactive = isInactiveStatus(c.status);
+    var col = STATUS_COLORS[c.status] || '#071f35';
+    var hw = hwReviewQueue.filter(function(r){ return r.clientId === c.id; }).length;
+    var formAt = ciWeekByClient[c.id];
+    var pct = c.startsOn ? 0 : c.weekTotal ? Math.min(100, Math.round(c.weekNow / c.weekTotal * 100)) : 0;
+    var weekText = c.startsOn ? weekLabel(c) : c.weekTotal ? 'Week ' + c.weekNow + ' of ' + c.weekTotal : 'No program dates';
+    var alerts = inviteLine(c) + onbRosterLine(c)
+      + (hw && !inactive ? '<span class="cp-rw-review">' + hw + ' to review</span>' : '');
+    return '<div class="cp-roster-row' + (inactive ? ' is-inactive' : '') + '" data-view-client="' + c.id + '" role="button" tabindex="0" aria-label="Open ' + esc(c.name) + '’s portal" style="--av:' + col + '">'
+      + '<div class="cp-rw-who"><span class="cp-rw-avatar" aria-hidden="true">' + esc(initialsOf(c.name)) + '</span>'
+      + '<div class="cp-rw-id"><span class="cp-roster-name">' + esc(c.name) + '</span>'
+      + '<span class="cp-rw-sub">' + esc(c.route) + '</span>'
+      + '<div class="cp-rw-alerts">' + alerts + '</div></div></div>'
+      + '<div class="cp-rw-prog"><span class="cp-roster-week">' + esc(weekText) + (inactive ? '' : pfRosterChips(c)) + '</span>'
+      + (c.weekTotal ? '<div class="cp-rw-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' : '') + '</div>'
+      + '<div class="cp-rw-week">' + (inactive ? '' : formAt ? statusPill('Form in · ' + shortDate(new Date(formAt)), '#3d9b37') : statusPill('No form yet', '#5b6b7a')) + '</div>'
+      + statusSelect(c)
+      + '<div class="cp-rw-actions"><button type="button" class="cp-roster-edit" data-edit-client="' + c.id + '">Edit</button></div>'
+      + '</div>';
+  }
+  function renderRoster(){
+    var current = roster.filter(function(c){ return !isInactiveStatus(c.status); });
+    var past = roster.filter(function(c){ return isInactiveStatus(c.status); });
+    $('cpRosterCount').textContent = current.length ? String(current.length) : '';
+    $('cpRosterFilters').innerHTML = ROSTER_FILTERS.map(function(f){
+      var n = f.key === 'all' ? current.length : current.filter(function(c){ return c.status === f.key; }).length;
+      if (f.key !== 'all' && !n && rosterFilter !== f.key) return '';
+      var on = rosterFilter === f.key;
+      return '<button type="button" class="cp-rf-chip' + (on ? ' is-on' : '') + '" data-roster-filter="' + esc(f.key) + '" aria-pressed="' + on + '">' + esc(f.label) + ' <span>' + n + '</span></button>';
+    }).join('');
+    var q = rosterQuery.trim().toLowerCase();
+    function matches(c){ return !q || (c.name + ' ' + c.route + ' ' + c.email).toLowerCase().indexOf(q) >= 0; }
+    var shown = current.filter(function(c){ return (rosterFilter === 'all' || c.status === rosterFilter) && matches(c); });
+    var pastShown = past.filter(matches);
+    var wasOpen = !!document.querySelector('#cpRosterList .cp-roster-past[open]');
+    var h = shown.map(rosterRow).join('');
+    if (!shown.length) {
+      h = '<p class="cp-roster-empty">' + (!roster.length ? 'No clients yet. Invite your first one to get started.'
+        : q ? 'No clients match “' + esc(rosterQuery.trim()) + '”.' : 'No clients with this status.') + '</p>';
+    }
+    if (pastShown.length && rosterFilter === 'all') {
+      h += '<details class="cp-roster-past"' + (wasOpen || q ? ' open' : '') + '><summary>Past clients · ' + pastShown.length + '</summary>' + pastShown.map(rosterRow).join('') + '</details>';
+    }
+    $('cpRosterList').innerHTML = h;
+    renderRosterStats();
+  }
+  // At-a-glance tiles. Check-ins done comes from renderCiQueue (it needs the calendar).
+  var rosterCiDone = null;
+  function renderRosterStats(){
+    var el = $('cpRosterStats'); if (!el) return;
+    var current = roster.filter(function(c){ return !isInactiveStatus(c.status); });
+    if (!roster.length) { el.innerHTML = ''; return; }
+    var invites = current.filter(function(c){ return c.invitePending; }).length;
+    var milestones = current.filter(function(c){ return pfAttention(c.milestones).length; }).length;
+    var onb = current.filter(function(c){ return c.onboarding && c.onboarding.status === 'submitted'; }).length;
+    var review = hwReviewQueue.length + onb;
+    function tile(num, label, alertColor, extra){
+      return '<div class="cp-rs-tile' + (alertColor ? ' is-alert' : '') + '"' + (alertColor ? ' style="--rs:' + alertColor + '"' : '') + '>'
+        + '<p class="cp-rs-num">' + num + '</p><p class="cp-rs-label">' + esc(label) + '</p>' + (extra || '') + '</div>';
+    }
+    var ci = rosterCiDone;
+    var ciPct = ci && ci.total ? Math.round(ci.done / ci.total * 100) : 0;
+    el.innerHTML = tile(current.length, current.length === 1 ? 'Current client' : 'Current clients')
+      + tile(ci ? ci.done + '<small> / ' + ci.total + '</small>' : '–', 'Check-ins done this week', '', '<div class="cp-rs-bar" aria-hidden="true"><span style="width:' + ciPct + '%"></span></div>')
+      + tile(review, review === 1 ? 'Thing to review' : 'Things to review', review ? '#c0571a' : '')
+      + tile(milestones, 'Milestone check-ins due', milestones ? '#f58b1c' : '')
+      + tile(invites, invites === 1 ? 'Invite not accepted' : 'Invites not accepted', invites ? '#b26a00' : '');
+  }
+  $('cpRosterFilters').addEventListener('click', function(e){
+    var b = e.target.closest('[data-roster-filter]'); if (!b) return;
+    rosterFilter = b.getAttribute('data-roster-filter');
+    renderRoster();
+  });
+  $('cpRosterSearch').addEventListener('input', function(e){
+    rosterQuery = e.target.value || '';
+    renderRoster();
+  });
 
   // ─── Coach: Client database (every client's CRM row, one table) ────────
   // Current hides Graduated / Terminated / Paused. Testimonial and Case study
@@ -8512,6 +8604,14 @@
     renderRoster(); renderDatabase();
   });
 
+  $('cpRosterList').addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var row = e.target.closest('[data-view-client]');
+    if (!row || e.target !== row) return;
+    e.preventDefault();
+    var c = findRosterClient(row.getAttribute('data-view-client'));
+    enterClientPortalView(row.getAttribute('data-view-client'), c ? c.name : '');
+  });
   $('cpRosterList').addEventListener('click', function(e){
     if (e.target.closest('[data-status-client]')) { e.stopPropagation(); return; }
     var resend = e.target.closest('[data-resend-invite]');
