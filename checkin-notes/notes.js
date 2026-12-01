@@ -53,7 +53,18 @@
   var prevNotes = {};   // client_id -> same, for the week before
   var subs = {};        // client_id -> latest submission this week (the whole row)
   var preCallFields = window.CC_PRECALL ? window.CC_PRECALL.normalize(window.CC_PRECALL.defaults) : [];
-  var dayOpen = {};     // 'week|day' -> true/false once the coach opens or folds a day
+  var DAY_OPEN_KEY = 'cn-day-open-v1';
+  var dayOpen = loadDayOpen(); // 'week|day' -> true/false once the coach opens or folds a day (kept across reloads)
+  function loadDayOpen(){
+    try { var o = JSON.parse(localStorage.getItem(DAY_OPEN_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+    catch (e) { return {}; }
+  }
+  function saveDayOpen(){
+    // Keep only the last ~10 weeks so this never grows without bound.
+    var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
+    Object.keys(dayOpen).forEach(function(k){ if (k.split('|')[0] < cutoff) delete dayOpen[k]; });
+    try { localStorage.setItem(DAY_OPEN_KEY, JSON.stringify(dayOpen)); } catch (e) { /* storage off */ }
+  }
   var subOpen = {};     // client_id -> their full check-in is unfolded
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var timers = {};      // client_id -> debounce timer
@@ -655,6 +666,9 @@
     renderedGroups = groupSignature();
   }
 
+  // "12/1 3:42 PM"
+  function slashDateTime(d){ return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }); }
+
   // Days before today start folded; a day you open or fold stays that way.
   function dayIsOpen(k, today){
     if (String($('cnSearch').value || '').trim()) return true;   // searching: show every match
@@ -666,6 +680,7 @@
     var k = sec.getAttribute('data-day');
     var open = sec.classList.contains('is-folded');
     dayOpen[week + '|' + k] = open;
+    saveDayOpen();
     sec.classList.toggle('is-folded', !open);
     sec.querySelector('[data-day-toggle]').setAttribute('aria-expanded', String(open));
     var body = sec.querySelector('.cn-day-body');
@@ -744,14 +759,13 @@
     var prev = prevNotes[c.id];
     var sub = subs[c.id];
     var subChip = sub
-      ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(new Date(sub.submitted_at).toLocaleDateString(undefined, { weekday:'short' })) + '</span>'
+      ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(slashDateTime(new Date(sub.submitted_at))) + '</span>'
       : '<span class="cn-chip cn-chip--out">No check-in yet</span>';
     var mt = meetingTime(c.id);
     var timeChip = mt ? '<span class="cn-chip cn-chip--time" title="' + (mt.from === 'calendar' ? 'From your Google Calendar' : 'From the Notion Check In row') + '">'
       + esc(mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) + '</span>' : '';
     var h = '<div class="cn-row" data-client="' + esc(c.id) + '">'
       + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>'
-      + (c.status ? '<span class="cn-chip">' + esc(c.status) + '</span>' : '')
       + subChip
       + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
       + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 

@@ -102,7 +102,9 @@
       /* dashed arrow between the start and finish dates in the route line */
       .cp-race-arrow{position:relative;display:inline-block;vertical-align:middle;width:28px;height:2px;margin:0 8px 2px 6px;background:repeating-linear-gradient(90deg,rgba(7,31,53,.35) 0 5px,transparent 5px 9px);}
       .cp-race-arrow::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid rgba(7,31,53,.45);border-right:0;}
-      .cp-back-roster-btn{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);letter-spacing:.02em;}
+      .cp-back-bar{display:flex;justify-content:flex-end;}
+      .cp-back-bar:has(> [hidden]){display:none;}
+      .cp-back-roster-btn{all:unset;padding:12px 0 8px;cursor:pointer;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);letter-spacing:.02em;}
       .cp-back-roster-btn:hover{color:rgba(7,31,53,.85);}
       .cp-client-mode-btn{all:unset;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:.02em;padding:7px 14px;border-radius:980px;border:1.5px solid rgba(7,31,53,.18);color:rgba(7,31,53,.75);white-space:nowrap;}
       .cp-client-mode-btn:hover{border-color:rgba(7,31,53,.45);color:#071f35;}
@@ -1535,6 +1537,7 @@
 
       <!-- DASHBOARD -->
       <section class="cp-dash" id="cpDash" hidden>
+        <div class="cp-back-bar"><button type="button" class="cp-back-roster-btn" id="cpBackToRoster" hidden>← Back to dashboard</button></div>
         <div class="cp-vision-band" id="cpVisionBand" hidden>
           <div class="cp-vision-band-inner">
             <div class="cp-vision-band-fill" id="cpVisionFill" aria-hidden="true" hidden></div>
@@ -1572,7 +1575,6 @@
           <div style="display:flex;align-items:center;gap:16px;">
             <button type="button" class="cp-client-mode-btn" id="cpNotionImportBtn" title="Bring this client's homework, goals, pre-call forms and Cook Book over from Notion" hidden>Import from Notion</button>
             <button type="button" class="cp-client-mode-btn" id="cpClientModeBtn" aria-pressed="false" title="See this portal exactly as the client does" hidden>👁 Client mode</button>
-            <button type="button" class="cp-back-roster-btn" id="cpBackToRoster" hidden>← Back to roster</button>
           </div>
         </div>
 
