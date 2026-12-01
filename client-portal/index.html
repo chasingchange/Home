@@ -1156,8 +1156,11 @@
       .cp-roster-past > summary:hover{color:#071f35;}
       .cp-roster-empty{margin:0;padding:24px 12px;border-top:1px solid rgba(7,31,53,.08);font-size:14px;color:rgba(7,31,53,.55);}
       .cp-roster-row.is-inactive{opacity:.6;}
-      @media(max-width:1500px){.cp-roster-cols,.cp-roster-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 170px 140px 72px;}.cp-rw-week-col,.cp-rw-week{display:none !important;}}
-      @media(max-width:900px){
+      /* Layout follows the roster card's own width, not the window's, so it
+         holds up in a narrow Workspace split pane as well as on a phone. */
+      #cpRosterCard{container:roster/inline-size;}
+      @container roster (max-width:1100px){.cp-roster-cols,.cp-roster-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 170px 140px 72px;}.cp-rw-week-col,.cp-rw-week{display:none !important;}}
+      @container roster (max-width:820px){
         .cp-roster-cols{display:none;}
         .cp-roster-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "prog prog" "portal portal" "status act";gap:10px 12px;padding:16px 4px;}
         .cp-rw-portal{grid-area:portal;padding-left:52px;}
@@ -1166,6 +1169,10 @@
         .cp-roster-status{grid-area:status;width:auto;justify-self:start;margin-left:52px;}
         .cp-rw-actions{grid-area:act;}
         .cp-roster-search{width:100%;}
+      }
+      @container roster (max-width:420px){
+        .cp-rw-portal,.cp-rw-prog{padding-left:0;}
+        .cp-roster-status{margin-left:0;}
       }
       .cp-roster-invite{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:12px;font-weight:700;color:#b26a00;}
       .cp-roster-invite button{all:unset;cursor:pointer;color:rgba(7,31,53,.55);text-decoration:underline;text-underline-offset:3px;}
