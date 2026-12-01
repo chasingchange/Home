@@ -403,7 +403,7 @@
   var ciWeekByClient = {};  // coach view: client_id -> this week's latest pre-call submission time
   var ciClosedByClient = {}; // coach view: client_id -> every form this week marked Completed
   var ciCoachByClient = {}; // coach view: client_id -> this week's coach note { reviewed, next } (next null = go by calendar)
-  var ciCalNext = { status:'idle', ids:{} };  // coach view: clients with a meeting on the calendar after this week
+  var ciCalNext = { status:'idle', ids:{}, week:{} };  // coach view: clients with a meeting on the calendar after this week; week = client_id -> this week's meeting time
 
   var viewingClientId = null;   // client_id currently shown in the client view
   var viewingClientName = '';   // their first name, for coach-facing copy
@@ -1274,18 +1274,19 @@
     ciLoadRosterCalendar();
   }
 
-  // "Next meeting scheduled" left on auto → follow the coach's Google Calendar,
-  // as Check-in Notes does: any meeting with them after this week counts.
+  // Reads the coach's Google Calendar from Monday on: this week's meeting with
+  // each client (orders the check-in list), and, for "Next meeting scheduled"
+  // left on auto (as Check-in Notes does), any meeting with them after this week.
   async function ciLoadRosterCalendar(){
-    if (!isCoachUser || ciCalNext.status === 'loading') return;
+    if (!isCoachUser || ciCalNext.status === 'loading' || !roster.length) return;
     var need = roster.filter(function(c){ var n = ciCoachByClient[c.id]; return !n || n.next == null; });
-    if (!need.length) return;
     ciCalNext.status = 'loading';
-    var ids = {};
+    var ids = {}, week = {};
     try {
       var token = await ciCoachGoogleToken();
       if (!token) throw new Error('not connected');
-      var from = addDays(startOfWeek(new Date()), 7), to = addDays(from, CI_CAL_WEEKS * 7), pageToken = '';
+      var weekStart = startOfWeek(new Date()), weekEnd = addDays(weekStart, 7);
+      var from = weekStart, to = addDays(weekEnd, CI_CAL_WEEKS * 7), pageToken = '';
       for (var i = 0; i < 5; i++) {
         var r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250'
           + '&timeMin=' + encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString())
@@ -1293,14 +1294,21 @@
         if (!r.ok) throw new Error('Google Calendar said ' + r.status);
         var d = await r.json();
         (d.items || []).forEach(function(ev){
-          need.forEach(function(c){ if (!ids[c.id] && ciEventIsClient(ev, c)) ids[c.id] = true; });
+          var at = new Date(ev.start && ev.start.dateTime);
+          if (isNaN(at)) return;
+          if (at < weekEnd) {
+            // Events come in start order, so the first match is their earliest this week.
+            roster.forEach(function(c){ if (!week[c.id] && ciEventIsClient(ev, c)) week[c.id] = at; });
+          } else {
+            need.forEach(function(c){ if (!ids[c.id] && ciEventIsClient(ev, c)) ids[c.id] = true; });
+          }
         });
         if (!d.nextPageToken) break;
         pageToken = d.nextPageToken;
       }
-      ciCalNext = { status:'on', ids: ids };
+      ciCalNext = { status:'on', ids: ids, week: week };
     } catch (e) {
-      ciCalNext = { status:'off', ids:{} };
+      ciCalNext = { status:'off', ids:{}, week:{} };
     }
     if (state.view === 'coach') renderCiQueue();
   }
@@ -1327,12 +1335,23 @@
     // Both ticked and no milestone form waiting → folded under "Completed".
     // The client's own form is still shown but no longer completes it.
     // Completed = this week's form marked Completed, or both of your ticks.
+    // Both parties in = the client's form is in this week and your Wins /
+    // Coach's Objectives are filled in (both pills green).
+    function bothIn(c){ return !!ciWeekByClient[c.id] && !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes); }
     function isDone(c){
-      return (ciClosedByClient[c.id] || (ciReviewed(c) && ciBooked(c))) &&!(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
+      return (ciClosedByClient[c.id] || bothIn(c) || (ciReviewed(c) && ciBooked(c))) &&!(!isInactiveStatus(c.status) && pfAttention(c.milestones).length);
+    }
+    // Ordered by this week's meeting time (earliest first); no meeting found → after, by name.
+    function meetingAt(c){ return (ciCalNext.week && ciCalNext.week[c.id]) || null; }
+    function byMeeting(a, b){
+      var ma = meetingAt(a), mb = meetingAt(b);
+      if (ma && mb) return ma - mb;
+      if (ma || mb) return ma ? -1 : 1;
+      return String(a.name || '').localeCompare(String(b.name || ''));
     }
     var forms = roster.filter(function(c){ return ciWeekByClient[c.id]; }).length;
-    var pending = roster.filter(function(c){ return !isDone(c); });
-    var completed = roster.filter(isDone);
+    var pending = roster.filter(function(c){ return !isDone(c); }).sort(byMeeting);
+    var completed = roster.filter(isDone).sort(byMeeting);
     var due = roster.filter(function(c){ return !isInactiveStatus(c.status) && pfAttention(c.milestones).length; }).length;
     var currentCi = roster.filter(function(c){ return !isInactiveStatus(c.status); });
     rosterCiDone = { done: currentCi.filter(isDone).length, total: currentCi.length };
@@ -1350,7 +1369,9 @@
       if (!ciBooked(c)) left.push('book next meeting');
       var todo = left.length && !ciClosedByClient[c.id] && !isInactiveStatus(c.status) ?'To do: ' + left.join(' · ') : '';
       var signedIn = c.lastSignInAt && !isNaN(new Date(c.lastSignInAt)) ? 'Signed in ' + slashDateTime(new Date(c.lastSignInAt)) : '';
-      var why = [wk, signedIn, todo].filter(Boolean).join(' · ');
+      var mt = meetingAt(c);
+      var meet = mt ? 'Meeting ' + mt.toLocaleDateString(undefined, { weekday:'short' }) + ' ' + slashDateTime(mt) : '';
+      var why = [meet, wk, signedIn, todo].filter(Boolean).join(' · ');
       // Client: when their form came in. Coach: whether your Wins / Coach's
       // Objectives are filled in for this week (just in or not).
       var coachIn = !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes);
@@ -1363,11 +1384,19 @@
         + (why ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + '</p>' : '')
         + '</div>';
     }
-    var wasOpen = !!document.querySelector('#cpCiQueueList .cp-ci-group[open]');
-    $('cpCiQueueList').innerHTML = pending.map(ciRow).join('')
-      + (completed.length
-        ? '<details class="cp-ci-group"' + (wasOpen ? ' open' : '') + '><summary>Completed · ' + completed.length + '</summary>' + completed.map(ciRow).join('') + '</details>'
-        : '');
+    // Both groups collapse and keep whatever you had open/closed across
+    // re-renders (Incomplete starts open, Completed starts closed).
+    function groupOpen(key, dflt){
+      var el = document.querySelector('#cpCiQueueList .cp-ci-group[data-group="' + key + '"]');
+      return el ? el.open : dflt;
+    }
+    function group(key, label, list, dflt){
+      if (!list.length) return '';
+      return '<details class="cp-ci-group" data-group="' + key + '"' + (groupOpen(key, dflt) ? ' open' : '') + '>'
+        + '<summary>' + label + ' · ' + list.length + '</summary>' + list.map(ciRow).join('') + '</details>';
+    }
+    $('cpCiQueueList').innerHTML = group('pending', 'Incomplete', pending, true)
+      + group('completed', 'Completed', completed, false);
   }
 
   // ─── Milestone check-ins: where each client is on midpoint / renewal /
