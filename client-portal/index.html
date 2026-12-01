@@ -1229,7 +1229,9 @@
       }
       .cp-invite-note{margin:0 0 16px;font-size:14px;line-height:1.5;color:#3d9b37;font-weight:700;}
       .cp-invite-note[hidden]{display:none;}
-      .cp-coach-aside{display:grid;gap:20px;}
+      .cp-coach-aside{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
+      .cp-coach-aside > *{min-width:0;}
+      .cp-coach-aside .cp-flag-name,.cp-coach-aside .cp-flag-why,.cp-coach-aside .cp-body-text{overflow-wrap:anywhere;}
       .cp-flag-list{margin-top:12px;display:grid;}
       .cp-flag-row{padding:12px 0;border-top:1px solid rgba(7,31,53,.08);}
       .cp-flag-name{margin:0;font-family:"Raleway",sans-serif;font-weight:700;font-size:15px;}
