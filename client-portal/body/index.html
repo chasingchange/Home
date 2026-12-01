@@ -6,7 +6,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Body | Client Portal | Chasing Change</title>
-    <meta name="description" content="Your Body core: your training week from your calendar and your Cook Book." />
+    <meta name="description" content="Your Body core: your training week from your calendar, your Cook Book and your meal plans." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -127,6 +127,96 @@
       .cb-body figcaption{margin-top:6px;font-size:13px;color:rgba(7,31,53,.55);}
       .cb-empty{margin:14px 0 0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.6);}
 
+      /* ─── Meal plans (client_meal_plans) ─────────────────────────────── */
+      .mp-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
+      .mp-plans{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;}
+      .mp-chip{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid rgba(7,31,53,.15);font-size:14px;font-weight:700;color:#071f35;background:#fff;max-width:100%;box-sizing:border-box;}
+      .mp-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .mp-chip:hover{border-color:rgba(7,31,53,.35);}
+      .mp-chip.is-active{background:#071f35;border-color:#071f35;color:#fff;}
+      .mp-chip--add{border-style:dashed;color:rgba(7,31,53,.6);}
+      .mp-goal-dot{width:9px;height:9px;border-radius:999px;flex:none;}
+      .mp-goal-dot.g-cut{background:#2a9df0;} .mp-goal-dot.g-bulk{background:#f58b1c;} .mp-goal-dot.g-maintain{background:#77d770;}
+      .mp-empty{margin:16px 0 0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.6);}
+      .mp-new{margin-top:18px;padding:20px;border-radius:14px;background:#f4f5f7;}
+      .mp-new h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:0 0 12px;}
+      .mp-new-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+      .mp-goal-btn{all:unset;cursor:pointer;box-sizing:border-box;padding:14px 16px;border-radius:12px;background:#fff;border:1.5px solid rgba(7,31,53,.12);}
+      .mp-goal-btn b{display:flex;align-items:center;gap:8px;font-family:"Raleway",sans-serif;font-size:16px;font-weight:800;}
+      .mp-goal-btn small{display:block;margin-top:4px;font-size:13px;line-height:1.4;color:rgba(7,31,53,.55);}
+      .mp-goal-btn.is-active{border-color:#071f35;box-shadow:0 0 0 1px #071f35;}
+      .mp-starts{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+      .mp-start{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid rgba(7,31,53,.1);cursor:pointer;font-size:14px;line-height:1.45;}
+      .mp-start input{margin-top:3px;accent-color:#071f35;}
+      .mp-start small{display:block;color:rgba(7,31,53,.55);font-size:13px;}
+      .mp-new-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+
+      .mp-editor{margin-top:20px;}
+      .mp-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+      .mp-title{flex:1 1 260px;min-width:0;font-family:"Raleway",sans-serif;font-size:22px;font-weight:800;color:#071f35;border:1px solid transparent;border-radius:10px;padding:6px 10px;margin-left:-10px;background:transparent;}
+      .mp-title:hover{border-color:rgba(7,31,53,.12);}
+      .mp-title:focus{outline:none;border-color:#071f35;background:#fff;}
+      .mp-tools{display:flex;gap:6px;flex-wrap:wrap;}
+      .mp-mini{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:rgba(7,31,53,.6);padding:7px 12px;border-radius:999px;border:1px solid rgba(7,31,53,.12);}
+      .mp-mini:hover{color:#071f35;border-color:rgba(7,31,53,.35);}
+      .mp-mini--danger:hover{color:#c92a2a;border-color:#c92a2a;}
+      .mp-hint{margin:8px 0 0;font-size:14px;line-height:1.55;color:rgba(7,31,53,.6);}
+      .mp-hint a{color:#071f35;font-weight:700;}
+
+      .mp-targets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px;}
+      .mp-stat{padding:12px 14px;border-radius:12px;background:#f4f5f7;min-width:0;}
+      .mp-stat-label{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.5);}
+      .mp-stat-val{font-family:"Raleway",sans-serif;font-size:22px;font-weight:800;margin-top:2px;white-space:nowrap;}
+      .mp-stat-val small{font-size:13px;font-weight:700;color:rgba(7,31,53,.5);}
+      .mp-stat-target{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:rgba(7,31,53,.55);}
+      .mp-stat-target input{width:64px;min-width:0;}
+      .mp-bar{height:5px;border-radius:999px;background:rgba(7,31,53,.1);margin-top:8px;overflow:hidden;}
+      .mp-bar i{display:block;height:100%;border-radius:999px;background:#77d770;}
+      .mp-bar i.is-over{background:#f58b1c;}
+
+      .mp-num,.mp-food{box-sizing:border-box;font:inherit;font-size:14px;color:#071f35;border:1px solid rgba(7,31,53,.15);border-radius:8px;padding:7px 8px;background:#fff;}
+      .mp-num{width:100%;text-align:right;-moz-appearance:textfield;}
+      .mp-num::-webkit-outer-spin-button,.mp-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+      .mp-food{width:100%;min-width:0;}
+      .mp-num:focus,.mp-food:focus{outline:none;border-color:#071f35;}
+
+      .mp-meals{display:flex;flex-direction:column;gap:14px;margin-top:18px;}
+      .mp-meal{border:1px solid rgba(7,31,53,.1);border-radius:14px;padding:16px;}
+      .mp-meal-head{display:flex;align-items:center;gap:10px;}
+      .mp-meal-name{flex:1;min-width:0;font-family:"Raleway",sans-serif;font-size:17px;font-weight:800;color:#071f35;border:1px solid transparent;border-radius:8px;padding:4px 8px;margin-left:-8px;background:transparent;}
+      .mp-meal-name:hover{border-color:rgba(7,31,53,.12);}
+      .mp-meal-name:focus{outline:none;border-color:#071f35;}
+      .mp-meal-sum{font-size:13px;font-weight:700;color:rgba(7,31,53,.55);white-space:nowrap;}
+      .mp-x{all:unset;cursor:pointer;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:rgba(7,31,53,.4);font-size:18px;flex:none;}
+      .mp-x:hover{background:#f4f5f7;color:#c92a2a;}
+      .mp-or{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:11px;font-weight:800;letter-spacing:.14em;color:rgba(7,31,53,.45);}
+      .mp-or::before,.mp-or::after{content:"";flex:1;border-top:1px dashed rgba(7,31,53,.18);}
+      .mp-grid{display:grid;grid-template-columns:minmax(0,1fr) 72px 58px 58px 58px 28px;gap:6px;align-items:center;margin-top:6px;}
+      .mp-grid-head{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.45);margin-top:10px;}
+      .mp-grid-head span:not(:first-child){text-align:right;padding-right:4px;}
+      .mp-opt-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap;}
+      .mp-opt-sum{font-size:13px;font-weight:700;color:rgba(7,31,53,.6);}
+      .mp-link{all:unset;cursor:pointer;font-size:13px;font-weight:800;color:#1a6fa8;}
+      .mp-link:hover{text-decoration:underline;}
+      .mp-link--muted{color:rgba(7,31,53,.45);}
+      .mp-add-meal{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:14px;}
+      .mp-add-meal span{font-size:13px;font-weight:700;color:rgba(7,31,53,.55);margin-right:4px;}
+      .mp-notes{width:100%;box-sizing:border-box;min-height:80px;margin-top:6px;font:inherit;font-size:14px;line-height:1.5;color:#071f35;border:1px solid rgba(7,31,53,.15);border-radius:12px;padding:10px 12px;resize:vertical;}
+      .mp-notes:focus{outline:none;border-color:#071f35;}
+      .mp-label{display:block;margin-top:20px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.5);}
+      .mp-save{margin-top:10px;font-size:13px;font-weight:700;color:rgba(7,31,53,.45);min-height:18px;}
+      .mp-save.is-error{color:#c92a2a;}
+      @media(max-width:700px){
+        .mp-targets{grid-template-columns:repeat(2,minmax(0,1fr));}
+        .mp-new-goals{grid-template-columns:1fr;}
+        .mp-grid{grid-template-columns:repeat(4,minmax(0,1fr)) 28px;}
+        .mp-grid .mp-food{grid-column:1 / -1;}
+        .mp-grid-head span:first-child{display:none;}
+        .mp-grid-head span:not(:first-child){text-align:left;padding-left:9px;}
+        .mp-grid .mp-num{text-align:left;}
+        .mp-grid .mp-x{grid-column:5;grid-row:2;}
+        .mp-meal{padding:12px;}
+      }
       .cp-embed .cc-global-nav-wrap,.cp-embed .cc-global-footer,.cp-embed .cp-back{display:none !important;}
       .cp-embed body.cc-page{background:#eaeaee;}
       .cp-embed .cp-dash{padding-bottom:32px;}
@@ -144,11 +234,12 @@
         <h1 class="cp-h1">Body</h1>
       </div>
 
-      <!-- Navigator: Training Week (Fitness + Trainerize review), Cook Book (Nutrition),
+      <!-- Navigator: Training Week (Fitness + Trainerize review), Cook Book (Nutrition), Meal Plans,
            and a Trainerize tab that just opens Trainerize. -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
         <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Training Week</button>
         <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Cook Book</button>
+        <button type="button" class="bd-tab" data-body-tab="mealplans" role="tab" aria-selected="false">Meal Plans</button>
         <a class="bd-tab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
       </nav>
 
@@ -206,6 +297,19 @@
       </section>
         <p class="cb-none">No Cook Book yet. Your coach will add your go-to meals here.</p>
       </div>
+      <div class="bd-panel" data-body-panel="mealplans" hidden>
+      <!-- MEAL PLANS (client_meal_plans: scripts/client_meal_plans.sql) -->
+      <section class="mp-section" id="mpSection">
+        <p class="cp-kicker">Nutrition</p>
+        <h2 class="cp-card-title" style="margin-top:6px;">Meal plans</h2>
+        <p class="rt-sub" id="mpSub">A day of eating, meal by meal. Make one for a cut, a bulk or maintenance. Totals add up as you go.</p>
+        <p class="rt-gate" id="mpGate" hidden></p>
+        <div class="mp-plans" id="mpPlans"></div>
+        <div id="mpNew" hidden></div>
+        <div class="mp-editor" id="mpEditor"></div>
+      </section>
+      <datalist id="mpFoods"></datalist>
+      </div>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -235,7 +339,7 @@
       // (#nutrition) so a refresh or a shared link lands on the same tab.
       var tabs = document.querySelectorAll('[data-body-tab]');
       function show(name){
-        if (name !== 'nutrition') name = 'fitness';
+        if (name !== 'nutrition' && name !== 'mealplans') name = 'fitness';
         tabs.forEach(function(t){
           var on = t.getAttribute('data-body-tab') === name;
           t.classList.toggle('is-active', on);
@@ -748,5 +852,6 @@
       })();
     })();
     </script>
+    <script src="meal-plans.js"></script>
   </body>
 </html>
