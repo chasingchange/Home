@@ -1342,17 +1342,18 @@
       if (!ciReviewed(c)) left.push('go over routine');
       if (!ciBooked(c)) left.push('book next meeting');
       var todo = left.length && !ciClosedByClient[c.id] && !isInactiveStatus(c.status) ?'To do: ' + left.join(' · ') : '';
-      var why = [wk, todo].filter(Boolean).join(' · ');
+      var signedIn = c.lastSignInAt && !isNaN(new Date(c.lastSignInAt)) ? 'Signed in ' + slashDateTime(new Date(c.lastSignInAt)) : '';
+      var why = [wk, signedIn, todo].filter(Boolean).join(' · ');
       // Client: when their form came in. Coach: whether your Wins / Coach's
       // Objectives are filled in for this week (just in or not).
       var coachIn = !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes);
       return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
-        + '<p class="cp-flag-name">'+esc(c.name)+'</p>'
+        + '<p class="cp-flag-name">'+esc(c.name)+chips+'</p>'
         + '<div class="cp-ci-sides">'
-        + (at ? statusPill('Client · ' + shortDate(new Date(at)) + ', ' + shortTime(new Date(at)), '#3d9b37') : statusPill('Client · not in', '#5b6b7a'))
+        + (at ? statusPill(slashDateTime(new Date(at)), '#3d9b37') : statusPill('Not in yet', '#5b6b7a'))
         + (coachIn ? statusPill('Coach ✓', '#3d9b37') : statusPill('Coach · not in', '#5b6b7a'))
         + '</div>'
-        + (why || chips ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + chips + '</p>' : '')
+        + (why ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + '</p>' : '')
         + '</div>';
     }
     var wasOpen = !!document.querySelector('#cpCiQueueList .cp-ci-group[open]');
@@ -3337,6 +3338,8 @@
   function parseLocalDate(iso){ return iso ? new Date(iso + 'T00:00:00') : null; }
   function shortDate(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
   function shortTime(d){ return d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }); }
+  // "12/1 3:42 PM"
+  function slashDateTime(d){ return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + shortTime(d); }
   function longDate(d){ return d.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric', year:'numeric' }); }
   // Check-in dates: "Sunday, 11/29/26".
   function ciDate(d){

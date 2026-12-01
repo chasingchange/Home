@@ -666,6 +666,9 @@
     renderedGroups = groupSignature();
   }
 
+  // "12/1 3:42 PM"
+  function slashDateTime(d){ return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }); }
+
   // Days before today start folded; a day you open or fold stays that way.
   function dayIsOpen(k, today){
     if (String($('cnSearch').value || '').trim()) return true;   // searching: show every match
@@ -756,7 +759,7 @@
     var prev = prevNotes[c.id];
     var sub = subs[c.id];
     var subChip = sub
-      ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(new Date(sub.submitted_at).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })) + '</span>'
+      ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(slashDateTime(new Date(sub.submitted_at))) + '</span>'
       : '<span class="cn-chip cn-chip--out">No check-in yet</span>';
     var mt = meetingTime(c.id);
     var timeChip = mt ? '<span class="cn-chip cn-chip--time" title="' + (mt.from === 'calendar' ? 'From your Google Calendar' : 'From the Notion Check In row') + '">'
