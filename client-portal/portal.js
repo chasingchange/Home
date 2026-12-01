@@ -1188,7 +1188,8 @@
     loginRows.forEach(function(r){ loginByClient[r.client_id] = r; });
     ciCoachByClient = {};
     cnRows.forEach(function(r){
-      ciCoachByClient[r.client_id] = { reviewed: !!r.calendar_reviewed, next: r.next_scheduled == null ? null : !!r.next_scheduled };
+      ciCoachByClient[r.client_id] = { reviewed: !!r.calendar_reviewed, next: r.next_scheduled == null ? null : !!r.next_scheduled,
+        notes: !!(String(r.wins || '').trim() || String(r.coach_objectives || '').trim()) };
     });
     crmByClient = {};
     crmRows.forEach(function(r){ crmByClient[r.client_id] = r; });
@@ -1342,9 +1343,14 @@
       if (!ciBooked(c)) left.push('book next meeting');
       var todo = left.length && !ciClosedByClient[c.id] && !isInactiveStatus(c.status) ?'To do: ' + left.join(' · ') : '';
       var why = [wk, todo].filter(Boolean).join(' · ');
+      // Client: when their form came in. Coach: whether your Wins / Coach's
+      // Objectives are filled in for this week (just in or not).
+      var coachIn = !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes);
       return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
-        + '<div class="cp-nn-row"><p class="cp-flag-name">'+esc(c.name)+'</p>'
-        + (at ? statusPill('Form in · ' + shortDate(new Date(at)), '#3d9b37') : statusPill('No form yet', '#5b6b7a'))
+        + '<p class="cp-flag-name">'+esc(c.name)+'</p>'
+        + '<div class="cp-ci-sides">'
+        + (at ? statusPill('Client · ' + shortDate(new Date(at)) + ', ' + shortTime(new Date(at)), '#3d9b37') : statusPill('Client · not in', '#5b6b7a'))
+        + (coachIn ? statusPill('Coach ✓', '#3d9b37') : statusPill('Coach · not in', '#5b6b7a'))
         + '</div>'
         + (why || chips ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + chips + '</p>' : '')
         + '</div>';
@@ -1384,8 +1390,10 @@
     if (m.state === 'due') return m.thisWeek ? 'Due this week' : 'Due since week ' + m.dueWeek;
     return 'Upcoming';
   }
+  // Only the latest milestone that needs something shows: week 11 of 12 reads
+  // "Next phase", week 12 reads "Reflection" (not every one still open).
   function pfRosterChips(c){
-    var ms = pfAttention(c.milestones);
+    var ms = pfAttention(c.milestones).slice(-1);
     if (!ms.length) return '';
     return ' <span class="cp-pf-chips">' + ms.map(function(m){
       return pfChip(m.p, m.p.short + (m.state === 'submitted' ? ' ✓' : ''), m.state === 'due');
@@ -3328,6 +3336,7 @@
   // ─── Shared helpers: dates, links, uploads, modals ────────────────────
   function parseLocalDate(iso){ return iso ? new Date(iso + 'T00:00:00') : null; }
   function shortDate(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
+  function shortTime(d){ return d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }); }
   function longDate(d){ return d.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric', year:'numeric' }); }
   // Check-in dates: "Sunday, 11/29/26".
   function ciDate(d){
@@ -3539,10 +3548,18 @@
     return [];
   }
 
+  // Images, PDFs and videos open in the pop-up viewer (shared-file-viewer.js);
+  // anything else (docs, sheets…) still opens in a new tab.
   document.addEventListener('click', function(e){
-    var btn = e.target.closest('.cp-file-open'); if (!btn) return;
-    var f = filesForCtx(btn.getAttribute('data-file-ctx'))[parseInt(btn.getAttribute('data-file-idx'), 10)];
-    if (f) openStoredFile(f);
+    // Inline previews under a file row open the same file in the viewer.
+    var prev = e.target.closest('.cp-file-preview--img[data-preview-ctx]');
+    var btn = prev || e.target.closest('.cp-file-open'); if (!btn) return;
+    var ctx = btn.getAttribute(prev ? 'data-preview-ctx' : 'data-file-ctx');
+    var f = filesForCtx(ctx)[parseInt(btn.getAttribute('data-file-idx'), 10)];
+    if (!f) return;
+    var kind = filePreviewKind(f);
+    if (kind && window.CCFileViewer) window.CCFileViewer.show(f.name, kind, storedFileUrl(f));
+    else openStoredFile(f);
   });
 
   function openModal(id){ $(id).hidden = false; document.body.style.overflow = 'hidden'; }

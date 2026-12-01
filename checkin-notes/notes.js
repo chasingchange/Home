@@ -223,12 +223,56 @@
     if (schedCols) { row.calendar_reviewed = !!n.calendar_reviewed; row.next_scheduled = n.next_scheduled; }
     var { error } = await sb.from('client_checkin_coach_notes').upsert(row, { onConflict: 'client_id,week_start' });
     if (!error) delete pending[clientId];
-    if (wk !== week) return;
-    if (error) { setStatus(clientId, 'Not saved — ' + error.message, true); return; }
+    if (wk !== week) return !error;
+    if (error) { setStatus(clientId, 'Not saved — ' + error.message, true); return false; }
     n.updated_at = new Date().toISOString();
     setStatus(clientId, onNotion[clientId] ? 'Saved · copies to Notion on the next sync' : 'Saved');
     renderStats();
+    return true;
   }
+
+  // ─── Message everyone: one note added to every current client's Coach's
+  // Objectives for the week shown. Added as a new line at the end; a client
+  // whose objectives already contain it is skipped, so pressing it twice
+  // doesn't double it up.
+  function bcNorm(s){ return String(s || '').replace(/^\s*[•*-]\s*/gm, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function bcToggle(open){
+    $('cnBc').hidden = !open;
+    $('cnBcBtn').setAttribute('aria-expanded', String(open));
+    if (open) { $('cnBcLog').textContent = ''; $('cnBcText').focus(); }
+  }
+  async function bcRun(){
+    var text = $('cnBcText').value.replace(/\s+$/, '').replace(/^\s*\n/, '');
+    if (!text.trim()) { $('cnBcLog').textContent = 'Write something first.'; $('cnBcText').focus(); return; }
+    var targets = clients.filter(function(c){ return !INACTIVE[c.status]; });
+    if (!targets.length) { $('cnBcLog').textContent = 'No current clients.'; return; }
+    var wk = week;
+    var label = $('cnWeekLabel').textContent.trim();
+    if (!confirm('Add this to the Coach\'s Objectives of all ' + targets.length + ' current clients' + (label ? ' for ' + label : '') + '?')) return;
+    $('cnBcRun').disabled = true;
+    $('cnBcLog').textContent = 'Adding…';
+    await flushAll();
+    if (wk !== week) { $('cnBcRun').disabled = false; $('cnBcLog').textContent = ''; return; }
+    var key = bcNorm(text), added = [], skipped = 0;
+    targets.forEach(function(c){
+      var n = noteFor(c.id);
+      var cur = String(n.coach_objectives || '');
+      if (key && bcNorm(cur).indexOf(key) !== -1) { skipped++; return; }
+      n.coach_objectives = cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' + text : text;
+      added.push(c.id);
+    });
+    var ok = await Promise.all(added.map(save));
+    var failed = ok.filter(function(x){ return !x; }).length;
+    if (wk === week) renderList();
+    $('cnBcRun').disabled = false;
+    $('cnBcLog').textContent = 'Added to ' + (added.length - failed) + ' client' + (added.length - failed === 1 ? '' : 's')
+      + (skipped ? ' · ' + skipped + ' already had it' : '')
+      + (failed ? ' · ' + failed + ' didn\'t save, try again' : '') + '.';
+    if (!failed) $('cnBcText').value = '';
+  }
+  $('cnBcBtn').addEventListener('click', function(){ bcToggle($('cnBc').hidden); });
+  $('cnBcClose').addEventListener('click', function(){ bcToggle(false); });
+  $('cnBcRun').addEventListener('click', bcRun);
 
   // Claude's talking points (coach only; the Monday scheduled run writes them).
   async function savePrep(clientId){

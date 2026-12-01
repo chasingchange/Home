@@ -75,6 +75,15 @@
       body.is-dragging{cursor:col-resize;user-select:none;}
       body.is-dragging .ws-frame{pointer-events:none;}
 
+      /* One page: no pane header or frame around it, so the page gets the
+         whole window. Reload / open live in the top bar instead. */
+      .ws-stage:not(.is-split){padding:0;}
+      .ws-stage:not(.is-split) .ws-pane{border:0;border-radius:0;}
+      .ws-stage:not(.is-split) .ws-pane-head{display:none;}
+      .ws-stage:not(.is-split) .ws-frame{border-radius:0;}
+      .ws-stage.is-split{padding:6px;}
+      .ws-stage.is-split .ws-pane-head{height:30px;}
+
       @media (max-width:860px){
         .ws-brand span,.ws-btn-label{display:none;}
         .ws-btn{padding:0 9px;}
@@ -89,6 +98,8 @@
       <a class="ws-brand" href="../client-portal/" title="Back to the coach dashboard"><img src="../Logo.png" alt="" /><span>Workspace</span></a>
       <div class="ws-tabs" id="wsTabs" role="tablist" aria-label="Open pages"></div>
       <div class="ws-actions">
+        <button type="button" class="ws-btn ws-btn--icon" id="wsReloadBtn" title="Reload" aria-label="Reload"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M13.5 2v3.5H10"/></svg></button>
+        <a class="ws-btn ws-btn--icon" id="wsOpenBtn" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg></a>
         <button type="button" class="ws-btn ws-btn--icon" id="wsNewBtn" aria-haspopup="menu" aria-expanded="false" aria-label="New tab" title="New tab">+</button>
         <button type="button" class="ws-btn ws-split-btn" id="wsSplitBtn" aria-pressed="false" title="Show two tabs side by side">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/></svg>
@@ -120,6 +131,6 @@
       </section>
     </main>
 
-    <script src="workspace.js?v=20261201a"></script>
+    <script src="workspace.js?v=20261201b"></script>
   </body>
 </html>

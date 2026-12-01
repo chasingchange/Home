@@ -107,6 +107,7 @@
       .cn-prev{font-size:12.5px;line-height:1.45;color:rgba(7,31,53,.5);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
       .cn-prev button{all:unset;cursor:pointer;font-weight:700;color:#1a6fa8;margin-left:4px;}
       .cn-prev button:hover{text-decoration:underline;}
+      .cn-input--bc{min-height:90px;}
       .cn-banner{margin:0 0 14px;padding:12px 16px;border-radius:14px;background:rgba(245,139,28,.12);color:#7a3f06;font-size:14px;line-height:1.5;}
       .cn-calbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid rgba(7,31,53,.08);font-size:13.5px;color:rgba(7,31,53,.65);}
       .cn-cal-dot{width:8px;height:8px;border-radius:50%;background:rgba(7,31,53,.25);flex:none;}
@@ -220,7 +221,18 @@
             <button type="button" class="cn-btn cn-btn-icon" id="cnNext" aria-label="Next week">›</button>
             <button type="button" class="cn-btn" id="cnToday">This week</button>
             <button type="button" class="cn-btn" id="cnImportBtn">Import from Notion</button>
+            <button type="button" class="cn-btn" id="cnBcBtn" aria-expanded="false" aria-controls="cnBc">Message everyone</button>
             <span class="cn-stats" id="cnStats"></span>
+          </div>
+          <div class="cn-import" id="cnBc" hidden>
+            <label class="cn-label" for="cnBcText" style="margin:0;">Add to every client's Coach's Objectives</label>
+            <p class="cn-hint" style="margin:0;">For something you're telling everyone this week. It's added as a new line at the end of each current client's Coach's Objectives for the week shown above (graduated and terminated clients are skipped, and anyone who already has it isn't given it twice). You can still edit or remove it per client afterwards.</p>
+            <textarea class="cn-input cn-input--bc" id="cnBcText" data-note-box maxlength="2000" placeholder="- e.g. Holiday schedule: no calls Dec 24–26"></textarea>
+            <div class="cn-imp-row">
+              <button type="button" class="cn-btn cn-btn--primary" id="cnBcRun">Add to everyone</button>
+              <button type="button" class="cn-btn" id="cnBcClose">Close</button>
+              <span class="cn-hint" id="cnBcLog" aria-live="polite"></span>
+            </div>
           </div>
           <div class="cn-import" id="cnImport" hidden>
             <p class="cn-label" style="margin:0;">Import check-ins from Notion</p>
@@ -286,6 +298,6 @@
     <script src="form.js?v=20261119a"></script>
     <script src="import.js?v=20261119a"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
-    <script src="notes.js?v=20261201b"></script>
+    <script src="notes.js?v=20261201c"></script>
   </body>
 </html>
