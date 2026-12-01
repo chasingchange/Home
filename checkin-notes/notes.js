@@ -13,6 +13,17 @@
 // Tyler", or the client as a guest) and shows this week's meeting, the next
 // one, and the repeating series behind it. "Next meeting scheduled" follows
 // the calendar until the coach ticks or unticks it by hand.
+//
+// The list is grouped by the day of each client's meeting that week: from
+// the coach's Google Calendar when it's connected, else from the Notion
+// Check In row's "Check-In Time" (the Monday scheduled run fills it in and
+// the Notion bridge copies it to checkin_at).
+//
+// Notion bridge (scripts/notion_bridge.sql, notion-checkins "sync"):
+//   - "Claude's talking points" (client_checkin_prep) show on each client.
+//   - "On Notion" marks clients who still use Notion; their Wins and
+//     Objectives are copied to their Notion Check In row.
+//   - Opening the page runs a sync, and so does "Sync Notion".
 (function () {
   var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
   var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
@@ -46,6 +57,11 @@
   var pending = {};     // client_id -> true while unsaved
   var loadSeq = 0;
   var schedCols = true; // false until client_checkin_scheduling.sql has been run
+  var bridgeCols = true; // false until notion_bridge.sql has been run
+  var onNotion = {};     // client_id -> true while they still use Notion
+  var prep = {};         // client_id -> { talking_points, source_title, source_url } for `week`
+  var prepTimers = {};
+  var sync = { running:false, at:null, msg:'', error:'' };
 
   // Coach's Google Calendar.
   var cal = {
@@ -66,7 +82,7 @@
   function shiftWeek(k, n){ var d = parseKey(k); d.setDate(d.getDate() + 7 * n); return dayKey(d); }
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
-  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null }; }
+  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, updated_at:null, notion_pushed_at:null }; }
   function noteFor(id){ return notes[id] || (notes[id] = blankNote()); }
   function norm(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function fmtWhen(d){
@@ -100,8 +116,10 @@
     var res = await Promise.all([
       sb.from('profiles').select('id, full_name, preferred_name, email, role'),
       sb.from('client_status').select('client_id, status'),
-      sb.from('client_calendar_connections').select('client_id, connected, synced_at')
+      sb.from('client_calendar_connections').select('client_id, connected, synced_at'),
+      sb.from('client_notion_bridge').select('client_id, on_notion')
     ]);
+    (res[3].data || []).forEach(function(r){ if (r.on_notion) onNotion[r.client_id] = true; });
     var statusBy = {};
     (res[1].data || []).forEach(function(r){ statusBy[r.client_id] = r.status || ''; });
     (res[2].data || []).forEach(function(r){
@@ -128,6 +146,7 @@
     renderCalBar();
     await loadWeek();
     calResume();
+    runSync(true);
   }
 
   function gate(title, body, hideLink){
@@ -139,9 +158,10 @@
   }
 
   // ─── data ───────────────────────────────────────────────────────────────
-  function notesQuery(wk, withSched){
+  function notesQuery(wk, withSched, withBridge){
     return sb.from('client_checkin_coach_notes')
-      .select('client_id, week_start, wins, coach_objectives' + (withSched ? ', calendar_reviewed, next_scheduled' : ''))
+      .select('client_id, week_start, wins, coach_objectives' + (withSched ? ', calendar_reviewed, next_scheduled' : '')
+        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : ''))
       .in('week_start', [wk, shiftWeek(wk, -1)]);
   }
 
@@ -153,15 +173,20 @@
     $('cnList').innerHTML = '<p class="cn-empty">Loading…</p>';
     var from = parseKey(wk), to = parseKey(shiftWeek(wk, 1));
     var res = await Promise.all([
-      notesQuery(wk, schedCols),
+      notesQuery(wk, schedCols, bridgeCols),
       sb.from('client_pre_call_submissions').select('client_id, submitted_at, coaching_call_objective')
-        .gte('submitted_at', from.toISOString()).lt('submitted_at', to.toISOString()).order('submitted_at', { ascending:false })
+        .gte('submitted_at', from.toISOString()).lt('submitted_at', to.toISOString()).order('submitted_at', { ascending:false }),
+      sb.from('client_checkin_prep').select('client_id, talking_points, source_title, source_url').eq('week_start', wk)
     ]);
-    // The checkbox columns come from a separate script; work without them.
+    // These columns come from separate scripts; work without them.
+    if (res[0].error && bridgeCols && /checkin_at|notion_pushed_at/.test(res[0].error.message || '')) {
+      bridgeCols = false;
+      res[0] = await notesQuery(wk, schedCols, false);
+    }
     if (res[0].error && schedCols && /calendar_reviewed|next_scheduled/.test(res[0].error.message || '')) {
       schedCols = false;
       $('cnBanner').hidden = false;
-      res[0] = await notesQuery(wk, false);
+      res[0] = await notesQuery(wk, false, bridgeCols);
     }
     if (seq !== loadSeq) return;
     if (res[0].error) {
@@ -169,15 +194,17 @@
       gate('Notes not set up yet', 'Run scripts/client_checkin_coach_notes.sql in the Supabase SQL editor, then reload. (' + res[0].error.message + ')', true);
       return;
     }
-    notes = {}; prevNotes = {}; subs = {};
+    notes = {}; prevNotes = {}; subs = {}; prep = {};
     (res[0].data || []).forEach(function(r){
       var n = {
         wins: r.wins || '', coach_objectives: r.coach_objectives || '',
-        calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled
+        calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled,
+        checkin_at: r.checkin_at || null, updated_at: r.updated_at || null, notion_pushed_at: r.notion_pushed_at || null
       };
       if (r.week_start === wk) notes[r.client_id] = n; else prevNotes[r.client_id] = n;
     });
     (res[1].data || []).forEach(function(r){ if (!subs[r.client_id]) subs[r.client_id] = r; });
+    (res[2].data || []).forEach(function(r){ prep[r.client_id] = r; });
     renderList();
     if (cal.status === 'on' && cal.week !== wk) calLoad();
   }
@@ -192,11 +219,74 @@
     if (!error) delete pending[clientId];
     if (wk !== week) return;
     if (error) { setStatus(clientId, 'Not saved — ' + error.message, true); return; }
-    setStatus(clientId, 'Saved');
+    n.updated_at = new Date().toISOString();
+    setStatus(clientId, onNotion[clientId] ? 'Saved · copies to Notion on the next sync' : 'Saved');
     renderStats();
   }
 
+  // Claude's talking points (coach only; the Monday scheduled run writes them).
+  async function savePrep(clientId){
+    var p = prep[clientId] || { talking_points:'' };
+    var wk = week;
+    var { error } = await sb.from('client_checkin_prep').upsert(
+      { client_id: clientId, week_start: wk, talking_points: p.talking_points, updated_at: new Date().toISOString() },
+      { onConflict: 'client_id,week_start' });
+    if (wk !== week) return;
+    setStatus(clientId, error ? 'Talking points not saved — ' + error.message : 'Saved', !!error);
+  }
+
+  async function setOnNotion(clientId, on){
+    if (on) onNotion[clientId] = true; else delete onNotion[clientId];
+    var { error } = await sb.from('client_notion_bridge').upsert(
+      { client_id: clientId, on_notion: !!on, updated_at: new Date().toISOString() }, { onConflict: 'client_id' });
+    if (error) { setStatus(clientId, 'Not saved — ' + error.message, true); return; }
+    setStatus(clientId, on ? 'On Notion: notes copy to their Notion Check In' : 'Portal only: nothing is copied to Notion');
+  }
+
+  // ─── Notion sync (notion-checkins → action "sync") ──────────────────────
+  async function runSync(quiet){
+    if (sync.running) return;
+    sync.running = true; sync.error = ''; renderSyncBar();
+    try {
+      await flushAll();
+      var r = await sb.functions.invoke('notion-checkins', { body: { action: 'sync', days: 21 } });
+      if (r.error) {
+        var msg = r.error.message;
+        try { var j = await r.error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* not json */ }
+        throw new Error(msg);
+      }
+      if (r.data && r.data.error) throw new Error(r.data.error);
+      var d = r.data || {};
+      var got = 0;
+      ['checkin', 'precall'].forEach(function(k){ var t = d[k]; if (t && !t.error) got += (t.created || 0) + (t.updated || 0); });
+      var errs = (d.push_errors || []).concat(['checkin', 'precall'].map(function(k){ return d[k] && d[k].error; }).filter(Boolean));
+      sync.at = new Date();
+      sync.msg = got + ' updated from Notion · ' + (d.pushed || 0) + ' copied to Notion';
+      if (errs.length) sync.error = errs.slice(0, 3).join(' · ');
+      var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#cnList');
+      if (!Object.keys(pending).length && !Object.keys(prepTimers).length && !typing) await loadWeek();
+    } catch (e) {
+      sync.error = (e && e.message) || 'Sync failed.';
+    } finally {
+      sync.running = false;
+      renderSyncBar();
+    }
+  }
+
+  function renderSyncBar(){
+    var el = $('cnSync'); if (!el) return;
+    var h;
+    if (sync.running) h = '<span class="cn-cal-dot"></span><span>Syncing with Notion…</span>';
+    else if (sync.at) h = '<span class="cn-cal-dot ' + (sync.error ? 'is-error' : 'is-on') + '"></span><span>Notion synced '
+      + esc(sync.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) + ' · ' + esc(sync.msg) + '</span>';
+    else h = '<span class="cn-cal-dot' + (sync.error ? ' is-error' : '') + '"></span><span>Notion sync runs every 10 minutes.</span>';
+    if (sync.error) h += '<span class="cn-hint is-error">' + esc(sync.error) + '</span>';
+    h += '<button type="button" class="cn-linkbtn" data-sync' + (sync.running ? ' disabled' : '') + '>Sync Notion</button>';
+    el.innerHTML = h;
+  }
+
   async function flushAll(){
+    Object.keys(prepTimers).forEach(function(id){ clearTimeout(prepTimers[id]); delete prepTimers[id]; savePrep(id); });
     var ids = Object.keys(timers);
     ids.forEach(function(id){ clearTimeout(timers[id]); delete timers[id]; });
     await Promise.all(Object.keys(pending).map(save));
@@ -408,8 +498,10 @@
       cal.byClient = {}; cal.week = null;
     }
     renderCalBar();
-    clients.forEach(refreshRowParts);
-    renderStats();
+    // Calendar times can move clients to another day; regroup unless typing.
+    var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#cnList');
+    if (!typing && groupSignature() !== renderedGroups) renderList();
+    else { clients.forEach(refreshRowParts); renderStats(); }
   }
 
   // ─── render ─────────────────────────────────────────────────────────────
@@ -455,6 +547,7 @@
       if (f === 'out' && subs[c.id]) return false;
       if (f === 'unreviewed' && isReviewed(c.id)) return false;
       if (f === 'unscheduled' && isScheduled(c.id)) return false;
+      if (f === 'notion' && !onNotion[c.id]) return false;
       return true;
     });
   }
@@ -469,13 +562,46 @@
       + reviewed + ' routines reviewed · ' + scheduled + ' next booked';
   }
 
+  // When this week's meeting is: Google Calendar first, then the Notion Check In time.
+  function meetingTime(id){
+    var m = calFresh() && cal.byClient[id];
+    if (m && m.thisWeek) return { at: m.thisWeek.start, from: 'calendar' };
+    var n = notes[id];
+    if (n && n.checkin_at) {
+      var d = new Date(n.checkin_at);
+      if (!isNaN(d)) return { at: d, from: 'notion' };
+    }
+    return null;
+  }
+
+  function groupKey(id){ var t = meetingTime(id); return t ? dayKey(t.at) : ''; }
+
   function renderList(){
     renderStats();
     var list = visibleClients();
     if (!clients.length) { $('cnList').innerHTML = '<p class="cn-empty">No clients yet.</p>'; return; }
     if (!list.length) { $('cnList').innerHTML = '<p class="cn-empty">No clients match.</p>'; return; }
-    $('cnList').innerHTML = list.map(rowHtml).join('');
+    var groups = {};
+    list.forEach(function(c){ var k = groupKey(c.id); (groups[k] = groups[k] || []).push(c); });
+    var keys = Object.keys(groups).filter(Boolean).sort();
+    if (groups['']) keys.push('');
+    var today = dayKey(new Date());
+    $('cnList').innerHTML = keys.map(function(k){
+      var rows = groups[k].slice().sort(function(a, b){
+        var ta = meetingTime(a.id), tb = meetingTime(b.id);
+        return ta && tb ? ta.at - tb.at : a.name.localeCompare(b.name);
+      });
+      var title = k ? parseKey(k).toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' }) : 'No meeting found this week';
+      return '<section class="cn-day' + (k === today ? ' is-today' : '') + '"><h3 class="cn-day-title">' + esc(title)
+        + (k === today ? ' <span class="cn-week-tag">· today</span>' : '')
+        + ' <span class="cn-day-count">' + rows.length + '</span></h3>'
+        + rows.map(rowHtml).join('') + '</section>';
+    }).join('');
+    renderedGroups = groupSignature();
   }
+
+  var renderedGroups = '';
+  function groupSignature(){ return clients.map(function(c){ var t = meetingTime(c.id); return c.id + ':' + (t ? t.at.getTime() : ''); }).join('|'); }
 
   function meetingHtml(label, mt){
     var h = '<span class="cn-meet"><b>' + label + ':</b> ' + esc(fmtWhen(mt.start));
@@ -523,15 +649,27 @@
     var subChip = sub
       ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(new Date(sub.submitted_at).toLocaleDateString(undefined, { weekday:'short' })) + '</span>'
       : '<span class="cn-chip cn-chip--out">No check-in yet</span>';
+    var mt = meetingTime(c.id);
+    var timeChip = mt ? '<span class="cn-chip cn-chip--time" title="' + (mt.from === 'calendar' ? 'From your Google Calendar' : 'From the Notion Check In row') + '">'
+      + esc(mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) + '</span>' : '';
     var h = '<div class="cn-row" data-client="' + esc(c.id) + '">'
-      + '<div class="cn-row-head"><h2 class="cn-name">' + esc(c.name) + '</h2>'
+      + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>'
       + (c.status ? '<span class="cn-chip">' + esc(c.status) + '</span>' : '')
       + subChip
+      + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
+      + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
       + '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
       + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins">Open check-ins →</a></div>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
     if (sub && sub.coaching_call_objective) h += '<p class="cn-objective"><b>Their focus:</b> ' + esc(sub.coaching_call_objective) + '</p>';
+    var tp = prep[c.id];
+    var tpId = 'cn_' + c.id + '_tp';
+    h += '<div class="cn-field cn-claude"><label class="cn-label" for="' + esc(tpId) + '">Claude’s talking points'
+      + (tp && tp.source_url ? ' <a class="cn-minilink" href="' + esc(tp.source_url) + '" target="_blank" rel="noopener">' + esc(tp.source_title || 'source') + '</a>' : '')
+      + ' <span class="cn-hint">only you see these</span></label>'
+      + '<textarea class="cn-input cn-input--claude" id="' + esc(tpId) + '" data-prep maxlength="4000" placeholder="None yet. The Monday check-in run adds them from each client’s last Fathom call.">'
+      + esc(tp ? tp.talking_points : '') + '</textarea></div>';
     h += '<div class="cn-fields">';
     FIELDS.forEach(function(f){
       var id = 'cn_' + c.id + '_' + f.key;
@@ -542,7 +680,12 @@
       }
       h += '</div>';
     });
-    return h + '</div></div>';
+    h += '</div>';
+    if (onNotion[c.id] && bridgeCols && hasNote(n)) {
+      var copied = n.notion_pushed_at && n.updated_at && new Date(n.notion_pushed_at) >= new Date(n.updated_at);
+      h += '<p class="cn-hint cn-notion-state">' + (copied ? 'In their Notion Check In ✓' : 'Copies to their Notion Check In on the next sync') + '</p>';
+    }
+    return h + '</div>';
   }
 
   // Update a row's calendar line and checkboxes without touching its
@@ -573,6 +716,15 @@
   function clientById(id){ return clients.filter(function(c){ return c.id === id; })[0]; }
 
   $('cnList').addEventListener('input', function(e){
+    var tpa = e.target.closest('[data-prep]');
+    if (tpa) {
+      var pid = tpa.closest('[data-client]').getAttribute('data-client');
+      (prep[pid] = prep[pid] || { talking_points:'' }).talking_points = tpa.value;
+      setStatus(pid, 'Editing…');
+      clearTimeout(prepTimers[pid]);
+      prepTimers[pid] = setTimeout(function(){ delete prepTimers[pid]; savePrep(pid); }, 700);
+      return;
+    }
     var ta = e.target.closest('[data-field]'); if (!ta) return;
     var id = ta.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[ta.getAttribute('data-field')] = ta.value;
@@ -580,6 +732,8 @@
   });
 
   $('cnList').addEventListener('change', function(e){
+    var nb = e.target.closest('[data-notion]');
+    if (nb) { setOnNotion(nb.closest('[data-client]').getAttribute('data-client'), nb.checked); renderStats(); return; }
     var box = e.target.closest('[data-flag]'); if (!box) return;
     var id = box.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[box.getAttribute('data-flag')] = box.checked;
@@ -610,6 +764,8 @@
     ta.focus();
     queueSave(id);
   });
+
+  $('cnSync').addEventListener('click', function(e){ if (e.target.closest('[data-sync]')) runSync(false); });
 
   $('cnCal').addEventListener('click', function(e){
     var b = e.target.closest('[data-cal]'); if (!b) return;

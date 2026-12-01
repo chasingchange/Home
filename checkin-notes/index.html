@@ -62,6 +62,16 @@
       .cn-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(7,31,53,.06);color:rgba(7,31,53,.7);white-space:nowrap;}
       .cn-chip--in{background:rgba(119,215,112,.18);color:#2f7a2b;}
       .cn-chip--out{background:rgba(245,139,28,.14);color:#a5560a;}
+      .cn-chip--time{background:#071f35;color:#fff;}
+      .cn-day{border-top:1px solid rgba(7,31,53,.08);}
+      .cn-day-title{margin:0;padding:12px 14px 4px;font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
+      .cn-day.is-today .cn-day-title{color:#1a6fa8;}
+      .cn-day-count{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(7,31,53,.06);letter-spacing:0;}
+      .cn-notion-toggle{font-size:12.5px;}
+      .cn-claude{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(26,111,168,.06);}
+      .cn-input--claude{min-height:64px;background:#fff;}
+      .cn-notion-state{margin:8px 0 0;}
+      .cn-hint.is-error{color:#c01a38;}
       .cn-row-link{margin-left:auto;font-size:13px;font-weight:700;color:#1a6fa8;text-decoration:none;white-space:nowrap;}
       .cn-row-link:hover{text-decoration:underline;}
       .cn-status{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);min-width:60px;}
@@ -193,7 +203,7 @@
           </div>
           <div class="cn-import" id="cnImport" hidden>
             <p class="cn-label" style="margin:0;">Import check-ins from Notion</p>
-            <p class="cn-hint" style="margin:0;">Pre-call forms go to each client's check-in answers. Check In rows fill Wins, Coach's Objectives (from Tyler's Notes) and Talking Points for the week of the check-in. Safe to run again: nothing is duplicated.</p>
+            <p class="cn-hint" style="margin:0;">Pre-call forms go to each client's check-in answers. Check In rows fill Wins, Coach's Objectives (from Tyler's Notes) and Talking Points for the week of the check-in. Safe to run again: nothing is duplicated. The last 3 weeks already sync on their own every 10 minutes, so use this for older history.</p>
             <div class="cn-imp-row">
               <label class="cn-check"><input type="checkbox" id="cnImpPre" checked /> Client Pre Call Form</label>
               <label class="cn-check"><input type="checkbox" id="cnImpCheck" checked /> Check In database</label>
@@ -214,6 +224,7 @@
             <div class="cn-imp-log" id="cnImpLog" aria-live="polite"></div>
           </div>
           <div class="cn-calbar" id="cnCal" aria-live="polite"></div>
+          <div class="cn-calbar" id="cnSync" aria-live="polite"></div>
           <div class="cn-toolbar">
             <input type="search" class="cn-search" id="cnSearch" placeholder="Find a client…" aria-label="Find a client" />
             <select class="cn-select" id="cnFilter" aria-label="Filter">
@@ -223,6 +234,7 @@
               <option value="out">Client hasn't checked in</option>
               <option value="unreviewed">Routine not gone over</option>
               <option value="unscheduled">Next meeting not scheduled</option>
+              <option value="notion">Still on Notion</option>
             </select>
             <label class="cn-check"><input type="checkbox" id="cnShowInactive" /> Graduated &amp; terminated</label>
           </div>
@@ -252,6 +264,6 @@
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="form.js?v=20261119a"></script>
     <script src="import.js?v=20261119a"></script>
-    <script src="notes.js?v=20261119e"></script>
+    <script src="notes.js?v=20261201a"></script>
   </body>
 </html>
