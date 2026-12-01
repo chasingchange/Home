@@ -3548,10 +3548,18 @@
     return [];
   }
 
+  // Images, PDFs and videos open in the pop-up viewer (shared-file-viewer.js);
+  // anything else (docs, sheets…) still opens in a new tab.
   document.addEventListener('click', function(e){
-    var btn = e.target.closest('.cp-file-open'); if (!btn) return;
-    var f = filesForCtx(btn.getAttribute('data-file-ctx'))[parseInt(btn.getAttribute('data-file-idx'), 10)];
-    if (f) openStoredFile(f);
+    // Inline previews under a file row open the same file in the viewer.
+    var prev = e.target.closest('.cp-file-preview--img[data-preview-ctx]');
+    var btn = prev || e.target.closest('.cp-file-open'); if (!btn) return;
+    var ctx = btn.getAttribute(prev ? 'data-preview-ctx' : 'data-file-ctx');
+    var f = filesForCtx(ctx)[parseInt(btn.getAttribute('data-file-idx'), 10)];
+    if (!f) return;
+    var kind = filePreviewKind(f);
+    if (kind && window.CCFileViewer) window.CCFileViewer.show(f.name, kind, storedFileUrl(f));
+    else openStoredFile(f);
   });
 
   function openModal(id){ $(id).hidden = false; document.body.style.overflow = 'hidden'; }
