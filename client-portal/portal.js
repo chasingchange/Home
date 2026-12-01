@@ -859,6 +859,7 @@
       $('cpNicknameForm').hidden = true;
       $('cpWelcome').textContent   = 'Welcome back, ' + firstNameOf(profile, user) + '.';
       $('cpRouteLine').textContent = 'Coach Dashboard';
+      $('cpRaceTrack').hidden = true;
       renderViewToggle();
       loadRoster().then(openDeepLinkedClient).then(openDeepLinkedTool);
     } else {
@@ -1124,15 +1125,16 @@
     ciEditing = false; ciNew = false;
     ciDraft = null;
     if (hwOpenId) closeHwSheet();
-    $('cpWelcome').textContent = 'Welcome to Your Race, ' + displayName + '.';
+    $('cpWelcome').textContent = 'Welcome to Your Race, ' + firstWord(displayName) + '.';
     $('cpRouteLine').textContent = 'Loading…';
+    $('cpRaceTrack').hidden = true;
     setNicknameTarget(clientId);
 
     var data = await Promise.all([fetchPortalData(clientId), preCallFormReady]).then(function(r){ return r[0]; });
     if (viewingClientId !== clientId) return; // superseded by a newer view
 
     portalData = data;
-    $('cpRouteLine').textContent = headerLine(data);
+    renderRouteHeader(data);
     $('cpWeekLine2').textContent = weekLabel(data);
 
     renderClientPortal();
@@ -1427,6 +1429,7 @@
     state.view = 'coach';
     $('cpWelcome').textContent   = 'Welcome back, ' + firstNameOf(coachProfile, coachUser) + '.';
     $('cpRouteLine').textContent = 'Coach Dashboard';
+    $('cpRaceTrack').hidden = true;
     $('cpBackToRoster').hidden = true;
     if (hwOpenId) closeHwSheet();
     renderViewToggle();
@@ -2259,7 +2262,7 @@
     $('cpNicknameForm').hidden = true;
     if (viewingClientId === prof.id) {
       var name = welcomeNameFor(prof);
-      $('cpWelcome').textContent = 'Welcome to Your Race, ' + name + '.';
+      $('cpWelcome').textContent = 'Welcome to Your Race, ' + firstWord(name) + '.';
       if (isCoachSession) {
         var c = findRosterClient(prof.id);
         if (c) c.name = prof.preferred_name || prof.full_name || prof.email;
@@ -3357,16 +3360,97 @@
     return 'Week ' + p.weekNow + ' of ' + p.weekTotal;
   }
   function routeLine(p){ return (p.route || 'No route set yet') + ' · ' + weekLabel(p); }
-  // "Program Oct 12 → Jan 11", from the onboarding / offboarding dates.
-  function programLabel(on, off){
-    on = parseDay(on); off = parseDay(off);
-    if (!on || !off) return '';
-    return 'Program ' + shortDate(on) + ' → ' + shortDate(off);
+  function firstWord(s){ return String(s || '').trim().split(/\s+/)[0]; }
+
+  // The dashboard header (client and coach both see it): a race badge with
+  // start / finish dates, and a mini running track underneath with a runner
+  // marking how far through the program the client is.
+  function renderRouteHeader(p){
+    var line = $('cpRouteLine'), track = $('cpRaceTrack');
+    var on = parseDay(p.onboardDate), off = parseDay(p.offboardDate);
+    var dated = on && off && off > on;
+    var html = '<span class="cp-race-pill"><span aria-hidden="true">🏁</span> ' + esc(p.route || 'No route set yet') + '</span>';
+    if (dated) {
+      html += '<span class="cp-race-dates">'
+        + '<span class="cp-race-date"><span class="cp-race-k">Start</span>' + esc(shortDate(on)) + '</span>'
+        + '<span class="cp-race-arrow" aria-hidden="true"></span>'
+        + '<span class="cp-race-date"><span class="cp-race-k">Finish</span>' + esc(shortDate(off)) + '</span>'
+        + '</span>';
+    }
+    if (!dated && !p.weekTotal) {
+      line.innerHTML = html;
+      track.hidden = true;
+      return;
+    }
+    line.innerHTML = html;
+    track.innerHTML = raceTrackSvg(p, on, off, dated);
+    track.hidden = false;
   }
-  // The dashboard header (client and coach both see it).
-  function headerLine(p){
-    var prog = programLabel(p.onboardDate, p.offboardDate);
-    return routeLine(p) + (prog ? ' · ' + prog : '');
+
+  // Stadium-shaped track. Runners go counter-clockwise from the start/finish
+  // line at the middle of the bottom straight.
+  var TRACK = { cx:160, cy:58, half:98, rIn:30, rOut:54 };
+  function trackPath(r){
+    var t = TRACK, y1 = t.cy + r, y0 = t.cy - r, xl = t.cx - t.half, xr = t.cx + t.half;
+    return 'M' + t.cx + ',' + y1 + ' H' + xr + ' A' + r + ',' + r + ' 0 0 0 ' + xr + ',' + y0
+      + ' H' + xl + ' A' + r + ',' + r + ' 0 0 0 ' + xl + ',' + y1 + ' Z';
+  }
+  function trackPoint(r, frac){
+    var t = TRACK, straight = 2 * t.half, arc = Math.PI * r;
+    var d = Math.max(0, Math.min(1, frac)) * (2 * straight + 2 * arc);
+    if (d < t.half) return [t.cx + d, t.cy + r];
+    d -= t.half;
+    if (d < arc) { var a = d / r; return [t.cx + t.half + r * Math.sin(a), t.cy + r * Math.cos(a)]; }
+    d -= arc;
+    if (d < straight) return [t.cx + t.half - d, t.cy - r];
+    d -= straight;
+    if (d < arc) { var b = d / r; return [t.cx - t.half - r * Math.sin(b), t.cy - r * Math.cos(b)]; }
+    d -= arc;
+    return [t.cx - t.half + d, t.cy + r];
+  }
+  function raceTrackSvg(p, on, off, dated){
+    var t = TRACK, today = todayStart();
+    var frac = dated ? daysBetween(on, today) / daysBetween(on, off)
+      : (p.weekTotal ? (p.weekNow - 1) / p.weekTotal : 0);
+    frac = Math.max(0, Math.min(1, frac || 0));
+    var finished = dated ? today >= off : false;
+    if (finished) frac = 1;
+
+    var big, small;
+    if (p.startsOn) {
+      var n = daysBetween(today, p.startsOn);
+      big = n <= 1 ? 'Starts tomorrow' : 'Starts in ' + n + ' days';
+      small = 'On your marks · ' + shortDate(p.startsOn);
+    } else if (finished) {
+      big = 'Race complete';
+      small = 'You crossed the finish line';
+    } else {
+      big = 'Week ' + p.weekNow + ' of ' + p.weekTotal;
+      small = Math.round(frac * 100) + '% of the way to the finish';
+    }
+
+    var lanes = '', laneW = (t.rOut - t.rIn) / 4;
+    for (var i = 0; i <= 4; i++) lanes += '<path d="' + trackPath(t.rIn + i * laneW) + '" class="cp-track-lane"/>';
+    var runR = t.rIn + laneW * 1.5;
+    var pt = trackPoint(runR, frac);
+    var y1 = t.cy + t.rIn, y2 = t.cy + t.rOut;
+    var checks = '';
+    for (var c = 0; c < 8; c++) {
+      checks += '<rect x="' + (t.cx - 3 + (c % 2) * 3) + '" y="' + (y1 + c * (y2 - y1) / 8) + '" width="3" height="' + ((y2 - y1) / 8) + '" class="cp-track-check"/>';
+      checks += '<rect x="' + (t.cx + ((c + 1) % 2) * 3 - 3) + '" y="' + (y1 + c * (y2 - y1) / 8) + '" width="3" height="' + ((y2 - y1) / 8) + '" class="cp-track-check cp-track-check--dark"/>';
+    }
+
+    return '<svg viewBox="0 0 320 116" role="img" aria-label="' + esc(big + ', ' + small) + '">'
+      + '<path d="' + trackPath((t.rIn + t.rOut) / 2) + '" class="cp-track-surface" stroke-width="' + (t.rOut - t.rIn) + '"/>'
+      + '<path d="' + trackPath(t.rIn) + '" class="cp-track-infield"/>'
+      + lanes
+      + '<path d="' + trackPath(runR) + '" class="cp-track-trail" pathLength="100" stroke-dasharray="' + (frac * 100).toFixed(2) + ' 100"/>'
+      + checks
+      + '<text x="' + t.cx + '" y="' + (t.cy - 2) + '" class="cp-track-big">' + esc(big) + '</text>'
+      + '<text x="' + t.cx + '" y="' + (t.cy + 14) + '" class="cp-track-small">' + esc(small) + '</text>'
+      + '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="7" class="cp-track-pulse"/>'
+      + '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" class="cp-track-runner"/>'
+      + '</svg>';
   }
 
   // client_dashboard columns for a pair of dates. route/week are stored as
@@ -8966,7 +9050,7 @@
   $('cpQeFlag').addEventListener('change', onQeDashInput);
 
   function renderDashBehind(){
-    $('cpRouteLine').textContent = headerLine(portalData);
+    renderRouteHeader(portalData);
     $('cpWeekLine2').textContent = weekLabel(portalData);
     renderSessionCard();
   }
