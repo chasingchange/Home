@@ -682,7 +682,8 @@
       .cp-cn-status{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       .cp-cn-status.is-error{color:#c01a38;}
       .cp-cn-field{display:grid;gap:6px;}
-      .cp-cn-input{min-height:72px;}
+      .cp-cn-input{min-height:150px;}
+      .cp-cn-input[data-note-box]{overflow:hidden;}
       .cp-cn.is-readonly{gap:0;}
       .cp-prep{display:grid;gap:6px;padding:12px;border:1px dashed rgba(170,112,215,.55);border-radius:12px;background:rgba(170,112,215,.06);}
       .cp-prep-kicker{color:#7a4aa3;}
@@ -2379,9 +2380,10 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js" defer></script>
     <script src="../shared-supabase-config.js"></script>
-    <script src="../shared-coach-nav.js?v=20261130a"></script>
+    <script src="../shared-coach-nav.js?v=20261201a"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261201b"></script>
-    <script src="portal.js?v=20261201e"></script>
+    <script src="../shared-note-box.js?v=20261201a"></script>
+    <script src="portal.js?v=20261201f"></script>
   </body>
 </html>

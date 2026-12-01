@@ -51,7 +51,10 @@
   var week = null;      // 'YYYY-MM-DD' (Monday)
   var notes = {};       // client_id -> note row for `week`
   var prevNotes = {};   // client_id -> same, for the week before
-  var subs = {};        // client_id -> latest submission this week { submitted_at, coaching_call_objective }
+  var subs = {};        // client_id -> latest submission this week (the whole row)
+  var preCallFields = window.CC_PRECALL ? window.CC_PRECALL.normalize(window.CC_PRECALL.defaults) : [];
+  var dayOpen = {};     // 'week|day' -> true/false once the coach opens or folds a day
+  var subOpen = {};     // client_id -> their full check-in is unfolded
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var timers = {};      // client_id -> debounce timer
   var pending = {};     // client_id -> true while unsaved
@@ -117,8 +120,11 @@
       sb.from('profiles').select('id, full_name, preferred_name, email, role'),
       sb.from('client_status').select('client_id, status'),
       sb.from('client_calendar_connections').select('client_id, connected, synced_at'),
-      sb.from('client_notion_bridge').select('client_id, on_notion')
+      sb.from('client_notion_bridge').select('client_id, on_notion'),
+      sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle()
     ]);
+    // The coach's current wording of the check-in questions (see form.js).
+    if (window.CC_PRECALL && res[4].data && res[4].data.fields) preCallFields = window.CC_PRECALL.normalize(res[4].data.fields);
     (res[3].data || []).forEach(function(r){ if (r.on_notion) onNotion[r.client_id] = true; });
     var statusBy = {};
     (res[1].data || []).forEach(function(r){ statusBy[r.client_id] = r.status || ''; });
@@ -174,7 +180,7 @@
     var from = parseKey(wk), to = parseKey(shiftWeek(wk, 1));
     var res = await Promise.all([
       notesQuery(wk, schedCols, bridgeCols),
-      sb.from('client_pre_call_submissions').select('client_id, submitted_at, coaching_call_objective')
+      sb.from('client_pre_call_submissions').select('*')
         .gte('submitted_at', from.toISOString()).lt('submitted_at', to.toISOString()).order('submitted_at', { ascending:false }),
       sb.from('client_checkin_prep').select('client_id, talking_points, source_title, source_url').eq('week_start', wk)
     ]);
@@ -587,17 +593,64 @@
     if (groups['']) keys.push('');
     var today = dayKey(new Date());
     $('cnList').innerHTML = keys.map(function(k){
+      var open = dayIsOpen(k, today);
       var rows = groups[k].slice().sort(function(a, b){
         var ta = meetingTime(a.id), tb = meetingTime(b.id);
         return ta && tb ? ta.at - tb.at : a.name.localeCompare(b.name);
       });
       var title = k ? parseKey(k).toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' }) : 'No meeting found this week';
-      return '<section class="cn-day' + (k === today ? ' is-today' : '') + '"><h3 class="cn-day-title">' + esc(title)
+      var names = rows.map(function(c){ return c.name.split(' ')[0]; }).join(', ');
+      return '<section class="cn-day' + (k === today ? ' is-today' : '') + (open ? '' : ' is-folded') + '" data-day="' + esc(k) + '">'
+        + '<h3 class="cn-day-title"><button type="button" class="cn-day-toggle" data-day-toggle aria-expanded="' + open + '">'
+        + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(title)
         + (k === today ? ' <span class="cn-week-tag">· today</span>' : '')
-        + ' <span class="cn-day-count">' + rows.length + '</span></h3>'
-        + rows.map(rowHtml).join('') + '</section>';
+        + ' <span class="cn-day-count">' + rows.length + '</span>'
+        + '<span class="cn-day-names">' + esc(names) + '</span></button></h3>'
+        + '<div class="cn-day-body"' + (open ? '' : ' hidden') + '>' + rows.map(rowHtml).join('') + '</div></section>';
     }).join('');
     renderedGroups = groupSignature();
+  }
+
+  // Days before today start folded; a day you open or fold stays that way.
+  function dayIsOpen(k, today){
+    if (String($('cnSearch').value || '').trim()) return true;   // searching: show every match
+    var saved = dayOpen[week + '|' + k];
+    if (saved != null) return saved;
+    return !k || k >= today;
+  }
+  function toggleDay(sec){
+    var k = sec.getAttribute('data-day');
+    var open = sec.classList.contains('is-folded');
+    dayOpen[week + '|' + k] = open;
+    sec.classList.toggle('is-folded', !open);
+    sec.querySelector('[data-day-toggle]').setAttribute('aria-expanded', String(open));
+    var body = sec.querySelector('.cn-day-body');
+    body.hidden = !open;
+  }
+
+  // Everything the client answered on this week's check-in.
+  function subAnswersHtml(sub){
+    var answers = (sub.answers && typeof sub.answers === 'object') ? sub.answers : {};
+    var rows = '';
+    preCallFields.forEach(function(f){
+      var v = f.custom ? answers[f.key] : sub[f.key];
+      if (v == null || (Array.isArray(v) ? !v.length : !String(v).trim())) return;
+      var html;
+      if (f.type === 'files') {
+        html = v.map(function(file){ return '<span class="cn-file">📎 ' + esc(file && file.name || 'File') + '</span>'; }).join('')
+          + ' <a class="cn-minilink" href="../client-portal/?client=' + encodeURIComponent(sub.client_id) + '#checkins">Open files →</a>';
+      } else if (Array.isArray(v)) {
+        html = esc(v.join(', '));
+      } else {
+        html = linkify(String(v));
+      }
+      rows += '<div class="cn-ans-row"><span class="cn-ans-key">' + esc(f.label) + '</span><div class="cn-ans-val">' + html + '</div></div>';
+    });
+    if (sub.url_upload) rows += '<div class="cn-ans-row"><span class="cn-ans-key">Link</span><div class="cn-ans-val">' + linkify(sub.url_upload) + '</div></div>';
+    return rows || '<p class="cn-hint">No answers recorded.</p>';
+  }
+  function linkify(text){
+    return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   }
 
   var renderedGroups = '';
@@ -663,18 +716,23 @@
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
     if (sub && sub.coaching_call_objective) h += '<p class="cn-objective"><b>Their focus:</b> ' + esc(sub.coaching_call_objective) + '</p>';
+    if (sub) {
+      h += '<details class="cn-sub" data-sub' + (subOpen[c.id] ? ' open' : '') + '><summary>See their full check-in'
+        + ' <span class="cn-hint">sent ' + esc(new Date(sub.submitted_at).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })) + '</span></summary>'
+        + '<div class="cn-ans">' + subAnswersHtml(sub) + '</div></details>';
+    }
     var tp = prep[c.id];
     var tpId = 'cn_' + c.id + '_tp';
     h += '<div class="cn-field cn-claude"><label class="cn-label" for="' + esc(tpId) + '">Claude’s talking points'
       + (tp && tp.source_url ? ' <a class="cn-minilink" href="' + esc(tp.source_url) + '" target="_blank" rel="noopener">' + esc(tp.source_title || 'source') + '</a>' : '')
       + ' <span class="cn-hint">only you see these</span></label>'
-      + '<textarea class="cn-input cn-input--claude" id="' + esc(tpId) + '" data-prep maxlength="4000" placeholder="None yet. The Monday check-in run adds them from each client’s last Fathom call.">'
+      + '<textarea class="cn-input cn-input--claude" id="' + esc(tpId) + '" data-note-box data-prep maxlength="4000" placeholder="None yet. The Monday check-in run adds them from each client’s last Fathom call.">'
       + esc(tp ? tp.talking_points : '') + '</textarea></div>';
     h += '<div class="cn-fields">';
     FIELDS.forEach(function(f){
       var id = 'cn_' + c.id + '_' + f.key;
       h += '<div class="cn-field"><label class="cn-label" for="' + esc(id) + '">' + esc(f.label) + '</label>'
-        + '<textarea class="cn-input" id="' + esc(id) + '" data-field="' + f.key + '" maxlength="4000" placeholder="' + esc(f.placeholder) + '">' + esc(n[f.key]) + '</textarea>';
+        + '<textarea class="cn-input" id="' + esc(id) + '" data-note-box data-field="' + f.key + '" maxlength="4000" placeholder="' + esc(f.placeholder) + '">' + esc(n[f.key]) + '</textarea>';
       if (prev && String(prev[f.key] || '').trim()) {
         h += '<p class="cn-prev">Last week: ' + esc(prev[f.key]) + (n[f.key].trim() ? '' : '<button type="button" data-copy="' + f.key + '">Copy</button>') + '</p>';
       }
@@ -742,7 +800,14 @@
     queueSave(id, 0);
   });
 
+  $('cnList').addEventListener('toggle', function(e){
+    var d = e.target.closest && e.target.closest('[data-sub]');
+    if (d) subOpen[d.closest('[data-client]').getAttribute('data-client')] = d.open;
+  }, true);
+
   $('cnList').addEventListener('click', function(e){
+    var dt = e.target.closest('[data-day-toggle]');
+    if (dt) { toggleDay(dt.closest('.cn-day')); return; }
     var reset = e.target.closest('[data-reset]');
     if (reset) {
       var rid = reset.closest('[data-client]').getAttribute('data-client');
@@ -760,6 +825,7 @@
     n[key] = (prevNotes[id] && prevNotes[id][key]) || '';
     var ta = row.querySelector('[data-field="' + key + '"]');
     ta.value = n[key];
+    if (window.ccNoteBox) window.ccNoteBox.fit(ta);
     btn.remove();
     ta.focus();
     queueSave(id);

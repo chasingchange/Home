@@ -4736,7 +4736,7 @@
       h += '<div class="cp-cn-checks" data-cn-checks>' + checksHtml(wk, n) + '</div>';
       COACH_NOTE_FIELDS.forEach(function(f){
         h += '<label class="cp-cn-field"><span class="cp-ci-key">' + esc(f.label) + '</span>'
-          + '<textarea class="cp-textarea cp-cn-input" data-cn-field="' + f.key + '" placeholder="' + esc(f.placeholder) + '" maxlength="4000">' + esc(n[f.key]) + '</textarea></label>';
+          + '<textarea class="cp-textarea cp-cn-input" data-note-box data-cn-field="' + f.key + '" placeholder="' + esc(f.placeholder) + '" maxlength="4000">' + esc(n[f.key]) + '</textarea></label>';
       });
       return h + '</div>';
     }
