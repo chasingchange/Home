@@ -52,6 +52,16 @@
 //         errors: [string], next_cursor }
 //     Handles one page of 25 Notion rows; the caller loops while
 //     next_cursor is set.
+//   { action: "sync", days?: 14 } → the Notion bridge (scripts/notion_bridge.sql):
+//     1. push: Wins / Coach's Objectives written in the portal for clients
+//        marked "On Notion" are copied to that week's Check In row (Wins,
+//        Tyler's Notes), creating the row if the week has none. Blank fields
+//        never clear Notion. Only rows changed since the last push go out.
+//     2. pull: Check In and Pre Call Form rows from the last `days` days,
+//        as above (fill-empty only), plus each Check In's meeting time.
+//     → { pushed, push_errors, checkin: {…}, precall: {…} }
+//     Called every 10 minutes by pg_cron with the x-sync-key header, and by
+//     the Check-in Notes page (coach session) on open / "Sync Notion".
 // App-level failures come back as 200 { error: "..." }.
 //
 // Secrets: NOTION_TOKEN (the same integration secret notion-assignments uses;
@@ -59,13 +69,17 @@
 // Optional: NOTION_PRECALL_DATABASE_ID, NOTION_CHECKIN_DATABASE_ID to point at
 // other databases.
 //
-// Deploy:  supabase functions deploy notion-checkins
+// NOTION_SYNC_SECRET: lets the scheduled sync call in without a session.
+//
+// Deploy:  supabase functions deploy notion-checkins --no-verify-jwt
+//   (the function checks the coach's session or the sync key itself; the
+//   scheduled call carries no Supabase JWT)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sync-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const NOTION_VERSION = "2022-06-28";
@@ -318,7 +332,11 @@ async function importCheckIn(admin: any, page: Json, clients: Client[], overwrit
   const props = page.properties ?? {};
   const rel = prop(props, "📊 Client Canon", "Client Canon");
   const names: string[] = [];
-  for (const r of rel?.relation ?? []) names.push(await pageTitle(normalizeId(r.id)));
+  const canonIds: string[] = [];
+  for (const r of rel?.relation ?? []) {
+    canonIds.push(normalizeId(r.id));
+    names.push(await pageTitle(normalizeId(r.id)));
+  }
   for (const u of prop(props, "Client")?.people ?? []) names.push(u.name ?? "", u.person?.email ?? "");
 
   let client: Client | null = null;
@@ -332,23 +350,42 @@ async function importCheckIn(admin: any, page: Json, clients: Client[], overwrit
     return;
   }
 
-  const when = prop(props, "Check-In Time")?.date?.start || page.created_time;
+  // Remember which Client Canon (CRM) page is theirs, so the bridge can find
+  // and create their Check In rows later.
+  if (canonIds.length === 1) await learnCanon(admin, client.id, canonIds[0]);
+
+  const timeStart: string = prop(props, "Check-In Time")?.date?.start || "";
+  const when = timeStart || page.created_time;
   const week = mondayOf(localDay(when));
+  // A date with no time still lands on the right day in Central time.
+  const checkinAt = !timeStart ? "" : /^\d{4}-\d{2}-\d{2}$/.test(timeStart) ? timeStart + "T12:00:00Z" : timeStart;
   const wins = text(prop(props, "Wins"));
   const objectives = text(prop(props, "Tyler's Notes", "Tylers Notes", "Coach's Objectives"));
   const talking = text(prop(props, "Talking Points"));
   let touched = false, created = false;
 
-  if (wins || objectives) {
+  if (wins || objectives || (checkinAt && bridgeCols)) {
     const { data: cur } = await admin.from("client_checkin_coach_notes")
-      .select("id, wins, coach_objectives").eq("client_id", client.id).eq("week_start", week).maybeSingle();
-    const next = {
+      .select("id, wins, coach_objectives" + (bridgeCols ? ", checkin_at, notion_page_id" : ""))
+      .eq("client_id", client.id).eq("week_start", week).maybeSingle();
+    const next: Json = {
       wins: pick(cur?.wins ?? "", wins, overwrite),
       coach_objectives: pick(cur?.coach_objectives ?? "", objectives, overwrite),
     };
-    if (!cur || next.wins !== cur.wins || next.coach_objectives !== cur.coach_objectives) {
+    let timeChanged = false;
+    if (bridgeCols && checkinAt) {
+      // Two calls in one week: keep the earlier one.
+      const curT = cur?.checkin_at ? new Date(cur.checkin_at).getTime() : Infinity;
+      const newT = new Date(checkinAt).getTime();
+      if (!isNaN(newT) && (newT < curT || (cur?.notion_page_id === normalizeId(page.id) && newT !== curT))) {
+        next.checkin_at = checkinAt;
+        next.notion_page_id = normalizeId(page.id);
+        timeChanged = true;
+      }
+    }
+    if (!cur || next.wins !== cur.wins || next.coach_objectives !== cur.coach_objectives || timeChanged) {
       const { error } = await admin.from("client_checkin_coach_notes").upsert(
-        { client_id: client.id, week_start: week, ...next, updated_at: new Date().toISOString() },
+        { client_id: client.id, week_start: week, ...next },
         { onConflict: "client_id,week_start" },
       );
       if (error) throw new Error(error.message);
@@ -379,6 +416,144 @@ async function importCheckIn(admin: any, page: Json, clients: Client[], overwrit
   else out.updated++;
 }
 
+// deno-lint-ignore no-explicit-any
+async function learnCanon(admin: any, clientId: string, canonId: string) {
+  if (!canonId) return;
+  const { data } = await admin.from("client_dashboard").select("client_id, notion_page_id").eq("client_id", clientId).maybeSingle();
+  if (data && normalizeId(data.notion_page_id)) return;
+  if (data) await admin.from("client_dashboard").update({ notion_page_id: canonId }).eq("client_id", clientId);
+  else await admin.from("client_dashboard").insert({ client_id: clientId, notion_page_id: canonId });
+}
+
+// ─── Portal → Notion (clients still on Notion) ───────────────────────────
+
+// Notion caps one rich-text piece at 2000 characters.
+function toRichText(s: string): Json[] {
+  const out: Json[] = [];
+  for (let i = 0; i < s.length; i += 1900) out.push({ type: "text", text: { content: s.slice(i, i + 1900) } });
+  return out;
+}
+
+function addDays(ymd: string, n: number): string {
+  const d = new Date(ymd + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Find (or make) the client's Check In row for the week and copy the notes in.
+// deno-lint-ignore no-explicit-any
+async function pushNote(admin: any, db: string, row: Json, link: Json): Promise<string> {
+  const props: Json = {};
+  if (String(row.wins ?? "").trim()) props["Wins"] = { rich_text: toRichText(String(row.wins).trim()) };
+  if (String(row.coach_objectives ?? "").trim()) props["Tyler's Notes"] = { rich_text: toRichText(String(row.coach_objectives).trim()) };
+  if (!Object.keys(props).length) return row.notion_page_id || "";
+
+  let pageId = normalizeId(row.notion_page_id);
+  if (pageId) {
+    try {
+      const p = await notion(`/pages/${pageId}`);
+      if (p.archived || p.in_trash) pageId = "";
+    } catch { pageId = ""; }
+  }
+  if (!pageId) {
+    const who: Json[] = [];
+    if (link.canon) who.push({ property: "📊 Client Canon", relation: { contains: link.canon } });
+    if (link.user) who.push({ property: "Client", people: { contains: link.user } });
+    if (!who.length) throw new Error("no Notion page linked to this client (import them from Notion on the roster first)");
+    const q = await notion(`/databases/${db}/query`, {
+      method: "POST",
+      body: {
+        page_size: 10,
+        sorts: [{ property: "Check-In Time", direction: "ascending" }],
+        filter: { and: [
+          { property: "Check-In Time", date: { on_or_after: row.week_start } },
+          { property: "Check-In Time", date: { before: addDays(row.week_start, 7) } },
+          who.length === 1 ? who[0] : { or: who },
+        ] },
+      },
+    });
+    pageId = normalizeId(q.results?.[0]?.id);
+  }
+  if (pageId) {
+    await notion(`/pages/${pageId}`, { method: "PATCH", body: { properties: props } });
+    return pageId;
+  }
+  // No row this week yet: make one, dated the meeting if we know it.
+  if (link.canon) props["📊 Client Canon"] = { relation: [{ id: link.canon }] };
+  if (link.user) props["Client"] = { people: [{ id: link.user }] };
+  props["Check-In Time"] = { date: { start: row.checkin_at ? String(row.checkin_at) : row.week_start } };
+  const made = await notion("/pages", { method: "POST", body: { parent: { database_id: db }, properties: props } });
+  return normalizeId(made.id);
+}
+
+// deno-lint-ignore no-explicit-any
+async function pushAll(admin: any, db: string, out: Json) {
+  const { data: flags, error: fErr } = await admin.from("client_notion_bridge").select("client_id").eq("on_notion", true);
+  if (fErr) { out.push_errors.push("Run scripts/notion_bridge.sql first: " + fErr.message); return; }
+  const ids = (flags ?? []).map((f: Json) => f.client_id);
+  if (!ids.length) return;
+  const { data: links } = await admin.from("client_dashboard").select("client_id, notion_page_id, notion_user_id").in("client_id", ids);
+  const linkBy: Record<string, Json> = {};
+  for (const l of links ?? []) linkBy[l.client_id] = { canon: normalizeId(l.notion_page_id), user: String(l.notion_user_id ?? "") };
+
+  const { data: rows, error } = await admin.from("client_checkin_coach_notes")
+    .select("id, client_id, week_start, wins, coach_objectives, checkin_at, notion_page_id, updated_at, notion_pushed_at")
+    .in("client_id", ids).gte("week_start", addDays(mondayOf(localDay(new Date().toISOString())), -28));
+  if (error) { out.push_errors.push(error.message); return; }
+  for (const r of rows ?? []) {
+    if (r.notion_pushed_at && new Date(r.notion_pushed_at) >= new Date(r.updated_at)) continue;
+    if (!String(r.wins ?? "").trim() && !String(r.coach_objectives ?? "").trim()) continue;
+    try {
+      const pid = await pushNote(admin, db, r, linkBy[r.client_id] ?? {});
+      await admin.from("client_checkin_coach_notes")
+        .update({ notion_page_id: pid, notion_pushed_at: new Date().toISOString() }).eq("id", r.id);
+      out.pushed++;
+    } catch (e) {
+      out.push_errors.push(`${r.week_start}: ${(e as Error).message}`);
+    }
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function pullAll(admin: any, db: string, source: string, since: string, clients: Client[]): Promise<Json> {
+  const out: Json = { created: 0, updated: 0, unchanged: 0, unmatched: [], errors: [] };
+  let cursor: string | undefined;
+  for (let pageNo = 0; pageNo < 12; pageNo++) {
+    const query: Json = {
+      page_size: PAGE_SIZE,
+      sorts: [{ timestamp: "created_time", direction: "ascending" }],
+      filter: source === "checkin"
+        ? { or: [
+            { timestamp: "last_edited_time", last_edited_time: { on_or_after: since } },
+            { property: "Check-In Time", date: { on_or_after: since } },
+          ] }
+        : { timestamp: "last_edited_time", last_edited_time: { on_or_after: since } },
+    };
+    if (cursor) query.start_cursor = cursor;
+    const data = await notion(`/databases/${db}/query`, { method: "POST", body: query });
+    for (const page of data.results ?? []) {
+      try {
+        if (source === "precall") await importPreCall(admin, page, clients, out);
+        else await importCheckIn(admin, page, clients, false, out);
+      } catch (e) {
+        out.errors.push(`${page.url ?? page.id}: ${(e as Error).message}`);
+      }
+    }
+    if (!data.has_more) break;
+    cursor = data.next_cursor;
+  }
+  return out;
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+let bridgeCols = false;   // scripts/notion_bridge.sql has been run
+
 // ─── handler ─────────────────────────────────────────────────────────────
 
 Deno.serve(async (req) => {
@@ -390,15 +565,26 @@ Deno.serve(async (req) => {
   });
   storage = admin.storage;
 
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const { data: userData } = await admin.auth.getUser(jwt);
-  const user = userData?.user;
-  if (!user) return json({ error: "not_signed_in" }, 401);
-  const { data: isCoach } = await admin.rpc("is_coach", { uid: user.id });
-  if (!isCoach) return json({ error: "Only the coach can import check-ins." }, 403);
-
   const body = await req.json().catch(() => ({}));
   const action = String(body.action ?? "");
+
+  // The scheduled sync signs in with the shared key; everyone else must be the coach.
+  const syncSecret = Deno.env.get("NOTION_SYNC_SECRET") ?? "";
+  const bySecret = syncSecret !== "" && safeEqual(req.headers.get("x-sync-key") ?? "", syncSecret);
+  if (!bySecret) {
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: userData } = await admin.auth.getUser(jwt);
+    const user = userData?.user;
+    if (!user) return json({ error: "not_signed_in" }, 401);
+    const { data: isCoach } = await admin.rpc("is_coach", { uid: user.id });
+    if (!isCoach) return json({ error: "Only the coach can import check-ins." }, 403);
+  } else if (action !== "sync" && action !== "status") {
+    return json({ error: "The sync key can only run a sync." }, 403);
+  }
+  {
+    const { error } = await admin.from("client_checkin_coach_notes").select("checkin_at, notion_pushed_at").limit(1);
+    bridgeCols = !error;
+  }
   const dbs = {
     precall: normalizeId(Deno.env.get("NOTION_PRECALL_DATABASE_ID")) || DEFAULT_DBS.precall,
     checkin: normalizeId(Deno.env.get("NOTION_CHECKIN_DATABASE_ID")) || DEFAULT_DBS.checkin,
@@ -406,8 +592,32 @@ Deno.serve(async (req) => {
   const configured = !!Deno.env.get("NOTION_TOKEN");
 
   if (action === "status") return json({ configured, databases: dbs });
-  if (action !== "pull") return json({ error: "Unknown action." });
+  if (action !== "pull" && action !== "sync") return json({ error: "Unknown action." });
   if (!configured) return json({ error: "NOTION_TOKEN is not set. Run: supabase secrets set NOTION_TOKEN=secret_…" });
+
+  if (action === "sync") {
+    const { data: profiles, error: pErr } = await admin.from("profiles").select("id, full_name, preferred_name, email, role");
+    if (pErr) return json({ error: pErr.message });
+    const clients: Client[] = (profiles ?? []).filter((p: Json) => p.role !== "coach").map((p: Json) => ({
+      id: p.id,
+      names: [norm(p.full_name), norm(p.preferred_name), p.email ? "email:" + String(p.email).toLowerCase() : ""].filter(Boolean),
+    }));
+    const days = Math.min(60, Math.max(1, Number(body.days) || 14));
+    const since = addDays(localDay(new Date().toISOString()), -days);
+    const out: Json = { pushed: 0, push_errors: [], ran_at: new Date().toISOString() };
+    if (!bridgeCols) out.push_errors.push("Run scripts/notion_bridge.sql first (notes are not copied to Notion until then).");
+    // Pull first (fills only empty fields, learns Check In rows and meeting
+    // times), then push what the coach wrote here.
+    for (const src of ["checkin", "precall"] as const) {
+      try { out[src] = await pullAll(admin, dbs[src], src, since, clients); }
+      catch (e) { out[src] = { error: (e as Error).message }; }
+    }
+    if (bridgeCols) {
+      try { await pushAll(admin, dbs.checkin, out); }
+      catch (e) { out.push_errors.push((e as Error).message); }
+    }
+    return json(out);
+  }
 
   const source = body.source === "checkin" ? "checkin" : body.source === "precall" ? "precall" : "";
   if (!source) return json({ error: "source must be precall or checkin." });
