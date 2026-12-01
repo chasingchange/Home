@@ -114,7 +114,73 @@
       .cp-gl-quest{display:inline-block;padding:2px 8px;border-radius:999px;font-family:"Muli",sans-serif;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(26,111,168,.1);color:#1a6fa8;white-space:nowrap;}
       .cp-gl-quest--side{background:rgba(160,120,32,.12);color:#8a6716;}
       /* Import from Notion (client-portal/notion-import.js) */
+      .cp-tz-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+      .cp-tz-actions a.cp-btn-sm{text-decoration:none;}
+      .cp-tz-addr{all:unset;cursor:pointer;margin-top:10px;font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
+      .cp-tz-addr:hover{color:#1a6fa8;text-decoration:underline;}
+      .cp-tz-addr:focus-visible{outline:2px solid #2a9df0;border-radius:4px;}
+      .cc-in-workspace .cp-tz-card{display:none;}
+      .cp-ci-sub.is-flash{box-shadow:0 0 0 3px rgba(42,157,240,.55);border-radius:12px;transition:box-shadow .3s;}
+      .cp-up-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px;}
+      .cp-up-filters{display:flex;flex-wrap:wrap;gap:6px;}
+      .cp-up-filter{all:unset;box-sizing:border-box;cursor:pointer;height:32px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:rgba(7,31,53,.65);background:#fff;border:1px solid rgba(7,31,53,.12);}
+      .cp-up-filter:hover{color:#071f35;}
+      .cp-up-filter[aria-pressed="true"]{background:#071f35;color:#fff;border-color:#071f35;}
+      .cp-up-filter:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}
+      .cp-up-filter small{font-size:11.5px;opacity:.7;}
+      .cp-up-search{max-width:260px;flex:1 1 200px;}
+      .cp-up-month{margin:22px 0 10px;font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(7,31,53,.45);}
+      .cp-up-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+      .cp-up-card{display:flex;flex-direction:column;min-width:0;background:#fff;border-radius:16px;border:1px solid rgba(7,31,53,.08);overflow:hidden;}
+      .cp-up-card .cp-up-thumb{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;height:130px;background:#f1f2f5;color:rgba(7,31,53,.45);font-size:34px;overflow:hidden;}
+      .cp-up-card .cp-up-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+      .cp-up-card .cp-up-thumb:focus-visible{outline:2px solid #2a9df0;outline-offset:-2px;}
+      .cp-up-card .cp-up-thumb--text{place-items:start;padding:14px 16px;font-size:13.5px;line-height:1.5;color:rgba(7,31,53,.75);text-align:left;white-space:pre-line;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);}
+      .cp-up-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;}
+      .cp-up-name{margin:0;font-weight:800;font-size:14px;color:#071f35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-up-name a{color:inherit;}
+      .cp-up-meta{margin:0;font-size:12px;color:rgba(7,31,53,.55);}
+      .cp-up-from{all:unset;box-sizing:border-box;cursor:pointer;margin-top:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#1a6fa8;min-width:0;}
+      .cp-up-from span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-up-from:hover span{text-decoration:underline;}
+      .cp-up-from:focus-visible{outline:2px solid #2a9df0;border-radius:4px;}
+      .cp-up-kind{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:rgba(7,31,53,.07);color:rgba(7,31,53,.6);margin-right:6px;}
+      .cp-todo-item{border-top:1px solid rgba(7,31,53,.08);}
+      .cp-todo-item:first-child{border-top:0;}
+      .cp-todo-item > .cp-todo-row{border-top:0;}
+      .cp-todo-item.is-open{background:rgba(42,157,240,.05);margin:0 -18px;padding:0 18px;}
+      .cp-todo-turnin{padding:0 0 16px 34px;}
+      .cp-todo-turnin-label{display:block;margin:4px 0 6px;font-size:12.5px;font-weight:700;color:rgba(7,31,53,.6);}
+      .cp-todo-turnin-text{min-height:90px;}
+      .cp-todo-turnin-btn{all:unset;cursor:pointer;flex:none;height:28px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:700;color:#1a6fa8;border:1px solid rgba(26,111,168,.3);display:inline-flex;align-items:center;}
+      .cp-todo-turnin-btn:hover{background:rgba(26,111,168,.08);}
+      .cp-todo-turnin-btn:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}
+      .cp-todo-turned{font-size:11.5px;font-weight:700;color:#3d9b37;white-space:nowrap;}
+      @media(max-width:600px){.cp-todo-turnin{padding-left:16px;}.cp-up-search{max-width:none;}}
       .cp-ni-who{margin:4px 0 14px;}
+      .cp-ni-who-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+      .cp-ni-count{font-size:12.5px;font-weight:700;color:#1a6fa8;}
+      .cp-ni-pick{margin-top:8px;max-height:260px;overflow-y:auto;border:1px solid rgba(7,31,53,.12);border-radius:14px;padding:4px 0;}
+      .cp-ni-grp{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-4px;background:#fff;padding:8px 14px 4px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.5);z-index:1;}
+      .cp-ni-grp button{all:unset;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:#1a6fa8;padding:2px 4px;border-radius:6px;}
+      .cp-ni-grp button:hover{text-decoration:underline;}
+      .cp-ni-grp button:focus-visible{outline:2px solid #1a6fa8;}
+      .cp-ni-person{display:flex;align-items:center;gap:10px;padding:7px 14px;font-size:14px;color:#071f35;cursor:pointer;}
+      .cp-ni-person:hover{background:rgba(7,31,53,.04);}
+      .cp-ni-person input{flex:none;width:16px;height:16px;min-width:0;margin:0;padding:0;accent-color:#071f35;}
+      .cp-ni-person span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-ni-person small{flex:none;font-size:11.5px;font-weight:700;color:rgba(7,31,53,.5);}
+      .cp-ni-person small.is-new{color:#b5651d;}
+      .cp-ni-empty{margin:10px 14px;font-size:13px;color:rgba(7,31,53,.55);}
+      .cp-ni-pill{position:fixed;left:16px;bottom:16px;z-index:9000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:10px 8px 10px 16px;border-radius:999px;background:#071f35;color:#fff;box-shadow:0 12px 30px rgba(7,31,53,.3);font-family:"Muli","Mulish",system-ui,sans-serif;font-size:13px;font-weight:700;}
+      .cp-ni-pill[hidden]{display:none;}
+      .cp-ni-pill-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-ni-pill-bar{flex:none;width:70px;height:6px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;}
+      .cp-ni-pill-bar i{display:block;height:100%;background:#2a9df0;border-radius:6px;transition:width .3s;}
+      .cp-ni-pill button{all:unset;flex:none;cursor:pointer;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);font-size:12.5px;}
+      .cp-ni-pill button:hover{background:rgba(255,255,255,.24);}
+      .cp-ni-pill button:focus-visible{outline:2px solid #fff;}
+      .cp-ni-pill .cp-ni-pill-x{padding:6px 9px;background:none;font-size:16px;line-height:1;}
       .cp-ni-steps{display:flex;flex-direction:column;gap:8px;}
       .cp-ni-toggle{all:unset;align-self:flex-end;cursor:pointer;font-size:13px;font-weight:700;color:#1a6fa8;padding:2px 4px;border-radius:6px;}
       .cp-ni-toggle:hover{text-decoration:underline;}
@@ -1607,6 +1673,7 @@
           <button type="button" class="cp-portal-tab" data-portal-tab="goals">Goals</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="habits">Habits</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="checkins">Check-ins<span class="cp-tab-badge" id="cpTabBadgeCheckins" hidden></span></button>
+          <button type="button" class="cp-portal-tab" data-portal-tab="uploads">Uploads</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="education">Education</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="calendar" id="cpTabCalendar" hidden>Calendar</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="details" id="cpTabDetails" hidden>Info</button>
@@ -1778,6 +1845,18 @@
           <div class="cp-ci-history" id="cpCiHistory"></div>
         </div>
 
+        <!-- UPLOADS TAB: everything the client has handed in, in one library -->
+        <div class="cp-goals-view" id="cpUploadsView" hidden>
+          <div class="cp-goals-header">
+            <div><h2 class="cp-goals-title">Uploads</h2><p class="cp-tab-sub" id="cpUpSummary"></p></div>
+          </div>
+          <div class="cp-up-tools">
+            <div class="cp-up-filters" id="cpUpFilters" role="group" aria-label="Show"></div>
+            <input type="search" class="cp-roster-search cp-up-search" id="cpUpSearch" placeholder="Search uploads" aria-label="Search uploads" autocomplete="off" />
+          </div>
+          <div id="cpUpList"></div>
+        </div>
+
         <!-- EDUCATION TAB -->
         <div class="cp-goals-view" id="cpEducationView" hidden>
           <div class="cp-goals-header">
@@ -1890,8 +1969,9 @@
             <p class="cp-goal-form-title" id="cpNiTitle">Import from Notion</p>
             <p class="cp-goal-form-subtitle" id="cpNiSub"></p>
             <div class="cp-goal-form-field cp-ni-who">
-              <label for="cpNiClient">Import for</label>
-              <select class="cp-goal-form-input" id="cpNiClient"></select>
+              <div class="cp-ni-who-head"><label for="cpNiSearch">Import for</label><span class="cp-ni-count" id="cpNiCount" aria-live="polite"></span></div>
+              <input type="search" class="cp-goal-form-input" id="cpNiSearch" placeholder="Search clients" autocomplete="off" />
+              <div class="cp-ni-pick" id="cpNiPick" role="group" aria-label="Clients to import"></div>
               <p class="cp-ni-hint" id="cpNiListNote" hidden></p>
             </div>
             <div class="cp-goal-form-field cp-ni-who" id="cpNiEmailField" hidden>
@@ -1913,7 +1993,8 @@
             <label class="cp-ni-overwrite"><input type="checkbox" id="cpNiOverwrite" /> Replace statuses, dates and details already changed in the portal with Notion’s</label>
             <div class="cp-ni-log" id="cpNiLog" aria-live="polite" hidden></div>
             <div class="cp-goal-form-actions">
-              <button type="button" class="cp-goal-form-cancel" data-ni-close>Close</button>
+              <button type="button" class="cp-goal-form-cancel" data-ni-close id="cpNiCloseBtn">Close</button>
+              <button type="button" class="cp-goal-form-cancel" id="cpNiStop" hidden>Stop after this client</button>
               <button type="button" class="cp-goal-form-save" id="cpNiRun">Import</button>
             </div>
           </div>
@@ -2122,6 +2203,17 @@
             <div class="cp-roster-list" id="cpRosterList"></div>
           </div>
           <aside class="cp-coach-aside" id="cpCoachAside">
+            <div class="cp-card cp-roster-card cp-tz-card">
+              <p class="cp-kicker">Training</p>
+              <h3 class="cp-card-title">Trainerize</h3>
+              <p class="cp-body-text">Keep Trainerize open next to your clients.</p>
+              <div class="cp-tz-actions">
+                <button type="button" class="cp-btn-sm cp-btn-sm--primary" data-trainerize="window">Open window</button>
+                <a class="cp-btn-sm" href="../coach-workspace/?open=trainerize&amp;split=1" data-trainerize="workspace" title="Dashboard and Trainerize side by side in the Workspace">Side by side</a>
+                <button type="button" class="cp-btn-sm" data-trainerize="pop" title="Trainerize in its own window on the right half of the screen">Pop out</button>
+              </div>
+              <button type="button" class="cp-tz-addr" data-trainerize="address">Change Trainerize address</button>
+            </div>
             <div class="cp-card cp-roster-card">
               <p class="cp-kicker">Pre-call form</p>
               <h3 class="cp-card-title">Check-ins this week</h3>
@@ -2400,9 +2492,10 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-coach-nav.js?v=20261201a"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
-    <script src="notion-import.js?v=20261201b"></script>
+    <script src="../shared-trainerize.js?v=20261201a"></script>
+    <script src="notion-import.js?v=20261201c"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-file-viewer.js?v=20261201a"></script>
-    <script src="portal.js?v=20261201h"></script>
+    <script src="portal.js?v=20261201i"></script>
   </body>
 </html>
