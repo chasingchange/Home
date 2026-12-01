@@ -1067,6 +1067,12 @@
       .cp-forms-desc{margin:4px 0 0;font-size:13px;line-height:1.45;color:rgba(7,31,53,.62);}
       .cp-forms-meta{margin:6px 0 0;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       @media(max-width:600px){.cp-forms-row{flex-wrap:wrap;}.cp-forms-row .cp-btn-sm{margin-left:26px;}}
+      .cp-ci-sides{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+      /* Inside a Workspace tab: use the whole frame and a shorter header */
+      .cc-in-workspace .cp-dash:has(#cpCoachView:not([hidden])){width:100%;padding-left:clamp(12px,2vw,24px);padding-right:clamp(12px,2vw,24px);}
+      .cc-in-workspace .cp-dash-head{padding:12px 0 16px;}
+      .cc-in-workspace .cp-dash-head .cp-h1{margin-top:4px;font-size:clamp(24px,2.6vw,32px);}
+      .cc-in-workspace .cp-coach-view{gap:18px;}
       .cp-ci-group{border-top:1px solid rgba(7,31,53,.08);}
       .cp-ci-group > summary{cursor:pointer;list-style:none;padding:12px 0;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
       .cp-ci-group > summary::-webkit-details-marker{display:none;}
@@ -2384,6 +2390,6 @@
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="notion-import.js?v=20261201b"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
-    <script src="portal.js?v=20261201f"></script>
+    <script src="portal.js?v=20261201g"></script>
   </body>
 </html>

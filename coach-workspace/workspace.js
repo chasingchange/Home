@@ -198,6 +198,9 @@
       head.querySelector('.ws-pane-title').textContent = t ? t.title : '';
       head.querySelector('[data-act="open"]').href = t ? t.url : '#';
     });
+    var ft = tabById(state.panes[isSplit() ? state.focus : 0]);
+    $('wsOpenBtn').href = ft ? ft.url : '#';
+    $('wsReloadBtn').hidden = $('wsOpenBtn').hidden = isSplit();
     document.title = (tabById(activeId) ? tabById(activeId).title + ' · ' : '') + 'Workspace | Chasing Change';
   }
 
@@ -294,13 +297,15 @@
     if (state.split) unsplit(1); else split();
   });
 
+  function reloadPane(p){
+    var t = tabById(state.panes[p]); if (!t || !frames[t.id]) return;
+    try { frames[t.id].contentWindow.location.reload(); } catch (e) { frames[t.id].src = t.url; }
+    t.loading = true; renderTabs();
+  }
+  $('wsReloadBtn').addEventListener('click', function(){ reloadPane(0); });
   panes.forEach(function(el, p){
     el.addEventListener('pointerdown', function(){ setFocus(p); });
-    el.querySelector('[data-act="reload"]').addEventListener('click', function(){
-      var t = tabById(state.panes[p]); if (!t || !frames[t.id]) return;
-      try { frames[t.id].contentWindow.location.reload(); } catch (e) { frames[t.id].src = t.url; }
-      t.loading = true; renderTabs();
-    });
+    el.querySelector('[data-act="reload"]').addEventListener('click', function(){ reloadPane(p); });
     el.querySelector('[data-act="unsplit"]').addEventListener('click', function(e){ e.stopPropagation(); unsplit(p); });
   });
   // Clicking into a page moves keyboard focus into its frame; follow it so
