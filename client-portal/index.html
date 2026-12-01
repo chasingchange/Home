@@ -1049,8 +1049,9 @@
       .cp-cal-form-repeat .cp-goal-form-input{padding:0 10px;}
       @media(max-width:600px){.cp-cal-toolbar{padding:14px 16px;}.cp-cal-agenda{padding:6px 16px 14px;}.cp-cal-agenda-item{grid-template-columns:1fr auto;}.cp-cal-agenda-time{grid-column:1 / -1;}.cp-cal-footer-window{margin-left:0;}}
       /* Coach dashboard uses more of a wide screen than the client portal does */
-      .cp-dash:has(#cpCoachView:not([hidden])){width:min(100%,1480px);}
+      .cp-dash:has(#cpCoachView:not([hidden])){width:min(100%,1400px);padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px);box-sizing:border-box;}
       .cp-coach-view{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;}
+      .cp-coach-view > *{min-width:0;max-width:100%;}
       .cp-coach-view.is-database .cp-roster-stats,.cp-coach-view.is-forms .cp-roster-stats{display:none;}
       .cp-coach-nav{grid-column:1 / -1;margin-bottom:0 !important;}
       .cp-coach-view.is-database .cp-roster-card:not(.cp-db-card),.cp-coach-view.is-database .cp-coach-aside{display:none;}
@@ -1146,7 +1147,7 @@
       .cp-roster-past > summary:hover{color:#071f35;}
       .cp-roster-empty{margin:0;padding:24px 12px;border-top:1px solid rgba(7,31,53,.08);font-size:14px;color:rgba(7,31,53,.55);}
       .cp-roster-row.is-inactive{opacity:.6;}
-      @media(max-width:1240px){.cp-roster-cols,.cp-roster-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 170px 140px 72px;}.cp-rw-week-col,.cp-rw-week{display:none !important;}}
+      @media(max-width:1500px){.cp-roster-cols,.cp-roster-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 170px 140px 72px;}.cp-rw-week-col,.cp-rw-week{display:none !important;}}
       @media(max-width:900px){
         .cp-roster-cols{display:none;}
         .cp-roster-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "prog prog" "portal portal" "status act";gap:10px 12px;padding:16px 4px;}

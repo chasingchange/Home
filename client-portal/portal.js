@@ -448,8 +448,13 @@
   function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
 
+  // Face ID / Touch ID sign-in is switched off: it wasn't working reliably.
+  // With this false the sign-in button, the unlock screen and the "turn it
+  // on" banner never show, and everyone signs in with email. Flip it back to
+  // re-enable passkeys (passkey-auth Edge Function is still deployed).
+  var BIOMETRIC_ENABLED = false;
   function biometricSupported(){
-    return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+    return BIOMETRIC_ENABLED && !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
   }
 
   function platformAuthAvailable(){
