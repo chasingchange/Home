@@ -24,6 +24,11 @@
 //   - "On Notion" marks clients who still use Notion; their Wins and
 //     Objectives are copied to their Notion Check In row.
 //   - Opening the page runs a sync, and so does "Sync Notion".
+//
+// Archive (scripts/client_checkin_archive.sql): after the check-in, the
+// coach can archive a client's row for the week; it folds down to one line
+// and "Reopen" brings it back. Saved as archived_at on the notes row; until
+// that script is run it's kept in this browser only.
 (function () {
   var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
   var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
@@ -65,6 +70,14 @@
     Object.keys(dayOpen).forEach(function(k){ if (k.split('|')[0] < cutoff) delete dayOpen[k]; });
     try { localStorage.setItem(DAY_OPEN_KEY, JSON.stringify(dayOpen)); } catch (e) { /* storage off */ }
   }
+  var ARCH_KEY = 'cn-archived-v1';  // fallback before client_checkin_archive.sql: 'week|client' -> true
+  var localArch = (function(){ try { var o = JSON.parse(localStorage.getItem(ARCH_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })();
+  function saveLocalArch(){
+    var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
+    Object.keys(localArch).forEach(function(k){ if (k.split('|')[0] < cutoff) delete localArch[k]; });
+    try { localStorage.setItem(ARCH_KEY, JSON.stringify(localArch)); } catch (e) { /* storage off */ }
+  }
+  var archCols = true;  // false until client_checkin_archive.sql has been run
   var subOpen = {};     // client_id -> their full check-in is unfolded
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var timers = {};      // client_id -> debounce timer
@@ -96,7 +109,8 @@
   function shiftWeek(k, n){ var d = parseKey(k); d.setDate(d.getDate() + 7 * n); return dayKey(d); }
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
-  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, updated_at:null, notion_pushed_at:null }; }
+  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, updated_at:null, notion_pushed_at:null, archived_at:null }; }
+  function isArchived(id){ return archCols ? !!(notes[id] && notes[id].archived_at) : !!localArch[week + '|' + id]; }
   function noteFor(id){ return notes[id] || (notes[id] = blankNote()); }
   function norm(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function fmtWhen(d){
@@ -175,10 +189,10 @@
   }
 
   // ─── data ───────────────────────────────────────────────────────────────
-  function notesQuery(wk, withSched, withBridge){
+  function notesQuery(wk, withSched, withBridge, withArch){
     return sb.from('client_checkin_coach_notes')
       .select('client_id, week_start, wins, coach_objectives' + (withSched ? ', calendar_reviewed, next_scheduled' : '')
-        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : ''))
+        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : '') + (withArch ? ', archived_at' : ''))
       .in('week_start', [wk, shiftWeek(wk, -1)]);
   }
 
@@ -190,20 +204,24 @@
     $('cnList').innerHTML = '<p class="cn-empty">Loading…</p>';
     var from = parseKey(wk), to = parseKey(shiftWeek(wk, 1));
     var res = await Promise.all([
-      notesQuery(wk, schedCols, bridgeCols),
+      notesQuery(wk, schedCols, bridgeCols, archCols),
       sb.from('client_pre_call_submissions').select('*')
         .gte('submitted_at', from.toISOString()).lt('submitted_at', to.toISOString()).order('submitted_at', { ascending:false }),
       sb.from('client_checkin_prep').select('client_id, talking_points, source_title, source_url').eq('week_start', wk)
     ]);
     // These columns come from separate scripts; work without them.
+    if (res[0].error && archCols && /archived_at/.test(res[0].error.message || '')) {
+      archCols = false;
+      res[0] = await notesQuery(wk, schedCols, bridgeCols, false);
+    }
     if (res[0].error && bridgeCols && /checkin_at|notion_pushed_at/.test(res[0].error.message || '')) {
       bridgeCols = false;
-      res[0] = await notesQuery(wk, schedCols, false);
+      res[0] = await notesQuery(wk, schedCols, false, archCols);
     }
     if (res[0].error && schedCols && /calendar_reviewed|next_scheduled/.test(res[0].error.message || '')) {
       schedCols = false;
       $('cnBanner').hidden = false;
-      res[0] = await notesQuery(wk, false, bridgeCols);
+      res[0] = await notesQuery(wk, false, bridgeCols, archCols);
     }
     if (seq !== loadSeq) return;
     if (res[0].error) {
@@ -216,7 +234,8 @@
       var n = {
         wins: r.wins || '', coach_objectives: r.coach_objectives || '',
         calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled,
-        checkin_at: r.checkin_at || null, updated_at: r.updated_at || null, notion_pushed_at: r.notion_pushed_at || null
+        checkin_at: r.checkin_at || null, updated_at: r.updated_at || null, notion_pushed_at: r.notion_pushed_at || null,
+        archived_at: r.archived_at || null
       };
       if (r.week_start === wk) notes[r.client_id] = n; else prevNotes[r.client_id] = n;
     });
@@ -232,6 +251,7 @@
     setStatus(clientId, 'Saving…');
     var row = { client_id: clientId, week_start: wk, wins: n.wins, coach_objectives: n.coach_objectives, updated_at: new Date().toISOString() };
     if (schedCols) { row.calendar_reviewed = !!n.calendar_reviewed; row.next_scheduled = n.next_scheduled; }
+    if (archCols) row.archived_at = n.archived_at || null;
     var { error } = await sb.from('client_checkin_coach_notes').upsert(row, { onConflict: 'client_id,week_start' });
     if (!error) delete pending[clientId];
     if (wk !== week) return !error;
@@ -609,6 +629,8 @@
       if (f === 'unreviewed' && isReviewed(c.id)) return false;
       if (f === 'unscheduled' && isScheduled(c.id)) return false;
       if (f === 'notion' && !onNotion[c.id]) return false;
+      if (f === 'open' && isArchived(c.id)) return false;
+      if (f === 'archived' && !isArchived(c.id)) return false;
       return true;
     });
   }
@@ -619,8 +641,9 @@
     var checkedIn = active.filter(function(c){ return subs[c.id]; }).length;
     var reviewed = active.filter(function(c){ return isReviewed(c.id); }).length;
     var scheduled = active.filter(function(c){ return isScheduled(c.id); }).length;
+    var archived = active.filter(function(c){ return isArchived(c.id); }).length;
     $('cnStats').textContent = written + ' / ' + active.length + ' notes · ' + checkedIn + ' checked in · '
-      + reviewed + ' routines reviewed · ' + scheduled + ' next booked';
+      + reviewed + ' routines reviewed · ' + scheduled + ' next booked · ' + archived + ' archived';
   }
 
   // When this week's meeting is: Google Calendar first, then the Notion Check In time.
@@ -654,7 +677,7 @@
         return ta && tb ? ta.at - tb.at : a.name.localeCompare(b.name);
       });
       var title = k ? parseKey(k).toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' }) : 'No meeting found this week';
-      var names = rows.map(function(c){ return c.name.split(' ')[0]; }).join(', ');
+      var names = rows.map(function(c){ return c.name.split(' ')[0] + (isArchived(c.id) ? ' ✓' : ''); }).join(', ');
       return '<section class="cn-day' + (k === today ? ' is-today' : '') + (open ? '' : ' is-folded') + '" data-day="' + esc(k) + '">'
         + '<h3 class="cn-day-title"><button type="button" class="cn-day-toggle" data-day-toggle aria-expanded="' + open + '">'
         + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(title)
@@ -764,13 +787,23 @@
     var mt = meetingTime(c.id);
     var timeChip = mt ? '<span class="cn-chip cn-chip--time" title="' + (mt.from === 'calendar' ? 'From your Google Calendar' : 'From the Notion Check In row') + '">'
       + esc(mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) + '</span>' : '';
+    if (isArchived(c.id)) {
+      var at = n.archived_at ? new Date(n.archived_at) : null;
+      return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
+        + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>'
+        + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
+        + subChip
+        + '<span class="cn-status" data-status></span>'
+        + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button></div></div>';
+    }
     var h = '<div class="cn-row" data-client="' + esc(c.id) + '">'
       + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>'
       + subChip
       + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
       + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
       + '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
-      + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins">Open check-ins →</a></div>';
+      + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins">Open check-ins →</a>'
+      + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button></div>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
     if (sub && sub.coaching_call_objective) h += '<p class="cn-objective"><b>Their focus:</b> ' + esc(sub.coaching_call_objective) + '</p>';
@@ -808,7 +841,7 @@
   // textareas (so typing isn't interrupted when the calendar finishes loading).
   function refreshRowParts(c){
     var row = document.querySelector('.cn-row[data-client="' + c.id + '"]');
-    if (!row) return;
+    if (!row || !row.querySelector('[data-calpart]')) return;
     row.querySelector('[data-calpart]').innerHTML = calHtml(c);
     row.querySelector('[data-checks]').innerHTML = checksHtml(c);
   }
@@ -866,6 +899,8 @@
   $('cnList').addEventListener('click', function(e){
     var dt = e.target.closest('[data-day-toggle]');
     if (dt) { toggleDay(dt.closest('.cn-day')); return; }
+    var ab = e.target.closest('[data-archive]');
+    if (ab) { setArchived(ab.closest('[data-client]').getAttribute('data-client'), ab.getAttribute('data-archive') === '1'); return; }
     var reset = e.target.closest('[data-reset]');
     if (reset) {
       var rid = reset.closest('[data-client]').getAttribute('data-client');
@@ -895,6 +930,35 @@
     var b = e.target.closest('[data-cal]'); if (!b) return;
     if (b.getAttribute('data-cal') === 'connect') calConnect(); else calLoad();
   });
+
+  // Archive / reopen one client's check-in for the week shown.
+  function setArchived(id, on){
+    var c = clientById(id); if (!c) return;
+    var row = document.querySelector('.cn-row[data-client="' + id + '"]');
+    if (archCols) {
+      noteFor(id).archived_at = on ? new Date().toISOString() : null;
+    } else {
+      if (on) localArch[week + '|' + id] = true; else delete localArch[week + '|' + id];
+      saveLocalArch();
+    }
+    if (row) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = rowHtml(c);
+      var fresh = tmp.firstChild;
+      row.replaceWith(fresh);
+      if (!on && window.ccNoteBox) fresh.querySelectorAll('[data-note-box]').forEach(function(ta){ window.ccNoteBox.fit(ta); });
+      var sec = fresh.closest('.cn-day');
+      var names = sec && sec.querySelector('.cn-day-names');
+      if (names) names.textContent = Array.prototype.map.call(sec.querySelectorAll('.cn-row[data-client]'), function(r){
+        var rid = r.getAttribute('data-client'), rc = clientById(rid);
+        return (rc ? rc.name.split(' ')[0] : '') + (isArchived(rid) ? ' ✓' : '');
+      }).join(', ');
+    }
+    var f = $('cnFilter').value;
+    if (f === 'open' || f === 'archived') renderList(); else renderStats();
+    if (archCols) queueSave(id, 0);
+    else setStatus(id, on ? 'Archived (this browser only — run scripts/client_checkin_archive.sql to save it)' : '');
+  }
 
   async function goWeek(wk){
     await flushAll();

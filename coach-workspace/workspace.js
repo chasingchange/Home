@@ -48,6 +48,27 @@
     return 'Loading…';
   }
   function hostOf(u){ try { return new URL(u, location.href).host.replace(/^www\./, ''); } catch (e) { return u; } }
+  // Sites known to refuse being shown inside another page (X-Frame-Options).
+  var NO_FRAME = /(^|\.)(trainerize\.com|google\.com|facebook\.com|instagram\.com|linkedin\.com|notion\.so|github\.com)$/i;
+  function refusesFrames(u){
+    if (!isWeb(u)) return false;
+    var h = hostOf(u);
+    if (/^docs\.google\.com$|^drive\.google\.com$/i.test(h) && /\/(preview|pubhtml|embed)\b|embedded=true/.test(u)) return false;
+    return NO_FRAME.test(h);
+  }
+  // Stand-in for a site that won't load in a frame: a button that opens it
+  // beside this window (srcdoc shares this page's origin, so it can call us).
+  function blockedPage(u){
+    var name = /trainerize\./i.test(hostOf(u)) ? 'Trainerize' : hostOf(u);
+    return '<!doctype html><meta charset="utf-8"><style>'
+      + 'body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f5f7;font-family:"Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;color:#071f35;}'
+      + 'div{max-width:420px;padding:24px;text-align:center;}h2{margin:0 0 8px;font-size:20px;}p{margin:0 0 18px;line-height:1.5;color:rgba(7,31,53,.65);font-size:15px;}'
+      + 'button{border:0;border-radius:999px;background:#071f35;color:#fff;font:inherit;font-weight:800;font-size:14px;padding:12px 20px;cursor:pointer;}button:hover{background:#12385c;}'
+      + '</style><div><h2>' + esc(name) + ' opens in its own window</h2>'
+      + '<p>' + esc(name) + ' doesn’t allow itself to be shown inside another page, so it opens on the right half of your screen instead.</p>'
+      + '<button type="button" onclick="parent.ccWsPopOut(' + esc(JSON.stringify(u)) + ')">Open ' + esc(name) + ' beside →</button></div>';
+  }
+  window.ccWsPopOut = function(u){ if (isSafeUrl(u)) popOutBeside(u); };
   // An outside site (not one of this site's own pages).
   function isWeb(u){
     try { return new URL(u, location.href).origin !== location.origin; } catch (e) { return false; }
@@ -104,7 +125,12 @@
       f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
       f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     }
-    f.src = t.url;
+    if (refusesFrames(t.url)) {
+      // Would only show the browser's "refused to connect" page.
+      f.srcdoc = blockedPage(t.url);
+    } else {
+      f.src = t.url;
+    }
     t.loading = true;
     f.addEventListener('load', function(){ t.loading = false; readFrame(t); renderTabs(); });
     layer.appendChild(f);
@@ -312,10 +338,11 @@
     var b = e.target.closest('[data-page]'); if (!b) return;
     var pg = PAGES[+b.getAttribute('data-page')];
     toggleMenu(false);
-    if (pg.trainerize) { if (window.CCTrainerize) window.CCTrainerize.ensureUrl(); openPage(trainerizeUrl(), 'Trainerize'); return; }
+    if (pg.trainerize) { if (window.CCTrainerize) window.CCTrainerize.ensureUrl(); popOutBeside(trainerizeUrl()); return; }
     if (pg.ask) {
       var u = askWebUrl('');
-      if (u) openPage(u);
+      if (u && refusesFrames(u)) popOutBeside(u);
+      else if (u) openPage(u);
       return;
     }
     openPage(pg.url, pg.label);
@@ -367,7 +394,11 @@
     var t = tabById(state.panes[p]); if (!t || !u) return;
     t.url = u;
     t.title = labelFor(u);
-    if (frames[t.id]) { frames[t.id].src = u; t.loading = true; }
+    if (frames[t.id]) {
+      if (refusesFrames(u)) { frames[t.id].removeAttribute('src'); frames[t.id].srcdoc = blockedPage(u); }
+      else { frames[t.id].removeAttribute('srcdoc'); frames[t.id].src = u; }
+      t.loading = true;
+    }
     render();
   }
   function popOutBeside(u){
@@ -427,7 +458,7 @@
   }
   var params = new URLSearchParams(location.search);
   var q = params.get('open');
-  if (q === 'trainerize') q = trainerizeUrl();
+  if (q === 'trainerize') { try { history.replaceState(null, '', location.pathname); } catch (e) {} q = null; }
   if (q && isSafeUrl(q)) {
     // Reuse an open tab for the same page instead of stacking duplicates.
     var t = state.tabs.filter(function(x){ return x.url === q; })[0] || newTab(q);

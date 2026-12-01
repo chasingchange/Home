@@ -63,6 +63,13 @@
       .cn-chip--in{background:rgba(119,215,112,.18);color:#2f7a2b;}
       .cn-chip--out{background:rgba(245,139,28,.14);color:#a5560a;}
       .cn-chip--time{background:#071f35;color:#fff;}
+      .cn-chip--done{background:rgba(7,31,53,.08);color:rgba(7,31,53,.6);}
+      .cn-archbtn{height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(7,31,53,.15);background:#fff;font:inherit;font-size:12px;font-weight:700;color:rgba(7,31,53,.7);cursor:pointer;white-space:nowrap;}
+      .cn-archbtn:hover{background:rgba(7,31,53,.05);color:#071f35;}
+      .cn-row.is-archived{padding:10px 16px;background:rgba(7,31,53,.02);}
+      .cn-row.is-archived .cn-row-head{margin-bottom:0;}
+      .cn-row.is-archived .cn-name{font-size:15px;color:rgba(7,31,53,.6);}
+      .cn-row.is-archived .cn-archbtn{margin-left:auto;}
       .cn-day{border-top:1px solid rgba(7,31,53,.08);}
       .cn-day-title{margin:0;padding:12px 14px 4px;font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
       .cn-day.is-today .cn-day-title{color:#1a6fa8;}
@@ -268,6 +275,8 @@
               <option value="unreviewed">Routine not gone over</option>
               <option value="unscheduled">Next meeting not scheduled</option>
               <option value="notion">Still on Notion</option>
+              <option value="open">Not archived yet</option>
+              <option value="archived">Archived</option>
             </select>
             <label class="cn-check"><input type="checkbox" id="cnShowInactive" /> Graduated &amp; terminated</label>
           </div>

@@ -156,6 +156,33 @@
       .cp-todo-turnin-btn:hover{background:rgba(26,111,168,.08);}
       .cp-todo-turnin-btn:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}
       .cp-todo-turned{font-size:11.5px;font-weight:700;color:#3d9b37;white-space:nowrap;}
+      .cp-todo-answer{padding:0 0 12px 34px;font-size:14px;line-height:1.55;color:rgba(7,31,53,.75);}
+      .cp-todo-answer-text{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 12px;border-left:3px solid rgba(119,215,112,.6);background:rgba(119,215,112,.07);border-radius:0 10px 10px 0;}
+      .cp-todo-answer-text a{color:#1a6fa8;font-weight:700;}
+      .cp-todo-answer .cp-file-list{margin-top:6px;}
+      .cp-todo-goal-tag{all:unset;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(160,120,32,.12);color:#7a5a12;}
+      .cp-todo-goal-tag:hover{background:rgba(160,120,32,.2);}
+      .cp-todo-goal-tag:focus-visible{outline:2px solid #2a9df0;outline-offset:1px;}
+      .cp-todo-form-goal{width:100%;height:40px;}
+      /* Documents (top of the Uploads tab) */
+      .cp-docs{margin:0 0 26px;}
+      .cp-docs-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+      .cp-docs-head .cp-goals-section-label{margin:0;flex:1;}
+      .cp-docs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
+      .cp-doc{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid rgba(7,31,53,.1);min-width:0;}
+      .cp-doc-icon{flex:none;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(26,111,168,.08);}
+      .cp-doc-main{all:unset;cursor:pointer;flex:1;min-width:0;}
+      .cp-doc-main:focus-visible{outline:2px solid #2a9df0;border-radius:6px;}
+      .cp-doc-title{display:block;font-weight:800;font-size:15px;color:#071f35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-doc-host{display:block;font-size:12px;color:rgba(7,31,53,.5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-doc-main:hover .cp-doc-title{color:#1a6fa8;}
+      .cp-doc-act{all:unset;cursor:pointer;flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:rgba(7,31,53,.45);font-size:14px;}
+      .cp-doc-act:hover{background:rgba(7,31,53,.06);color:#071f35;}
+      .cp-doc-act:focus-visible{outline:2px solid #2a9df0;}
+      .cp-docs-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:8px;margin-bottom:10px;}
+      .cp-docs-form .cp-goal-form-input{height:40px;}
+      .cp-docs-empty{margin:0;font-size:14px;color:rgba(7,31,53,.5);}
+      @media(max-width:600px){.cp-docs-form{grid-template-columns:1fr;}.cp-todo-answer{padding-left:16px;}}
       @media(max-width:600px){.cp-todo-turnin{padding-left:16px;}.cp-up-search{max-width:none;}}
       .cp-ni-who{margin:4px 0 14px;}
       .cp-ni-who-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
@@ -875,6 +902,39 @@
       .cp-gl-form-ms-add .cp-goal-form-input{height:42px;flex:1;}
       .cp-gl-form-ms-add .cp-btn-sm{height:42px;}
       .cp-gl-form-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}
+      .cp-gl-form-ms-item.is-linked b{background:rgba(119,215,112,.2);color:#2f7a2b;}
+      .cp-gl-form-ms-item small{flex:none;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);}
+      /* To-dos inside a goal */
+      .cp-gl-ms-turned{all:unset;cursor:pointer;flex:none;font-size:14px;padding:2px 6px;border-radius:8px;}
+      .cp-gl-ms-turned:hover{background:rgba(7,31,53,.06);}
+      .cp-gl-ms-box[disabled]{cursor:default;}
+      .cp-gl-todo-add{display:flex;gap:8px;margin-top:8px;}
+      .cp-gl-todo-add .cp-goal-form-input{height:38px;flex:1;min-width:0;font-size:14px;}
+      .cp-gl-todo-add .cp-btn-sm{height:38px;}
+      /* Goals slide open and shut */
+      .cp-gl-detail.is-sliding{animation:cpGlSlideOpen .26s cubic-bezier(.2,.7,.2,1) both;overflow:hidden;}
+      .cp-gl-detail.is-closing{animation:cpGlSlideShut .22s ease-in both;overflow:hidden;}
+      @keyframes cpGlSlideOpen{from{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}to{max-height:900px;opacity:1;transform:none;}}
+      @keyframes cpGlSlideShut{from{max-height:900px;opacity:1;}to{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}}
+      .cp-gl-chev{transition:transform .22s ease;}
+      /* New / edit goal: a panel that slides in from the right (up from the bottom on phones) */
+      #cpGoalFormOverlay .cp-goal-form-backdrop{animation:cpGlFade .24s ease both;}
+      #cpGoalFormOverlay.is-closing .cp-goal-form-backdrop{animation:cpGlFade .24s ease reverse both;}
+      #cpGoalFormOverlay .cp-goal-form-sheet{animation:cpGlSheetUp .28s cubic-bezier(.2,.7,.2,1) both;}
+      #cpGoalFormOverlay.is-closing .cp-goal-form-sheet{animation:cpGlSheetDown .24s ease-in both;}
+      @keyframes cpGlFade{from{opacity:0;}to{opacity:1;}}
+      @keyframes cpGlSheetUp{from{transform:translateY(100%);}to{transform:none;}}
+      @keyframes cpGlSheetDown{from{transform:none;}to{transform:translateY(100%);}}
+      @keyframes cpGlSheetIn{from{transform:translateX(100%);}to{transform:none;}}
+      @keyframes cpGlSheetOut{from{transform:none;}to{transform:translateX(100%);}}
+      @media(min-width:721px){
+        #cpGoalFormOverlay{align-items:stretch;justify-content:flex-end;}
+        #cpGoalFormOverlay .cp-goal-form-sheet{max-width:560px;max-height:none;height:100%;border-radius:24px 0 0 24px;animation-name:cpGlSheetIn;}
+        #cpGoalFormOverlay.is-closing .cp-goal-form-sheet{animation-name:cpGlSheetOut;}
+      }
+      @media(prefers-reduced-motion:reduce){
+        .cp-gl-detail.is-sliding,.cp-gl-detail.is-closing,#cpGoalFormOverlay .cp-goal-form-sheet,#cpGoalFormOverlay .cp-goal-form-backdrop{animation:none !important;}
+      }
       @media(max-width:900px){ .cp-gl-rail{grid-template-columns:repeat(4,minmax(0,1fr));} }
       @media(max-width:720px){
         .cp-gl-rail{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -1814,6 +1874,10 @@
               <p class="cp-todo-form-label">Core</p>
               <div class="cp-goal-core-grid cp-todo-form-cores" id="cpTodoAddCores"></div>
             </div>
+            <div class="cp-todo-form-field">
+              <label class="cp-todo-form-label" for="cpTodoAddGoal">Goal <span class="cp-todo-form-opt">optional</span></label>
+              <select class="cp-goal-form-input cp-goal-status-select cp-todo-form-goal" id="cpTodoAddGoal"></select>
+            </div>
             <div class="cp-todo-form-foot">
               <label class="cp-todo-form-due" for="cpTodoAddDue">
                 <span class="cp-todo-form-label">Due date <span class="cp-todo-form-opt">optional</span></span>
@@ -1850,6 +1914,7 @@
           <div class="cp-goals-header">
             <div><h2 class="cp-goals-title">Uploads</h2><p class="cp-tab-sub" id="cpUpSummary"></p></div>
           </div>
+          <section class="cp-docs" id="cpDocs" aria-label="Documents"></section>
           <div class="cp-up-tools">
             <div class="cp-up-filters" id="cpUpFilters" role="group" aria-label="Show"></div>
             <input type="search" class="cp-roster-search cp-up-search" id="cpUpSearch" placeholder="Search uploads" aria-label="Search uploads" autocomplete="off" />
@@ -2138,11 +2203,11 @@
               <div class="cp-goal-core-grid" id="cpGoalCoreGrid"></div>
             </div>
             <div class="cp-goal-form-field">
-              <label for="cpGoalMsInput">Milestones <span class="cp-goal-form-optional">Optional</span></label>
-              <p class="cp-goal-form-hint">Break it into steps you can tick off. Each one can have its own date.</p>
+              <label for="cpGoalMsInput">To-dos <span class="cp-goal-form-optional">Optional</span></label>
+              <p class="cp-goal-form-hint">Break it into steps you can tick off. Each one can have its own date and shows on the To Do list too.</p>
               <div class="cp-gl-form-ms" id="cpGoalMsList"></div>
               <div class="cp-gl-form-ms-add">
-                <input type="text" id="cpGoalMsInput" class="cp-goal-form-input" placeholder="Add a step…" maxlength="140" />
+                <input type="text" id="cpGoalMsInput" class="cp-goal-form-input" placeholder="Add a to-do…" maxlength="140" />
                 <button type="button" class="cp-btn-sm" id="cpGoalMsAdd">Add</button>
               </div>
             </div>
@@ -2206,11 +2271,9 @@
             <div class="cp-card cp-roster-card cp-tz-card">
               <p class="cp-kicker">Training</p>
               <h3 class="cp-card-title">Trainerize</h3>
-              <p class="cp-body-text">Keep Trainerize open next to your clients.</p>
+              <p class="cp-body-text">Trainerize won’t load inside another page, so it opens in its own window on the right half of your screen.</p>
               <div class="cp-tz-actions">
-                <button type="button" class="cp-btn-sm cp-btn-sm--primary" data-trainerize="window">Open window</button>
-                <a class="cp-btn-sm" href="../coach-workspace/?open=trainerize&amp;split=1" data-trainerize="workspace" title="Dashboard and Trainerize side by side in the Workspace">Side by side</a>
-                <button type="button" class="cp-btn-sm" data-trainerize="pop" title="Trainerize in its own window on the right half of the screen">Pop out</button>
+                <button type="button" class="cp-btn-sm cp-btn-sm--primary" data-trainerize="pop" title="Trainerize in its own window on the right half of the screen">Open Trainerize beside</button>
               </div>
               <button type="button" class="cp-tz-addr" data-trainerize="address">Change Trainerize address</button>
             </div>

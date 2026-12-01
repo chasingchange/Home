@@ -2,7 +2,8 @@
 // instead of a new window. Used by the client portal and the assignment
 // library.
 //
-//   CCFileViewer.show(name, kind, url | Promise<url>)   kind: img | pdf | video
+//   CCFileViewer.show(name, kind, url | Promise<url>[, opts])   kind: img | pdf | video | web
+//     (web: any embeddable page in a frame, e.g. a Google Doc's /preview)
 //   CCFileViewer.kindOf(nameOrUrl)                      → 'img' | 'pdf' | 'video' | ''
 //
 // Clicks on embedded assignment images / PDF links (.cp-hw-embed, .hw-embed)
@@ -25,6 +26,9 @@
     + '.cc-viewer-body img,.cc-viewer-body video{max-width:100%;max-height:100%;border-radius:10px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.35);}'
     + '.cc-viewer-body iframe{width:min(1000px,100%);height:100%;border:0;border-radius:10px;background:#fff;}'
     + '.cc-viewer-msg{margin:0;color:rgba(255,255,255,.8);font-size:15px;}'
+    + '.cc-viewer-body:has(.cc-viewer-web){flex-direction:column;gap:8px;}'
+    + '.cc-viewer-body iframe.cc-viewer-web{flex:1;min-height:0;width:min(1100px,100%);}'
+    + '.cc-viewer-tip{flex:none;margin:0;font-size:12.5px;color:rgba(255,255,255,.65);text-align:center;}'
     + '.cp-hw-embed--img img,.hw-embed--img img,.cp-file-preview--img img{cursor:zoom-in;}';
 
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
@@ -54,6 +58,8 @@
       + '<div class="cc-viewer-body"></div>';
     document.body.appendChild(el);
     el.addEventListener('click', function(e){
+      var ob = e.target.closest('[data-viewer-open]');
+      if (ob && el._onOpen && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); el._onOpen(); return; }
       if (e.target.closest('.cc-viewer-close') || e.target === el || e.target.classList.contains('cc-viewer-body')) close();
     });
     document.addEventListener('keydown', function(e){
@@ -62,8 +68,14 @@
     return el;
   }
 
-  function show(name, kind, urlOrPromise){
+  // opts (optional): { openUrl, openLabel, onOpen } — where the top-right
+  // button goes (default: the URL shown), its label, and a click handler
+  // used instead of following the link (e.g. pop the doc out beside).
+  function show(name, kind, urlOrPromise, opts){
+    opts = opts || {};
     var v = build(), body = v.querySelector('.cc-viewer-body'), open = v.querySelector('[data-viewer-open]');
+    v._onOpen = opts.onOpen || null;
+    open.textContent = opts.openLabel || 'Open in new tab ↗';
     name = name || 'Attachment';
     v.querySelector('.cc-viewer-name').textContent = name;
     v.setAttribute('aria-label', name);
@@ -77,9 +89,11 @@
       if (v._token !== token) return;
       if (!url) { body.innerHTML = '<p class="cc-viewer-msg">Could not open this file.</p>'; return; }
       var u = esc(url), n = esc(name);
-      open.href = url; open.hidden = false;
+      open.href = opts.openUrl || url; open.hidden = false;
       if (kind === 'img') body.innerHTML = '<img src="' + u + '" alt="' + n + '" />';
       else if (kind === 'pdf') body.innerHTML = '<iframe src="' + u + '#view=FitH" title="' + n + '"></iframe>';
+      else if (kind === 'web') body.innerHTML = '<iframe class="cc-viewer-web" src="' + u + '" title="' + n + '" allow="clipboard-write; fullscreen"></iframe>'
+        + '<p class="cc-viewer-tip">Blank, or asking you to sign in? The document may not be shared for viewing — use “' + esc(open.textContent) + '”.</p>';
       else body.innerHTML = '<video src="' + u + '" controls autoplay playsinline></video>';
     }, function(){
       if (v._token === token) body.innerHTML = '<p class="cc-viewer-msg">Could not open this file.</p>';
