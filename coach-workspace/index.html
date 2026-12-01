@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <title>Workspace | Chasing Change</title>
-    <meta name="description" content="Coach workspace: open coach pages in tabs and view two side by side." />
+    <meta name="description" content="Coach workspace: open coach pages and outside sites like Trainerize in tabs, and view two side by side." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@400;600;700&family=Raleway:wght@700;800&display=swap" rel="stylesheet" />
@@ -56,6 +56,15 @@
       .ws-menu-item{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:10px 12px;border-radius:9px;font-size:14px;font-weight:700;color:var(--navy);}
       .ws-menu-item:hover,.ws-menu-item:focus-visible{background:rgba(7,31,53,.06);}
 
+      .ws-webbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line);}
+      .ws-webbar-url{flex:1 1 220px;min-width:0;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#f4f5f7;font:inherit;font-size:13px;color:var(--navy);}
+      .ws-webbar-url:focus{outline:2px solid var(--accent);outline-offset:0;background:#fff;}
+      .ws-webbar-btn{all:unset;box-sizing:border-box;cursor:pointer;height:30px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:700;color:var(--navy);background:rgba(7,31,53,.07);white-space:nowrap;}
+      .ws-webbar-btn:hover{background:rgba(7,31,53,.12);}
+      .ws-webbar-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+      .ws-webbar-hint{flex:1 1 100%;margin:0 4px;font-size:11.5px;color:var(--muted);}
+      .ws-menu-sep{height:1px;margin:6px 8px;background:var(--line);}
+      .ws-tab-web{flex:none;font-size:11px;opacity:.75;}
       .ws-stage{flex:1;min-height:0;display:flex;padding:10px;gap:0;}
       .ws-pane{min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;border:2px solid transparent;}
       .ws-stage.is-split .ws-pane.is-focus{border-color:var(--accent);}
@@ -117,6 +126,12 @@
           <a class="ws-pane-btn" data-act="open" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg></a>
           <button type="button" class="ws-pane-btn" data-act="unsplit" title="Close this side" aria-label="Close this side" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </div>
+        <form class="ws-webbar" hidden>
+          <input type="text" class="ws-webbar-url" aria-label="Web address" spellcheck="false" autocomplete="off" />
+          <button type="submit" class="ws-webbar-btn">Go</button>
+          <button type="button" class="ws-webbar-btn" data-act="popout" title="Open this site in its own window on the right half of the screen">Pop out beside</button>
+          <p class="ws-webbar-hint">Blank or “refused to connect”? The site doesn’t allow being shown inside another page — use <b>Pop out beside</b>.</p>
+        </form>
         <div class="ws-pane-body"></div>
       </section>
       <div class="ws-divider" id="wsDivider" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0" hidden></div>
@@ -127,10 +142,17 @@
           <a class="ws-pane-btn" data-act="open" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg></a>
           <button type="button" class="ws-pane-btn" data-act="unsplit" title="Close this side" aria-label="Close this side"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </div>
+        <form class="ws-webbar" hidden>
+          <input type="text" class="ws-webbar-url" aria-label="Web address" spellcheck="false" autocomplete="off" />
+          <button type="submit" class="ws-webbar-btn">Go</button>
+          <button type="button" class="ws-webbar-btn" data-act="popout" title="Open this site in its own window on the right half of the screen">Pop out beside</button>
+          <p class="ws-webbar-hint">Blank or “refused to connect”? The site doesn’t allow being shown inside another page — use <b>Pop out beside</b>.</p>
+        </form>
         <div class="ws-pane-body"></div>
       </section>
     </main>
 
-    <script src="workspace.js?v=20261201b"></script>
+    <script src="../shared-trainerize.js?v=20261201a"></script>
+    <script src="workspace.js?v=20261201c"></script>
   </body>
 </html>

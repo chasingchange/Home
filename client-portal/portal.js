@@ -2425,11 +2425,150 @@
     renderHomeworkTab();
     renderCheckinsTab();
     renderEducationTab();
+    renderUploadsTab();
   }
+
+  // ─── Uploads tab ───────────────────────────────────────────────────────
+  // A library of everything the client has handed in: files and written
+  // answers on assignments and to-dos, links pasted into them, and files /
+  // links sent on weekly check-ins. Each item says where it came from and
+  // "Open" jumps to that assignment, to-do or check-in. Nothing new is
+  // stored — it's read from client_assignments and pre-call submissions.
+  var uploadsUi = { filter: 'all', files: [] };
+  var UP_FILTERS = [
+    { key: 'all', label: 'All' }, { key: 'img', label: 'Images' }, { key: 'pdf', label: 'PDFs' },
+    { key: 'video', label: 'Videos' }, { key: 'file', label: 'Other files' }, { key: 'link', label: 'Links' }, { key: 'text', label: 'Written' }
+  ];
+  var URL_RE = /https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?]/g;
+
+  function uploadItems(){
+    var items = [];
+    (portalData.assignments || []).forEach(function(a){
+      var src = { type: isTodo(a) ? 'todo' : 'assignment', id: a.id, label: (isTodo(a) ? 'To-do: ' : 'Assignment: ') + a.title };
+      var when = a.submittedAt || a.createdAt;
+      (a.files || []).forEach(function(f){
+        items.push({ kind: filePreviewKind(f) || 'file', name: f.name || 'File', file: f, date: f.uploaded_at || when, src: src });
+      });
+      var note = String(a.clientNote || '');
+      (note.match(URL_RE) || []).forEach(function(u){ items.push({ kind: 'link', name: u, url: u, date: when, src: src }); });
+      var prose = note.replace(URL_RE, '').trim();
+      if (prose) items.push({ kind: 'text', name: a.title, text: note, date: when, src: src });
+    });
+    (portalData.preCallSubmissions || []).forEach(function(s){
+      var label = 'Check-in: ' + (s.submittedAt ? 'week of ' + shortDate(startOfWeek(new Date(s.submittedAt))) : 'undated');
+      var src = { type: 'checkin', id: s.id, label: label };
+      PRECALL_FIELDS.forEach(function(fd){
+        if (fd.type !== 'files') return;
+        (s[fd.key] || []).forEach(function(f){
+          items.push({ kind: filePreviewKind(f) || 'file', name: f.name || 'File', file: f, date: f.uploaded_at || s.submittedAt, src: src, field: fd.label });
+        });
+      });
+      (String(s.url_upload || '').match(URL_RE) || []).forEach(function(u){ items.push({ kind: 'link', name: u, url: u, date: s.submittedAt, src: src }); });
+    });
+    items.sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+    return items;
+  }
+
+  var UP_ICON = { img: '🖼', pdf: '📄', video: '🎬', file: '📎', link: '🔗', text: '✍️' };
+  var UP_KIND = { img: 'Image', pdf: 'PDF', video: 'Video', file: 'File', link: 'Link', text: 'Written' };
+
+  function renderUploadsTab(){
+    if (!portalData || !$('cpUploadsView')) return;
+    var all = uploadItems();
+    var counts = {};
+    all.forEach(function(it){ counts[it.kind] = (counts[it.kind] || 0) + 1; });
+    counts.all = all.length;
+    if (uploadsUi.filter !== 'all' && !counts[uploadsUi.filter]) uploadsUi.filter = 'all';
+    $('cpUpFilters').innerHTML = UP_FILTERS.filter(function(f){ return f.key === 'all' || counts[f.key]; }).map(function(f){
+      return '<button type="button" class="cp-up-filter" data-up-filter="' + f.key + '" aria-pressed="' + (uploadsUi.filter === f.key) + '">' + esc(f.label) + ' <small>' + (counts[f.key] || 0) + '</small></button>';
+    }).join('');
+    var own = isOwnPortal();
+    $('cpUpSummary').textContent = all.length
+      ? (own ? 'Everything you’ve turned in, in one place. ' : 'Everything ' + (viewingClientName || 'this client') + ' has turned in. ') + 'Open one to see the assignment, to-do or check-in it was for.'
+      : '';
+    var q = $('cpUpSearch').value.trim().toLowerCase();
+    var shown = all.filter(function(it){
+      if (uploadsUi.filter !== 'all' && it.kind !== uploadsUi.filter) return false;
+      return !q || (it.name + ' ' + it.src.label + ' ' + (it.text || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    uploadsUi.files = [];
+    if (!all.length) {
+      $('cpUpList').innerHTML = '<div class="cp-goal-empty">' + (own ? 'Nothing uploaded yet. Files, links and answers you turn in on to-dos, assignments and check-ins show up here.' : 'Nothing uploaded yet. Files, links and answers turned in on to-dos, assignments and check-ins show up here.') + '</div>';
+      return;
+    }
+    if (!shown.length) { $('cpUpList').innerHTML = '<div class="cp-goal-empty">Nothing matches.</div>'; return; }
+    var h = '', month = null;
+    shown.forEach(function(it, i){
+      var d = it.date ? new Date(it.date) : null;
+      var m = d ? d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Undated';
+      if (m !== month) { h += (month !== null ? '</div>' : '') + '<p class="cp-up-month">' + esc(m) + '</p><div class="cp-up-grid">'; month = m; }
+      var thumb;
+      if (it.file) {
+        var idx = uploadsUi.files.push(it.file) - 1;
+        thumb = '<button type="button" class="cp-up-thumb cp-file-open" data-file-ctx="up" data-file-idx="' + idx + '" aria-label="View ' + esc(it.name) + '">'
+          + (it.kind === 'img' ? '<span data-up-img="' + idx + '">' + UP_ICON.img + '</span>' : UP_ICON[it.kind]) + '</button>';
+      } else if (it.kind === 'link') {
+        thumb = '<a class="cp-up-thumb" href="' + esc(it.url) + '" target="_blank" rel="noopener" aria-label="Open link">' + UP_ICON.link + '</a>';
+      } else {
+        thumb = '<button type="button" class="cp-up-thumb cp-up-thumb--text" data-up-open="' + i + '">' + esc(it.text.slice(0, 400)) + '</button>';
+      }
+      var name = it.kind === 'link'
+        ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.url.replace(/^https?:\/\/(www\.)?/, '')) + '</a>'
+        : esc(it.kind === 'text' ? 'Written answer' : it.name);
+      h += '<div class="cp-up-card">' + thumb + '<div class="cp-up-body">'
+        + '<p class="cp-up-name" title="' + esc(it.name) + '">' + name + '</p>'
+        + '<p class="cp-up-meta"><span class="cp-up-kind">' + UP_KIND[it.kind] + '</span>' + (d ? esc(shortDate(d)) : '') + (it.file && it.file.size ? ' · ' + fmtBytes(it.file.size) : '') + (it.field ? ' · ' + esc(it.field) : '') + '</p>'
+        + '<button type="button" class="cp-up-from" data-up-open="' + i + '" title="Open the original"><span>↗ ' + esc(it.src.label) + '</span></button>'
+        + '</div></div>';
+    });
+    $('cpUpList').innerHTML = h + '</div>';
+    uploadsUi.shown = shown;
+    // Image thumbnails: private files need a signed URL first.
+    Array.prototype.forEach.call($('cpUpList').querySelectorAll('[data-up-img]'), function(slot){
+      var f = uploadsUi.files[+slot.getAttribute('data-up-img')];
+      storedFileUrl(f).then(function(url){ if (url && slot.isConnected) slot.outerHTML = '<img src="' + esc(url) + '" alt="" loading="lazy" />'; });
+    });
+  }
+
+  // Jump to where an upload came from.
+  function openUploadSource(src){
+    if (src.type === 'assignment') { openHwSheet(src.id); return; }
+    if (src.type === 'todo') {
+      todoUi.turnInId = src.id; todoUi.turnInDraft = null;
+      var t = findTodo(src.id);
+      if (t && t.status === 'complete') setHwPref('todos', true);
+      setPortalTab('homework');
+      renderTodoList();
+      var el = document.querySelector('[data-turnin-for="' + src.id + '"]');
+      if (el) el.scrollIntoView({ block: 'center', behavior: hwReducedMotion() ? 'auto' : 'smooth' });
+      return;
+    }
+    if (src.type === 'checkin') {
+      setPortalTab('checkins');
+      var sub = document.getElementById('cpCiSub-' + src.id);
+      if (sub) {
+        var det = sub.closest('details'); if (det) det.open = true;
+        sub.scrollIntoView({ block: 'center', behavior: hwReducedMotion() ? 'auto' : 'smooth' });
+        sub.classList.add('is-flash'); setTimeout(function(){ sub.classList.remove('is-flash'); }, 1600);
+      }
+    }
+  }
+
+  $('cpUpFilters').addEventListener('click', function(e){
+    var b = e.target.closest('[data-up-filter]'); if (!b) return;
+    uploadsUi.filter = b.getAttribute('data-up-filter');
+    renderUploadsTab();
+  });
+  $('cpUpSearch').addEventListener('input', function(){ renderUploadsTab(); });
+  $('cpUpList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-up-open]'); if (!b || !uploadsUi.shown) return;
+    var it = uploadsUi.shown[+b.getAttribute('data-up-open')];
+    if (it) openUploadSource(it.src);
+  });
 
   var PORTAL_TABS = {
     portal:'cpClientView', homework:'cpHomeworkView', goals:'cpGoalsView', habits:'cpHabitsView',
-    checkins:'cpCheckinsView', education:'cpEducationView', calendar:'cpCalendarView',
+    checkins:'cpCheckinsView', uploads:'cpUploadsView', education:'cpEducationView', calendar:'cpCalendarView',
     details:'cpDetailsView', onboarding:'cpOnboardingView'
   };
   var COACH_TABS = { details: true, onboarding: true }; // coach only, never in client mode
@@ -2456,6 +2595,7 @@
     });
     Object.keys(PORTAL_TABS).forEach(function(k){ $(PORTAL_TABS[k]).hidden = k !== tab; });
     if (tab === 'goals') renderGoalsTab(); // the timeline measures its width once visible
+    if (tab === 'uploads') renderUploadsTab();
     renderVisionBand(); // the vision board stays up on every tab
   }
 
@@ -3548,6 +3688,8 @@
     if (parts[0] === 'hw') { var a = currentHw(); return a ? a.files : []; }
     if (parts[0] === 'ci') { var sub = findPreCall(parts[1]); return sub ? (sub[parts[2]] || []) : []; }
     if (parts[0] === 'ciform') { return ciDraft ? (ciDraft.existing[parts[1]] || []) : []; }
+    if (parts[0] === 'todo') { var td = (portalData && portalData.assignments || []).filter(function(x){ return x.id === parts[1]; })[0]; return td ? td.files : []; }
+    if (parts[0] === 'up') { return uploadsUi.files; }
     return [];
   }
 
@@ -3760,7 +3902,7 @@
   // stored in client_assignments with kind 'todo' (scripts/client_todos.sql).
   // The client ticks them off. The coach can turn one into a habit: the
   // to-do is marked complete and a client_habits row is added in its core.
-  var todoUi = { busy: {}, editingId: null };
+  var todoUi = { busy: {}, editingId: null, turnInId: null, turnInDraft: null };
 
   // Whether completed to-dos / assignments are shown. Hidden by default and
   // remembered on this device (per viewer), so finished work doesn't crowd
@@ -3791,13 +3933,83 @@
       actions += '<button type="button" class="cp-todo-edit" data-todo-edit="'+esc(t.id)+'" aria-label="Edit to-do: '+esc(t.title)+'" title="Edit">✎</button>';
       actions += '<button type="button" class="cp-todo-del" data-todo-del="'+esc(t.id)+'" aria-label="Delete to-do: '+esc(t.title)+'">×</button>';
     }
-    return '<div class="cp-todo-row'+(done ? ' is-done' : '')+(todoUi.editingId === t.id ? ' is-editing' : '')+'">'
+    var turnedIn = !!(t.clientNote || t.files.length);
+    if (turnedIn) tags += '<span class="cp-todo-turned" title="Something was turned in">📎 Turned in</span>';
+    var tiOpen = todoUi.turnInId === t.id;
+    var tiBtn = canCheck ? '<button type="button" class="cp-todo-turnin-btn" data-todo-turnin="'+esc(t.id)+'" aria-expanded="'+tiOpen+'">'+(tiOpen ? 'Close' : (turnedIn ? 'View / add' : 'Turn in'))+'</button>' : '';
+    return '<div class="cp-todo-item'+(tiOpen ? ' is-open' : '')+'"><div class="cp-todo-row'+(done ? ' is-done' : '')+(todoUi.editingId === t.id ? ' is-editing' : '')+'">'
       + '<button type="button" class="cp-task-check'+(done ? ' is-done' : '')+'" data-todo-check="'+esc(t.id)+'" role="checkbox" aria-checked="'+done+'" aria-label="'+esc(t.title)+'"'+(canCheck && !busy ? '' : ' disabled')+'>'+(done ? '✓' : '')+'</button>'
       + '<span class="cp-todo-label">'+esc(t.title)+'</span>'
       + '<span class="cp-todo-tags">'+tags+'</span>'
-      + (actions ? '<span class="cp-todo-actions">'+actions+'</span>' : '')
+      + '<span class="cp-todo-actions">'+tiBtn+actions+'</span>'
+      + '</div>'
+      + (tiOpen ? todoTurnInHtml(t) : '')
       + '</div>';
   }
+
+  // ─── To-do turn-in ─────────────────────────────────────────────────────
+  // Any to-do can have something handed in with it: a written answer, a link
+  // or files. It's saved on the to-do's own row (client_note + files, the
+  // same columns assignments use) in the client-uploads bucket under
+  // <client>/todos/<todo id>/. "Turn in" also ticks the to-do off.
+  function todoTurnInHtml(t){
+    var own = isOwnPortal();
+    var canEdit = own || isCoachUser;
+    var draft = todoUi.turnInDraft != null ? todoUi.turnInDraft : t.clientNote;
+    var h = '<div class="cp-todo-turnin" data-turnin-for="'+esc(t.id)+'">';
+    if (canEdit) {
+      h += '<label class="cp-todo-turnin-label" for="cpTodoTiNote">'+(own ? 'Your answer, notes or a link' : 'Client’s answer, notes or a link')+'</label>'
+        + '<textarea class="cp-textarea cp-todo-turnin-text" id="cpTodoTiNote" placeholder="Type here, or paste a link (Google Doc, Drive, video…)">'+esc(draft)+'</textarea>';
+    } else if (t.clientNote) {
+      h += '<div class="cp-hw-instructions" style="font-size:15px;">'+linkify(t.clientNote)+'</div>';
+    }
+    h += '<div class="cp-file-list">'+fileRowsHtml(t.files, 'todo:'+t.id, canEdit)+'</div>';
+    if (canEdit) {
+      h += '<div class="cp-btn-row" style="margin-top:10px;">'
+        + '<button type="button" class="cp-btn-sm" data-todo-ti="upload">+ Add files</button>'
+        + '<button type="button" class="cp-btn-sm" data-todo-ti="save">Save</button>'
+        + (t.status !== 'complete' ? '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-todo-ti="turnin">Turn in &amp; check off</button>' : '')
+        + '<span class="cp-save-note" id="cpTodoTiNoteMsg">'+(t.submittedAt ? 'Turned in '+esc(shortDate(new Date(t.submittedAt))) : 'Files up to 50MB each')+'</span></div>';
+    }
+    return h + '</div>';
+  }
+
+  // Keep what's typed across re-renders (ticking another to-do, uploads).
+  $('cpTodoList').addEventListener('input', function(e){
+    if (e.target.id === 'cpTodoTiNote') todoUi.turnInDraft = e.target.value;
+  });
+
+  var todoTiInput = document.createElement('input');
+  todoTiInput.type = 'file'; todoTiInput.multiple = true; todoTiInput.hidden = true;
+  document.body.appendChild(todoTiInput);
+
+  async function saveTodoTurnIn(t, patch){
+    var clientId = viewingClientId;
+    setNote('cpTodoTiNoteMsg', 'Saving…');
+    var r = await sb.from('client_assignments').update(patch).eq('id', t.id).select().single();
+    if (r.error) { setNote('cpTodoTiNoteMsg', 'Could not save: ' + r.error.message, true); return false; }
+    if (viewingClientId !== clientId) return false;
+    replaceAssignment(r.data);
+    return true;
+  }
+
+  todoTiInput.addEventListener('change', async function(){
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    var t = todoUi.turnInId && findTodo(todoUi.turnInId);
+    if (!t || !files.length || !viewingClientId) return;
+    var clientId = viewingClientId, uploaded = [], failure = null;
+    if ($('cpTodoTiNote')) todoUi.turnInDraft = $('cpTodoTiNote').value;
+    setNote('cpTodoTiNoteMsg', 'Uploading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…');
+    for (var i = 0; i < files.length; i++) {
+      try { uploaded.push(await uploadClientFile(clientId, 'todos/' + t.id, files[i])); }
+      catch (err) { failure = err; }
+    }
+    if (uploaded.length && !(await saveTodoTurnIn(t, { files: t.files.concat(uploaded) }))) removeStoredFiles(uploaded);
+    renderHomeworkTab();
+    if (failure) setNote('cpTodoTiNoteMsg', failure.message, true);
+    else if (uploaded.length) setNote('cpTodoTiNoteMsg', 'Uploaded — press “Turn in” when you’re done.');
+  });
 
   function renderTodoList(){
     var todos = hwTodos();
@@ -3854,6 +4066,44 @@
   $('cpTodoList').addEventListener('click', async function(e){
     if (!portalData) return;
     if (e.target.closest('[data-todo-more]')) { setHwPref('todos', !hwPref('todos')); renderTodoList(); return; }
+
+    var tib = e.target.closest('[data-todo-turnin]');
+    if (tib) {
+      var tid = tib.getAttribute('data-todo-turnin');
+      todoUi.turnInId = todoUi.turnInId === tid ? null : tid;
+      todoUi.turnInDraft = null;
+      renderTodoList();
+      if (todoUi.turnInId && $('cpTodoTiNote')) $('cpTodoTiNote').focus();
+      return;
+    }
+    var tia = e.target.closest('[data-todo-ti]');
+    var tirm = e.target.closest('[data-file-remove-ctx^="todo:"]');
+    if ((tia || tirm) && todoUi.turnInId) {
+      var tt = findTodo(todoUi.turnInId); if (!tt) return;
+      if ($('cpTodoTiNote')) todoUi.turnInDraft = $('cpTodoTiNote').value;
+      if (tirm) {
+        var rf = tt.files[parseInt(tirm.getAttribute('data-file-idx'), 10)]; if (!rf) return;
+        if (await saveTodoTurnIn(tt, { files: tt.files.filter(function(x){ return x !== rf; }) })) removeStoredFiles([rf]);
+        renderHomeworkTab();
+        return;
+      }
+      var act = tia.getAttribute('data-todo-ti');
+      if (act === 'upload') { todoTiInput.click(); return; }
+      var tpatch = { client_note: String(todoUi.turnInDraft != null ? todoUi.turnInDraft : tt.clientNote).trim() };
+      if (act === 'turnin') {
+        if (!tpatch.client_note && !tt.files.length) { setNote('cpTodoTiNoteMsg', 'Add an answer, a link or a file first.', true); return; }
+        tpatch.status = 'complete';
+        tpatch.submitted_at = new Date().toISOString();
+      }
+      tia.disabled = true;
+      if (await saveTodoTurnIn(tt, tpatch)) {
+        todoUi.turnInDraft = null;
+        if (act === 'turnin') todoUi.turnInId = null;
+        renderHomeworkTab();
+        if (act === 'save') setNote('cpTodoTiNoteMsg', 'Saved');
+      } else tia.disabled = false;
+      return;
+    }
 
     var ed = e.target.closest('[data-todo-edit]');
     if (ed && isCoachUser) {
@@ -4963,7 +5213,7 @@
     if (!subs.length) return h + '<p class="cp-body-text" style="margin:8px 0 0;">' + esc(emptyText) + '</p>';
     subs.forEach(function(sub){
       var reviewed = isReviewedStatus(sub.status);
-      h += '<div class="cp-ci-sub"><div class="cp-ci-subhead">'
+      h += '<div class="cp-ci-sub" id="cpCiSub-' + esc(sub.id) + '"><div class="cp-ci-subhead">'
         + '<span class="cp-ci-date">' + esc(sub.submittedAt ? ciDate(new Date(sub.submittedAt)) : 'Undated') + '</span>'
         + statusPill(sub.status || 'Submitted', reviewed ? '#3d9b37' : '#aa70d7')
         + (isCoachUser ? '<button type="button" class="cp-btn-sm cp-ci-review" data-ci-review="' + esc(sub.id) + '">' + (reviewed ? 'Mark not reviewed' : 'Mark reviewed') + '</button>' : '')

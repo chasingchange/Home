@@ -5,6 +5,11 @@
 // positioned over whichever pane shows them; the rest are hidden, so their
 // state (scroll, half-typed notes) survives switching tabs. Tabs, their
 // current page and the split are remembered per browser in localStorage.
+//
+// A tab can also hold an outside site (Trainerize, or any https address from
+// "+ → Web page…"): those panes get an address bar. Some sites refuse to be
+// shown inside another page; for those "Pop out beside" opens the site in
+// its own window on the right half of the screen.
 (function(){
   var PAGES = [
     { label: 'Dashboard',            url: '../client-portal/' },
@@ -12,8 +17,11 @@
     { label: 'Assignment Library',   url: '../assignment-library/' },
     { label: 'Forms',                url: '../client-portal/?open=forms' },
     { label: 'Education Curriculum', url: '../client-portal/?open=curriculum' },
-    { label: 'Master Database',      url: '../client-portal/?open=database' }
+    { label: 'Master Database',      url: '../client-portal/?open=database' },
+    { label: 'Trainerize',           trainerize: true },
+    { label: 'Web page…',            ask: true }
   ];
+  function trainerizeUrl(){ return window.CCTrainerize ? window.CCTrainerize.url() : 'https://www.trainerize.com/'; }
   var STORE_KEY = 'ccCoachWorkspace.v1';
   var SPLIT_MIN_WIDTH = 861;
 
@@ -36,7 +44,13 @@
   function isSplit(){ return state.split && splitAllowed(); }
   function labelFor(url){
     for (var i = 0; i < PAGES.length; i++) if (PAGES[i].url === url) return PAGES[i].label;
+    if (isWeb(url)) return /trainerize\./i.test(hostOf(url)) ? 'Trainerize' : hostOf(url);
     return 'Loading…';
+  }
+  function hostOf(u){ try { return new URL(u, location.href).host.replace(/^www\./, ''); } catch (e) { return u; } }
+  // An outside site (not one of this site's own pages).
+  function isWeb(u){
+    try { return new URL(u, location.href).origin !== location.origin; } catch (e) { return false; }
   }
 
   // ─── Persistence (per-browser convenience; works fine without it) ─────
@@ -65,9 +79,12 @@
       return true;
     } catch (e) { return false; }
   }
-  // Only this site's own pages go in a tab.
+  // This site's own pages, or an outside http(s) site.
   function isSafeUrl(u){
-    try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; }
+    try {
+      var x = new URL(u, location.href);
+      return x.origin === location.origin || x.protocol === 'https:' || x.protocol === 'http:';
+    } catch (e) { return false; }
   }
 
   // ─── Tabs ─────────────────────────────────────────────────────────────
@@ -83,6 +100,10 @@
     f.className = 'ws-frame';
     f.title = t.title;
     f.hidden = true;
+    if (isWeb(t.url)) {
+      f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    }
     f.src = t.url;
     t.loading = true;
     f.addEventListener('load', function(){ t.loading = false; readFrame(t); renderTabs(); });
@@ -93,7 +114,7 @@
 
   // What the page in a tab is showing right now, for the tab's label.
   function readFrame(t){
-    var f = frames[t.id]; if (!f) return;
+    var f = frames[t.id]; if (!f || isWeb(t.url)) return;
     var doc, win;
     try { win = f.contentWindow; doc = f.contentDocument; } catch (e) { return; }
     if (!doc || !win) return;
@@ -187,6 +208,7 @@
       var side = splitOn ? (state.panes[0] === t.id ? 'L' : state.panes[1] === t.id ? 'R' : '') : '';
       var cls = 'ws-tab' + (t.id === activeId ? ' is-active' : side ? ' is-shown' : '') + (t.loading ? ' is-loading' : '');
       return '<div class="' + cls + '" role="tab" tabindex="0" data-tab="' + esc(t.id) + '" aria-selected="' + (t.id === activeId) + '" title="' + esc(t.title) + '">'
+        + (isWeb(t.url) ? '<span class="ws-tab-web" aria-hidden="true">🌐</span>' : '')
         + '<span class="ws-tab-title">' + esc(t.title) + '</span>'
         + (side ? '<span class="ws-tab-side" aria-label="' + (side === 'L' ? 'Left side' : 'Right side') + '">' + side + '</span>' : '')
         + '<button type="button" class="ws-tab-close" data-close="' + esc(t.id) + '" aria-label="Close ' + esc(t.title) + '" title="Close tab">×</button>'
@@ -197,6 +219,11 @@
       var head = panes[p].querySelector('.ws-pane-head');
       head.querySelector('.ws-pane-title').textContent = t ? t.title : '';
       head.querySelector('[data-act="open"]').href = t ? t.url : '#';
+      var bar = panes[p].querySelector('.ws-webbar');
+      var web = !!t && isWeb(t.url);
+      bar.hidden = !web;
+      var inp = bar.querySelector('.ws-webbar-url');
+      if (web && document.activeElement !== inp) inp.value = t.url;
     });
     var ft = tabById(state.panes[isSplit() ? state.focus : 0]);
     $('wsOpenBtn').href = ft ? ft.url : '#';
@@ -272,7 +299,8 @@
 
   var menu = $('wsMenu'), newBtn = $('wsNewBtn');
   menu.innerHTML = '<p class="ws-menu-label">Open in a new tab</p>' + PAGES.map(function(pg, i){
-    return '<button type="button" class="ws-menu-item" role="menuitem" data-page="' + i + '">' + esc(pg.label) + '</button>';
+    return (pg.trainerize ? '<div class="ws-menu-sep" role="separator"></div>' : '')
+      + '<button type="button" class="ws-menu-item" role="menuitem" data-page="' + i + '">' + esc(pg.label) + '</button>';
   }).join('');
   function toggleMenu(open){
     menu.hidden = !open;
@@ -284,6 +312,12 @@
     var b = e.target.closest('[data-page]'); if (!b) return;
     var pg = PAGES[+b.getAttribute('data-page')];
     toggleMenu(false);
+    if (pg.trainerize) { if (window.CCTrainerize) window.CCTrainerize.ensureUrl(); openPage(trainerizeUrl(), 'Trainerize'); return; }
+    if (pg.ask) {
+      var u = askWebUrl('');
+      if (u) openPage(u);
+      return;
+    }
     openPage(pg.url, pg.label);
   });
   document.addEventListener('click', function(e){
@@ -315,6 +349,42 @@
       var a = document.activeElement;
       if (a && a.classList && a.classList.contains('ws-frame') && a.dataset.pane !== '') setFocus(+a.dataset.pane);
     }, 0);
+  });
+
+  function askWebUrl(cur){
+    var v = window.prompt('Web address to open in a tab:', cur || 'https://');
+    return v == null ? null : cleanUrl(v);
+  }
+  function cleanUrl(v){
+    v = String(v || '').trim();
+    if (!v) return null;
+    if (!/^[a-z]+:\/\//i.test(v) && !/^[.\/]/.test(v)) v = 'https://' + v;
+    return isSafeUrl(v) ? v : null;
+  }
+  // Point a pane's tab somewhere new (outside sites only; coach pages keep
+  // their own navigation).
+  function navigatePane(p, u){
+    var t = tabById(state.panes[p]); if (!t || !u) return;
+    t.url = u;
+    t.title = labelFor(u);
+    if (frames[t.id]) { frames[t.id].src = u; t.loading = true; }
+    render();
+  }
+  function popOutBeside(u){
+    var sw = screen.availWidth || 1440, sh = screen.availHeight || 900;
+    var w = window.open(u, 'ccWorkspacePop', 'popup=yes,left=' + ((screen.availLeft || 0) + Math.round(sw / 2)) + ',top=' + (screen.availTop || 0) + ',width=' + Math.round(sw / 2) + ',height=' + sh);
+    if (!w) window.open(u, '_blank', 'noopener');
+  }
+  panes.forEach(function(el, p){
+    var bar = el.querySelector('.ws-webbar');
+    bar.addEventListener('submit', function(e){
+      e.preventDefault();
+      var u = cleanUrl(bar.querySelector('.ws-webbar-url').value);
+      if (u) navigatePane(p, u);
+    });
+    bar.querySelector('[data-act="popout"]').addEventListener('click', function(){
+      var t = tabById(state.panes[p]); if (t) popOutBeside(t.url);
+    });
   });
 
   // Divider: drag (or arrow keys) to resize the two sides.
@@ -355,10 +425,21 @@
     newTab(PAGES[1].url);
     state.panes = [first.id, null];
   }
-  var q = new URLSearchParams(location.search).get('open');
+  var params = new URLSearchParams(location.search);
+  var q = params.get('open');
+  if (q === 'trainerize') q = trainerizeUrl();
   if (q && isSafeUrl(q)) {
-    var t = newTab(q);
-    state.panes[isSplit() ? state.focus : 0] = t.id;
+    // Reuse an open tab for the same page instead of stacking duplicates.
+    var t = state.tabs.filter(function(x){ return x.url === q; })[0] || newTab(q);
+    if (params.get('split') === '1' && splitAllowed()) {
+      // Dashboard on the left, this on the right.
+      var dash = state.tabs.filter(function(x){ return x.id !== t.id && /client-portal\/?$/.test(x.url.split(/[?#]/)[0]); })[0] || newTab(PAGES[0].url);
+      state.split = true;
+      state.panes = [dash.id, t.id];
+      state.focus = 1;
+    } else {
+      state.panes[isSplit() ? state.focus : 0] = t.id;
+    }
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
   }
   render();
