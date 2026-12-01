@@ -1344,10 +1344,10 @@
         + (why || chips ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + chips + '</p>' : '')
         + '</div>';
     }
-    var wasOpen = !!document.querySelector('#cpCiQueueList .cp-ci-done[open]');
+    var wasOpen = !!document.querySelector('#cpCiQueueList .cp-ci-group[open]');
     $('cpCiQueueList').innerHTML = pending.map(ciRow).join('')
       + (completed.length
-        ? '<details class="cp-ci-done"' + (wasOpen ? ' open' : '') + '><summary>Completed · ' + completed.length + '</summary>' + completed.map(ciRow).join('') + '</details>'
+        ? '<details class="cp-ci-group"' + (wasOpen ? ' open' : '') + '><summary>Completed · ' + completed.length + '</summary>' + completed.map(ciRow).join('') + '</details>'
         : '');
   }
 
@@ -8387,6 +8387,28 @@
   ];
   var rosterFilter = 'all';
   var rosterQuery = '';
+  // Roster sort. Default: whoever's program ends soonest first; clients
+  // with no end date sit at the bottom.
+  var rosterSort = 'end-asc';
+  try { rosterSort = localStorage.getItem('cpRosterSort') || rosterSort; } catch (e) {}
+  var ROSTER_STATUS_ORDER = ['Onboarding','Core Client','College Client','Paused','Graduated','Terminated'];
+  function sortRoster(list){
+    function byName(a, b){ return String(a.name).localeCompare(String(b.name), undefined, { sensitivity:'base' }); }
+    function endDay(c){ var d = parseDay(c.offboardDate); return d ? d.getTime() : null; }
+    return list.slice().sort(function(a, b){
+      if (rosterSort === 'name-asc') return byName(a, b);
+      if (rosterSort === 'name-desc') return byName(b, a);
+      if (rosterSort === 'status') {
+        var sa = ROSTER_STATUS_ORDER.indexOf(a.status), sb = ROSTER_STATUS_ORDER.indexOf(b.status);
+        if (sa < 0) sa = 99;
+        if (sb < 0) sb = 99;
+        return sa - sb || byName(a, b);
+      }
+      var ea = endDay(a), eb = endDay(b);
+      if (ea === null || eb === null) return (ea === null) - (eb === null) || byName(a, b);
+      return (rosterSort === 'end-desc' ? eb - ea : ea - eb) || byName(a, b);
+    });
+  }
   function rosterRow(c){
     var inactive = isInactiveStatus(c.status);
     var col = STATUS_COLORS[c.status] || '#071f35';
@@ -8421,8 +8443,8 @@
     }).join('');
     var q = rosterQuery.trim().toLowerCase();
     function matches(c){ return !q || (c.name + ' ' + c.route + ' ' + c.email + ' ' + portalState(c).label).toLowerCase().indexOf(q) >= 0; }
-    var shown = current.filter(function(c){ return (rosterFilter === 'all' || c.status === rosterFilter) && matches(c); });
-    var pastShown = past.filter(matches);
+    var shown = sortRoster(current.filter(function(c){ return (rosterFilter === 'all' || c.status === rosterFilter) && matches(c); }));
+    var pastShown = sortRoster(past.filter(matches));
     var wasOpen = !!document.querySelector('#cpRosterList .cp-roster-past[open]');
     var h = shown.map(rosterRow).join('');
     if (!shown.length) {
@@ -8460,6 +8482,12 @@
   $('cpRosterFilters').addEventListener('click', function(e){
     var b = e.target.closest('[data-roster-filter]'); if (!b) return;
     rosterFilter = b.getAttribute('data-roster-filter');
+    renderRoster();
+  });
+  if ($('cpRosterSort').querySelector('option[value="' + rosterSort + '"]')) $('cpRosterSort').value = rosterSort; else rosterSort = 'end-asc';
+  $('cpRosterSort').addEventListener('change', function(e){
+    rosterSort = e.target.value;
+    try { localStorage.setItem('cpRosterSort', rosterSort); } catch (err) {}
     renderRoster();
   });
   $('cpRosterSearch').addEventListener('input', function(e){
