@@ -128,6 +128,10 @@
       .cp-ni-log ul{margin:2px 0 8px;padding-left:18px;}
       .cp-ni-log .is-error{color:#c01a38;}
       .cp-ni-log .is-note{color:rgba(7,31,53,.6);}
+      .cp-ni-hint{margin:6px 2px 0;font-size:12px;line-height:1.45;color:rgba(7,31,53,.55);}
+      .cp-ni-invite{all:unset;cursor:pointer;margin:4px 0 6px;height:32px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;font-weight:700;color:#fff;background:#071f35;}
+      .cp-ni-invite:hover{opacity:.88;}
+      .cp-ni-invite[disabled]{cursor:default;opacity:.55;}
       /* CRM details from Notion (coach only, scripts/client_crm.sql) */
       .cp-crm-card{margin:0 0 18px;padding:14px 18px;border-radius:16px;background:#fff;border:1px solid rgba(7,31,53,.1);}
       .cp-crm-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;}
@@ -1104,8 +1108,8 @@
       .cp-rf-chip:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .cp-rf-chip.is-on{background:#071f35;border-color:#071f35;color:#fff;}
       .cp-rf-chip span{font-weight:800;opacity:.55;}
-      /* Rows: client · program · this week · status · actions */
-      .cp-roster-cols,.cp-roster-row{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1.5fr) 150px 148px 72px;gap:18px;align-items:center;}
+      /* Rows: client · program · this week · portal · status · actions */
+      .cp-roster-cols,.cp-roster-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 150px 170px 148px 72px;gap:18px;align-items:center;}
       .cp-roster-cols{margin-top:18px;padding:0 12px 8px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.4);}
       .cp-roster-list{display:grid;}
       .cp-roster-row{padding:14px 12px;border-top:1px solid rgba(7,31,53,.08);cursor:pointer;border-radius:12px;transition:background-color .15s;}
@@ -1140,10 +1144,11 @@
       .cp-roster-past > summary:hover{color:#071f35;}
       .cp-roster-empty{margin:0;padding:24px 12px;border-top:1px solid rgba(7,31,53,.08);font-size:14px;color:rgba(7,31,53,.55);}
       .cp-roster-row.is-inactive{opacity:.6;}
-      @media(max-width:1240px){.cp-roster-cols,.cp-roster-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 140px 72px;}.cp-rw-week-col,.cp-rw-week{display:none !important;}}
+      @media(max-width:1240px){.cp-roster-cols,.cp-roster-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 170px 140px 72px;}.cp-rw-week-col,.cp-rw-week{display:none !important;}}
       @media(max-width:900px){
         .cp-roster-cols{display:none;}
-        .cp-roster-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "prog prog" "status act";gap:10px 12px;padding:16px 4px;}
+        .cp-roster-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "prog prog" "portal portal" "status act";gap:10px 12px;padding:16px 4px;}
+        .cp-rw-portal{grid-area:portal;padding-left:52px;}
         .cp-rw-who{grid-area:who;}
         .cp-rw-prog{grid-area:prog;padding-left:52px;}
         .cp-roster-status{grid-area:status;width:auto;justify-self:start;margin-left:52px;}
@@ -1154,6 +1159,20 @@
       .cp-roster-invite button{all:unset;cursor:pointer;color:rgba(7,31,53,.55);text-decoration:underline;text-underline-offset:3px;}
       .cp-roster-invite button:hover{color:rgba(7,31,53,.85);}
       .cp-roster-invite button[disabled]{cursor:default;opacity:.5;}
+      /* Portal column: invited / signed in / last seen */
+      .cp-rw-portal{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;--pt:#5b6b7a;}
+      .cp-rw-portal.is-active{--pt:#3d9b37;}
+      .cp-rw-portal.is-invited,.cp-rw-portal.is-opened{--pt:#b26a00;}
+      .cp-rw-portal.is-new{--pt:#c0571a;}
+      .cp-rw-portal-tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--pt);}
+      .cp-rw-portal-tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pt);}
+      .cp-rw-portal.is-new .cp-rw-portal-tag::before,.cp-rw-portal.is-none .cp-rw-portal-tag::before{background:transparent;box-shadow:inset 0 0 0 2px var(--pt);}
+      .cp-rw-portal-sub{font-size:12px;line-height:1.35;color:rgba(7,31,53,.55);}
+      .cp-rw-invite{all:unset;cursor:pointer;margin-top:4px;height:26px;padding:0 11px;border-radius:999px;display:inline-flex;align-items:center;font-size:12px;font-weight:700;color:#fff;background:#071f35;}
+      .cp-rw-portal.is-invited .cp-rw-invite,.cp-rw-portal.is-opened .cp-rw-invite{color:#071f35;background:rgba(7,31,53,.08);}
+      .cp-rw-invite:hover{opacity:.85;}
+      .cp-rw-invite:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .cp-rw-invite[disabled]{cursor:default;opacity:.55;}
       .cp-roster-onb{margin-top:4px;font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
       .cp-roster-onb.is-in{color:#2a9df0;}
       .cp-onb-card{margin-top:18px;}
@@ -1849,6 +1868,12 @@
             <div class="cp-goal-form-field cp-ni-who">
               <label for="cpNiClient">Import for</label>
               <select class="cp-goal-form-input" id="cpNiClient"></select>
+              <p class="cp-ni-hint" id="cpNiListNote" hidden></p>
+            </div>
+            <div class="cp-goal-form-field cp-ni-who" id="cpNiEmailField" hidden>
+              <label for="cpNiEmail">Their email</label>
+              <input type="email" class="cp-goal-form-input" id="cpNiEmail" autocomplete="off" placeholder="name@example.com" />
+              <p class="cp-ni-hint">Their portal login. Nothing is sent until you invite them.</p>
             </div>
             <div class="cp-ni-steps" id="cpNiSteps">
               <button type="button" class="cp-ni-toggle" id="cpNiToggleAll">Deselect all</button>
@@ -2060,7 +2085,7 @@
               <input type="search" class="cp-roster-search" id="cpRosterSearch" placeholder="Search clients" aria-label="Search clients" autocomplete="off" />
               <div class="cp-roster-filters" id="cpRosterFilters" role="group" aria-label="Show"></div>
             </div>
-            <div class="cp-roster-cols" aria-hidden="true"><span>Client</span><span>Program</span><span class="cp-rw-week-col">This week</span><span>Status</span><span></span></div>
+            <div class="cp-roster-cols" aria-hidden="true"><span>Client</span><span>Program</span><span class="cp-rw-week-col">This week</span><span>Portal</span><span>Status</span><span></span></div>
             <div class="cp-roster-list" id="cpRosterList"></div>
           </div>
           <aside class="cp-coach-aside" id="cpCoachAside">
@@ -2342,7 +2367,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-coach-nav.js?v=20261130a"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
-    <script src="notion-import.js?v=20261130a"></script>
-    <script src="portal.js?v=20261201b"></script>
+    <script src="notion-import.js?v=20261201a"></script>
+    <script src="portal.js?v=20261201c"></script>
   </body>
 </html>

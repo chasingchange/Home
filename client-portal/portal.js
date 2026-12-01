@@ -1149,7 +1149,7 @@
     var clients = (profs || []).filter(function(p){ return p.role !== 'coach' && p.email !== COACH_EMAIL; });
     var ids = clients.map(function(p){ return p.id; });
 
-    var dashRows = [], taskRows = [], hwRows = [], ciRows = [], statusRows = [], crmRows = [], pfRows = [], cnRows = [];
+    var dashRows = [], taskRows = [], hwRows = [], ciRows = [], statusRows = [], crmRows = [], pfRows = [], cnRows = [], loginRows = [];
     if (ids.length) {
       var results = await Promise.all([
         sb.from('client_dashboard').select('*').in('client_id', ids),
@@ -1164,7 +1164,10 @@
         sb.from('client_program_forms').select('id, client_id, form_key, program_start, status, submitted_at').in('client_id', ids),
         // This week's coach side (Went over routine / Next meeting scheduled). '*' so a
         // missing scheduling column (client_checkin_scheduling.sql not run) just reads as unticked.
-        sb.from('client_checkin_coach_notes').select('*').in('client_id', ids).eq('week_start', weekKeyOf(new Date()))
+        sb.from('client_checkin_coach_notes').select('*').in('client_id', ids).eq('week_start', weekKeyOf(new Date())),
+        // Invited / first / last sign-in (auth.users). Missing function
+        // (client_portal_logins.sql not run yet) falls back to the profile.
+        sb.rpc('coach_client_logins')
       ]);
       dashRows = results[0].data || [];
       taskRows = results[1].data || [];
@@ -1174,7 +1177,10 @@
       crmRows = results[5].data || [];
       pfRows = results[6].data || [];
       cnRows = results[7].data || [];
+      loginRows = results[8].data || [];
     }
+    var loginByClient = {};
+    loginRows.forEach(function(r){ loginByClient[r.client_id] = r; });
     ciCoachByClient = {};
     cnRows.forEach(function(r){
       ciCoachByClient[r.client_id] = { reviewed: !!r.calendar_reviewed, next: r.next_scheduled == null ? null : !!r.next_scheduled };
@@ -1199,6 +1205,7 @@
     roster = clients.map(function(p){
       var d = dashByClient[p.id] || {};
       var t = programTimeline(d);
+      var lg = loginByClient[p.id] || {};
       return {
         id: p.id,
         profile: p,
@@ -1221,7 +1228,9 @@
         email: p.email || '',
         // Never set a password → still hasn't accepted the portal invite.
         invitePending: p.has_password !== true,
-        invitedAt: p.invited_at || null,
+        invitedAt: lg.invited_at || p.invited_at || null,
+        firstSignInAt: lg.first_sign_in_at || null,
+        lastSignInAt: lg.last_sign_in_at || null,
         onboarding: (pfByClient[p.id] || []).filter(function(r){ return r.formKey === 'onboarding'; })[0] || null,
         milestones: pfStates({ onboardDate: d.onboard_date || '', weekNow: t.weekNow, weekTotal: t.weekTotal, startsOn: t.startsOn }, pfByClient[p.id] || [])
       };
@@ -1448,7 +1457,8 @@
       client: function(){ return viewingClientId ? { id: viewingClientId, name: viewingClientFullName || viewingClientName } : null; },
       clients: function(){ return roster.map(function(c){ return { id: c.id, name: c.name }; }); },
       done: function(id){ if (state.view === 'client' && viewingClientId === id) return loadClientPortal(id, viewingClientFullName); },
-      rosterDone: function(){ if (state.view === 'coach') return loadRoster(); }
+      rosterDone: function(){ if (state.view === 'coach') return loadRoster(); },
+      invite: function(email){ return sendPortalInvite({ email: email }); }
     });
   }
 
@@ -8219,11 +8229,32 @@
     return '<div class="cp-roster-onb' + (r && r.status === 'submitted' ? ' is-in' : '') + '">' + esc(text) + '</div>';
   }
 
-  function inviteLine(c){
-    if (!c.invitePending) return '';
-    var sent = c.invitedAt ? 'Invite sent ' + shortDate(new Date(c.invitedAt)) : 'Hasn\u2019t joined yet';
-    return '<div class="cp-roster-invite"><span>' + esc(sent) + '</span>'
-      + (c.email ? '<button type="button" data-resend-invite="'+esc(c.id)+'">' + (c.invitedAt ? 'Resend' : 'Send invite') + '</button>' : '')
+  // Portal column: not invited, invited, opened the invite, active
+  // (joined + last sign-in). Dates come from coach_client_logins().
+  function agoText(iso){
+    var d = new Date(iso), days = Math.floor((Date.now() - d.getTime()) / 86400000);
+    if (days <= 0) return 'today';
+    if (days === 1) return 'yesterday';
+    if (days < 14) return days + ' days ago';
+    return shortDate(d) + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '');
+  }
+  function portalState(c){
+    if (!c.invitePending) {
+      var sub = c.lastSignInAt ? 'Last signed in ' + agoText(c.lastSignInAt) : 'Has signed in';
+      if (c.firstSignInAt) sub += ' \u00b7 joined ' + shortDate(new Date(c.firstSignInAt));
+      return { key: 'active', label: 'Active', sub: sub };
+    }
+    if (!c.email) return { key: 'none', label: 'No email', sub: 'Add one to invite them' };
+    if (c.lastSignInAt) return { key: 'opened', label: 'Opened invite', sub: 'No password yet \u00b7 ' + agoText(c.lastSignInAt), btn: 'Resend' };
+    if (c.invitedAt) return { key: 'invited', label: 'Invited', sub: 'Sent ' + agoText(c.invitedAt) + ', not opened yet', btn: 'Resend' };
+    return { key: 'new', label: 'Not invited', sub: 'Hasn\u2019t been sent an invite', btn: 'Send invite' };
+  }
+  function portalCell(c){
+    var st = portalState(c);
+    return '<div class="cp-rw-portal is-' + st.key + '">'
+      + '<span class="cp-rw-portal-tag">' + esc(st.label) + '</span>'
+      + '<span class="cp-rw-portal-sub">' + esc(st.sub) + '</span>'
+      + (st.btn ? '<button type="button" class="cp-rw-invite" data-resend-invite="' + esc(c.id) + '">' + esc(st.btn) + '</button>' : '')
       + '</div>';
   }
 
@@ -8363,7 +8394,7 @@
     var formAt = ciWeekByClient[c.id];
     var pct = c.startsOn ? 0 : c.weekTotal ? Math.min(100, Math.round(c.weekNow / c.weekTotal * 100)) : 0;
     var weekText = c.startsOn ? weekLabel(c) : c.weekTotal ? 'Week ' + c.weekNow + ' of ' + c.weekTotal : 'No program dates';
-    var alerts = inviteLine(c) + onbRosterLine(c)
+    var alerts = onbRosterLine(c)
       + (hw && !inactive ? '<span class="cp-rw-review">' + hw + ' to review</span>' : '');
     return '<div class="cp-roster-row' + (inactive ? ' is-inactive' : '') + '" data-view-client="' + c.id + '" role="button" tabindex="0" aria-label="Open ' + esc(c.name) + '’s portal" style="--av:' + col + '">'
       + '<div class="cp-rw-who"><span class="cp-rw-avatar" aria-hidden="true">' + esc(initialsOf(c.name)) + '</span>'
@@ -8373,6 +8404,7 @@
       + '<div class="cp-rw-prog"><span class="cp-roster-week">' + esc(weekText) + (inactive ? '' : pfRosterChips(c)) + '</span>'
       + (c.weekTotal ? '<div class="cp-rw-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' : '') + '</div>'
       + '<div class="cp-rw-week">' + (inactive ? '' : formAt ? statusPill('Form in · ' + shortDate(new Date(formAt)), '#3d9b37') : statusPill('No form yet', '#5b6b7a')) + '</div>'
+      + portalCell(c)
       + statusSelect(c)
       + '<div class="cp-rw-actions"><button type="button" class="cp-roster-edit" data-edit-client="' + c.id + '">Edit</button></div>'
       + '</div>';
@@ -8388,7 +8420,7 @@
       return '<button type="button" class="cp-rf-chip' + (on ? ' is-on' : '') + '" data-roster-filter="' + esc(f.key) + '" aria-pressed="' + on + '">' + esc(f.label) + ' <span>' + n + '</span></button>';
     }).join('');
     var q = rosterQuery.trim().toLowerCase();
-    function matches(c){ return !q || (c.name + ' ' + c.route + ' ' + c.email).toLowerCase().indexOf(q) >= 0; }
+    function matches(c){ return !q || (c.name + ' ' + c.route + ' ' + c.email + ' ' + portalState(c).label).toLowerCase().indexOf(q) >= 0; }
     var shown = current.filter(function(c){ return (rosterFilter === 'all' || c.status === rosterFilter) && matches(c); });
     var pastShown = past.filter(matches);
     var wasOpen = !!document.querySelector('#cpRosterList .cp-roster-past[open]');
@@ -8624,7 +8656,7 @@
         if (!res.ok) { resend.disabled = false; resend.textContent = 'Retry'; window.alert('Could not send the invite: ' + res.error); return; }
         resend.textContent = res.result === 'already_active' ? 'Already joined' : 'Sent ✓';
         if (res.result !== 'already_active') rc.invitedAt = new Date().toISOString();
-        if (res.result === 'already_active') loadRoster();
+        setTimeout(loadRoster, 1200);
       });
       return;
     }
