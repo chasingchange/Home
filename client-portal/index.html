@@ -912,10 +912,11 @@
       .cp-gl-todo-add .cp-goal-form-input{height:38px;flex:1;min-width:0;font-size:14px;}
       .cp-gl-todo-add .cp-btn-sm{height:38px;}
       /* Goals slide open and shut */
-      .cp-gl-detail.is-sliding{animation:cpGlSlideOpen .26s cubic-bezier(.2,.7,.2,1) both;overflow:hidden;}
+      /* "backwards": once it has slid open there's no height cap left, so long goals (and the note under them on phones) aren't cut off */
+      .cp-gl-detail.is-sliding{animation:cpGlSlideOpen .26s cubic-bezier(.2,.7,.2,1) backwards;}
       .cp-gl-detail.is-closing{animation:cpGlSlideShut .22s ease-in both;overflow:hidden;}
-      @keyframes cpGlSlideOpen{from{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}to{max-height:900px;opacity:1;transform:none;}}
-      @keyframes cpGlSlideShut{from{max-height:900px;opacity:1;}to{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}}
+      @keyframes cpGlSlideOpen{from{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;overflow:hidden;}to{max-height:2000px;opacity:1;transform:none;overflow:hidden;}}
+      @keyframes cpGlSlideShut{from{max-height:2000px;opacity:1;}to{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}}
       .cp-gl-chev{transition:transform .22s ease;}
       /* New / edit goal: a panel that slides in from the right (up from the bottom on phones) */
       #cpGoalFormOverlay .cp-goal-form-backdrop{animation:cpGlFade .24s ease both;}
