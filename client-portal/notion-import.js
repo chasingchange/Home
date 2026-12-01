@@ -18,7 +18,9 @@
 // Re-running is safe: everything is keyed on its Notion page.
 //
 // The same window opens from the roster: tick the steps, then pick one client
-// or "All clients" to run them for everyone.
+// — someone already on the portal, or someone in the Notion CRM who isn't
+// yet (they're added to the roster first, with no email sent, and the log
+// then offers to send their invite) — or "All clients" for everyone.
 //
 // portal.js calls NotionClientImport.start(sb, hooks) once, where hooks are
 //   client()  → { id, name } of the client being viewed (or null)
@@ -155,10 +157,16 @@
   var ORDER = ['crm', 'onboarding', 'homework', 'goals', 'precall', 'uploads', 'cookbook', 'cover'];
 
   // ─── the import window ──────────────────────────────────────────────────
-  // One window for everything: tick what to import, then pick who it's for —
-  // one client or every client on the roster. Opened from a client's
-  // dashboard it starts on that client; from the roster, on all clients.
+  // One window for everything: tick what to import, then pick who it's for.
+  // From the roster the list has everyone on the portal, plus everyone in
+  // the Notion CRM who isn't on the portal yet (picking one of those adds
+  // them to the roster first — no email goes out until you invite them),
+  // plus "All clients" for a full re-sync. Opened from a client's dashboard
+  // it starts on that client.
   var ALL = '__all';
+  var NOTION = 'notion:';
+  var notionRows = null;   // crm_list result, once loaded
+  var listLoading = null;
 
   function stepBoxes(){ return Array.prototype.slice.call(document.querySelectorAll('[data-ni-step]')); }
   // "Select all" until every step is ticked, then "Deselect all".
@@ -188,23 +196,83 @@
     return list.filter(function(c){ return c.id === v; });
   }
 
+  function notionPick(){
+    var v = $('cpNiClient').value;
+    if (v.indexOf(NOTION) !== 0 || !notionRows) return null;
+    var id = v.slice(NOTION.length);
+    return notionRows.filter(function(r){ return r.page_id === id; })[0] || null;
+  }
+
+  // Notion-only people: in the CRM, not matched to anyone on the portal.
+  function newFromNotion(){
+    var onPortal = {};
+    clientList().forEach(function(c){ onPortal[c.id] = true; });
+    return (notionRows || []).filter(function(r){ return !r.portal_id || !onPortal[r.portal_id]; });
+  }
+
+  function fillSelect(keep){
+    var list = clientList(), sel = $('cpNiClient');
+    var fresh = newFromNotion();
+    var h = '<option value="">Choose a client…</option>';
+    if (list.length) {
+      h += '<optgroup label="On the portal">'
+        + list.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name || 'Unnamed client') + '</option>'; }).join('')
+        + '</optgroup>';
+    }
+    if (fresh.length) {
+      h += '<optgroup label="In Notion — not on the portal yet">'
+        + fresh.map(function(r){
+          return '<option value="' + NOTION + esc(r.page_id) + '">' + esc(r.name) + (r.notion_status ? ' · ' + esc(r.notion_status) : '') + '</option>';
+        }).join('')
+        + '</optgroup>';
+    }
+    if (list.length) h += '<optgroup label="Everyone"><option value="' + ALL + '">All clients on the portal (' + list.length + ')</option></optgroup>';
+    sel.innerHTML = h;
+    sel.value = keep && sel.querySelector('option[value="' + keep.replace(/"/g, '') + '"]') ? keep : '';
+    var note = $('cpNiListNote');
+    if (notionRows === null) { note.hidden = !listLoading; note.textContent = 'Loading your Notion clients…'; }
+    else if (notionRows === false) { note.hidden = false; note.textContent = 'Couldn’t load the Notion client list, so only people already on the portal are shown.'; }
+    else { note.hidden = false; note.textContent = fresh.length ? plural(fresh.length, 'person', 'people') + ' in Notion aren’t on the portal yet — pick one to bring them over.' : 'Everyone in your Notion CRM is already on the portal.'; }
+  }
+
+  function loadNotionList(){
+    if (listLoading) return listLoading;
+    notionRows = null;
+    listLoading = call(FN, { action:'crm_list' })
+      .then(function(d){ notionRows = d.clients || []; })
+      .catch(function(e){ notionRows = false; log(esc(e.message), 'is-error'); })
+      .then(function(){ listLoading = null; if (!running) { fillSelect($('cpNiClient').value); syncWho(); } });
+    return listLoading;
+  }
+
   function syncWho(){
-    var all = $('cpNiClient').value === ALL;
+    var v = $('cpNiClient').value;
+    var all = v === ALL, nr = notionPick();
     var n = clientList().length;
-    $('cpNiTitle').textContent = all ? 'Import from Notion' : 'Import ' + ($('cpNiClient').selectedOptions[0] || {}).textContent + ' from Notion';
-    $('cpNiSub').textContent = all
-      ? 'Runs what you tick below for every client on the roster (' + plural(n, 'client') + '), one at a time. Safe to run again — nothing is duplicated.'
-      : 'Copies what you tick below from their Notion dashboard into this portal. Safe to run again — nothing is duplicated.';
-    if (!running) { $('cpNiRun').textContent = all ? 'Import for all clients' : 'Import'; $('cpNiRun').disabled = !n; }
+    var label = (($('cpNiClient').selectedOptions[0] || {}).textContent || '').split(' · ')[0];
+    $('cpNiEmailField').hidden = !nr;
+    if (nr && $('cpNiEmail').dataset.for !== nr.page_id) { $('cpNiEmail').value = nr.email || ''; }
+    if (nr) $('cpNiEmail').dataset.for = nr.page_id;
+    $('cpNiTitle').textContent = !v ? 'Import a client from Notion' : all ? 'Import from Notion' : 'Import ' + label + ' from Notion';
+    $('cpNiSub').textContent = !v
+      ? 'Pick one person. Someone who isn’t on the portal yet is added to your roster with everything you tick below — then invite them when you’re ready.'
+      : all
+        ? 'Runs what you tick below for every client on the roster (' + plural(n, 'client') + '), one at a time. Safe to run again — nothing is duplicated.'
+        : nr
+          ? 'Adds ' + label + ' to your roster (no email is sent) and copies what you tick below from Notion. You can invite them afterwards.'
+          : 'Copies what you tick below from their Notion dashboard into this portal. Safe to run again — nothing is duplicated.';
+    if (!running) {
+      $('cpNiRun').textContent = all ? 'Import for all clients' : nr ? 'Add & import' : 'Import';
+      $('cpNiRun').disabled = !v;
+    }
   }
 
   function open(forClient){
-    var list = clientList(), cur = forClient && hooks.client && hooks.client();
-    var sel = $('cpNiClient');
-    sel.innerHTML = '<option value="' + ALL + '">All clients (' + list.length + ')</option>'
-      + list.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name || 'Unnamed client') + '</option>'; }).join('');
-    sel.value = cur ? cur.id : ALL;
+    var cur = forClient && hooks.client && hooks.client();
     lines = []; paint();
+    if (!cur) loadNotionList();
+    fillSelect(cur ? cur.id : '');
+    $('cpNiEmail').value = ''; delete $('cpNiEmail').dataset.for;
     $('cpNiOverwrite').checked = false;
     syncToggle();
     syncWho();
@@ -223,6 +291,7 @@
     $('cpNiClient').disabled = on;
     stepBoxes().forEach(function(el){ el.disabled = on; });
     $('cpNiOverwrite').disabled = on;
+    $('cpNiEmail').disabled = on;
     $('cpNiRun').disabled = on;
     if (on) $('cpNiRun').textContent = 'Importing…';
   }
@@ -248,12 +317,28 @@
     lines = []; paint();
     if (!picked.length) { log('Pick at least one thing to import.', 'is-error'); return; }
     var all = $('cpNiClient').value === ALL;
-    var list = targets();
-    if (!list.length) { log('No clients to import.', 'is-error'); return; }
+    var nr = notionPick();
+    var list = nr ? [] : targets();
+    if (!nr && !list.length) { log('Pick who to import.', 'is-error'); return; }
     var overwrite = $('cpNiOverwrite').checked;
+    var added = null;
     lock(true);
     var clean = 0, problems = [];
     try {
+      if (nr) {
+        log('Adding ' + esc(nr.name) + ' to the portal…');
+        try {
+          var made = await call(FN, { action:'create', crm_page_id:nr.page_id, email:$('cpNiEmail').value.trim() });
+          added = { id:made.client_id, name:made.name || nr.name, login:made.email, created:made.created };
+          nr.portal_id = made.client_id;
+          replaceLast('<b>' + esc(added.name) + ':</b> ' + (made.created ? 'added to your roster (not invited yet).' : 'already on the portal — importing into their account.'));
+          list = [{ id:added.id, name:added.name }];
+        } catch (e) {
+          replaceLast(esc(e.message), 'is-error');
+          if (/no email/i.test(e.message)) { $('cpNiEmailField').hidden = false; $('cpNiEmail').focus(); }
+          return;
+        }
+      }
       for (var i = 0; i < list.length; i++) {
         if (all) log('<b>— ' + esc(list[i].name || 'Unnamed client') + ' (' + (i + 1) + ' of ' + list.length + ') —</b>');
         if (await importClient(list[i], picked, overwrite)) clean++; else problems.push(list[i].name || 'Unnamed client');
@@ -264,15 +349,32 @@
       } else {
         log(problems.length ? 'Finished with problems — see above.' : 'Done.', problems.length ? 'is-error' : '');
       }
+      if (added && added.created && added.login && hooks.invite) {
+        lines.push('<button type="button" class="cp-ni-invite" data-ni-invite="' + esc(added.login) + '">Send ' + esc(added.name.split(' ')[0] || 'them') + ' their portal invite</button>');
+        paint();
+      }
     } finally {
       lock(false);
-      $('cpNiRun').textContent = 'Import again';
       var cur = hooks.client && hooks.client();
       try {
         if (cur && hooks.done && list.some(function(c){ return c.id === cur.id; })) await hooks.done(cur.id);
         if (hooks.rosterDone) await hooks.rosterDone();
       } catch (e) { /* reload is best-effort */ }
+      // They're on the roster now: select them, so "Import again" is a normal import.
+      if (added) { fillSelect(added.id); syncWho(); }
+      $('cpNiRun').textContent = 'Import again';
     }
+  }
+
+  async function sendInvite(btn){
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    var res = await hooks.invite(btn.getAttribute('data-ni-invite'));
+    if (!res || !res.ok) { btn.disabled = false; btn.textContent = 'Retry invite'; log(esc((res && res.error) || 'Could not send the invite.'), 'is-error'); return; }
+    // Swap the button for the result so it stays put when the log repaints.
+    lines = lines.map(function(l){ return l.indexOf('data-ni-invite') >= 0 ? '<p><b>Invite sent.</b> ' + esc(res.message || '') + '</p>' : l; });
+    paint();
+    if (hooks.rosterDone) hooks.rosterDone();
   }
 
   window.NotionClientImport = {
@@ -283,6 +385,7 @@
       $('cpNiRun').addEventListener('click', run);
       $('cpNiClient').addEventListener('change', function(){ lines = []; paint(); syncWho(); });
       $('cpNiToggleAll').addEventListener('click', toggleAll);
+      $('cpNiLog').addEventListener('click', function(e){ var b = e.target.closest('[data-ni-invite]'); if (b) sendInvite(b); });
       stepBoxes().forEach(function(el){ el.addEventListener('change', syncToggle); });
       document.querySelectorAll('[data-ni-close]').forEach(function(el){ el.addEventListener('click', close); });
       document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('cpNiOverlay').hidden) close(); });

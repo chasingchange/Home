@@ -49,6 +49,8 @@
 //
 // Actions (POST JSON, signed-in coach required):
 //   { action: "status" }                                → { configured }
+//   { action: "crm_list" }                              → { clients: [{ page_id, name, email, status, portal_id, … }] }
+//   { action: "create", crm_page_id, email? }           → { client_id, name, email, created } (no email sent)
 //   { action: "link", client_id }                       → { link, notes }
 //   { action: "homework"|"goals"|"uploads"|"cookbook"|"cover"|"crm"|"onboarding", client_id, overwrite? }
 //                                                       → { created, updated, unchanged, notes, … }
@@ -403,7 +405,17 @@ async function doLink(dbs: Json, who: Who): Promise<{ link: Link; notes: string[
 
   let crm: Json | null = null;
   try {
-    crm = await findCrmPage(dbs, who);
+    // A client added with "create" (or linked before) is pinned to their CRM
+    // page, so a name / email change in either place doesn't lose them.
+    const { data: pin } = await admin.from("client_dashboard").select("notion_page_id").eq("client_id", who.id).maybeSingle();
+    const pinned = normalizeId(pin?.notion_page_id);
+    if (pinned) {
+      try {
+        const page = await notion(`/pages/${pinned}`);
+        if (!page.archived && !page.in_trash) crm = page;
+      } catch { /* deleted / unshared — fall back to matching */ }
+    }
+    if (!crm) crm = await findCrmPage(dbs, who);
   } catch (e) {
     throw new Error(dbError(e, "Current Clients"));
   }
@@ -1412,6 +1424,110 @@ async function doCrmSet(clientId: string, dbs: Json, who: Who, field: string, va
   return { ok: true, notion: notionOk };
 }
 
+// ─── new client from Notion ──────────────────────────────────────────────
+// "Import from Notion" on the roster can bring in someone who isn't on the
+// portal yet: crm_list shows every Current Clients row (and who's already on
+// the portal), create makes their portal account from one row — no email is
+// sent; the coach invites them when ready — and the usual steps follow.
+
+async function portalClients(): Promise<Json[]> {
+  const { data: profs, error } = await admin.from("profiles").select("id, full_name, preferred_name, email, role");
+  if (error) throw new Error(error.message);
+  const { data: dash } = await admin.from("client_dashboard").select("client_id, notion_page_id");
+  const pinned: Record<string, string> = {};
+  (dash ?? []).forEach((d: Json) => { if (d.notion_page_id) pinned[d.client_id] = normalizeId(d.notion_page_id); });
+  return (profs ?? []).filter((p: Json) => p.role !== "coach").map((p: Json) => ({ ...p, notion_page_id: pinned[p.id] ?? "" }));
+}
+
+function crmRow(page: Json) {
+  const p = page.properties ?? {};
+  const raw = text(prop(p, "Client Status"));
+  const d = prop(p, "Chasing Change Dates")?.date;
+  return {
+    page_id: normalizeId(page.id),
+    url: page.url ?? notionUrl(page.id),
+    name: text(titleProp(p)),
+    email: text(prop(p, "Email")).trim().toLowerCase(),
+    notion_status: raw,
+    status: CLIENT_STATUS[raw.toLowerCase()] ?? "",
+    start: d?.start ? String(d.start).slice(0, 10) : "",
+    end: d?.end ? String(d.end).slice(0, 10) : "",
+  };
+}
+
+function matchPortal(row: ReturnType<typeof crmRow>, portal: Json[]): Json | null {
+  return portal.find((c) => c.notion_page_id === row.page_id)
+    ?? portal.find((c) => row.email && String(c.email ?? "").toLowerCase() === row.email)
+    ?? portal.find((c) => nameMatches({ id: c.id, full: c.full_name ?? "", preferred: c.preferred_name ?? "", email: c.email ?? "" }, row.name))
+    ?? null;
+}
+
+async function doCrmList(dbs: Json) {
+  let pages: Json[];
+  try {
+    pages = await queryAll(dbs.crm, {}, 1000);
+  } catch (e) {
+    throw new Error(dbError(e, "Current Clients"));
+  }
+  const portal = await portalClients();
+  const clients = pages.filter((pg) => !pg.archived && !pg.in_trash).map((pg) => {
+    const row = crmRow(pg);
+    const hit = matchPortal(row, portal);
+    return { ...row, portal_id: hit?.id ?? null };
+  }).filter((r) => r.name);
+  clients.sort((a, b) => a.name.localeCompare(b.name));
+  return { clients };
+}
+
+async function doCreate(dbs: Json, pageId: string, emailIn: string) {
+  if (!pageId) throw new Error("Pick someone from Notion.");
+  let page: Json;
+  try {
+    page = await notion(`/pages/${pageId}`);
+  } catch (e) {
+    throw new Error(dbError(e, "Current Clients"));
+  }
+  const row = crmRow(page);
+  const email = (emailIn || row.email).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { needs_email: true, name: row.name, error: `${row.name || "This client"} has no email in Notion. Add one to bring them over.` };
+  }
+
+  // Already on the portal (same Notion page, email or name)? Use them.
+  const portal = await portalClients();
+  const hit = portal.find((c) => String(c.email ?? "").toLowerCase() === email) ?? matchPortal(row, portal);
+  let clientId: string = hit?.id ?? "";
+  let created = false;
+  if (!clientId) {
+    // Account only — no email goes out. Inviting them sends Supabase's
+    // invite email to this (still unconfirmed) address.
+    const { data, error } = await admin.auth.admin.createUser({
+      email, email_confirm: false, user_metadata: row.name ? { full_name: row.name } : undefined,
+    });
+    if (error) throw new Error(/already|registered|exists/i.test(error.message)
+      ? `${email} already has a login but no portal profile — run scripts/client_profiles_autocreate.sql, then try again.`
+      : error.message);
+    clientId = data.user!.id;
+    created = true;
+  }
+
+  const prof: Json = { id: clientId, email };
+  if (created && row.name) prof.full_name = row.name;
+  const { error: pErr } = await admin.from("profiles").upsert(prof, { onConflict: "id" });
+  if (pErr) throw new Error(pErr.message);
+  // Pin them to this CRM page so every step finds the right person.
+  const { error: dErr } = await admin.from("client_dashboard")
+    .upsert({ client_id: clientId, notion_page_id: row.page_id }, { onConflict: "client_id" });
+  if (dErr) throw new Error(/notion_page_id/.test(dErr.message) ? "Run scripts/notion_client_import.sql in Supabase first." : dErr.message);
+  if (created) {
+    await admin.from("client_status").upsert(
+      { client_id: clientId, status: row.status || "Onboarding", updated_at: new Date().toISOString() },
+      { onConflict: "client_id" },
+    );
+  }
+  return { client_id: clientId, name: hit ? (hit.preferred_name || hit.full_name || row.name) : row.name, email, created };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -1439,6 +1555,13 @@ Deno.serve(async (req) => {
     goals: normalizeId(Deno.env.get("NOTION_GOALS_DATABASE_ID")) || DEFAULT_DBS.goals,
     audit: normalizeId(Deno.env.get("NOTION_AUDIT_DATABASE_ID")) || DEFAULT_DBS.audit,
   };
+
+  try {
+    if (action === "crm_list") return json(await doCrmList(dbs));
+    if (action === "create") return json(await doCreate(dbs, normalizeId(body.crm_page_id), String(body.email ?? "")));
+  } catch (e) {
+    return json({ error: (e as Error).message });
+  }
 
   const clientId = String(body.client_id ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(clientId)) return json({ error: "client_id is required." });
