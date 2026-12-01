@@ -3360,14 +3360,17 @@
   function firstWord(s){ return String(s || '').trim().split(/\s+/)[0]; }
 
   // The dashboard header (client and coach both see it):
-  // "10K · Week 3 of 12 · Start Oct 12 ──▸ Finish Jan 11"
+  // "The 10K · Week 3 of 12 · Start Dec 3, 2026 ──▸ Finish Jun 3, 2027"
+  // The route name is bold and the dates are darker so the line stands out.
+  function yearDate(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }); }
   function renderRouteHeader(p){
     var on = parseDay(p.onboardDate), off = parseDay(p.offboardDate);
-    var html = esc(routeLine(p));
+    var html = '<strong class="cp-route-name">' + esc(p.route || 'No route set yet') + '</strong>'
+      + ' · ' + esc(weekLabel(p));
     if (on && off) {
-      html += ' · Start ' + esc(shortDate(on))
+      html += ' · Start <span class="cp-route-date">' + esc(yearDate(on)) + '</span>'
         + '<span class="cp-race-arrow" aria-hidden="true"></span>'
-        + 'Finish ' + esc(shortDate(off));
+        + 'Finish <span class="cp-route-date">' + esc(yearDate(off)) + '</span>';
     }
     $('cpRouteLine').innerHTML = html;
   }
