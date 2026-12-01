@@ -9,10 +9,10 @@
 //   CCTrainerize.workspaceUrl(base) → the Workspace link that opens the dashboard and
 //                                   Trainerize side by side
 //
-// A site can refuse to be shown inside another site (X-Frame-Options /
-// frame-ancestors). If Trainerize does that the framed view stays blank or
-// says it refused to connect; every embedded view says so and offers
-// "Pop out beside", which opens a real window next to this one.
+// Trainerize refuses to be shown inside another site (X-Frame-Options /
+// frame-ancestors), so the buttons on the pages all use popOut(): a real
+// browser window on the right half of the screen. openWindow() is kept for
+// sites that do allow framing but nothing calls it for Trainerize.
 (function(){
   if (window.CCTrainerize) return;
 
@@ -185,8 +185,10 @@
     var act = b.getAttribute('data-trainerize');
     if (act === 'workspace') { ensureUrl(); return; }  // the link itself navigates
     e.preventDefault();
-    if (act === 'window') openWindow();
-    else if (act === 'pop') popOut();
+    // Trainerize refuses to be shown inside another site (its pages send
+    // X-Frame-Options), so the in-page window only ever showed an error.
+    // Every button now opens it in its own window beside this one.
+    if (act === 'window' || act === 'pop') popOut();
     else if (act === 'address') askUrl();
   });
 
