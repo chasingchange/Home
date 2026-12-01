@@ -3387,27 +3387,9 @@
     track.hidden = false;
   }
 
-  // Stadium-shaped track. Runners go counter-clockwise from the start/finish
-  // line at the middle of the bottom straight.
-  var TRACK = { cx:160, cy:58, half:98, rIn:30, rOut:54 };
-  function trackPath(r){
-    var t = TRACK, y1 = t.cy + r, y0 = t.cy - r, xl = t.cx - t.half, xr = t.cx + t.half;
-    return 'M' + t.cx + ',' + y1 + ' H' + xr + ' A' + r + ',' + r + ' 0 0 0 ' + xr + ',' + y0
-      + ' H' + xl + ' A' + r + ',' + r + ' 0 0 0 ' + xl + ',' + y1 + ' Z';
-  }
-  function trackPoint(r, frac){
-    var t = TRACK, straight = 2 * t.half, arc = Math.PI * r;
-    var d = Math.max(0, Math.min(1, frac)) * (2 * straight + 2 * arc);
-    if (d < t.half) return [t.cx + d, t.cy + r];
-    d -= t.half;
-    if (d < arc) { var a = d / r; return [t.cx + t.half + r * Math.sin(a), t.cy + r * Math.cos(a)]; }
-    d -= arc;
-    if (d < straight) return [t.cx + t.half - d, t.cy - r];
-    d -= straight;
-    if (d < arc) { var b = d / r; return [t.cx - t.half - r * Math.sin(b), t.cy - r * Math.cos(b)]; }
-    d -= arc;
-    return [t.cx - t.half + d, t.cy + r];
-  }
+  // A straight sliver of track: start line on the left, checkered finish on
+  // the right, the runner moving left to right across it.
+  var TRACK = { x0:12, x1:308, y0:24, y1:52, lanes:4 };
   function raceTrackSvg(p, on, off, dated){
     var t = TRACK, today = todayStart();
     var frac = dated ? daysBetween(on, today) / daysBetween(on, off)
@@ -3429,27 +3411,29 @@
       small = Math.round(frac * 100) + '% of the way to the finish';
     }
 
-    var lanes = '', laneW = (t.rOut - t.rIn) / 4;
-    for (var i = 0; i <= 4; i++) lanes += '<path d="' + trackPath(t.rIn + i * laneW) + '" class="cp-track-lane"/>';
-    var runR = t.rIn + laneW * 1.5;
-    var pt = trackPoint(runR, frac);
-    var y1 = t.cy + t.rIn, y2 = t.cy + t.rOut;
-    var checks = '';
+    var h = t.y1 - t.y0, laneW = h / t.lanes, lanes = '';
+    for (var i = 1; i < t.lanes; i++) {
+      var ly = (t.y0 + i * laneW).toFixed(1);
+      lanes += '<line x1="0" x2="320" y1="' + ly + '" y2="' + ly + '" class="cp-track-lane"/>';
+    }
+    var runY = t.y0 + laneW * 1.5, runX = t.x0 + frac * (t.x1 - t.x0);
+    var checks = '', sq = h / 8;
     for (var c = 0; c < 8; c++) {
-      checks += '<rect x="' + (t.cx - 3 + (c % 2) * 3) + '" y="' + (y1 + c * (y2 - y1) / 8) + '" width="3" height="' + ((y2 - y1) / 8) + '" class="cp-track-check"/>';
-      checks += '<rect x="' + (t.cx + ((c + 1) % 2) * 3 - 3) + '" y="' + (y1 + c * (y2 - y1) / 8) + '" width="3" height="' + ((y2 - y1) / 8) + '" class="cp-track-check cp-track-check--dark"/>';
+      var cy = (t.y0 + c * sq).toFixed(1);
+      checks += '<rect x="' + (t.x1 + (c % 2) * 3) + '" y="' + cy + '" width="3" height="' + sq.toFixed(1) + '" class="cp-track-check"/>';
+      checks += '<rect x="' + (t.x1 + ((c + 1) % 2) * 3) + '" y="' + cy + '" width="3" height="' + sq.toFixed(1) + '" class="cp-track-check cp-track-check--dark"/>';
     }
 
-    return '<svg viewBox="0 0 320 116" role="img" aria-label="' + esc(big + ', ' + small) + '">'
-      + '<path d="' + trackPath((t.rIn + t.rOut) / 2) + '" class="cp-track-surface" stroke-width="' + (t.rOut - t.rIn) + '"/>'
-      + '<path d="' + trackPath(t.rIn) + '" class="cp-track-infield"/>'
+    return '<svg viewBox="0 0 320 58" role="img" aria-label="' + esc(big + ', ' + small) + '">'
+      + '<text x="0" y="14" class="cp-track-big">' + esc(big) + '</text>'
+      + '<text x="320" y="14" class="cp-track-small">' + esc(small) + '</text>'
+      + '<rect x="0" y="' + t.y0 + '" width="320" height="' + h + '" rx="4" class="cp-track-surface"/>'
       + lanes
-      + '<path d="' + trackPath(runR) + '" class="cp-track-trail" pathLength="100" stroke-dasharray="' + (frac * 100).toFixed(2) + ' 100"/>'
+      + '<line x1="' + t.x0 + '" x2="' + t.x0 + '" y1="' + t.y0 + '" y2="' + t.y1 + '" class="cp-track-start"/>'
       + checks
-      + '<text x="' + t.cx + '" y="' + (t.cy - 2) + '" class="cp-track-big">' + esc(big) + '</text>'
-      + '<text x="' + t.cx + '" y="' + (t.cy + 14) + '" class="cp-track-small">' + esc(small) + '</text>'
-      + '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="7" class="cp-track-pulse"/>'
-      + '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" class="cp-track-runner"/>'
+      + (frac > 0 ? '<line x1="' + t.x0 + '" x2="' + runX.toFixed(1) + '" y1="' + runY + '" y2="' + runY + '" class="cp-track-trail"/>' : '')
+      + '<circle cx="' + runX.toFixed(1) + '" cy="' + runY + '" r="7" class="cp-track-pulse"/>'
+      + '<circle cx="' + runX.toFixed(1) + '" cy="' + runY + '" r="5" class="cp-track-runner"/>'
       + '</svg>';
   }
 
