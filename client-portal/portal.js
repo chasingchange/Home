@@ -1733,7 +1733,7 @@
       + '<span>' + (c.synced_at ? 'Imported from Notion ' + esc(shortDate(new Date(c.synced_at))) : 'Not imported from Notion yet') + '</span>'
       + (c.notion_url ? '<a href="' + esc(c.notion_url) + '" target="_blank" rel="noopener">Open in Notion ↗</a>' : '')
       + '</div></div>'
-      + section('Program', program, 'cp-crm-row--5') + hint
+      + section('Program', program, 'cp-crm-row--5') + programLengthChips() + hint
       + section('Contact', crmField('Email', crmInput('email', c.email))
           + crmField('Time zone', crmInput('time_zone', c.time_zone))
           + crmField('Address', crmInput('address', c.address), 'cp-crm-wide'))
@@ -1748,6 +1748,7 @@
             + '<p class="cp-crm-wide" style="margin:0;font-size:13px;opacity:.75;">Kept off the calendar invite. The client gets it at <b>chasingchange.co/join</b> only after sending their pre-call form (within the last 6 days). Put that address in the invite instead of the Meet link.</p>'
           : '<p class="cp-crm-hint" style="margin:0;">Run scripts/client_call_gate.sql in Supabase to require the pre-call form before calls.</p>');
     el.hidden = clientMode;
+    syncAllLenGroups();
     syncDetailsTab();
     renderOnbCard();
     onbSyncCrm();
@@ -3807,6 +3808,73 @@
   }
   function addMonths(d, n){ var c = new Date(d); c.setMonth(c.getMonth() + n); return c; }
   function daysBetween(a, b){ return Math.round((b - a) / 86400000); }
+
+  // ─── Program length quick-picks (12 weeks / 6 months / 9 months) ──────
+  // Buttons next to the onboarding date fill in the offboarding date. Each
+  // .cp-len group names its start / end inputs by selector; the end input
+  // gets the usual input + change events, so the existing save and timeline
+  // code runs exactly as if the coach had picked the date by hand.
+  var PROGRAM_LENGTHS = { '12w': { weeks: 12, label: '12 weeks' }, '6m': { months: 6, label: '6 months' }, '9m': { months: 9, label: '9 months' } };
+
+  function programEndDate(on, key){
+    var len = PROGRAM_LENGTHS[key]; if (!on || !len) return null;
+    if (len.weeks) return addDays(on, len.weeks * 7);
+    // Clamp to the month's last day (31 Aug + 6 months = 28/29 Feb, not 2 Mar).
+    var end = new Date(on.getFullYear(), on.getMonth() + len.months, 1);
+    var last = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
+    end.setDate(Math.min(on.getDate(), last));
+    return end;
+  }
+
+  function programLengthChips(){
+    return '<div class="cp-len" data-len-start="[data-crm-date=onboard_date]" data-len-end="[data-crm-date=offboard_date]" role="group" aria-label="Program length">'
+      + '<span>Program length:</span>'
+      + Object.keys(PROGRAM_LENGTHS).map(function(k){
+          return '<button type="button" data-len="' + k + '">' + PROGRAM_LENGTHS[k].label + '</button>';
+        }).join('')
+      + '</div>';
+  }
+
+  function lenInputs(group){
+    var scope = group.parentNode || document;
+    function pick(attr){ var sel = group.getAttribute(attr); return scope.querySelector(sel) || document.querySelector(sel); }
+    return { start: pick('data-len-start'), end: pick('data-len-end') };
+  }
+
+  // Buttons stay off until there's an onboarding date; the one matching the
+  // current offboarding date is highlighted.
+  function syncLenGroup(group){
+    var io = lenInputs(group); if (!io.start || !io.end) return;
+    var on = parseDay(io.start.value);
+    group.querySelectorAll('[data-len]').forEach(function(b){
+      var end = programEndDate(on, b.getAttribute('data-len'));
+      b.disabled = !on || io.start.disabled;
+      b.title = end ? 'Offboarding ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Set the onboarding date first';
+      var match = !!end && dayKey(end) === io.end.value;
+      b.classList.toggle('is-on', match);
+      b.setAttribute('aria-pressed', String(match));
+    });
+  }
+  function syncAllLenGroups(){ document.querySelectorAll('.cp-len').forEach(syncLenGroup); }
+
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('.cp-len [data-len]'); if (!b || b.disabled) return;
+    var io = lenInputs(b.closest('.cp-len'));
+    var end = io.start && io.end && programEndDate(parseDay(io.start.value), b.getAttribute('data-len'));
+    if (!end) return;
+    var val = dayKey(end);
+    if (io.end.value !== val) {
+      io.end.value = val;
+      io.end.dispatchEvent(new Event('input', { bubbles: true }));
+      io.end.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    syncAllLenGroups();
+  });
+  ['input', 'change'].forEach(function(t){
+    document.addEventListener(t, function(e){
+      if (e.target.matches && e.target.matches('input[type=date]')) syncAllLenGroups();
+    });
+  });
 
   function routeForProgram(on, off){
     var end = addDays(off, -7);
@@ -9477,6 +9545,7 @@
     $('cpEditOnboard').value = editState.onboard;
     $('cpEditOffboard').value = editState.offboard;
     renderEditTimeline();
+    syncAllLenGroups();
     Object.keys(EDIT_CRM_SELECTS).forEach(function(f){
       var sel = $(EDIT_CRM_SELECTS[f]);
       sel.innerHTML = crmOptions(f, crm ? crm[f] : '');
@@ -9625,6 +9694,7 @@
     $('cpQeOnboard').value = portalData.onboardDate || '';
     $('cpQeOffboard').value = portalData.offboardDate || '';
     $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate);
+    syncAllLenGroups();
     $('cpQeFlag').value = portalData.flagStatus || 'On track';
     $('cpQeSession').value = portalData.nextSessionLabel || '';
     $('cpQeAgenda').value = portalData.nextSessionAgenda || '';

@@ -1417,6 +1417,14 @@
       .cp-edit-week-row{display:flex;align-items:center;gap:10px;}
       .cp-edit-week-row input{width:90px;height:44px;border-radius:12px;border:1px solid rgba(7,31,53,.15);background:#fff;padding:0 12px;font-family:"Muli","Mulish",system-ui,sans-serif;font-size:15px;color:#071f35;box-sizing:border-box;}
       .cp-edit-timeline{margin:0;font-size:13px;color:rgba(7,31,53,.55);}
+      /* Program length quick-picks: set the offboarding date from the onboarding date */
+      .cp-len{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;}
+      .cp-len > span{font-size:12px;font-weight:700;color:rgba(7,31,53,.5);margin-right:2px;}
+      .cp-len button{font:inherit;font-size:13px;font-weight:700;color:#1a6fa8;background:rgba(26,111,168,.08);border:1px solid rgba(26,111,168,.22);border-radius:999px;padding:5px 12px;cursor:pointer;}
+      .cp-len button:hover:not(:disabled){background:rgba(26,111,168,.15);}
+      .cp-len button.is-on,.cp-len button.is-on:hover{background:#1a6fa8;border-color:#1a6fa8;color:#fff;}
+      .cp-len button:disabled{opacity:.45;cursor:not-allowed;}
+      .cp-crm-card .cp-len{margin:-4px 0 12px;}
       .cp-edit-week-row span{color:rgba(7,31,53,.4);font-size:14px;}
       .cp-assign-list{margin-top:6px;display:grid;gap:8px;}
       .cp-assign-row{display:flex;align-items:center;gap:8px;}
@@ -2439,6 +2447,7 @@
                 <label for="cpEditOffboard">Offboarding date</label>
                 <input type="date" id="cpEditOffboard" class="cp-edit-input" />
               </div>
+              <div class="cp-len cp-edit-field--full" data-len-start="#cpEditOnboard" data-len-end="#cpEditOffboard" role="group" aria-label="Program length"><span>Program length:</span><button type="button" data-len="12w">12 weeks</button><button type="button" data-len="6m">6 months</button><button type="button" data-len="9m">9 months</button></div>
               <p class="cp-edit-timeline cp-edit-field--full" id="cpEditTimeline"></p>
             </div>
           </div>
@@ -2539,6 +2548,7 @@
           <div class="cp-qe-grid">
             <div><label for="cpQeOnboard">Onboarding date</label><input type="date" class="cp-qe-input" id="cpQeOnboard" data-dash="onboard_date" /></div>
             <div><label for="cpQeOffboard">Offboarding date</label><input type="date" class="cp-qe-input" id="cpQeOffboard" data-dash="offboard_date" /></div>
+            <div class="cp-len is-full" data-len-start="#cpQeOnboard" data-len-end="#cpQeOffboard" role="group" aria-label="Program length"><span>Program length:</span><button type="button" data-len="12w">12 weeks</button><button type="button" data-len="6m">6 months</button><button type="button" data-len="9m">9 months</button></div>
             <p class="is-full cp-edit-timeline" id="cpQeTimeline"></p>
             <div><label for="cpQeFlag">Status</label><select class="cp-qe-input" id="cpQeFlag" data-dash="flag_status"><option>On track</option><option>Needs a nudge</option><option>At risk</option></select></div>
             <div><label for="cpQeSession">Next session</label><input type="text" class="cp-qe-input" id="cpQeSession" data-dash="next_session_label" placeholder="e.g. Thu 6pm" /></div>
