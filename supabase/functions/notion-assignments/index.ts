@@ -164,6 +164,8 @@ function weekFrom(raw: string): number | null {
 }
 
 function codeFrom(raw: string): { core_key: string; week: number | null; category?: string } | null {
+  const ec = String(raw ?? "").trim().match(/^([BMASCLGW])EC(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
+  if (ec) return { core_key: LETTER_CORE[ec[1].toUpperCase()] ?? "", week: ec[2] ? weekFrom(ec[2]) : null, category: "Extra Credit" };
   const a = String(raw ?? "").trim().match(/^([BMASCLGW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
   if (a) return { core_key: LETTER_CORE[a[1].toUpperCase()] ?? "", week: a[2] ? weekFrom(a[2]) : null, category: "Article" };
   const m = String(raw ?? "").trim().match(/^([A-Za-z])\s*[.\-]?\s*(\d{1,2})$/);
@@ -188,10 +190,15 @@ function isArticle(category: string | null | undefined): boolean {
   return /^articles?$/i.test(String(category ?? "").trim());
 }
 
+// Extra credit adds "EC": BEC (Body extra credit), AEC (Art), BEC.2 with a week.
+function isExtraCredit(category: string | null | undefined): boolean {
+  return /^extra[\s-]*credits?$/i.test(String(category ?? "").trim());
+}
+
 function codeFor(coreKey: string, week: number | null, category?: string | null): string {
-  const art = isArticle(category);
-  if (week == null && !art) return "";
-  return (CORES[coreKey]?.[0] ?? "W") + (art ? "A" : "") + (week == null ? "" : "." + week);
+  const suf = isArticle(category) ? "A" : isExtraCredit(category) ? "EC" : "";
+  if (week == null && !suf) return "";
+  return (CORES[coreKey]?.[0] ?? "W") + suf + (week == null ? "" : "." + week);
 }
 
 // Page body ⇄ editor sections. The body is written as "## Relevance",

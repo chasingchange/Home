@@ -83,20 +83,25 @@
   }
   // Code: core letter + "." + week, e.g. B.1 = Body, Week 1.
   // Articles add an "A" after the core letter: BA (Body article), BA.2 with a week.
+  // Extra credit adds "EC": BEC (Body extra credit), AEC (Art), BEC.2 with a week.
   function isArticle(category){ return /^articles?$/i.test(String(category || '').trim()); }
+  function isExtraCredit(category){ return /^extra[\s-]*credits?$/i.test(String(category || '').trim()); }
+  function codeSuffix(category){ return isArticle(category) ? 'A' : isExtraCredit(category) ? 'EC' : ''; }
   function codeFor(coreKey, week, category){
-    var art = isArticle(category);
+    var suf = codeSuffix(category);
     var hasWeek = !(week == null || week === '');
-    if (!hasWeek && !art) return '';
+    if (!hasWeek && !suf) return '';
     var c = CORE_BY_KEY[coreKey];
-    // No core = the General core, letter G (GA = General article).
-    return (c ? c.label[0] : 'G') + (art ? 'A' : '') + (hasWeek ? '.' + week : '');
+    // No core = the General core, letter G (GA = General article, GEC = General extra credit).
+    return (c ? c.label[0] : 'G') + suf + (hasWeek ? '.' + week : '');
   }
   function itemCode(i){ return codeFor(i.core_key, i.week, i.category); }
   // "B.1" / "b 1" / "B1" → { core_key:'body', week:1 }
   // "BA" / "BA.1" → { core_key:'body', week:null|1, category:'Article' }
   function parseCode(v){
     var s = String(v || '').trim();
+    var ec = s.match(/^([BMASCLGW])EC(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
+    if (ec) return { core_key: CORE_BY_LETTER[ec[1].toUpperCase()] || '', week: ec[2] ? weekNum(ec[2]) : null, category: 'Extra Credit' };
     var a = s.match(/^([BMASCLGW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
     if (a) return { core_key: CORE_BY_LETTER[a[1].toUpperCase()] || '', week: a[2] ? weekNum(a[2]) : null, category: 'Article' };
     var m = s.match(/^([A-Za-z])\s*[.\-]?\s*(\d{1,2})$/);
@@ -281,10 +286,11 @@
     $('alCoreFilter').innerHTML = '<option value="">All cores</option>' + '<option value="none">General</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
     $('alCoreFilter').value = core;
     var cats = categories();
+    var catOpts = cats.indexOf('Extra Credit') === -1 ? cats.concat('Extra Credit') : cats;
     $('alCatFilter').innerHTML = '<option value="">All categories</option>' + cats.map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('');
     $('alCatFilter').value = cats.indexOf(cat) === -1 ? '' : cat;
     $('alCatFilter').hidden = !cats.length;
-    $('alCatList').innerHTML = cats.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
+    $('alCatList').innerHTML = catOpts.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
   }
 
   function renderWeeks(){

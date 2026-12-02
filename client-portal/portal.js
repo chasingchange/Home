@@ -12,6 +12,26 @@
   // refresh can reopen the client on that tab after the roster loads.
   var initialHashTab = (window.location.hash || '').replace(/^#/, '');
 
+  // Pre-call gate (chasingchange.co/join, scripts/client_call_gate.sql).
+  // ?next=join  — /join sent a signed-out client here to sign in; send them
+  //               back once they're in.
+  // ?from=join  — /join sent them to fill out the pre-call form; send them
+  //               back to /join (where the call link now shows) once it's in.
+  // Kept in sessionStorage so it survives the portal rewriting the URL.
+  var JOIN_FLAG_KEY = 'ccJoinReturn';
+  (function(){
+    var q = new URLSearchParams(window.location.search);
+    var v = q.get('next') === 'join' ? 'signin' : q.get('from') === 'join' ? 'form' : null;
+    if (!v) return;
+    try { sessionStorage.setItem(JOIN_FLAG_KEY, v); } catch (e) {}
+    q.delete('next'); q.delete('from');
+    var search = q.toString() ? '?' + q.toString() : '';
+    try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
+  })();
+  function joinFlag(){ try { return sessionStorage.getItem(JOIN_FLAG_KEY); } catch (e) { return null; } }
+  function clearJoinFlag(){ try { sessionStorage.removeItem(JOIN_FLAG_KEY); } catch (e) {} }
+  var JOIN_PAGE_URL = '../join/';
+
   // ─── Config ───────────────────────────────────────────────────────────
   // Falls back to the known project values if shared-supabase-config.js
   // wasn't loaded first, so this still works standalone.
@@ -828,6 +848,12 @@
       return;
     }
 
+    // Signed in from /join: go back there (clients only — the coach stays).
+    if (joinFlag() === 'signin') {
+      clearJoinFlag();
+      if (!(profile && profile.role === 'coach')) { window.location.replace(JOIN_PAGE_URL); return; }
+    }
+
     renderDash(user, profile);
   }
 
@@ -907,6 +933,7 @@
     $('cpOnbGate').hidden = true;
     $('cpDash').hidden = false;
     loadClientPortal(user.id, preferredNameOf(profile, user));
+    loadCallGate();
   }
 
   function renderOnbGate(done){
@@ -1571,6 +1598,7 @@
   });
 
   var crmLoaded = false, crmMissing = false;
+  var callLinkRow = null; // { meet_url } from client_call_links (the pre-call gate)
 
   async function loadCrmCard(clientId){
     crmRow = null;
@@ -1578,8 +1606,14 @@
     $('cpCrmCard').hidden = true;
     syncDetailsTab();
     if (!isCoachSession) return;
-    var r = await sb.from('client_crm').select('*').eq('client_id', clientId).maybeSingle();
+    var got = await Promise.all([
+      sb.from('client_crm').select('*').eq('client_id', clientId).maybeSingle(),
+      sb.from('client_call_links').select('meet_url').eq('client_id', clientId).maybeSingle()
+    ]);
+    var r = got[0];
     if (viewingClientId !== clientId) return;
+    // null = scripts/client_call_gate.sql not run yet
+    callLinkRow = got[1].error ? null : { meet_url: (got[1].data && got[1].data.meet_url) || '' };
     crmMissing = !!(r.error && /client_crm/.test(r.error.message || '')); // client_crm.sql not run
     crmRow = r.data || null;
     crmLoaded = true;
@@ -1708,7 +1742,11 @@
           + crmField('Goal weight', crmInput('goal_weight', c.goal_weight)))
       + section('Follow-up', crmField('Renewal', crmSelect(viewingClientId, 'renewal', c.renewal))
           + crmField('Testimonial', crmSelect(viewingClientId, 'testimonial', c.testimonial))
-          + crmField('Case study', crmSelect(viewingClientId, 'case_study', c.case_study)), 'cp-crm-row--3');
+          + crmField('Case study', crmSelect(viewingClientId, 'case_study', c.case_study)), 'cp-crm-row--3')
+      + section('Coaching call', callLinkRow
+          ? crmField('Google Meet link', '<input class="cp-crm-input" type="url" maxlength="500" placeholder="https://meet.google.com/abc-defg-hij" data-call-link value="' + esc(callLinkRow.meet_url) + '">', 'cp-crm-wide')
+            + '<p class="cp-crm-wide" style="margin:0;font-size:13px;opacity:.75;">Kept off the calendar invite. The client gets it at <b>chasingchange.co/join</b> only after sending their pre-call form (within the last 6 days). Put that address in the invite instead of the Meet link.</p>'
+          : '<p class="cp-crm-hint" style="margin:0;">Run scripts/client_call_gate.sql in Supabase to require the pre-call form before calls.</p>');
     el.hidden = clientMode;
     syncDetailsTab();
     renderOnbCard();
@@ -2132,7 +2170,15 @@
   $('cpCrmCard').addEventListener('change', async function(e){
     var cid = viewingClientId; if (!cid) return;
     var t = e.target, out;
-    if (t.hasAttribute('data-crm-text')) {
+    if (t.hasAttribute('data-call-link')) {
+      var url = t.value.trim();
+      if (url && !/^https:\/\/[^\s]+$/i.test(url)) { crmSetStatus('error', 'The call link needs to start with https://'); return; }
+      if (callLinkRow && callLinkRow.meet_url === url) return;
+      crmSetStatus('saving', 'Saving…');
+      var cl = await sb.from('client_call_links').upsert({ client_id: cid, meet_url: url, updated_at: new Date().toISOString() }, { onConflict: 'client_id' });
+      if (!cl.error && viewingClientId === cid) callLinkRow = { meet_url: url };
+      out = cl.error ? { error: cl.error.message } : { ok: true };
+    } else if (t.hasAttribute('data-crm-text')) {
       var field = t.getAttribute('data-crm-text'), v = t.value.trim();
       if (CRM_TEXT_FIELDS[field].type === 'number') v = v === '' || !isFinite(+v) ? null : +v;
       var cur = crmRow ? crmRow[field] : null;
@@ -4915,10 +4961,12 @@
     return filled.map(function(x){ return x[1] + '\n' + String(t[x[0]]).trim(); }).join('\n\n');
   }
   function libCode(t){
-    var art = /^articles?$/i.test(String(t.category || '').trim());
-    if (t.week == null && !art) return '';
+    // Articles add "A" (BA), extra credit adds "EC" (BEC, AEC) after the core letter.
+    var cat = String(t.category || '').trim();
+    var suf = /^articles?$/i.test(cat) ? 'A' : /^extra[\s-]*credits?$/i.test(cat) ? 'EC' : '';
+    if (t.week == null && !suf) return '';
     var c = CORE_DEFS.filter(function(d){ return d.key === t.core_key; })[0];
-    return (c ? c.label[0] : 'G') + (art ? 'A' : '') + (t.week == null ? '' : '.' + t.week);
+    return (c ? c.label[0] : 'G') + suf + (t.week == null ? '' : '.' + t.week);
   }
 
   async function loadHwLibrary(){
@@ -5790,6 +5838,9 @@
       : [saved].concat(portalData.preCallSubmissions);
     ciEditing = false; ciNew = false;
     ciDraft = null;
+    // Came from /join to fill this out: the call link is unlocked now.
+    if (joinFlag() === 'form' && !isCoachSession) { clearJoinFlag(); window.location.href = JOIN_PAGE_URL; return; }
+    loadCallGate();
     renderCheckinsTab();
   });
 
@@ -8464,10 +8515,31 @@
       + '&details=' + encodeURIComponent('Scheduled from your client portal.');
   }
 
+  // Coaching calls go through /join, which only hands out the Meet link once
+  // a recent pre-call form is in. callGate is public.my_call_gate() for the
+  // signed-in client (scripts/client_call_gate.sql); null until loaded, for
+  // the coach, or if that script hasn't been run.
+  var callGate = null;
+  async function loadCallGate(){
+    if (isCoachSession) { callGate = null; return; }
+    var r = await sb.rpc('my_call_gate');
+    if (r.error) return;
+    callGate = r.data || null;
+    renderSessionCTA();
+  }
+
   function renderSessionCTA(){
     var btn = $('cpJoinCallBtn');
     if (!btn) return;
     $('cpSessionCard').querySelector('.cp-cta-row').hidden = false;
+    if (callGate && callGate.has_link && !isCoachSession) {
+      btn.textContent = callGate.form_done ? 'Join coaching call' : 'Pre-call form → Join call';
+      btn.href = JOIN_PAGE_URL;
+      btn.removeAttribute('target');
+      btn.classList.remove('cp-cta-schedule');
+      return;
+    }
+    btn.setAttribute('target', '_blank');
     var meeting = calJoinableMeeting();
     if (meeting) {
       btn.textContent = 'Join call';

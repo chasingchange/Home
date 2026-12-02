@@ -12,6 +12,11 @@
 // the Assignment Library editor). They're starred, and once the client is
 // past that week without it done, the pill turns orange.
 //
+// "Not needed": the coach can waive a required item for one client (they
+// already have it, e.g. their Ideal Gem). Waived items are greyed out, drop
+// out of the "expected done" count and never show as behind. Stored in
+// public.client_assignment_waivers (scripts/client_assignment_waivers.sql).
+//
 // A client's homework counts as a library item when it has that library_id,
 // or (older / Notion-imported homework) when its title starts with the code,
 // e.g. "B.2 · Protein anchor" or "B2 Protein anchor".
@@ -33,6 +38,8 @@
   var ready = false, error = '';
   var lib = [];          // active library items
   var hw = {};           // client_id -> [client_assignments rows]
+  var waived = {};       // client_id -> { library_id: true }
+  var waiversOn = false; // client_assignment_waivers exists
   var hasCover = false;
   var picks = (function(){ try { return JSON.parse(localStorage.getItem(PICK_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   var sel = {};          // client_id -> selected library id (detail line open)
@@ -40,11 +47,14 @@
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
   function isArticle(i){ return /^articles?$/i.test(String(i.category || '').trim()); }
+  function isExtraCredit(i){ return /^extra[\s-]*credits?$/i.test(String(i.category || '').trim()); }
+  function isOffTrack(i){ return isArticle(i) || isExtraCredit(i); }  // not part of the weekly track
   function isExpected(i){ return (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); }); }
   function codeOf(i){
     var c = CORE_BY_KEY[i.core_key], hasWeek = i.week != null && i.week !== '';
-    if (!hasWeek && !isArticle(i)) return '';
-    return (c ? c.letter : 'G') + (isArticle(i) ? 'A' : '') + (hasWeek ? '.' + i.week : '');
+    var suf = isArticle(i) ? 'A' : isExtraCredit(i) ? 'EC' : '';
+    if (!hasWeek && !suf) return '';
+    return (c ? c.letter : 'G') + suf + (hasWeek ? '.' + i.week : '');
   }
   // "B.2 · Title" / "B2 Title" / "[B.2] Title" → "B.2"
   function titleCode(t){
@@ -65,7 +75,7 @@
     var code = codeOf(item);
     var best = null;
     (hw[cid] || []).forEach(function(a){
-      var hit = a.library_id ? a.library_id === item.id : (code && !isArticle(item) && titleCode(a.title) === code);
+      var hit = a.library_id ? a.library_id === item.id : (code && !isOffTrack(item) && titleCode(a.title) === code);
       if (!hit) return;
       if (!best || (RANK[a.status] || 0) > (RANK[best.status] || 0)) best = a;
     });
@@ -73,7 +83,7 @@
   }
 
   function track(core){
-    return lib.filter(function(i){ return i.core_key === core && ((i.week != null && !isArticle(i)) || isExpected(i)); })
+    return lib.filter(function(i){ return i.core_key === core && ((i.week != null && !isOffTrack(i)) || isExpected(i)); })
       .sort(function(a, b){
         var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
         return wa - wb || String(a.title).localeCompare(String(b.title));
@@ -93,11 +103,15 @@
     return best || (avail.some(function(c){ return c.key === 'body'; }) ? 'body' : avail[0].key);
   }
 
+  function isWaived(cid, item){ return !!(waived[cid] && waived[cid][item.id]); }
+
   function pillState(cid, item, wk){
     var r = rowFor(cid, item);
     var st = r ? (r.status === 'complete' ? 'done' : (r.status === 'submitted' || r.status === 'review') ? 'review' : 'open') : 'none';
-    var behind = isExpected(item) && st !== 'done' && st !== 'review' && wk && item.week != null && item.week < wk;
-    return { row: r, st: st, behind: behind };
+    var off = isWaived(cid, item) && st !== 'done';
+    if (off) st = 'waived';
+    var behind = !off && isExpected(item) && st !== 'done' && st !== 'review' && wk && item.week != null && item.week < wk;
+    return { row: r, st: st, behind: behind, waived: off };
   }
 
   function html(cid){
@@ -114,9 +128,10 @@
   function body(cid, core){
     var wk = opts.programWeek ? opts.programWeek(cid) : null;
     var items = track(core);
-    var exp = items.filter(isExpected);
+    var exp = items.filter(function(i){ return isExpected(i) && !pillState(cid, i, wk).waived; });
     var expDone = exp.filter(function(i){ var s = pillState(cid, i, wk).st; return s === 'done'; }).length;
     var open = items.filter(function(i){ var s = pillState(cid, i, wk).st; return s === 'open' || s === 'review'; }).length;
+    var nWaived = items.filter(function(i){ return pillState(cid, i, wk).waived; }).length;
     var behind = items.filter(function(i){ return pillState(cid, i, wk).behind; }).length;
     var avail = coresWithTrack();
     var h = '<div class="cn-as-head"><span class="cn-label">Assignments</span>';
@@ -128,6 +143,7 @@
     h += '<span class="cn-as-sum">'
       + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : 'No expected assignments tagged')
       + (open ? ' · ' + open + ' open' : '')
+      + (nWaived ? ' · ' + nWaived + ' not needed' : '')
       + (behind ? ' · <span class="cn-as-behind">' + behind + ' expected behind</span>' : '')
       + '</span></div>';
     h += '<div class="cn-as-pills">' + items.map(function(i){
@@ -135,13 +151,13 @@
       var code = codeOf(i);
       var label = code || (String(i.title).length > 16 ? String(i.title).slice(0, 15) + '…' : i.title);
       var tip = (code ? code + ' · ' : '') + i.title + (isExpected(i) ? ' (expected)' : '') + ' — '
-        + (s.row ? (LABELS[s.row.status] || s.row.status) : 'not assigned') + (wk && i.week === wk ? ' · this week' : '');
+        + (s.waived ? 'not needed for this client' : s.row ? (LABELS[s.row.status] || s.row.status) : 'not assigned') + (wk && i.week === wk ? ' · this week' : '');
       return '<button type="button" class="cn-as-pill is-' + s.st + (s.behind ? ' is-behind' : '') + (isExpected(i) ? ' is-expected' : '')
         + (wk && i.week === wk ? ' is-now' : '') + (sel[cid] === i.id ? ' is-sel' : '') + '" data-as-item="' + esc(i.id) + '" title="' + esc(tip) + '">'
         + (s.st === 'done' ? '✓ ' : '') + esc(label) + (isExpected(i) ? '<span class="cn-as-star" aria-label="expected">★</span>' : '') + '</button>';
     }).join('') + '</div>';
     if (sel[cid]) h += detail(cid, sel[cid], wk);
-    else h += '<p class="cn-as-legend">✓ done · <span class="cn-as-key is-open"></span> assigned · <span class="cn-as-key is-review"></span> sent in · <span class="cn-as-key is-none"></span> not assigned · ★ expected · ring = their week now. Click one to assign or see it.</p>';
+    else h += '<p class="cn-as-legend">✓ done · <span class="cn-as-key is-open"></span> assigned · <span class="cn-as-key is-review"></span> sent in · <span class="cn-as-key is-none"></span> not assigned · <s>struck</s> not needed · ★ expected · ring = their week now. Click one to assign, see it or mark it not needed.</p>';
     return h;
   }
 
@@ -151,7 +167,11 @@
     var code = codeOf(i);
     var h = '<div class="cn-as-detail"><span class="cn-as-title">' + (code ? '<b>' + esc(code) + '</b> · ' : '') + esc(i.title) + '</span>'
       + (isExpected(i) ? '<span class="cn-chip">Expected</span>' : '');
-    if (s.row) {
+    if (s.waived) {
+      h += '<span class="cn-chip">Not needed</span><span class="cn-hint">Waived for this client'
+        + (s.row ? ' · still on their To Do’s — remove it in the portal if you like' : '') + '</span>'
+        + '<button type="button" class="cn-btn" data-as-unwaive="' + esc(i.id) + '"' + (busy[cid] ? ' disabled' : '') + '>Needed again</button>';
+    } else if (s.row) {
       h += '<span class="cn-chip' + (s.st === 'done' ? ' cn-chip--in' : '') + '">' + esc(LABELS[s.row.status] || s.row.status) + '</span>'
         + (s.row.due_date ? '<span class="cn-hint">due ' + esc(shortDate(s.row.due_date)) + '</span>' : '')
         + (s.row.created_at ? '<span class="cn-hint">assigned ' + esc(shortDate(s.row.created_at)) + '</span>' : '')
@@ -160,6 +180,9 @@
       var due = i.default_due_days != null ? dayKey(new Date(Date.now() + i.default_due_days * 864e5)) : null;
       h += '<span class="cn-hint">Not assigned' + (due ? ' · due ' + esc(shortDate(due)) + ' if you assign it now' : '') + '</span>'
         + '<button type="button" class="cn-btn cn-btn--primary cn-as-go" data-as-assign="' + esc(i.id) + '"' + (busy[cid] ? ' disabled' : '') + '>' + (busy[cid] ? 'Assigning…' : 'Assign') + '</button>';
+    }
+    if (waiversOn && !s.waived && s.st !== 'done') {
+      h += '<button type="button" class="cn-linkbtn" data-as-waive="' + esc(i.id) + '"' + (busy[cid] ? ' disabled' : '') + ' title="They don’t need to do this one (e.g. they already have it)">Mark not needed</button>';
     }
     h += '<button type="button" class="cn-linkbtn" data-as-close>Close</button></div>';
     return h;
@@ -188,6 +211,22 @@
     refresh(cid);
   }
 
+  async function setWaived(cid, id, on){
+    var i = lib.filter(function(x){ return x.id === id; })[0];
+    if (!i || busy[cid]) return;
+    busy[cid] = true; refresh(cid);
+    var r = on
+      ? await sb.from('client_assignment_waivers').upsert({ client_id: cid, library_id: id, waived_at: new Date().toISOString() }, { onConflict: 'client_id,library_id' })
+      : await sb.from('client_assignment_waivers').delete().eq('client_id', cid).eq('library_id', id);
+    busy[cid] = false;
+    if (r.error) { if (opts.status) opts.status(cid, 'Not saved — ' + r.error.message, true); refresh(cid); return; }
+    waived[cid] = waived[cid] || {};
+    if (on) waived[cid][id] = true; else delete waived[cid][id];
+    var code = codeOf(i) || i.title;
+    if (opts.status) opts.status(cid, on ? code + ' marked not needed for this client' : code + ' is needed again');
+    refresh(cid);
+  }
+
   document.addEventListener('click', function(e){
     var box = e.target.closest && e.target.closest('.cn-as[data-assign]'); if (!box) return;
     var cid = box.getAttribute('data-assign');
@@ -201,14 +240,24 @@
     if (p) { var id = p.getAttribute('data-as-item'); sel[cid] = sel[cid] === id ? null : id; refresh(cid); return; }
     var a = e.target.closest('[data-as-assign]');
     if (a) { assign(cid, a.getAttribute('data-as-assign')); return; }
+    var w = e.target.closest('[data-as-waive]');
+    if (w) { setWaived(cid, w.getAttribute('data-as-waive'), true); return; }
+    var u = e.target.closest('[data-as-unwaive]');
+    if (u) { setWaived(cid, u.getAttribute('data-as-unwaive'), false); return; }
     if (e.target.closest('[data-as-close]')) { sel[cid] = null; refresh(cid); }
   });
 
   async function load(){
     var res = await Promise.all([
       sb.from('assignment_library').select('*'),
-      sb.from('client_assignments').select('id, client_id, library_id, title, status, due_date, created_at')
+      sb.from('client_assignments').select('id, client_id, library_id, title, status, due_date, created_at'),
+      sb.from('client_assignment_waivers').select('client_id, library_id')
     ]);
+    // Waivers are optional: without scripts/client_assignment_waivers.sql
+    // the strip works as before, just without "Mark not needed".
+    waiversOn = !res[2].error;
+    waived = {};
+    (res[2].data || []).forEach(function(w){ (waived[w.client_id] = waived[w.client_id] || {})[w.library_id] = true; });
     if (res[0].error) { error = 'Assignment Library isn’t set up (run scripts/assignment_library.sql).'; ready = false; }
     else if (res[1].error) { error = 'Couldn’t load homework: ' + res[1].error.message; ready = false; }
     else {
