@@ -198,6 +198,10 @@
     $('cnApp').hidden = false;
     if (window.CheckinForm) window.CheckinForm.start(sb);   // Form tab (form.js)
     if (window.CheckinImport) window.CheckinImport.start(sb, { before: flushAll, after: loadWeek });   // import.js
+    if (window.CheckinAssign) window.CheckinAssign.start(sb, {   // assign.js
+      programWeek: function(id){ var pw = programWeek(id); return pw && pw.num || null; },
+      status: setStatus
+    });
     renderCalBar();
     await loadWeek();
     calResume();
@@ -702,11 +706,11 @@
       if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', state: 'pre' };
       var w = Math.floor(elapsed / 7) + 1;
       if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', state: 'post' };
-      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, state: w === total ? 'last' : '' };
+      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, state: w === total ? 'last' : '', num: w };
     }
     // No dates on file: the stored week is only right for the current week.
     if (d.week_now && week === thisWeek()) {
-      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, state: '' };
+      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, state: '', num: Number(d.week_now) };
     }
     return null;
   }
@@ -912,6 +916,7 @@
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
+    if (window.CheckinAssign) h += window.CheckinAssign.html(c.id);   // assign.js
     // Side by side: what they sent (left) and your notes (right).
     h += '<div class="cn-split"><section class="cn-theirs" aria-label="' + esc(c.name) + '’s check-in">'
       + '<p class="cn-pane-title">Their check-in'
