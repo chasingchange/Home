@@ -1136,7 +1136,8 @@
       dueDate: a.due_date || '', status: a.status || 'assigned', clientNote: a.client_note || '',
       coachFeedback: a.coach_feedback || '', files: a.files || [], submittedAt: a.submitted_at,
       reviewedAt: a.reviewed_at, createdAt: a.created_at,
-      kind: a.kind === 'todo' ? 'todo' : 'assignment', habitId: a.habit_id || null, goalId: a.goal_id || null
+      kind: a.kind === 'todo' ? 'todo' : 'assignment', habitId: a.habit_id || null, goalId: a.goal_id || null,
+      libraryId: a.library_id || null
     };
   }
 
@@ -4189,6 +4190,143 @@
       + '</div>';
   }
 
+  // ─── Coach only: their assignment track (B.1, B.2 … per core) ──────────
+  // The same strip as the Check-in Master Database (checkin-notes/assign.js):
+  // each weekly Assignment Library item for a core as a pill coloured by
+  // what this client has done with it. Only drawn when isCoachUser (so never
+  // for the client, nor in client mode), and the library / waivers are only
+  // fetched then too. Assign from the Master Database or + New assignment.
+  var TRACK_LETTERS = { body:'B', mind:'M', art:'A', soul:'S', career:'C', life:'L' };
+  var TRACK_PICK_KEY = 'cn-assign-core-v1';  // shared with the Master Database's core pick
+  var TRACK_RANK = { complete:4, submitted:3, review:3, needs_revision:2, in_progress:2, overdue:2, assigned:1, on_hold:1 };
+  var TRACK_LABELS = { assigned:'Assigned', in_progress:'In progress', submitted:'Submitted', review:'In review',
+    needs_revision:'Needs revision', overdue:'Overdue', on_hold:'On hold', complete:'Complete' };
+  var hwTrack = { loading: false, waivers: {}, picks: {}, sel: null };  // waivers: client_id -> { library_id: true }
+
+  function trackIsOff(i){ return /^(articles?|extra[\s-]*credits?)$/i.test(String(i.category || '').trim()); }
+  function trackIsExpected(i){ return (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); }); }
+  function trackItems(core){
+    return (hwLibrary || []).filter(function(i){ return i.core_key === core && ((i.week != null && !trackIsOff(i)) || trackIsExpected(i)); })
+      .sort(function(a, b){
+        var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
+        return wa - wb || String(a.title).localeCompare(String(b.title));
+      });
+  }
+  // "B.2 · Title" / "B2 Title" → "B.2" (older / Notion-imported homework without a library_id).
+  function trackTitleCode(t){
+    var m = String(t || '').trim().match(/^[\[(]?\s*([BMASCLG])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])/i);
+    return m ? m[1].toUpperCase() + '.' + Number(m[2]) : '';
+  }
+  function trackRow(item){
+    var code = libCode(item), best = null;
+    (portalData.assignments || []).forEach(function(a){
+      var hit = a.libraryId ? a.libraryId === item.id : (code && trackTitleCode(a.title) === code);
+      if (hit && (!best || (TRACK_RANK[a.status] || 0) > (TRACK_RANK[best.status] || 0))) best = a;
+    });
+    return best;
+  }
+  function trackCore(cid){
+    var avail = CORE_DEFS.filter(function(c){ return trackItems(c.key).length; });
+    if (!avail.length) return '';
+    var picks = {}; try { picks = JSON.parse(localStorage.getItem(TRACK_PICK_KEY) || '{}') || {}; } catch (e) { /* storage off */ }
+    if (hwTrack.picks[cid]) picks[cid] = hwTrack.picks[cid];
+    if (picks[cid] &&avail.some(function(c){ return c.key === picks[cid]; })) return picks[cid];
+    var best = '', most = 0;
+    avail.forEach(function(c){
+      var n = trackItems(c.key).filter(trackRow).length;
+      if (n > most) { most = n; best = c.key; }
+    });
+    return best || (avail.some(function(c){ return c.key === 'body'; }) ? 'body' : avail[0].key);
+  }
+
+  async function loadHwTrack(cid){
+    if (hwTrack.loading) return;
+    hwTrack.loading = true;
+    if (hwLibrary === null) {
+      var r = await sb.from('assignment_library').select('*').is('archived_at', null).order('title');
+      hwLibrary = r.error ? [] : (r.data || []);
+    }
+    if (!hwTrack.waivers[cid]) {
+      // Optional table (scripts/client_assignment_waivers.sql); without it nothing is waived.
+      var w = await sb.from('client_assignment_waivers').select('library_id').eq('client_id', cid);
+      var map = {}; (w.data || []).forEach(function(x){ map[x.library_id] = true; });
+      hwTrack.waivers[cid] = map;
+    }
+    hwTrack.loading = false;
+    renderHwTrack();  // also picks up a different client opened while this loaded
+  }
+
+  function renderHwTrack(){
+    var el = $('cpHwTrack');
+    if (!isCoachUser || !portalData || !viewingClientId) { el.hidden = true; el.innerHTML = ''; return; }
+    var cid = viewingClientId;
+    if (hwTrack.selCid !== cid) { hwTrack.sel = null; hwTrack.selCid = cid; }
+    el.hidden = false;
+    if (hwLibrary === null || !hwTrack.waivers[cid]) {
+      el.innerHTML = '<p class="cp-hw-track-note">Loading their assignment track…</p>';
+      loadHwTrack(cid);
+      return;
+    }
+    var core = trackCore(cid);
+    if (!core) { el.hidden = true; el.innerHTML = ''; return; }
+    var wk = portalData.startsOn ? 0 : (portalData.weekNow || 0);
+    var waived = hwTrack.waivers[cid] || {};
+    var items = trackItems(core);
+    var states = items.map(function(i){
+      var row = trackRow(i);
+      var st = row ? (row.status === 'complete' ? 'done' : (row.status === 'submitted' || row.status === 'review') ? 'review' : 'open') : 'none';
+      var off = !!waived[i.id] && st !== 'done';
+      if (off) st = 'waived';
+      var behind = !off && trackIsExpected(i) && st !== 'done' && st !== 'review' && wk && i.week != null && i.week < wk;
+      return { item: i, row: row, st: st, behind: behind };
+    });
+    var exp = states.filter(function(s){ return trackIsExpected(s.item) && s.st !== 'waived'; });
+    var expDone = exp.filter(function(s){ return s.st === 'done'; }).length;
+    var behind = states.filter(function(s){ return s.behind; }).length;
+    var avail = CORE_DEFS.filter(function(c){ return trackItems(c.key).length; });
+
+    var h = '<div class="cp-hw-track-head"><p class="cp-hw-track-title">Assignment track <span class="cp-hw-track-only">only you see this</span></p>';
+    if (avail.length > 1) {
+      h += '<span class="cp-hw-track-cores" role="tablist">' + avail.map(function(c){
+        return '<button type="button" role="tab" class="cp-hw-track-core' + (c.key === core ? ' is-active' : '') + '" aria-selected="' + (c.key === core) + '" data-track-core="' + c.key + '">' + esc(c.label) + '</button>';
+      }).join('') + '</span>';
+    }
+    h += '<span class="cp-hw-track-sum">' + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : '')
+      + (behind ? (exp.length ? ' · ' : '') + '<span class="cp-hw-track-behind">' + behind + ' behind</span>' : '') + '</span></div>';
+    h += '<div class="cp-hw-track-pills">' + states.map(function(s){
+      var i = s.item, code = libCode(i);
+      var label = code || (String(i.title).length > 16 ? String(i.title).slice(0, 15) + '…' : i.title);
+      return '<button type="button" class="cp-hw-track-pill is-' + s.st + (s.behind ? ' is-behind' : '') + (wk && i.week === wk ? ' is-now' : '')
+        + (hwTrack.sel === i.id ? ' is-sel' : '') + '" data-track-item="' + esc(i.id) + '" title="' + esc((code ? code + ' · ' : '') + i.title) + '">'
+        + (s.st === 'done' ? '✓ ' : '') + esc(label) + (trackIsExpected(i) ? '<span aria-label="expected">★</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    var sel = states.filter(function(s){ return s.item.id === hwTrack.sel; })[0];
+    if (sel) {
+      var scode = libCode(sel.item);
+      h += '<p class="cp-hw-track-detail">' + (scode ? '<b>' + esc(scode) + '</b> · ' : '') + esc(sel.item.title) + ' — '
+        + esc(sel.st === 'waived' ? 'not needed for them' : sel.row ? (TRACK_LABELS[sel.row.status] || sel.row.status) : 'not assigned yet')
+        + (!sel.row && sel.st !== 'waived' ? ' · <a href="../checkin-notes/">Assign it in the Check-in Master Database →</a>' : '') + '</p>';
+    } else {
+      h += '<p class="cp-hw-track-note">✓ done · <i class="is-open"></i> assigned · <i class="is-review"></i> sent in · <i class="is-none"></i> not assigned · <s>struck</s> not needed · ★ expected · ring = their week now</p>';
+    }
+    el.innerHTML = h;
+  }
+
+  $('cpHwTrack').addEventListener('click', function(e){
+    var c = e.target.closest('[data-track-core]');
+    if (c) {
+      hwTrack.picks[viewingClientId] = c.getAttribute('data-track-core');
+      try {
+        var picks = JSON.parse(localStorage.getItem(TRACK_PICK_KEY) || '{}') || {};
+        picks[viewingClientId] = c.getAttribute('data-track-core');
+        localStorage.setItem(TRACK_PICK_KEY, JSON.stringify(picks));
+      } catch (err) { /* storage off: the pick just won't stick */ }
+      hwTrack.sel = null; renderHwTrack(); return;
+    }
+    var p = e.target.closest('[data-track-item]');
+    if (p) { var id = p.getAttribute('data-track-item'); hwTrack.sel = hwTrack.sel === id ? null : id; renderHwTrack(); }
+  });
+
   // Master assignments (cards with instructions, submission, review) vs
   // general to-dos (kind 'todo': a one-line checklist item).
   function isTodo(a){ return a.kind === 'todo'; }
@@ -4212,6 +4350,7 @@
     if (list.length) sum.push(open.length + ' open · ' + submitted.length + ' submitted · ' + complete.length + ' complete');
     $('cpHwSummary').textContent = sum.join(' · ');
     setBadge('cpTabBadgeHomework', isCoachUser ? submitted.length : open.length + todosLeft);
+    renderHwTrack();
     renderTodoList();
 
     var groups = [
