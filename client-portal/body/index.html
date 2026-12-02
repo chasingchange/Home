@@ -6,11 +6,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Body | Client Portal | Chasing Change</title>
-    <meta name="description" content="Your Body core: your training week from your calendar, your Cook Book and your meal plans." />
+    <meta name="description" content="Your Body core: your training week from your calendar, your Cook Book, your meal plans and your Master Grocery List." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../shared.css" />
+    <link rel="stylesheet" href="../core-lists.css" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
       // footer or back link (see openCorePopup in ../portal.js).
@@ -379,6 +380,7 @@
         <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Training Week</button>
         <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Cook Book</button>
         <button type="button" class="bd-tab" data-body-tab="mealplans" role="tab" aria-selected="false">Meal Plans</button>
+        <button type="button" class="bd-tab" data-body-tab="grocery" role="tab" aria-selected="false">Grocery List</button>
         <a class="bd-tab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
       </nav>
 
@@ -451,6 +453,11 @@
       </section>
       <datalist id="mpFoods"></datalist>
       </div>
+      <div class="bd-panel" data-body-panel="grocery" hidden>
+      <!-- MASTER GROCERY LIST (client_list_items, list_key 'grocery': scripts/client_core_lists.sql) -->
+      <section id="grSection"></section>
+      <p class="rt-gate" id="grGate" hidden></p>
+      </div>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -480,7 +487,7 @@
       // (#nutrition) so a refresh or a shared link lands on the same tab.
       var tabs = document.querySelectorAll('[data-body-tab]');
       function show(name){
-        if (name !== 'nutrition' && name !== 'mealplans') name = 'fitness';
+        if (name !== 'nutrition' && name !== 'mealplans' && name !== 'grocery') name = 'fitness';
         tabs.forEach(function(t){
           var on = t.getAttribute('data-body-tab') === name;
           t.classList.toggle('is-active', on);
@@ -994,5 +1001,62 @@
     })();
     </script>
     <script src="meal-plans.js"></script>
+    <script src="../core-lists.js"></script>
+    <script>
+    (async function(){
+      // Master Grocery List — the client's go-to foods, grouped by category.
+      // "Have" ticked = in the kitchen; the Shopping list view shows the rest,
+      // like the Grouped view on their Notion dashboard it came from.
+      var CATS = ['Meal Prep','Snack','Liquid','Condiment/Topping','Sweet','Supplement','Vitamin','Household','Toiletry'];
+      var COLORS = { 'Meal Prep':'#77d770', 'Snack':'#2a9df0', 'Liquid':'#5ec8e5', 'Condiment/Topping':'#f58b1c', 'Sweet':'#a5714a', 'Supplement':'#aa70d7', 'Vitamin':'#ffbd59', 'Household':'#9aa5b1', 'Toiletry':'#f06aa5' };
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        var g = document.getElementById('grGate'); g.hidden = false;
+        g.innerHTML = ctx.gate === 'signin' ? '<a href="../" style="color:#071f35;font-weight:800;">Sign in to the client portal</a> to see your grocery list.' : 'Open a client’s Body page from their portal to see their grocery list.';
+        return;
+      }
+      var api = CoreLists.mount(document.getElementById('grSection'), {
+        key:'grocery', kicker:'Nutrition', title:'Master Grocery List',
+        desc:'Your go-to foods, so stocking the kitchen is quick and the cart stays on plan. Tick Have when it’s in the kitchen; Shopping list shows what’s left to buy.',
+        groupBy:'category', groupEmpty:'No category',
+        columns:[
+          { key:'name', label:'Item', type:'text', title:true, placeholder:'e.g. Chicken breast', w:'minmax(0,2.2fr)' },
+          { key:'have', label:'Have', type:'check', w:'64px' },
+          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, w:'minmax(0,1.2fr)' },
+          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], w:'minmax(0,1fr)' }
+        ],
+        views:[
+          { key:'shop', label:'Shopping list', filter:function(d){ return !d.have; }, empty:'You have everything on your list.' },
+          { key:'all', label:'All' }
+        ],
+        actions:[{
+          label:'New week: untick weekly items',
+          run: async function(api){
+            var weekly = api.items().filter(function(it){ return it.data.have && it.data.cadence === 'Weekly'; });
+            if (!weekly.length) { api.status('No weekly items are ticked.'); return; }
+            await Promise.all(weekly.map(function(it){ it.data.have = false; return api.saveItem(it); }));
+            api.render();
+          }
+        }],
+        addLabel:'Add an item',
+        empty: ctx.isCoach ? 'No grocery list yet. Import it from their Notion dashboard, or add items here.' : 'No grocery list yet. Add the foods you buy most — your coach will help you tune it.'
+      }, ctx);
+      if (ctx.isCoach) {
+        var tools = document.querySelector('#grSection .cl-tools');
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'cl-mini'; b.textContent = 'Import from Notion';
+        b.addEventListener('click', async function(){
+          b.disabled = true; api.status('Copying their Master Grocery List from Notion…');
+          try {
+            var d = await CoreLists.importFromNotion(ctx);
+            await api.reload();
+            api.status(d.lists && d.lists.grocery != null ? 'Imported ' + d.lists.grocery + ' items from Notion (Life charts too).' : 'No Master Grocery List found on their Notion dashboard.');
+          } catch (e) { api.status(e.message, true); }
+          b.disabled = false;
+        });
+        tools.appendChild(b);
+      }
+    })();
+    </script>
   </body>
 </html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Life | Client Portal | Chasing Change</title>
+    <meta name="description" content="Your Life core: your relationships, the places you live and the experiences you want to have." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../shared.css" />
+    <link rel="stylesheet" href="../core-page.css" />
+    <link rel="stylesheet" href="../core-lists.css" />
+    <script>
+      // ?embed=1 = shown inside the core pop-up on the portal (see openCorePopup in ../portal.js).
+      if (/[?&]embed=1(&|$)/.test(location.search) && window.self !== window.top) document.documentElement.classList.add('cp-embed');
+    </script>
+    <script src="../../shared-global-nav.js" defer></script>
+    <script src="../../shared-global-footer.js" defer></script>
+  </head>
+  <body class="cc-page">
+    <main class="cp-dash">
+      <div class="cp-dash-head">
+        <a class="cp-back" href="../">← Client Portal</a>
+        <div class="cp-core-kicker"><span class="cp-dot" style="background:#f58b1c"></span><p class="cp-kicker">The Six Cores</p></div>
+        <h1 class="cp-h1">Life</h1>
+      </div>
+
+      <nav class="bd-tabs" role="tablist" aria-label="Life">
+        <button type="button" class="bd-tab is-active" data-core-tab="relationships" role="tab" aria-selected="true">Relationships</button>
+        <button type="button" class="bd-tab" data-core-tab="environment" role="tab" aria-selected="false">Environment</button>
+        <button type="button" class="bd-tab" data-core-tab="experiences" role="tab" aria-selected="false">Experiences</button>
+      </nav>
+
+      <p class="cp-gate" id="lfGate" hidden></p>
+
+      <div class="bd-panel" data-core-panel="relationships">
+        <section id="lfCircle"></section>
+        <section id="lfCompanion"></section>
+      </div>
+      <div class="bd-panel" data-core-panel="environment" hidden>
+        <section id="lfHomes"></section>
+      </div>
+      <div class="bd-panel" data-core-panel="experiences" hidden>
+        <section id="lfPeace"></section>
+      </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../../shared-supabase-config.js"></script>
+    <script src="../core-page.js"></script>
+    <script src="../core-lists.js"></script>
+    <script>
+    (async function(){
+      // Life: Relationships (Circle of Influence, Companion Chart),
+      // Environment (Home Sweet Home), Experiences (Prospecting Peace) —
+      // the charts from the Life section of the client's Notion dashboard,
+      // brought over by the Notion import's "lists" step.
+      CorePage.tabs(['relationships', 'environment', 'experiences']);
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        CorePage.gate(document.getElementById('lfGate'), ctx.gate, 'Life page');
+        document.querySelectorAll('[data-core-panel]').forEach(function(p){ p.hidden = true; });
+        return;
+      }
+      var who = ctx.isCoach ? 'Import it from their Notion dashboard, or add to it here.' : '';
+      function num(v){ return typeof v === 'number' && !isNaN(v) ? v : 0; }
+
+      var lists = [];
+
+      lists.push(CoreLists.mount(document.getElementById('lfCircle'), {
+        key:'circle', kicker:'Relationships', title:'Circle of Influence',
+        desc:'The people shaping your life right now. Lean into the ones who energize you, and notice who you want to move closer over time.',
+        columns:[
+          { key:'name', label:'Name', type:'text', title:true, placeholder:'Who', w:'minmax(0,1.3fr)' },
+          { key:'types', label:'Relationship', type:'tags', options:['Friend','Family','Partner','Mentor','Professional'], placeholder:'Friend…', w:'minmax(0,1.2fr)' },
+          { key:'tags', label:'Attributes & activities', type:'tags', placeholder:'Lifting, church…', w:'minmax(0,1.8fr)' },
+          { key:'place', label:'Where', type:'text', placeholder:'City', w:'minmax(0,1fr)' },
+          { key:'last_hang', label:'Last hang', type:'date', w:'150px' }
+        ],
+        views:[
+          { key:'all', label:'All' },
+          { key:'due', label:'Overdue for a hang', sort:function(a, b){ return String(a.last_hang || '0').localeCompare(String(b.last_hang || '0')); } }
+        ],
+        addLabel:'Add a person',
+        empty:'No one here yet. Add the people you spend the most time with. ' + who
+      }, ctx));
+
+      lists.push(CoreLists.mount(document.getElementById('lfCompanion'), {
+        key:'companion', kicker:'Relationships', title:'Companion Chart',
+        desc:'Name the five qualities that matter most in a long-term partner, then score the people you’re dating or considering against them, so you date with intention instead of guesswork.',
+        renameLabel:'Name your criteria',
+        columns:[
+          { key:'name', label:'Name', type:'text', title:true, placeholder:'Who', w:'minmax(0,1.6fr)' },
+          { key:'c1', label:'Criteria 1', type:'number', editableLabel:true, placeholder:'0–10', w:'minmax(0,1fr)' },
+          { key:'c2', label:'Criteria 2', type:'number', editableLabel:true, placeholder:'0–10', w:'minmax(0,1fr)' },
+          { key:'c3', label:'Criteria 3', type:'number', editableLabel:true, placeholder:'0–10', w:'minmax(0,1fr)' },
+          { key:'c4', label:'Criteria 4', type:'number', editableLabel:true, placeholder:'0–10', w:'minmax(0,1fr)' },
+          { key:'c5', label:'Criteria 5', type:'number', editableLabel:true, placeholder:'0–10', w:'minmax(0,1fr)' },
+          { key:'total', label:'Total', type:'calc', w:'70px', calc:function(d){ return num(d.c1) + num(d.c2) + num(d.c3) + num(d.c4) + num(d.c5); } }
+        ],
+        views:[
+          { key:'all', label:'As added' },
+          { key:'ranked', label:'Ranked', sort:function(a, b){
+            function t(d){ return num(d.c1) + num(d.c2) + num(d.c3) + num(d.c4) + num(d.c5); }
+            return t(b) - t(a);
+          } }
+        ],
+        addLabel:'Add a person',
+        foot:'Click a column name to rename it (“Faith”, “Ambition”, “Humor”…). Total adds up all five.',
+        empty:'No one scored yet. Name your five criteria, then add the people you’re considering. ' + who
+      }, ctx));
+
+      var STATUSES = ['Considering','Tour to schedule','Toured','Application in','Chosen','Rejected'];
+      lists.push(CoreLists.mount(document.getElementById('lfHomes'), {
+        key:'homes', kicker:'Environment', title:'Home Sweet Home', cards:true,
+        desc:'Choose your next home on lifestyle, money, location and routine, so where you live supports the person you’re becoming. Name your three must-haves, then compare places side by side.',
+        renameLabel:'Name your requirements',
+        columns:[
+          { key:'name', label:'Neighborhood', type:'text', title:true, placeholder:'Neighborhood or building' },
+          { key:'status', label:'Status', type:'select', options:STATUSES },
+          { key:'city', label:'City', type:'text' },
+          { key:'address', label:'Address', type:'text' },
+          { key:'cost', label:'Monthly cost ($)', type:'money', placeholder:'All-in' },
+          { key:'beds', label:'Beds', type:'number' },
+          { key:'baths', label:'Baths', type:'number' },
+          { key:'commute', label:'Commute (min)', type:'number' },
+          { key:'move_in', label:'Move-in', type:'date' },
+          { key:'r1', label:'Requirement 1', type:'check', editableLabel:true },
+          { key:'r2', label:'Requirement 2', type:'check', editableLabel:true },
+          { key:'r3', label:'Requirement 3', type:'check', editableLabel:true },
+          { key:'dealbreaker', label:'Dealbreaker', type:'check' },
+          { key:'link', label:'Listing link', type:'url', placeholder:'https://' },
+          { key:'notes', label:'Notes', type:'long', wide:true, placeholder:'What stood out, pros and cons…' }
+        ],
+        views:[
+          { key:'shortlist', label:'Shortlist', empty:'Nothing on the shortlist.',
+            filter:function(d){ return d.status !== 'Chosen' && d.status !== 'Rejected'; },
+            sort:function(a, b){ return (a.dealbreaker ? 1 : 0) - (b.dealbreaker ? 1 : 0) || (a.cost == null ? 1e9 : a.cost) - (b.cost == null ? 1e9 : b.cost); } },
+          { key:'all', label:'All' }
+        ],
+        defaults:function(){ return { status:'Considering' }; },
+        addLabel:'Add a place',
+        empty:'No places yet. Add the neighborhoods or listings you’re weighing. ' + who
+      }, ctx));
+
+      lists.push(CoreLists.mount(document.getElementById('lfPeace'), {
+        key:'peace', kicker:'Experiences', title:'Prospecting Peace',
+        desc:'Places to go, things to try and who to share them with, so life outside work is chosen on purpose instead of by default.',
+        groupBy:'type', groupEmpty:'Other',
+        columns:[
+          { key:'name', label:'What', type:'text', title:true, placeholder:'e.g. Barton Springs, pottery class', w:'minmax(0,2fr)' },
+          { key:'type', label:'Type', type:'select', options:['Activity','Location'], colors:{ Activity:'#f58b1c', Location:'#f06aa5' }, w:'minmax(0,1fr)' },
+          { key:'who', label:'With', type:'tags', options:['Self','Dates','Friends','Family'], placeholder:'Self, Friends…', w:'minmax(0,1.4fr)' },
+          { key:'done', label:'Done', type:'check', w:'64px' }
+        ],
+        views:[
+          { key:'todo', label:'To try', filter:function(d){ return !d.done; }, empty:'You’ve done everything on your list. Add something new.' },
+          { key:'all', label:'All' }
+        ],
+        addLabel:'Add an experience',
+        empty:'Nothing here yet. Add places and activities that restore you. ' + who
+      }, ctx));
+
+      if (ctx.isCoach) CorePage.importButton(lists, ctx, 'Copying their Life charts from Notion…');
+    })();
+    </script>
+  </body>
+</html>

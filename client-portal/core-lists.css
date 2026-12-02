@@ -1,0 +1,102 @@
+/* Editable lists on the core pages (core-lists.js): Grocery List, Life charts,
+   Fear List, Skills. Same card / pill language as the Body page. */
+.cl-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
+.cl-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.cl-title{font-family:"Raleway",sans-serif;font-weight:800;font-size:20px;margin:6px 0 0;color:#071f35;}
+.cl-desc{margin:6px 0 0;font-size:14px;line-height:1.55;color:rgba(7,31,53,.6);max-width:640px;}
+.cl-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.cl-seg{display:inline-flex;background:#f1f1f4;border-radius:999px;padding:4px;}
+.cl-seg button{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:800;color:rgba(7,31,53,.55);}
+.cl-seg button:focus-visible{outline:2px solid #071f35;outline-offset:1px;}
+.cl-seg button.is-active{background:#fff;color:#071f35;box-shadow:0 1px 4px rgba(7,31,53,.12);}
+.cl-mini{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#071f35;padding:8px 13px;border-radius:999px;border:1px solid rgba(7,31,53,.14);background:#fff;}
+.cl-mini:hover{border-color:rgba(7,31,53,.4);}
+.cl-mini:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+.cl-mini[disabled]{opacity:.5;cursor:default;}
+.cl-status{margin:10px 0 0;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);min-height:18px;}
+.cl-status.is-error{color:#c92a2a;}
+
+.cl-list{margin-top:16px;}
+.cl-group{margin-top:18px;}
+.cl-group:first-child{margin-top:0;}
+.cl-group-head{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.6);}
+.cl-group-head i{width:8px;height:8px;border-radius:999px;background:rgba(7,31,53,.25);flex:none;}
+.cl-group-head small{font-weight:700;letter-spacing:0;text-transform:none;color:rgba(7,31,53,.45);font-size:12px;}
+
+/* Table layout: one grid row per item; the columns come from --cl-cols. */
+.cl-row,.cl-hrow{display:grid;grid-template-columns:var(--cl-cols);gap:8px;align-items:center;}
+.cl-hrow{padding:0 0 6px;border-bottom:1px solid rgba(7,31,53,.08);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.55);}
+.cl-hrow > span{padding:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cl-hrow input{all:unset;box-sizing:border-box;width:100%;padding:4px;border-radius:6px;font:inherit;text-transform:none;letter-spacing:0;font-size:12px;font-weight:800;color:#071f35;border:1px dashed rgba(7,31,53,.2);}
+.cl-hrow input:focus{border-style:solid;border-color:#071f35;}
+.cl-row{padding:6px 0;border-bottom:1px solid rgba(7,31,53,.06);}
+.cl-row.is-new{animation:cl-flash 1.2s ease-out;}
+@keyframes cl-flash{from{background:#eef7ff;}to{background:transparent;}}
+.cl-cell{min-width:0;}
+.cl-lab{display:none;}
+.cl-in{box-sizing:border-box;width:100%;min-width:0;font:inherit;font-size:14px;color:#071f35;border:1px solid transparent;border-radius:8px;padding:7px 8px;background:transparent;}
+.cl-in:hover{border-color:rgba(7,31,53,.12);}
+.cl-in:focus{outline:none;border-color:#071f35;background:#fff;box-shadow:0 0 0 3px rgba(7,31,53,.07);}
+.cl-in::placeholder{color:rgba(7,31,53,.35);}
+.cl-in--title{font-weight:700;}
+textarea.cl-in{resize:vertical;min-height:36px;line-height:1.45;display:block;}
+input[type=number].cl-in{-moz-appearance:textfield;font-variant-numeric:tabular-nums;}
+input[type=number].cl-in::-webkit-outer-spin-button,input[type=number].cl-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+select.cl-in{cursor:pointer;-webkit-appearance:none;appearance:none;padding-right:22px;background-image:linear-gradient(45deg,transparent 50%,rgba(7,31,53,.45) 50%),linear-gradient(135deg,rgba(7,31,53,.45) 50%,transparent 50%);background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;background-size:4px 4px;background-repeat:no-repeat;}
+select.cl-in.has-value{font-weight:700;}
+.cl-check{display:flex;align-items:center;justify-content:center;}
+.cl-check input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:#071f35;}
+.cl-url{display:flex;align-items:center;gap:2px;}
+.cl-url a{flex:none;font-size:13px;font-weight:800;color:#1a6fa8;text-decoration:none;padding:4px;}
+.cl-calc{font-family:"Raleway",sans-serif;font-weight:800;font-size:16px;color:#071f35;padding:0 8px;font-variant-numeric:tabular-nums;}
+.cl-x{all:unset;cursor:pointer;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:rgba(7,31,53,.35);font-size:18px;}
+.cl-x:hover{background:#f4f5f7;color:#c92a2a;}
+.cl-x:focus-visible{outline:2px solid #071f35;}
+
+/* Tags (multi-select): chips + a small input that adds one on Enter. */
+.cl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:3px 4px;border:1px solid transparent;border-radius:8px;}
+.cl-tags:hover,.cl-tags:focus-within{border-color:rgba(7,31,53,.12);}
+.cl-tag{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#eef1f5;font-size:12px;font-weight:700;color:#071f35;white-space:nowrap;}
+.cl-tag:hover{background:#fde8e8;color:#c92a2a;}
+.cl-tag:focus-visible{outline:2px solid #071f35;}
+.cl-tag::after{content:"×";opacity:.5;}
+.cl-tag-in{all:unset;box-sizing:border-box;min-width:70px;flex:1;font-size:13px;padding:3px 4px;color:#071f35;}
+.cl-tag-in::placeholder{color:rgba(7,31,53,.35);}
+
+/* Status / select colour dots */
+.cl-pill-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:6px;}
+
+.cl-add-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+.cl-add{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#1a6fa8;padding:6px 2px;}
+.cl-add:hover{text-decoration:underline;}
+.cl-add:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+.cl-empty{margin:14px 0 0;padding:18px;border-radius:14px;background:#f4f5f7;font-size:14px;line-height:1.55;color:rgba(7,31,53,.65);}
+.cl-foot{margin:14px 0 0;font-size:13px;line-height:1.55;color:rgba(7,31,53,.55);}
+
+/* Card layout (lists with many fields, and every list on a phone):
+   the title on top, the other fields in a wrapping grid with labels. */
+.cl-section.is-cards .cl-hrow{display:none;}
+.cl-section.is-cards .cl-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;padding:14px 16px;margin-top:10px;border:1px solid rgba(7,31,53,.1);border-radius:14px;background:#fff;position:relative;}
+.cl-section.is-cards .cl-cell--title{grid-column:1 / -1;padding-right:34px;}
+.cl-section.is-cards .cl-cell--title .cl-in{font-family:"Raleway",sans-serif;font-size:18px;font-weight:800;padding-left:6px;margin-left:-6px;}
+.cl-section.is-cards .cl-cell--wide{grid-column:1 / -1;}
+.cl-section.is-cards .cl-cell--x{position:absolute;top:10px;right:10px;}
+.cl-section.is-cards .cl-lab{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.5);margin:0 0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cl-section.is-cards .cl-cell--title .cl-lab{display:none;}
+.cl-section.is-cards .cl-in{border-color:rgba(7,31,53,.1);}
+.cl-section.is-cards .cl-check{justify-content:flex-start;padding:7px 8px;}
+.cl-section.is-cards .cl-tags{border-color:rgba(7,31,53,.1);}
+
+@media(max-width:760px){
+  .cl-section{padding:18px;}
+  .cl-section .cl-hrow{display:none;}
+  .cl-section .cl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:12px 12px;margin-top:8px;border:1px solid rgba(7,31,53,.1);border-radius:14px;position:relative;}
+  .cl-section .cl-cell--title{grid-column:1 / -1;padding-right:34px;}
+  .cl-section .cl-cell--wide{grid-column:1 / -1;}
+  .cl-section .cl-cell--x{position:absolute;top:8px;right:8px;}
+  .cl-section .cl-lab{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.5);margin:0 0 2px 8px;}
+  .cl-section .cl-cell--title .cl-lab{display:none;}
+  .cl-section .cl-in{border-color:rgba(7,31,53,.1);font-size:16px;}
+  .cl-section .cl-check{justify-content:flex-start;padding:7px 8px;}
+  .cl-section .cl-calc{padding:7px 8px;}
+}
