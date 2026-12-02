@@ -1196,6 +1196,10 @@
       .cp-forms-meta{margin:6px 0 0;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       @media(max-width:600px){.cp-forms-row{flex-wrap:wrap;}.cp-forms-row .cp-btn-sm{margin-left:26px;}}
       .cp-ci-sides{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+      .cp-ci-quick{font:inherit;font-size:12px;font-weight:700;line-height:1;padding:5px 11px;border-radius:999px;border:1px solid #3d9b37;background:#fff;color:#2f7a2b;cursor:pointer;white-space:nowrap;}
+      .cp-ci-quick:hover{background:rgba(119,215,112,.15);}
+      .cp-ci-quick.is-on,.cp-ci-quick.is-on:hover{background:#3d9b37;color:#fff;}
+      .cp-ci-quick:disabled{opacity:.5;cursor:wait;}
       /* Inside a Workspace tab: use the whole frame and a shorter header */
       .cc-in-workspace .cp-dash:has(#cpCoachView:not([hidden])){width:100%;padding-left:clamp(12px,2vw,24px);padding-right:clamp(12px,2vw,24px);}
       .cc-in-workspace .cp-dash-head{padding:12px 0 16px;}

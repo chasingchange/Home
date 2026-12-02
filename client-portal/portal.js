@@ -422,6 +422,7 @@
   var hwReviewQueue = [];   // coach view: homework clients have submitted
   var ciWeekByClient = {};  // coach view: client_id -> this week's latest pre-call submission time
   var ciClosedByClient = {}; // coach view: client_id -> every form this week marked Completed
+  var ciSubIdsByClient = {}; // coach view: client_id -> ids of this week's pre-call forms
   var ciCoachByClient = {}; // coach view: client_id -> this week's coach note { reviewed, next } (next null = go by calendar)
   var ciCalNext = { status:'idle', ids:{}, week:{} };  // coach view: clients with a meeting on the calendar after this week; week = client_id -> this week's meeting time
 
@@ -1194,7 +1195,7 @@
         sb.from('client_dashboard').select('*').in('client_id', ids),
         sb.from('client_tasks').select('client_id, done').in('client_id', ids),
         sb.from('client_assignments').select('id, client_id, title, submitted_at').in('client_id', ids).in('status',['submitted','review']).order('submitted_at'),
-        sb.from('client_pre_call_submissions').select('client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
+        sb.from('client_pre_call_submissions').select('id, client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
         // Missing table (client_status.sql not run yet) just leaves statuses blank.
         sb.from('client_status').select('client_id, status, updated_at').in('client_id', ids),
         // Missing table (client_crm.sql not run yet) just leaves the database's CRM columns blank.
@@ -1291,7 +1292,9 @@
     ciWeekByClient = {};
     // This week's form(s) all marked Completed (reviewed) on their Check-ins tab.
     ciClosedByClient = {};
+    ciSubIdsByClient = {};
     ciRows.forEach(function(r){
+      (ciSubIdsByClient[r.client_id] = ciSubIdsByClient[r.client_id] || []).push(r.id);
       var closed = isReviewedStatus(r.status);
       ciClosedByClient[r.client_id] = (ciClosedByClient[r.client_id] !== false) && closed;
       if (!ciWeekByClient[r.client_id] || r.submitted_at > ciWeekByClient[r.client_id]) ciWeekByClient[r.client_id] = r.submitted_at;
@@ -1402,11 +1405,16 @@
       // Client: when their form came in. Coach: whether your Wins / Coach's
       // Objectives are filled in for this week (just in or not).
       var coachIn = !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes);
+      // One click: their form(s) this week reviewed (moves them to Completed).
+      var rev = !!ciClosedByClient[c.id];
+      var quick = at ? '<button type="button" class="cp-ci-quick' + (rev ? ' is-on' : '') + '" data-ci-quick="' + (rev ? '0' : '1') + '" aria-pressed="' + rev + '"'
+        + ' title="' + (rev ? 'Reviewed. Click to mark it not reviewed' : 'Mark this week’s check-in reviewed') + '">' + (rev ? '✓ Reviewed' : 'Mark reviewed') + '</button>' : '';
       return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
         + '<p class="cp-flag-name">'+esc(c.name)+chips+'</p>'
         + '<div class="cp-ci-sides">'
         + (at ? statusPill(slashDateTime(new Date(at)), '#3d9b37') : statusPill('Not in yet', '#5b6b7a'))
         + (coachIn ? statusPill('Coach ✓', '#3d9b37') : statusPill('Coach · not in', '#5b6b7a'))
+        + quick
         + '</div>'
         + (why ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + '</p>' : '')
         + '</div>';
@@ -1464,7 +1472,31 @@
     }).join('') + '</span>';
   }
 
+  // "Mark reviewed" on a Check-ins this week row: reviews without opening the portal.
+  async function onCiQuickReview(btn){
+    var cid = btn.closest('[data-queue-client]').getAttribute('data-queue-client');
+    var subIds = ciSubIdsByClient[cid] || []; if (!subIds.length) return;
+    var on = btn.getAttribute('data-ci-quick') === '1', status = on ? 'Reviewed' : 'Submitted';
+    btn.disabled = true;
+    var res = await sb.from('client_pre_call_submissions').update({ status: status }).in('id', subIds);
+    btn.disabled = false;
+    if (res.error) { alert('Could not update: ' + res.error.message); return; }
+    ciClosedByClient[cid] = on;
+    // Keep the open portal's Check-ins tab in step if it's this client.
+    if (viewingClientId === cid && portalData && portalData.preCallSubmissions) {
+      portalData.preCallSubmissions.forEach(function(s){ if (subIds.indexOf(s.id) !== -1) s.status = status; });
+    }
+    renderCiQueue();
+  }
+
   function onQueueActivate(e){
+    var quick = e.target.closest('[data-ci-quick]');
+    if (quick) {
+      if (e.type === 'keydown') return;  // the button handles its own Enter / Space as a click
+      e.preventDefault(); e.stopPropagation();
+      if (!quick.disabled) onCiQuickReview(quick);
+      return;
+    }
     var row = e.target.closest('[data-queue-client]'); if (!row) return;
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
