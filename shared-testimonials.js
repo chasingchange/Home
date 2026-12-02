@@ -199,6 +199,15 @@
         "Tyler supports his clients unwaveringly, and his holistic approach to training the mind, body, and spirit, is something I feel lucky to have experienced. I am thankful to be able to take the skills we worked on together in our time, and implement and use them throughout the rest of my life - they will stick with me forever.",
       ],
     },
+    {
+      name: "Christian",
+      year: "2026",
+      quote: "I went from barely being able to run a mile to now training for a marathon.",
+      paragraphs: [
+        "I worked with Tyler for 12 weeks and lost almost 15 pounds along the way. But the biggest changes weren’t necessarily physical. The experience pushed me to make changes beyond just fitness and really start investing in myself. I went from barely being able to run a mile to now training for a marathon, which is something I wouldn’t have imagined when I started.",
+        "I have more confidence, feel more positive about where I’m headed, and have a much better outlook on myself and what I’m capable of. This experience has given me a reason to keep showing up for myself and continue chasing the change I want to see in my life.",
+      ],
+    },
   ];
 
   const normalizeKey = (item) => `${item?.name || ""}::${item?.year || ""}`.toLowerCase();
