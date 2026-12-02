@@ -358,6 +358,35 @@
       .cp-habit-remove:focus-visible,.cp-habit-add-cancel:focus-visible{outline:2px solid #071f35;outline-offset:1px;}
       @media(max-width:420px){.cp-habit-grid{grid-template-columns:1fr;}}
 
+      /* ── Coach-only assignment track (To Do List tab) — same pills as the Check-in Master Database */
+      .cp-hw-track{margin:-8px 0 24px;padding:16px 18px;background:#fff;border:1px dashed rgba(7,31,53,.2);border-radius:18px;}
+      .cp-hw-track-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:10px;}
+      .cp-hw-track-title{margin:0;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:rgba(7,31,53,.6);}
+      .cp-hw-track-only{margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(7,31,53,.06);font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:rgba(7,31,53,.55);}
+      .cp-hw-track-cores{display:inline-flex;flex-wrap:wrap;gap:4px;}
+      .cp-hw-track-core{font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid rgba(7,31,53,.12);background:#fff;color:rgba(7,31,53,.6);cursor:pointer;}
+      .cp-hw-track-core.is-active{background:#071f35;border-color:#071f35;color:#fff;}
+      .cp-hw-track-sum{margin-left:auto;font-size:13px;color:rgba(7,31,53,.6);}
+      .cp-hw-track-behind{color:#a5560a;font-weight:700;}
+      .cp-hw-track-pills{display:flex;flex-wrap:wrap;gap:6px;}
+      .cp-hw-track-pill{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;border:1px solid transparent;}
+      .cp-hw-track-pill:focus-visible{outline:2px solid #1a6fa8;outline-offset:2px;}
+      .cp-hw-track-pill.is-none{background:#fff;border-color:rgba(7,31,53,.16);color:rgba(7,31,53,.5);}
+      .cp-hw-track-pill.is-open{background:rgba(42,157,240,.12);border-color:rgba(42,157,240,.35);color:#1a6fa8;}
+      .cp-hw-track-pill.is-review{background:rgba(170,112,215,.14);border-color:rgba(170,112,215,.35);color:#7a45a3;}
+      .cp-hw-track-pill.is-done{background:rgba(119,215,112,.2);border-color:rgba(119,215,112,.45);color:#2f7a2b;}
+      .cp-hw-track-pill.is-waived{background:#f2f3f5;border-color:rgba(7,31,53,.12);color:rgba(7,31,53,.4);text-decoration:line-through;}
+      .cp-hw-track-pill.is-behind{background:rgba(245,139,28,.14);border-color:rgba(245,139,28,.55);color:#a5560a;}
+      .cp-hw-track-pill.is-now{box-shadow:0 0 0 2px #071f35;}
+      .cp-hw-track-pill.is-sel{outline:2px solid #1a6fa8;outline-offset:2px;}
+      .cp-hw-track-note,.cp-hw-track-detail{margin:10px 0 0;font-size:12.5px;color:rgba(7,31,53,.55);}
+      .cp-hw-track-detail{color:#071f35;font-size:13.5px;}
+      .cp-hw-track-note i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;border:1px solid rgba(7,31,53,.25);}
+      .cp-hw-track-note i.is-open{background:rgba(42,157,240,.35);border-color:rgba(42,157,240,.6);}
+      .cp-hw-track-note i.is-none{background:#fff;}
+      .cp-hw-track-note i.is-review{background:rgba(170,112,215,.35);border-color:rgba(170,112,215,.6);}
+      @media(max-width:520px){.cp-hw-track{padding:14px;}.cp-hw-track-sum{margin-left:0;width:100%;}}
+
       /* ── General to-dos (To Do List tab) ────────────────────────── */
       .cp-todo-head-btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
       .cp-todo-form{display:flex;flex-direction:column;gap:18px;margin:-8px 0 28px;padding:22px 22px 20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:20px;box-shadow:0 10px 28px rgba(7,31,53,.07);}
@@ -1196,6 +1225,10 @@
       .cp-forms-meta{margin:6px 0 0;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       @media(max-width:600px){.cp-forms-row{flex-wrap:wrap;}.cp-forms-row .cp-btn-sm{margin-left:26px;}}
       .cp-ci-sides{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+      .cp-ci-quick{font:inherit;font-size:12px;font-weight:700;line-height:1;padding:5px 11px;border-radius:999px;border:1px solid #3d9b37;background:#fff;color:#2f7a2b;cursor:pointer;white-space:nowrap;}
+      .cp-ci-quick:hover{background:rgba(119,215,112,.15);}
+      .cp-ci-quick.is-on,.cp-ci-quick.is-on:hover{background:#3d9b37;color:#fff;}
+      .cp-ci-quick:disabled{opacity:.5;cursor:wait;}
       /* Inside a Workspace tab: use the whole frame and a shorter header */
       .cc-in-workspace .cp-dash:has(#cpCoachView:not([hidden])){width:100%;padding-left:clamp(12px,2vw,24px);padding-right:clamp(12px,2vw,24px);}
       .cc-in-workspace .cp-dash-head{padding:12px 0 16px;}
@@ -1417,6 +1450,14 @@
       .cp-edit-week-row{display:flex;align-items:center;gap:10px;}
       .cp-edit-week-row input{width:90px;height:44px;border-radius:12px;border:1px solid rgba(7,31,53,.15);background:#fff;padding:0 12px;font-family:"Muli","Mulish",system-ui,sans-serif;font-size:15px;color:#071f35;box-sizing:border-box;}
       .cp-edit-timeline{margin:0;font-size:13px;color:rgba(7,31,53,.55);}
+      /* Program length quick-picks: set the offboarding date from the onboarding date */
+      .cp-len{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;}
+      .cp-len > span{font-size:12px;font-weight:700;color:rgba(7,31,53,.5);margin-right:2px;}
+      .cp-len button{font:inherit;font-size:13px;font-weight:700;color:#1a6fa8;background:rgba(26,111,168,.08);border:1px solid rgba(26,111,168,.22);border-radius:999px;padding:5px 12px;cursor:pointer;}
+      .cp-len button:hover:not(:disabled){background:rgba(26,111,168,.15);}
+      .cp-len button.is-on,.cp-len button.is-on:hover{background:#1a6fa8;border-color:#1a6fa8;color:#fff;}
+      .cp-len button:disabled{opacity:.45;cursor:not-allowed;}
+      .cp-crm-card .cp-len{margin:-4px 0 12px;}
       .cp-edit-week-row span{color:rgba(7,31,53,.4);font-size:14px;}
       .cp-assign-list{margin-top:6px;display:grid;gap:8px;}
       .cp-assign-row{display:flex;align-items:center;gap:8px;}
@@ -1894,6 +1935,8 @@
               </div>
             </div>
           </form>
+          <!-- Coach only (never rendered for clients or in client mode): their B.1, B.2… assignment track -->
+          <section class="cp-hw-track" id="cpHwTrack" aria-label="Assignment track" hidden></section>
           <div id="cpTodoList"></div>
           <div id="cpHwGroups"></div>
         </div>
@@ -2439,6 +2482,7 @@
                 <label for="cpEditOffboard">Offboarding date</label>
                 <input type="date" id="cpEditOffboard" class="cp-edit-input" />
               </div>
+              <div class="cp-len cp-edit-field--full" data-len-start="#cpEditOnboard" data-len-end="#cpEditOffboard" role="group" aria-label="Program length"><span>Program length:</span><button type="button" data-len="12w">12 weeks</button><button type="button" data-len="6m">6 months</button><button type="button" data-len="9m">9 months</button></div>
               <p class="cp-edit-timeline cp-edit-field--full" id="cpEditTimeline"></p>
             </div>
           </div>
@@ -2539,6 +2583,7 @@
           <div class="cp-qe-grid">
             <div><label for="cpQeOnboard">Onboarding date</label><input type="date" class="cp-qe-input" id="cpQeOnboard" data-dash="onboard_date" /></div>
             <div><label for="cpQeOffboard">Offboarding date</label><input type="date" class="cp-qe-input" id="cpQeOffboard" data-dash="offboard_date" /></div>
+            <div class="cp-len is-full" data-len-start="#cpQeOnboard" data-len-end="#cpQeOffboard" role="group" aria-label="Program length"><span>Program length:</span><button type="button" data-len="12w">12 weeks</button><button type="button" data-len="6m">6 months</button><button type="button" data-len="9m">9 months</button></div>
             <p class="is-full cp-edit-timeline" id="cpQeTimeline"></p>
             <div><label for="cpQeFlag">Status</label><select class="cp-qe-input" id="cpQeFlag" data-dash="flag_status"><option>On track</option><option>Needs a nudge</option><option>At risk</option></select></div>
             <div><label for="cpQeSession">Next session</label><input type="text" class="cp-qe-input" id="cpQeSession" data-dash="next_session_label" placeholder="e.g. Thu 6pm" /></div>

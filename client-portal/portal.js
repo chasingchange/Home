@@ -422,6 +422,7 @@
   var hwReviewQueue = [];   // coach view: homework clients have submitted
   var ciWeekByClient = {};  // coach view: client_id -> this week's latest pre-call submission time
   var ciClosedByClient = {}; // coach view: client_id -> every form this week marked Completed
+  var ciSubIdsByClient = {}; // coach view: client_id -> ids of this week's pre-call forms
   var ciCoachByClient = {}; // coach view: client_id -> this week's coach note { reviewed, next } (next null = go by calendar)
   var ciCalNext = { status:'idle', ids:{}, week:{} };  // coach view: clients with a meeting on the calendar after this week; week = client_id -> this week's meeting time
 
@@ -1135,7 +1136,8 @@
       dueDate: a.due_date || '', status: a.status || 'assigned', clientNote: a.client_note || '',
       coachFeedback: a.coach_feedback || '', files: a.files || [], submittedAt: a.submitted_at,
       reviewedAt: a.reviewed_at, createdAt: a.created_at,
-      kind: a.kind === 'todo' ? 'todo' : 'assignment', habitId: a.habit_id || null, goalId: a.goal_id || null
+      kind: a.kind === 'todo' ? 'todo' : 'assignment', habitId: a.habit_id || null, goalId: a.goal_id || null,
+      libraryId: a.library_id || null
     };
   }
 
@@ -1194,7 +1196,7 @@
         sb.from('client_dashboard').select('*').in('client_id', ids),
         sb.from('client_tasks').select('client_id, done').in('client_id', ids),
         sb.from('client_assignments').select('id, client_id, title, submitted_at').in('client_id', ids).in('status',['submitted','review']).order('submitted_at'),
-        sb.from('client_pre_call_submissions').select('client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
+        sb.from('client_pre_call_submissions').select('id, client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
         // Missing table (client_status.sql not run yet) just leaves statuses blank.
         sb.from('client_status').select('client_id, status, updated_at').in('client_id', ids),
         // Missing table (client_crm.sql not run yet) just leaves the database's CRM columns blank.
@@ -1291,7 +1293,9 @@
     ciWeekByClient = {};
     // This week's form(s) all marked Completed (reviewed) on their Check-ins tab.
     ciClosedByClient = {};
+    ciSubIdsByClient = {};
     ciRows.forEach(function(r){
+      (ciSubIdsByClient[r.client_id] = ciSubIdsByClient[r.client_id] || []).push(r.id);
       var closed = isReviewedStatus(r.status);
       ciClosedByClient[r.client_id] = (ciClosedByClient[r.client_id] !== false) && closed;
       if (!ciWeekByClient[r.client_id] || r.submitted_at > ciWeekByClient[r.client_id]) ciWeekByClient[r.client_id] = r.submitted_at;
@@ -1402,11 +1406,16 @@
       // Client: when their form came in. Coach: whether your Wins / Coach's
       // Objectives are filled in for this week (just in or not).
       var coachIn = !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes);
+      // One click: their form(s) this week reviewed (moves them to Completed).
+      var rev = !!ciClosedByClient[c.id];
+      var quick = at ? '<button type="button" class="cp-ci-quick' + (rev ? ' is-on' : '') + '" data-ci-quick="' + (rev ? '0' : '1') + '" aria-pressed="' + rev + '"'
+        + ' title="' + (rev ? 'Reviewed. Click to mark it not reviewed' : 'Mark this week’s check-in reviewed') + '">' + (rev ? '✓ Reviewed' : 'Mark reviewed') + '</button>' : '';
       return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
         + '<p class="cp-flag-name">'+esc(c.name)+chips+'</p>'
         + '<div class="cp-ci-sides">'
         + (at ? statusPill(slashDateTime(new Date(at)), '#3d9b37') : statusPill('Not in yet', '#5b6b7a'))
         + (coachIn ? statusPill('Coach ✓', '#3d9b37') : statusPill('Coach · not in', '#5b6b7a'))
+        + quick
         + '</div>'
         + (why ? '<p class="cp-flag-why cp-pf-why">' + esc(why) + '</p>' : '')
         + '</div>';
@@ -1464,7 +1473,31 @@
     }).join('') + '</span>';
   }
 
+  // "Mark reviewed" on a Check-ins this week row: reviews without opening the portal.
+  async function onCiQuickReview(btn){
+    var cid = btn.closest('[data-queue-client]').getAttribute('data-queue-client');
+    var subIds = ciSubIdsByClient[cid] || []; if (!subIds.length) return;
+    var on = btn.getAttribute('data-ci-quick') === '1', status = on ? 'Reviewed' : 'Submitted';
+    btn.disabled = true;
+    var res = await sb.from('client_pre_call_submissions').update({ status: status }).in('id', subIds);
+    btn.disabled = false;
+    if (res.error) { alert('Could not update: ' + res.error.message); return; }
+    ciClosedByClient[cid] = on;
+    // Keep the open portal's Check-ins tab in step if it's this client.
+    if (viewingClientId === cid && portalData && portalData.preCallSubmissions) {
+      portalData.preCallSubmissions.forEach(function(s){ if (subIds.indexOf(s.id) !== -1) s.status = status; });
+    }
+    renderCiQueue();
+  }
+
   function onQueueActivate(e){
+    var quick = e.target.closest('[data-ci-quick]');
+    if (quick) {
+      if (e.type === 'keydown') return;  // the button handles its own Enter / Space as a click
+      e.preventDefault(); e.stopPropagation();
+      if (!quick.disabled) onCiQuickReview(quick);
+      return;
+    }
     var row = e.target.closest('[data-queue-client]'); if (!row) return;
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
@@ -1733,7 +1766,7 @@
       + '<span>' + (c.synced_at ? 'Imported from Notion ' + esc(shortDate(new Date(c.synced_at))) : 'Not imported from Notion yet') + '</span>'
       + (c.notion_url ? '<a href="' + esc(c.notion_url) + '" target="_blank" rel="noopener">Open in Notion ↗</a>' : '')
       + '</div></div>'
-      + section('Program', program, 'cp-crm-row--5') + hint
+      + section('Program', program, 'cp-crm-row--5') + programLengthChips() + hint
       + section('Contact', crmField('Email', crmInput('email', c.email))
           + crmField('Time zone', crmInput('time_zone', c.time_zone))
           + crmField('Address', crmInput('address', c.address), 'cp-crm-wide'))
@@ -1748,6 +1781,7 @@
             + '<p class="cp-crm-wide" style="margin:0;font-size:13px;opacity:.75;">Kept off the calendar invite. The client gets it at <b>chasingchange.co/join</b> only after sending their pre-call form (within the last 6 days). Put that address in the invite instead of the Meet link.</p>'
           : '<p class="cp-crm-hint" style="margin:0;">Run scripts/client_call_gate.sql in Supabase to require the pre-call form before calls.</p>');
     el.hidden = clientMode;
+    syncAllLenGroups();
     syncDetailsTab();
     renderOnbCard();
     onbSyncCrm();
@@ -3808,6 +3842,73 @@
   function addMonths(d, n){ var c = new Date(d); c.setMonth(c.getMonth() + n); return c; }
   function daysBetween(a, b){ return Math.round((b - a) / 86400000); }
 
+  // ─── Program length quick-picks (12 weeks / 6 months / 9 months) ──────
+  // Buttons next to the onboarding date fill in the offboarding date. Each
+  // .cp-len group names its start / end inputs by selector; the end input
+  // gets the usual input + change events, so the existing save and timeline
+  // code runs exactly as if the coach had picked the date by hand.
+  var PROGRAM_LENGTHS = { '12w': { weeks: 12, label: '12 weeks' }, '6m': { months: 6, label: '6 months' }, '9m': { months: 9, label: '9 months' } };
+
+  function programEndDate(on, key){
+    var len = PROGRAM_LENGTHS[key]; if (!on || !len) return null;
+    if (len.weeks) return addDays(on, len.weeks * 7);
+    // Clamp to the month's last day (31 Aug + 6 months = 28/29 Feb, not 2 Mar).
+    var end = new Date(on.getFullYear(), on.getMonth() + len.months, 1);
+    var last = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
+    end.setDate(Math.min(on.getDate(), last));
+    return end;
+  }
+
+  function programLengthChips(){
+    return '<div class="cp-len" data-len-start="[data-crm-date=onboard_date]" data-len-end="[data-crm-date=offboard_date]" role="group" aria-label="Program length">'
+      + '<span>Program length:</span>'
+      + Object.keys(PROGRAM_LENGTHS).map(function(k){
+          return '<button type="button" data-len="' + k + '">' + PROGRAM_LENGTHS[k].label + '</button>';
+        }).join('')
+      + '</div>';
+  }
+
+  function lenInputs(group){
+    var scope = group.parentNode || document;
+    function pick(attr){ var sel = group.getAttribute(attr); return scope.querySelector(sel) || document.querySelector(sel); }
+    return { start: pick('data-len-start'), end: pick('data-len-end') };
+  }
+
+  // Buttons stay off until there's an onboarding date; the one matching the
+  // current offboarding date is highlighted.
+  function syncLenGroup(group){
+    var io = lenInputs(group); if (!io.start || !io.end) return;
+    var on = parseDay(io.start.value);
+    group.querySelectorAll('[data-len]').forEach(function(b){
+      var end = programEndDate(on, b.getAttribute('data-len'));
+      b.disabled = !on || io.start.disabled;
+      b.title = end ? 'Offboarding ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Set the onboarding date first';
+      var match = !!end && dayKey(end) === io.end.value;
+      b.classList.toggle('is-on', match);
+      b.setAttribute('aria-pressed', String(match));
+    });
+  }
+  function syncAllLenGroups(){ document.querySelectorAll('.cp-len').forEach(syncLenGroup); }
+
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('.cp-len [data-len]'); if (!b || b.disabled) return;
+    var io = lenInputs(b.closest('.cp-len'));
+    var end = io.start && io.end && programEndDate(parseDay(io.start.value), b.getAttribute('data-len'));
+    if (!end) return;
+    var val = dayKey(end);
+    if (io.end.value !== val) {
+      io.end.value = val;
+      io.end.dispatchEvent(new Event('input', { bubbles: true }));
+      io.end.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    syncAllLenGroups();
+  });
+  ['input', 'change'].forEach(function(t){
+    document.addEventListener(t, function(e){
+      if (e.target.matches && e.target.matches('input[type=date]')) syncAllLenGroups();
+    });
+  });
+
   function routeForProgram(on, off){
     var end = addDays(off, -7);
     if (end <= addDays(on, 12 * 7)) return 'The 5K';
@@ -4089,6 +4190,143 @@
       + '</div>';
   }
 
+  // ─── Coach only: their assignment track (B.1, B.2 … per core) ──────────
+  // The same strip as the Check-in Master Database (checkin-notes/assign.js):
+  // each weekly Assignment Library item for a core as a pill coloured by
+  // what this client has done with it. Only drawn when isCoachUser (so never
+  // for the client, nor in client mode), and the library / waivers are only
+  // fetched then too. Assign from the Master Database or + New assignment.
+  var TRACK_LETTERS = { body:'B', mind:'M', art:'A', soul:'S', career:'C', life:'L' };
+  var TRACK_PICK_KEY = 'cn-assign-core-v1';  // shared with the Master Database's core pick
+  var TRACK_RANK = { complete:4, submitted:3, review:3, needs_revision:2, in_progress:2, overdue:2, assigned:1, on_hold:1 };
+  var TRACK_LABELS = { assigned:'Assigned', in_progress:'In progress', submitted:'Submitted', review:'In review',
+    needs_revision:'Needs revision', overdue:'Overdue', on_hold:'On hold', complete:'Complete' };
+  var hwTrack = { loading: false, waivers: {}, picks: {}, sel: null };  // waivers: client_id -> { library_id: true }
+
+  function trackIsOff(i){ return /^(articles?|extra[\s-]*credits?)$/i.test(String(i.category || '').trim()); }
+  function trackIsExpected(i){ return (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); }); }
+  function trackItems(core){
+    return (hwLibrary || []).filter(function(i){ return i.core_key === core && ((i.week != null && !trackIsOff(i)) || trackIsExpected(i)); })
+      .sort(function(a, b){
+        var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
+        return wa - wb || String(a.title).localeCompare(String(b.title));
+      });
+  }
+  // "B.2 · Title" / "B2 Title" → "B.2" (older / Notion-imported homework without a library_id).
+  function trackTitleCode(t){
+    var m = String(t || '').trim().match(/^[\[(]?\s*([BMASCLG])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])/i);
+    return m ? m[1].toUpperCase() + '.' + Number(m[2]) : '';
+  }
+  function trackRow(item){
+    var code = libCode(item), best = null;
+    (portalData.assignments || []).forEach(function(a){
+      var hit = a.libraryId ? a.libraryId === item.id : (code && trackTitleCode(a.title) === code);
+      if (hit && (!best || (TRACK_RANK[a.status] || 0) > (TRACK_RANK[best.status] || 0))) best = a;
+    });
+    return best;
+  }
+  function trackCore(cid){
+    var avail = CORE_DEFS.filter(function(c){ return trackItems(c.key).length; });
+    if (!avail.length) return '';
+    var picks = {}; try { picks = JSON.parse(localStorage.getItem(TRACK_PICK_KEY) || '{}') || {}; } catch (e) { /* storage off */ }
+    if (hwTrack.picks[cid]) picks[cid] = hwTrack.picks[cid];
+    if (picks[cid] &&avail.some(function(c){ return c.key === picks[cid]; })) return picks[cid];
+    var best = '', most = 0;
+    avail.forEach(function(c){
+      var n = trackItems(c.key).filter(trackRow).length;
+      if (n > most) { most = n; best = c.key; }
+    });
+    return best || (avail.some(function(c){ return c.key === 'body'; }) ? 'body' : avail[0].key);
+  }
+
+  async function loadHwTrack(cid){
+    if (hwTrack.loading) return;
+    hwTrack.loading = true;
+    if (hwLibrary === null) {
+      var r = await sb.from('assignment_library').select('*').is('archived_at', null).order('title');
+      hwLibrary = r.error ? [] : (r.data || []);
+    }
+    if (!hwTrack.waivers[cid]) {
+      // Optional table (scripts/client_assignment_waivers.sql); without it nothing is waived.
+      var w = await sb.from('client_assignment_waivers').select('library_id').eq('client_id', cid);
+      var map = {}; (w.data || []).forEach(function(x){ map[x.library_id] = true; });
+      hwTrack.waivers[cid] = map;
+    }
+    hwTrack.loading = false;
+    renderHwTrack();  // also picks up a different client opened while this loaded
+  }
+
+  function renderHwTrack(){
+    var el = $('cpHwTrack');
+    if (!isCoachUser || !portalData || !viewingClientId) { el.hidden = true; el.innerHTML = ''; return; }
+    var cid = viewingClientId;
+    if (hwTrack.selCid !== cid) { hwTrack.sel = null; hwTrack.selCid = cid; }
+    el.hidden = false;
+    if (hwLibrary === null || !hwTrack.waivers[cid]) {
+      el.innerHTML = '<p class="cp-hw-track-note">Loading their assignment track…</p>';
+      loadHwTrack(cid);
+      return;
+    }
+    var core = trackCore(cid);
+    if (!core) { el.hidden = true; el.innerHTML = ''; return; }
+    var wk = portalData.startsOn ? 0 : (portalData.weekNow || 0);
+    var waived = hwTrack.waivers[cid] || {};
+    var items = trackItems(core);
+    var states = items.map(function(i){
+      var row = trackRow(i);
+      var st = row ? (row.status === 'complete' ? 'done' : (row.status === 'submitted' || row.status === 'review') ? 'review' : 'open') : 'none';
+      var off = !!waived[i.id] && st !== 'done';
+      if (off) st = 'waived';
+      var behind = !off && trackIsExpected(i) && st !== 'done' && st !== 'review' && wk && i.week != null && i.week < wk;
+      return { item: i, row: row, st: st, behind: behind };
+    });
+    var exp = states.filter(function(s){ return trackIsExpected(s.item) && s.st !== 'waived'; });
+    var expDone = exp.filter(function(s){ return s.st === 'done'; }).length;
+    var behind = states.filter(function(s){ return s.behind; }).length;
+    var avail = CORE_DEFS.filter(function(c){ return trackItems(c.key).length; });
+
+    var h = '<div class="cp-hw-track-head"><p class="cp-hw-track-title">Assignment track <span class="cp-hw-track-only">only you see this</span></p>';
+    if (avail.length > 1) {
+      h += '<span class="cp-hw-track-cores" role="tablist">' + avail.map(function(c){
+        return '<button type="button" role="tab" class="cp-hw-track-core' + (c.key === core ? ' is-active' : '') + '" aria-selected="' + (c.key === core) + '" data-track-core="' + c.key + '">' + esc(c.label) + '</button>';
+      }).join('') + '</span>';
+    }
+    h += '<span class="cp-hw-track-sum">' + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : '')
+      + (behind ? (exp.length ? ' · ' : '') + '<span class="cp-hw-track-behind">' + behind + ' behind</span>' : '') + '</span></div>';
+    h += '<div class="cp-hw-track-pills">' + states.map(function(s){
+      var i = s.item, code = libCode(i);
+      var label = code || (String(i.title).length > 16 ? String(i.title).slice(0, 15) + '…' : i.title);
+      return '<button type="button" class="cp-hw-track-pill is-' + s.st + (s.behind ? ' is-behind' : '') + (wk && i.week === wk ? ' is-now' : '')
+        + (hwTrack.sel === i.id ? ' is-sel' : '') + '" data-track-item="' + esc(i.id) + '" title="' + esc((code ? code + ' · ' : '') + i.title) + '">'
+        + (s.st === 'done' ? '✓ ' : '') + esc(label) + (trackIsExpected(i) ? '<span aria-label="expected">★</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    var sel = states.filter(function(s){ return s.item.id === hwTrack.sel; })[0];
+    if (sel) {
+      var scode = libCode(sel.item);
+      h += '<p class="cp-hw-track-detail">' + (scode ? '<b>' + esc(scode) + '</b> · ' : '') + esc(sel.item.title) + ' — '
+        + esc(sel.st === 'waived' ? 'not needed for them' : sel.row ? (TRACK_LABELS[sel.row.status] || sel.row.status) : 'not assigned yet')
+        + (!sel.row && sel.st !== 'waived' ? ' · <a href="../checkin-notes/">Assign it in the Check-in Master Database →</a>' : '') + '</p>';
+    } else {
+      h += '<p class="cp-hw-track-note">✓ done · <i class="is-open"></i> assigned · <i class="is-review"></i> sent in · <i class="is-none"></i> not assigned · <s>struck</s> not needed · ★ expected · ring = their week now</p>';
+    }
+    el.innerHTML = h;
+  }
+
+  $('cpHwTrack').addEventListener('click', function(e){
+    var c = e.target.closest('[data-track-core]');
+    if (c) {
+      hwTrack.picks[viewingClientId] = c.getAttribute('data-track-core');
+      try {
+        var picks = JSON.parse(localStorage.getItem(TRACK_PICK_KEY) || '{}') || {};
+        picks[viewingClientId] = c.getAttribute('data-track-core');
+        localStorage.setItem(TRACK_PICK_KEY, JSON.stringify(picks));
+      } catch (err) { /* storage off: the pick just won't stick */ }
+      hwTrack.sel = null; renderHwTrack(); return;
+    }
+    var p = e.target.closest('[data-track-item]');
+    if (p) { var id = p.getAttribute('data-track-item'); hwTrack.sel = hwTrack.sel === id ? null : id; renderHwTrack(); }
+  });
+
   // Master assignments (cards with instructions, submission, review) vs
   // general to-dos (kind 'todo': a one-line checklist item).
   function isTodo(a){ return a.kind === 'todo'; }
@@ -4112,6 +4350,7 @@
     if (list.length) sum.push(open.length + ' open · ' + submitted.length + ' submitted · ' + complete.length + ' complete');
     $('cpHwSummary').textContent = sum.join(' · ');
     setBadge('cpTabBadgeHomework', isCoachUser ? submitted.length : open.length + todosLeft);
+    renderHwTrack();
     renderTodoList();
 
     var groups = [
@@ -9477,6 +9716,7 @@
     $('cpEditOnboard').value = editState.onboard;
     $('cpEditOffboard').value = editState.offboard;
     renderEditTimeline();
+    syncAllLenGroups();
     Object.keys(EDIT_CRM_SELECTS).forEach(function(f){
       var sel = $(EDIT_CRM_SELECTS[f]);
       sel.innerHTML = crmOptions(f, crm ? crm[f] : '');
@@ -9625,6 +9865,7 @@
     $('cpQeOnboard').value = portalData.onboardDate || '';
     $('cpQeOffboard').value = portalData.offboardDate || '';
     $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate);
+    syncAllLenGroups();
     $('cpQeFlag').value = portalData.flagStatus || 'On track';
     $('cpQeSession').value = portalData.nextSessionLabel || '';
     $('cpQeAgenda').value = portalData.nextSessionAgenda || '';

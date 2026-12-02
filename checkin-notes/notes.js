@@ -131,6 +131,16 @@
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
   function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, updated_at:null, notion_pushed_at:null, archived_at:null }; }
+  // Their pre-call form for the week, marked reviewed (here or on their
+  // Check-ins tab in the portal; Notion "Done" also counts).
+  function isSubReviewed(id){ return !!(subs[id] && /^(reviewed|done)$/i.test(subs[id].status || '')); }
+  function reviewBtn(id){
+    if (!subs[id]) return '';
+    var on = isSubReviewed(id);
+    return '<button type="button" class="cn-revbtn' + (on ? ' is-on' : '') + '" data-review="' + (on ? '0' : '1') + '" aria-pressed="' + on + '"'
+      + ' title="' + (on ? 'Reviewed. Click to mark it not reviewed' : 'One click: you’ve reviewed their check-in') + '">'
+      + (on ? '✓ Reviewed' : 'Mark reviewed') + '</button>';
+  }
   function isArchived(id){ return archCols ? !!(notes[id] && notes[id].archived_at) : !!localArch[week + '|' + id]; }
   function noteFor(id){ return notes[id] || (notes[id] = blankNote()); }
   function norm(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
@@ -655,6 +665,7 @@
       if (f === 'in' && !subs[c.id]) return false;
       if (f === 'out' && subs[c.id]) return false;
       if (f === 'unreviewed' && isReviewed(c.id)) return false;
+      if (f === 'subunreviewed' && (!subs[c.id] || isSubReviewed(c.id))) return false;
       if (f === 'unscheduled' && isScheduled(c.id)) return false;
       if (f === 'notion' && !onNotion[c.id]) return false;
       if (f === 'open' && isArchived(c.id)) return false;
@@ -670,7 +681,8 @@
     var reviewed = active.filter(function(c){ return isReviewed(c.id); }).length;
     var scheduled = active.filter(function(c){ return isScheduled(c.id); }).length;
     var archived = active.filter(function(c){ return isArchived(c.id); }).length;
-    $('cnStats').textContent = written + ' / ' + active.length + ' notes · ' + checkedIn + ' checked in · '
+    var subsReviewed = active.filter(function(c){ return isSubReviewed(c.id); }).length;
+    $('cnStats').textContent = written + ' / ' + active.length + ' notes · ' + checkedIn + ' checked in · ' + subsReviewed + ' check-ins reviewed · '
       + reviewed + ' routines reviewed · ' + scheduled + ' next booked · ' + archived + ' archived';
   }
 
@@ -898,7 +910,7 @@
       return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
         + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
         + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
-        + subChip
+        + subChip + reviewBtn(c.id)
         + '<span class="cn-status" data-status></span>'
         + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button></div></div>';
     }
@@ -907,7 +919,7 @@
       + '<div class="cn-row-head">' + timeChip
       + '<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
       + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>' + weekChip(c.id)
-      + subChip
+      + subChip + reviewBtn(c.id)
       + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
       + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
       + '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
@@ -1013,6 +1025,8 @@
     if (dt) { toggleDay(dt.closest('.cn-day')); return; }
     var rt = e.target.closest('[data-row-toggle]');
     if (rt) { var rr = rt.closest('.cn-row'); setRowFold(rr, !rr.classList.contains('is-folded')); syncFoldAll(); return; }
+    var rv = e.target.closest('[data-review]');
+    if (rv) { setSubReviewed(rv.closest('[data-client]').getAttribute('data-client'), rv.getAttribute('data-review') === '1', rv); return; }
     var ab = e.target.closest('[data-archive]');
     if (ab) { setArchived(ab.closest('[data-client]').getAttribute('data-client'), ab.getAttribute('data-archive') === '1'); return; }
     var reset = e.target.closest('[data-reset]');
@@ -1044,6 +1058,24 @@
     var b = e.target.closest('[data-cal]'); if (!b) return;
     if (b.getAttribute('data-cal') === 'connect') calConnect(); else calLoad();
   });
+
+  // Mark / unmark their pre-call form(s) for the week shown as reviewed.
+  // Same status the portal's Check-ins tab uses, so it shows there too.
+  async function setSubReviewed(id, on, btn){
+    if (!subs[id]) return;
+    var wk = week, status = on ? 'Reviewed' : 'Submitted';
+    if (btn) btn.disabled = true;
+    var res = await sb.from('client_pre_call_submissions').update({ status: status })
+      .eq('client_id', id).gte('submitted_at', parseKey(wk).toISOString()).lt('submitted_at', parseKey(shiftWeek(wk, 1)).toISOString());
+    if (btn) btn.disabled = false;
+    if (res.error) { setStatus(id, 'Couldn’t save: ' + res.error.message); return; }
+    if (wk !== week || !subs[id]) return;
+    subs[id].status = status;
+    document.querySelectorAll('.cn-row[data-client="' + id + '"] [data-review]').forEach(function(b){
+      var tmp = document.createElement('div'); tmp.innerHTML = reviewBtn(id); b.replaceWith(tmp.firstChild);
+    });
+    if ($('cnFilter').value === 'subunreviewed') renderList(); else renderStats();
+  }
 
   // Archive / reopen one client's check-in for the week shown.
   function setArchived(id, on){
