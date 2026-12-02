@@ -163,6 +163,24 @@
       .cn-chip--week.is-last{background:rgba(245,139,28,.14);color:#a5560a;}
       .cn-chip--week.is-pre,.cn-chip--week.is-post{background:rgba(7,31,53,.06);color:rgba(7,31,53,.6);}
       .cn-row,.cn-day{scroll-margin-top:16px;}
+      /* Each client folds from their name. */
+      .cn-row-toggle{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;border-radius:6px;}
+      .cn-row-toggle:hover{color:#1a6fa8;}
+      .cn-row-toggle:focus-visible{outline:2px solid #1a6fa8;outline-offset:2px;}
+      .cn-row-toggle .cn-day-caret{margin:0 2px 4px 0;}
+      .cn-row.is-folded{padding-bottom:18px;}
+      .cn-row.is-folded .cn-row-head{margin-bottom:0;}
+      .cn-row.is-folded .cn-row-toggle .cn-day-caret{transform:rotate(-45deg);margin-bottom:0;}
+      /* Their check-in beside your notes. */
+      .cn-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
+      .cn-theirs{border:1px solid rgba(7,31,53,.1);border-radius:12px;background:rgba(7,31,53,.02);padding:12px 14px 6px;}
+      .cn-pane-title{margin:0 0 8px;font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;color:#071f35;}
+      .cn-theirs .cn-ans{padding:0;border-top:0;}
+      .cn-theirs .cn-ans-row{grid-template-columns:1fr;gap:3px;padding:9px 0;}
+      .cn-theirs-empty{margin:0 0 10px;font-size:14px;color:rgba(7,31,53,.5);}
+      .cn-mine .cn-claude{margin-top:0;}
+      .cn-mine .cn-fields{grid-template-columns:1fr;}
+      @media (max-width:1100px){ .cn-split{grid-template-columns:1fr;} }
       @keyframes cnFlash{from{background:rgba(42,157,240,.14);}to{background:transparent;}}
       .cn-row.is-flash{animation:cnFlash 1.6s ease-out;}
       @media (max-width:960px){
@@ -312,6 +330,7 @@
               <option value="archived">Archived</option>
             </select>
             <label class="cn-check"><input type="checkbox" id="cnShowInactive" /> Graduated &amp; terminated</label>
+            <button type="button" class="cn-btn" id="cnFoldAll">Fold all</button>
           </div>
           <div id="cnList"></div>
         </div>
@@ -341,6 +360,6 @@
     <script src="form.js?v=20261119a"></script>
     <script src="import.js?v=20261119a"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
-    <script src="notes.js?v=20261202a"></script>
+    <script src="notes.js?v=20261202b"></script>
   </body>
 </html>

@@ -85,7 +85,20 @@
     try { localStorage.setItem(ARCH_KEY, JSON.stringify(localArch)); } catch (e) { /* storage off */ }
   }
   var archCols = true;  // false until client_checkin_archive.sql has been run
-  var subOpen = {};     // client_id -> their full check-in is unfolded
+  var ROW_FOLD_KEY = 'cn-row-fold-v1';
+  var rowFold = (function(){ try { var o = JSON.parse(localStorage.getItem(ROW_FOLD_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })(); // 'week|client' -> true while folded
+  function rowIsFolded(id){ return !String($('cnSearch').value || '').trim() && !!rowFold[week + '|' + id]; }
+  function setRowFold(row, fold){
+    var id = row.getAttribute('data-client');
+    if (fold) rowFold[week + '|' + id] = true; else delete rowFold[week + '|' + id];
+    var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
+    Object.keys(rowFold).forEach(function(k){ if (k.split('|')[0] < cutoff) delete rowFold[k]; });
+    try { localStorage.setItem(ROW_FOLD_KEY, JSON.stringify(rowFold)); } catch (e) { /* storage off */ }
+    row.classList.toggle('is-folded', fold);
+    var b = row.querySelector('[data-row-toggle]'); if (b) b.setAttribute('aria-expanded', String(!fold));
+    var body = row.querySelector('.cn-row-body'); if (body) body.hidden = fold;
+    if (!fold && window.ccNoteBox) row.querySelectorAll('[data-note-box]').forEach(function(ta){ window.ccNoteBox.fit(ta); });
+  }
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var dash = {};        // client_id -> client_dashboard row (onboard_date / offboard_date / week_now / week_total)
   var timers = {};      // client_id -> debounce timer
@@ -729,6 +742,7 @@
     var row = document.querySelector('.cn-row[data-client="' + id + '"]'); if (!row) return;
     var sec = row.closest('.cn-day');
     if (sec && sec.classList.contains('is-folded')) toggleDay(sec);
+    if (row.classList.contains('is-folded')) setRowFold(row, false);
     row.scrollIntoView({ behavior: 'smooth', block: 'start' });
     row.classList.remove('is-flash'); void row.offsetWidth; row.classList.add('is-flash');
   }
@@ -774,6 +788,7 @@
     }).join('');
     renderedGroups = groupSignature();
     renderNav();
+    syncFoldAll();
   }
 
   // "12/1 3:42 PM"
@@ -883,22 +898,31 @@
         + '<span class="cn-status" data-status></span>'
         + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button></div></div>';
     }
-    var h = '<div class="cn-row" data-client="' + esc(c.id) + '">'
-      + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
+    var folded = rowIsFolded(c.id);
+    var h = '<div class="cn-row' + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
+      + '<div class="cn-row-head">' + timeChip
+      + '<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
+      + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>' + weekChip(c.id)
       + subChip
       + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
       + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
       + '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
       + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins">Open check-ins →</a>'
       + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button></div>';
+    h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
-    if (sub && sub.coaching_call_objective) h += '<p class="cn-objective"><b>Their focus:</b> ' + esc(sub.coaching_call_objective) + '</p>';
+    // Side by side: what they sent (left) and your notes (right).
+    h += '<div class="cn-split"><section class="cn-theirs" aria-label="' + esc(c.name) + '’s check-in">'
+      + '<p class="cn-pane-title">Their check-in'
+      + (sub ? ' <span class="cn-hint">sent ' + esc(new Date(sub.submitted_at).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })) + '</span>' : '') + '</p>';
     if (sub) {
-      h += '<details class="cn-sub" data-sub' + (subOpen[c.id] ? ' open' : '') + '><summary>See their full check-in'
-        + ' <span class="cn-hint">sent ' + esc(new Date(sub.submitted_at).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })) + '</span></summary>'
-        + '<div class="cn-ans">' + subAnswersHtml(sub) + '</div></details>';
+      if (sub.coaching_call_objective) h += '<p class="cn-objective"><b>Their focus:</b> ' + esc(sub.coaching_call_objective) + '</p>';
+      h += '<div class="cn-ans">' + subAnswersHtml(sub) + '</div>';
+    } else {
+      h += '<p class="cn-theirs-empty">They haven’t filled out this week’s check-in yet.</p>';
     }
+    h += '</section><section class="cn-mine">';
     var tp = prep[c.id];
     var tpId = 'cn_' + c.id + '_tp';
     h += '<div class="cn-field cn-claude"><label class="cn-label" for="' + esc(tpId) + '">Claude’s talking points'
@@ -921,6 +945,7 @@
       var copied = n.notion_pushed_at && n.updated_at && new Date(n.notion_pushed_at) >= new Date(n.updated_at);
       h += '<p class="cn-hint cn-notion-state">' + (copied ? 'In their Notion Check In ✓' : 'Copies to their Notion Check In on the next sync') + '</p>';
     }
+    h += '</section></div></div>';
     return h + '</div>';
   }
 
@@ -978,14 +1003,11 @@
     queueSave(id, 0);
   });
 
-  $('cnList').addEventListener('toggle', function(e){
-    var d = e.target.closest && e.target.closest('[data-sub]');
-    if (d) subOpen[d.closest('[data-client]').getAttribute('data-client')] = d.open;
-  }, true);
-
   $('cnList').addEventListener('click', function(e){
     var dt = e.target.closest('[data-day-toggle]');
     if (dt) { toggleDay(dt.closest('.cn-day')); return; }
+    var rt = e.target.closest('[data-row-toggle]');
+    if (rt) { var rr = rt.closest('.cn-row'); setRowFold(rr, !rr.classList.contains('is-folded')); syncFoldAll(); return; }
     var ab = e.target.closest('[data-archive]');
     if (ab) { setArchived(ab.closest('[data-client]').getAttribute('data-client'), ab.getAttribute('data-archive') === '1'); return; }
     var reset = e.target.closest('[data-reset]');
@@ -1058,6 +1080,18 @@
   $('cnSearch').addEventListener('input', renderList);
   $('cnFilter').addEventListener('change', renderList);
   $('cnShowInactive').addEventListener('change', renderList);
+  // Fold every open client this week, or unfold them all if they're all folded.
+  $('cnFoldAll').addEventListener('click', function(){
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived)'));
+    var fold = rows.some(function(r){ return !r.classList.contains('is-folded'); });
+    rows.forEach(function(r){ setRowFold(r, fold); });
+    syncFoldAll();
+  });
+  function syncFoldAll(){
+    var rows = document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived)');
+    var anyOpen = Array.prototype.some.call(rows, function(r){ return !r.classList.contains('is-folded'); });
+    $('cnFoldAll').textContent = rows.length && !anyOpen ? 'Unfold all' : 'Fold all';
+  }
 
   window.addEventListener('beforeunload', function(e){
     if (!Object.keys(pending).length) return;
