@@ -8,6 +8,13 @@
 // A food: { name, kcal, p, c, f } — numbers may be null. When kcal is blank
 // it's worked out from the macros (4/4/9). Day totals use each meal's first
 // option; the others are "OR" swaps.
+//
+// Targets: a plan follows the client's profile targets (client_nutrition_targets,
+// saved from the macro calculator: scripts/client_nutrition_targets.sql) unless
+// it sets its own. targets.linked: true = follow the profile, false = use the
+// plan's own numbers; unset = follow the profile when the plan has no numbers.
+// This file also draws the nutrition profile card at the top of the Body page,
+// and exports a plan to print, PDF or PNG.
 (function(){
   var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
   var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
@@ -85,7 +92,45 @@
       ] }
   ];
 
-  var st = { clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{} };
+  var st = { clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{},
+    profile:null, profileReady:false, clientName:'', exportOpen:false };
+
+  var MACROS = [
+    { k:'kcal', label:'Calories', unit:'kcal', color:'#77d770' },
+    { k:'p', label:'Protein', unit:'g', color:'#2a9df0' },
+    { k:'c', label:'Carbs', unit:'g', color:'#ffbd59' },
+    { k:'f', label:'Fat', unit:'g', color:'#f02348' }
+  ];
+  var PROFILE_GOAL = {
+    lose:     { label:'Cutting',     color:'#2a9df0', plan:'cut' },
+    maintain: { label:'Maintaining', color:'#77d770', plan:'maintain' },
+    gain:     { label:'Bulking',     color:'#f58b1c', plan:'bulk' }
+  };
+  var ACTIVITY = { sedentary:'Sedentary', light:'Light', moderate:'Moderate', active:'Active', veryActive:'Very active' };
+  var ICON = {
+    share: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5 5l3-3 3 3M3 9v4h10V9"/></svg>',
+    copy:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></svg>',
+    trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5"/></svg>'
+  };
+
+  // ─── Profile targets ───────────────────────────────────────────────
+  function profileTargets(){
+    var p = st.profile;
+    return p && num(p.kcal) ? { kcal:p.kcal, p:num(p.protein), c:num(p.carbs), f:num(p.fat) } : null;
+  }
+  function hasOwnTargets(tg){ return ['kcal','p','c','f'].some(function(k){ return num(tg && tg[k]) != null; }); }
+  function targetMode(plan){
+    var tg = plan.targets || {};
+    if (tg.linked === true) return 'profile';
+    if (tg.linked === false) return 'custom';
+    return hasOwnTargets(tg) ? 'custom' : 'profile';
+  }
+  function effTargets(plan){
+    var pt = profileTargets();
+    return targetMode(plan) === 'profile' && pt ? pt : (plan.targets || {});
+  }
+  function macroUrl(){ return '../../macro/' + (st.isCoach ? '?client=' + encodeURIComponent(st.clientId) : ''); }
+  function savedOn(iso){ try { return new Date(iso).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }); } catch (e) { return ''; } }
 
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
@@ -126,25 +171,80 @@
     $('mpPlans').innerHTML = h;
   }
 
+  // ─── Nutrition profile card (top of the Body page) ─────────────────
+  function renderProfile(){
+    var box = $('ntCard'); if (!box || !st.profileReady) return;
+    var p = st.profile, who = st.isCoach ? 'their' : 'your';
+    var h = '<div class="nt-head"><div><p class="cp-kicker">Nutrition profile</p>'
+      + '<h2 class="cp-card-title">Current targets</h2></div>'
+      + '<div class="nt-actions"><a class="rt-btn" href="' + macroUrl() + '">' + (p ? 'Recalculate' : 'Open the macro calculator') + '</a></div></div>';
+    if (!p) {
+      h += '<p class="nt-empty">No calorie or macro targets on ' + who + ' profile yet. Work them out in the macro calculator and press <b>Save to ' + (st.isCoach ? 'their' : 'my') + ' profile</b>. They’ll show here, and meal plans will aim for them.</p>';
+      box.innerHTML = h; box.hidden = false; return;
+    }
+    var s = p.stats || {}, g = PROFILE_GOAL[p.goal] || PROFILE_GOAL.maintain, metric = s.units === 'metric';
+    var pace = num(s.weekly_lb) ? (p.goal === 'gain' ? '+' : '−') + (metric ? (s.weekly_lb * 0.4536).toFixed(2) + ' kg' : s.weekly_lb + ' lb') + ' a week' : '';
+    var kc = num(p.kcal) || 0;
+    function pct(g2, per){ return kc ? Math.round(g2 * per / kc * 100) : 0; }
+    h += '<div class="nt-body"><div class="nt-cal">'
+      + '<span class="nt-pill"><i style="background:' + g.color + '"></i>' + g.label + (pace ? ' · ' + esc(pace) : '') + '</span>'
+      + '<div><div class="nt-kcal">' + fmt(kc) + '<small>kcal / day</small></div>'
+      + (num(s.tdee) ? '<div class="nt-kcal-sub">Maintenance about ' + fmt(s.tdee) + ' kcal</div>' : '') + '</div>'
+      + '<div class="nt-macros">'
+      + [['Protein','protein','#2a9df0',4],['Carbs','carbs','#ffbd59',4],['Fat','fat','#f02348',9]].map(function(m){
+          var v = num(p[m[1]]) || 0;
+          return '<div class="nt-macro"><span><i style="background:' + m[2] + '"></i>' + m[0] + '</span><b>' + fmt(v) + '<small>g</small></b>'
+            + '<span style="letter-spacing:0;text-transform:none;font-weight:700;">' + pct(v, m[3]) + '% of calories</span></div>';
+        }).join('')
+      + '</div></div>';
+    function stat(label, val, unit){
+      return '<div class="nt-stat"><dt>' + label + '</dt><dd' + (val == null || val === '' ? ' class="is-empty">—' : '>' + val + (unit ? ' <small>' + unit + '</small>' : '')) + '</dd></div>';
+    }
+    var w = num(s.weight_lb), hi = num(s.height_in);
+    var weight = w ? (metric ? fmt(w * 0.4536) : fmt(w)) : null;
+    var height = hi ? (metric ? fmt(hi * 2.54) : Math.floor(hi / 12) + '′ ' + Math.round(hi % 12) + '″') : null;
+    var goalW = num(s.target_weight_lb) ? (metric ? fmt(s.target_weight_lb * 0.4536) : fmt(s.target_weight_lb)) : null;
+    h += '<dl class="nt-stats" style="margin:0;">'
+      + stat('Weight', weight, w ? (metric ? 'kg' : 'lb') : '')
+      + stat('Height', height, hi && metric ? 'cm' : '')
+      + stat('Age', num(s.age) ? fmt(s.age) : null, '')
+      + stat('Sex', s.sex ? (s.sex === 'female' ? 'Female' : 'Male') : null, '')
+      + stat('Body fat', num(s.body_fat) ? s.body_fat + '%' : null, '')
+      + stat('Activity', ACTIVITY[s.activity] || null, '')
+      + stat('BMR', num(s.bmr) ? fmt(s.bmr) : null, 'kcal')
+      + (goalW ? stat('Goal weight', goalW, metric ? 'kg' : 'lb') : num(s.target_body_fat) ? stat('Goal body fat', s.target_body_fat + '%', '') : stat('Maintenance', num(s.tdee) ? fmt(s.tdee) : null, 'kcal'))
+      + '</dl></div>'
+      + '<p class="nt-foot">Saved from the ' + esc(p.source || 'macro calculator') + ' on ' + esc(savedOn(p.updated_at)) + '. Meal plans follow these targets unless a plan sets its own.</p>';
+    box.innerHTML = h; box.hidden = false;
+  }
+
+  // ─── New plan ──────────────────────────────────────────────────────
   function renderNew(){
     var box = $('mpNew');
     box.hidden = !st.newOpen;
     if (!st.newOpen) { box.innerHTML = ''; return; }
     var h = '<div class="mp-new"><h3>What’s this plan for?</h3><div class="mp-new-goals">';
     Object.keys(GOALS).forEach(function(g){
-      h += '<button type="button" class="mp-goal-btn' + (st.newGoal === g ? ' is-active' : '') + '" data-new-goal="' + g + '">'
+      h += '<button type="button" class="mp-goal-btn' + (st.newGoal === g ? ' is-active' : '') + '" data-new-goal="' + g + '" aria-pressed="' + (st.newGoal === g) + '">'
         + '<b><i class="mp-goal-dot g-' + g + '"></i>' + GOALS[g].label + '</b><small>' + esc(GOALS[g].hint) + '</small></button>';
     });
-    h += '</div><h3 style="margin-top:18px;">Start from</h3><div class="mp-starts">';
-    var opts = [{ id:'blank', title:'A blank day', blurb:'Breakfast, lunch, dinner and snacks, ready to fill in.' }]
-      .concat(TEMPLATES.map(function(t, i){ return { id:'t' + i, title:t.title, blurb:t.blurb, goal:t.goal }; })
-        .filter(function(t){ return t.goal === st.newGoal; }));
+    h += '</div><h3 style="margin-top:22px;">Start from</h3><div class="mp-starts" role="radiogroup" aria-label="Start from">';
+    var opts = [{ id:'blank', title:'A blank day', blurb:'Breakfast, lunch, dinner and snacks, ready to fill in.', tag:'Empty' }]
+      .concat(TEMPLATES.map(function(t, i){
+        return { id:'t' + i, title:t.title, goal:t.goal, tag:'≈ ' + fmt(dayTotal(t).kcal) + ' kcal',
+          blurb:t.blurb.replace(/\s*About [\d,]+ kcal\.$/, '') };
+      }).filter(function(t){ return t.goal === st.newGoal; }));
     if (!opts.some(function(o){ return o.id === st.newStart; })) st.newStart = 'blank';
     opts.forEach(function(o){
-      h += '<label class="mp-start"><input type="radio" name="mpStart" value="' + o.id + '"' + (st.newStart === o.id ? ' checked' : '') + '>'
-        + '<span><b>' + esc(o.title) + '</b><small>' + esc(o.blurb) + '</small></span></label>';
+      var on = st.newStart === o.id;
+      h += '<label class="mp-start' + (on ? ' is-checked' : '') + '"><input type="radio" name="mpStart" value="' + o.id + '"' + (on ? ' checked' : '') + '>'
+        + '<b>' + esc(o.title) + '</b><small>' + esc(o.blurb) + '</small><em>' + esc(o.tag) + '</em></label>';
     });
-    h += '</div><div class="mp-new-actions"><button type="button" class="rt-btn rt-btn--primary" data-create>Create plan</button>'
+    var pt = profileTargets();
+    h += '</div><p class="mp-new-note">' + (pt
+        ? 'Targets: follows ' + (st.isCoach ? 'their' : 'your') + ' profile (' + fmt(pt.kcal) + ' kcal · ' + fmt(pt.p) + 'P / ' + fmt(pt.c) + 'C / ' + fmt(pt.f) + 'F). You can set different ones for this plan.'
+        : 'No profile targets yet. <a href="' + macroUrl() + '" style="color:#071f35;font-weight:700;">Work them out in the macro calculator</a>, or type targets into the plan.')
+      + '</p><div class="mp-new-actions"><button type="button" class="rt-btn rt-btn--primary" data-create>Create plan</button>'
       + (st.plans.length ? '<button type="button" class="rt-btn" data-cancel-new>Cancel</button>' : '') + '</div></div>';
     box.innerHTML = h;
   }
@@ -154,98 +254,128 @@
       + (placeholder != null ? ' placeholder="' + esc(placeholder) + '"' : '') + ' aria-label="' + esc(label) + '">';
   }
 
-  function statHtml(key, label, unit, total, target){
+  function leftText(m, total, target){
+    if (!target) return '';
+    var d = target - total;
+    return Math.abs(d) < 0.5 ? 'On target' : d > 0 ? fmt(d) + ' left' : fmt(-d) + ' over';
+  }
+
+  function statHtml(m, total, target){
     var pct = target ? Math.min(100, total / target * 100) : 0;
     var over = target && total > target * 1.05;
-    return '<div class="mp-stat"><div class="mp-stat-label">' + label + '</div>'
-      + '<div class="mp-stat-val" data-total="' + key + '">' + fmt(total) + (unit ? '<small> ' + unit + '</small>' : '') + '</div>'
-      + '<div class="mp-bar"' + (target ? '' : ' hidden') + ' data-bar="' + key + '"><i class="' + (over ? 'is-over' : '') + '" style="width:' + pct + '%"></i></div>'
-      + '<label class="mp-stat-target">Target ' + numInput(target, 'targets.' + key, '—', label + ' target') + '</label></div>';
+    return '<div class="mp-stat' + (m.k === 'kcal' ? ' mp-stat--kcal' : '') + '"><div class="mp-stat-label"><i style="background:' + m.color + '"></i>' + m.label + '</div>'
+      + '<div class="mp-stat-val" data-total="' + m.k + '">' + fmt(total) + '<small> ' + m.unit + '</small></div>'
+      + '<div class="mp-bar"' + (target ? '' : ' hidden') + ' data-bar="' + m.k + '"><i class="' + (over ? 'is-over' : '') + '" style="--bar:' + m.color + ';width:' + pct + '%"></i></div>'
+      + '<label class="mp-stat-target">Target ' + numInput(target, 'targets.' + m.k, '—', m.label + ' target')
+      + '<span class="mp-stat-left' + (over ? ' is-over' : '') + '" data-left="' + m.k + '">' + leftText(m, total, target) + '</span></label></div>';
+  }
+
+  function srcNote(plan){
+    var pt = profileTargets(), mode = targetMode(plan), who = st.isCoach ? 'their' : 'your';
+    if (mode === 'profile' && pt) return 'Following ' + who + ' profile targets from the macro calculator (saved ' + esc(savedOn(st.profile.updated_at)) + '). Type a number to set different ones for this plan.';
+    if (mode === 'profile') return 'No profile targets yet. <a href="' + macroUrl() + '">Work them out in the macro calculator</a> and this plan picks them up, or type targets here.';
+    return 'Custom targets for this plan.' + (pt ? ' ' + who.charAt(0).toUpperCase() + who.slice(1) + ' profile says ' + fmt(pt.kcal) + ' kcal · ' + fmt(pt.p) + 'P / ' + fmt(pt.c) + 'C / ' + fmt(pt.f) + 'F.' : ' <a href="' + macroUrl() + '">Work out profile targets</a>.');
   }
 
   function renderEditor(){
     var plan = active(), box = $('mpEditor');
     if (!plan || st.newOpen) { box.innerHTML = ''; return; }
-    var t = dayTotal(plan), tg = plan.targets || {};
+    var t = dayTotal(plan), tg = effTargets(plan), mode = targetMode(plan), pt = profileTargets();
     var h = '<div class="mp-top"><input class="mp-title" data-path="title" value="' + esc(plan.title) + '" aria-label="Plan name">'
-      + '<div class="rt-seg" role="tablist" aria-label="Goal">';
+      + '<div class="rt-seg" role="group" aria-label="Goal">';
     Object.keys(GOALS).forEach(function(g){
-      h += '<button type="button" class="rt-seg-btn' + (plan.goal === g ? ' is-active' : '') + '" data-goal="' + g + '">' + GOALS[g].label + '</button>';
+      h += '<button type="button" class="rt-seg-btn' + (plan.goal === g ? ' is-active' : '') + '" data-goal="' + g + '" aria-pressed="' + (plan.goal === g) + '">' + GOALS[g].label + '</button>';
     });
-    h += '</div><div class="mp-tools"><button type="button" class="mp-mini" data-duplicate>Duplicate</button>'
-      + '<button type="button" class="mp-mini mp-mini--danger" data-delete>Delete</button></div></div>'
-      + '<p class="mp-hint">' + esc(GOALS[plan.goal].hint) + ' Need targets? <a href="/macro/" target="_blank" rel="noopener">Work them out with the macro calculator</a>.</p>';
+    h += '</div><div class="mp-tools">'
+      + '<div class="mp-export"><button type="button" class="mp-mini" data-export aria-haspopup="true" aria-expanded="' + st.exportOpen + '">' + ICON.share + 'Print / Save</button>'
+      + '<div class="mp-export-menu" id="mpExportMenu"' + (st.exportOpen ? '' : ' hidden') + '>'
+      + '<button type="button" data-export-do="print"><b>Print</b><small>Or choose “Save as PDF” in the print window</small></button>'
+      + '<button type="button" data-export-do="pdf"><b>Download PDF</b><small>A clean, printable copy of the plan</small></button>'
+      + '<button type="button" data-export-do="png"><b>Save as image (PNG)</b><small>Easy to text or keep on your phone</small></button>'
+      + '</div></div>'
+      + '<button type="button" class="mp-mini" data-duplicate>' + ICON.copy + 'Duplicate</button>'
+      + '<button type="button" class="mp-mini mp-mini--danger" data-delete>' + ICON.trash + 'Delete</button></div></div>'
+      + '<p class="mp-busy" id="mpBusy" role="status" hidden></p>'
+      + '<p class="mp-hint">' + esc(GOALS[plan.goal].hint) + '</p>';
 
-    h += '<div class="mp-targets">'
-      + statHtml('kcal', 'Calories', 'kcal', t.kcal, num(tg.kcal))
-      + statHtml('p', 'Protein', 'g', t.p, num(tg.p))
-      + statHtml('c', 'Carbs', 'g', t.c, num(tg.c))
-      + statHtml('f', 'Fat', 'g', t.f, num(tg.f))
-      + '</div>';
+    h += '<div class="mp-summary"><div class="mp-summary-head"><p class="mp-summary-kicker">Day total vs targets</p>'
+      + '<div class="mp-src" role="group" aria-label="Targets from">'
+      + '<button type="button" data-src="profile" class="' + (mode === 'profile' ? 'is-active' : '') + '"' + (pt ? '' : ' disabled title="No profile targets saved yet"') + '>Profile targets</button>'
+      + '<button type="button" data-src="custom" class="' + (mode === 'custom' ? 'is-active' : '') + '">Custom for this plan</button></div></div>'
+      + '<div class="mp-targets">' + MACROS.map(function(m){ return statHtml(m, t[m.k], num(tg[m.k])); }).join('') + '</div>'
+      + '<p class="mp-summary-foot" id="mpSrcNote">' + srcNote(plan) + '</p></div>';
 
     h += '<div class="mp-meals">';
     (plan.meals || []).forEach(function(m, mi){
       var first = sum(m.options[0] ? m.options[0].items : []);
       h += '<div class="mp-meal"><div class="mp-meal-head">'
         + '<input class="mp-meal-name" data-path="meals.' + mi + '.name" value="' + esc(m.name) + '" aria-label="Meal name">'
-        + '<span class="mp-meal-sum" data-meal-sum="' + mi + '">' + fmt(first.kcal) + ' kcal</span>'
+        + '<span class="mp-meal-sum" data-meal-sum="' + mi + '">' + mealSumHtml(first) + '</span>'
         + '<button type="button" class="mp-x" data-del-meal="' + mi + '" title="Remove ' + esc(m.name || 'meal') + '" aria-label="Remove meal">×</button></div>';
       m.options.forEach(function(o, oi){
-        if (oi > 0) h += '<div class="mp-or">OR</div>';
-        h += '<div class="mp-grid mp-grid-head"><span>Food</span><span>kcal</span><span>P</span><span>C</span><span>F</span><span></span></div>';
+        if (oi > 0) h += '<div class="mp-or"><span>OR</span></div>';
+        h += '<div class="mp-grid mp-grid-head"><span>Food</span><span>kcal</span><span class="c-p">Protein</span><span class="c-c">Carbs</span><span class="c-f">Fat</span><span></span></div>';
         o.items.forEach(function(it, ii){
           var base = 'meals.' + mi + '.options.' + oi + '.items.' + ii + '.';
           var calc = 4 * (num(it.p) || 0) + 4 * (num(it.c) || 0) + 9 * (num(it.f) || 0);
           h += '<div class="mp-grid">'
-            + '<input class="mp-food" list="mpFoods" data-path="' + base + 'name" value="' + esc(it.name) + '" placeholder="Food" aria-label="Food">'
+            + '<input class="mp-food" list="mpFoods" data-path="' + base + 'name" value="' + esc(it.name) + '" placeholder="Food (type to search)" aria-label="Food">'
             + numInput(it.kcal, base + 'kcal', calc ? Math.round(calc) : 'kcal', 'Calories')
-            + numInput(it.p, base + 'p', 'P', 'Protein grams')
-            + numInput(it.c, base + 'c', 'C', 'Carb grams')
-            + numInput(it.f, base + 'f', 'F', 'Fat grams')
+            + numInput(it.p, base + 'p', 'g', 'Protein grams')
+            + numInput(it.c, base + 'c', 'g', 'Carb grams')
+            + numInput(it.f, base + 'f', 'g', 'Fat grams')
             + '<button type="button" class="mp-x" data-del-item="' + mi + '.' + oi + '.' + ii + '" aria-label="Remove food">×</button></div>';
         });
         var os = sum(o.items);
         h += '<div class="mp-opt-foot"><span>'
           + '<button type="button" class="mp-link" data-add-item="' + mi + '.' + oi + '">+ Add food</button>'
           + (oi > 0 ? ' &nbsp; <button type="button" class="mp-link mp-link--muted" data-del-opt="' + mi + '.' + oi + '">Remove this option</button>' : '')
-          + '</span><span class="mp-opt-sum" data-opt-sum="' + mi + '.' + oi + '">' + macroLine(os) + '</span></div>';
+          + '</span><span class="mp-opt-sum" data-opt-sum="' + mi + '.' + oi + '">' + (m.options.length > 1 ? 'This option: ' : '') + macroLine(os) + '</span></div>';
       });
       h += '<div class="mp-opt-foot"><button type="button" class="mp-link mp-link--muted" data-add-opt="' + mi + '">+ Add an “OR” option</button></div></div>';
     });
-    h += '</div><div class="mp-add-meal"><span>Add a meal:</span>';
+    h += '</div><div class="mp-add-meal"><span>Add a meal</span>';
     MEAL_NAMES.forEach(function(n){ h += '<button type="button" class="mp-mini" data-add-meal="' + esc(n) + '">' + esc(n) + '</button>'; });
     h += '<button type="button" class="mp-mini" data-add-meal="">Other…</button></div>';
 
     h += '<label class="mp-label" for="mpNotes">Notes</label>'
       + '<textarea class="mp-notes" id="mpNotes" data-path="notes" placeholder="Travel days, eating out, swaps, timing around workouts…">' + esc(plan.notes) + '</textarea>'
-      + '<p class="mp-hint" style="font-size:13px;">Totals count the first option of each meal. “OR” options are swaps. Leave kcal blank and it’s worked out from P/C/F.</p>'
-      + '<p class="mp-save" id="mpSave" role="status"></p>';
+      + '<div class="mp-foot"><p>Totals count the first option of each meal; “OR” options are swaps. Leave kcal blank and it’s worked out from protein, carbs and fat.</p>'
+      + '<p class="mp-save" id="mpSave" role="status"></p></div>';
     box.innerHTML = h;
   }
 
-  function render(){ renderChips(); renderNew(); renderEditor(); }
+  function mealSumHtml(s){ return '<b>' + fmt(s.kcal) + ' kcal</b><small>' + fmt(s.p) + 'P · ' + fmt(s.c) + 'C · ' + fmt(s.f) + 'F</small>'; }
+
+  function render(){ renderProfile(); renderChips(); renderNew(); renderEditor(); }
 
   // Totals only — leaves inputs (and the cursor) alone while typing.
   function refreshTotals(){
     var plan = active(); if (!plan) return;
-    var t = dayTotal(plan), tg = plan.targets || {}, root = $('mpEditor');
-    ['kcal','p','c','f'].forEach(function(k){
+    var t = dayTotal(plan), tg = effTargets(plan), root = $('mpEditor');
+    MACROS.forEach(function(m){
+      var k = m.k, target = num(tg[k]), over = !!target && t[k] > target * 1.05;
       var el = root.querySelector('[data-total="' + k + '"]');
-      if (el) el.innerHTML = fmt(t[k]) + '<small> ' + (k === 'kcal' ? 'kcal' : 'g') + '</small>';
-      var bar = root.querySelector('[data-bar="' + k + '"]'), target = num(tg[k]);
+      if (el) el.innerHTML = fmt(t[k]) + '<small> ' + m.unit + '</small>';
+      var bar = root.querySelector('[data-bar="' + k + '"]');
       if (bar) {
         bar.hidden = !target;
         var i = bar.querySelector('i');
         i.style.width = (target ? Math.min(100, t[k] / target * 100) : 0) + '%';
-        i.classList.toggle('is-over', !!target && t[k] > target * 1.05);
+        i.classList.toggle('is-over', over);
       }
+      var left = root.querySelector('[data-left="' + k + '"]');
+      if (left) { left.textContent = leftText(m, t[k], target); left.classList.toggle('is-over', over); }
     });
+    var mode = targetMode(plan);
+    root.querySelectorAll('[data-src]').forEach(function(b){ b.classList.toggle('is-active', b.getAttribute('data-src') === mode); });
+    var note = $('mpSrcNote'); if (note) note.innerHTML = srcNote(plan);
     (plan.meals || []).forEach(function(m, mi){
       var el = root.querySelector('[data-meal-sum="' + mi + '"]');
-      if (el) el.textContent = fmt(sum(m.options[0] ? m.options[0].items : []).kcal) + ' kcal';
+      if (el) el.innerHTML = mealSumHtml(sum(m.options[0] ? m.options[0].items : []));
       m.options.forEach(function(o, oi){
         var os = root.querySelector('[data-opt-sum="' + mi + '.' + oi + '"]');
-        if (os) os.textContent = macroLine(sum(o.items));
+        if (os) os.textContent = (m.options.length > 1 ? 'This option: ' : '') + macroLine(sum(o.items));
       });
     });
   }
@@ -288,6 +418,13 @@
     if (!path || !plan) return;
     var val = el.type === 'number' ? (el.value === '' ? null : Math.max(0, round(parseFloat(el.value)))) : el.value;
     if (el.type === 'number' && val != null && !isFinite(val)) val = null;
+    // Typing a target while the plan follows the profile: the plan gets its
+    // own targets, starting from the profile's numbers.
+    if (/^targets\./.test(path) && targetMode(plan) === 'profile') {
+      plan.targets = Object.assign({}, profileTargets() || {}, { linked:false });
+    } else if (/^targets\./.test(path)) {
+      plan.targets = plan.targets || {}; plan.targets.linked = false;
+    }
     setPath(plan, path, val);
     if (path === 'title') renderChips();
     // Picking a known food fills in its numbers (only the blank ones).
@@ -329,6 +466,18 @@
     if (b.hasAttribute('data-create')) { await createPlan(b); return; }
     if (!plan) return;
 
+    if (b.hasAttribute('data-export')) { st.exportOpen = !st.exportOpen; $('mpExportMenu').hidden = !st.exportOpen; b.setAttribute('aria-expanded', st.exportOpen); return; }
+    if (b.hasAttribute('data-export-do')) { closeExport(); exportPlan(plan, b.getAttribute('data-export-do')); return; }
+    if (b.hasAttribute('data-src')) {
+      var src = b.getAttribute('data-src');
+      plan.targets = plan.targets || {};
+      if (src === 'profile') plan.targets.linked = true;
+      else {
+        if (!hasOwnTargets(plan.targets) && profileTargets()) Object.assign(plan.targets, profileTargets());
+        plan.targets.linked = false;
+      }
+      renderEditor(); queueSave(plan); return;
+    }
     if (b.hasAttribute('data-goal')) { plan.goal = b.getAttribute('data-goal'); render(); queueSave(plan); return; }
     if (b.hasAttribute('data-duplicate')) { await insertPlan({ title: plan.title + ' (copy)', goal: plan.goal, targets: clone(plan.targets || {}), meals: clone(plan.meals || []), notes: plan.notes || '' }, b); return; }
     if (b.hasAttribute('data-delete')) {
@@ -391,7 +540,8 @@
     await insertPlan({
       title: t ? t.title : GOALS[goal].label + ' plan' + (count ? ' ' + (count + 1) : ''),
       goal: goal,
-      targets: t && t.targets ? clone(t.targets) : {},
+      // Follow the profile when there is one; otherwise a template's own targets.
+      targets: profileTargets() ? { linked:true } : t && t.targets ? clone(t.targets) : {},
       meals: t ? clone(t.meals) : blankMeals(),
       notes: ''
     }, btn);
@@ -423,6 +573,177 @@
 
   function gate(html){ $('mpGate').hidden = false; $('mpGate').innerHTML = html; $('mpPlans').hidden = true; }
 
+  // ─── Print / PDF / PNG ─────────────────────────────────────────────
+  // All three draw the same read-only "plan sheet" (.ps), off screen.
+  function closeExport(){
+    st.exportOpen = false;
+    var m = $('mpExportMenu'); if (m) m.hidden = true;
+    var b = document.querySelector('[data-export]'); if (b) b.setAttribute('aria-expanded', 'false');
+  }
+  document.addEventListener('click', function(e){ if (st.exportOpen && !e.target.closest('.mp-export')) closeExport(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && st.exportOpen) closeExport(); });
+
+  function sheetHtml(plan){
+    var t = dayTotal(plan), tg = effTargets(plan), g = GOALS[plan.goal];
+    var dot = { cut:'#2a9df0', bulk:'#f58b1c', maintain:'#77d770' }[plan.goal];
+    var date = new Date().toLocaleDateString(undefined, { month:'long', day:'numeric', year:'numeric' });
+    var h = '<div class="ps"><div class="ps-head"><div>'
+      + '<div class="ps-brand"><img src="../../Logo.png" alt="">Chasing Change · Meal plan</div>'
+      + '<h1 class="ps-title">' + esc(plan.title || 'Meal plan') + '</h1>'
+      + '<p class="ps-meta">' + (st.clientName ? 'For ' + esc(st.clientName) + ' · ' : '') + esc(date) + '</p></div>'
+      + '<span class="ps-goal"><i style="background:' + dot + '"></i>' + esc(g.label) + '</span></div>';
+    h += '<div class="ps-totals">' + MACROS.map(function(m){
+      var target = num(tg[m.k]);
+      return '<div class="ps-total"><span>' + m.label + '</span><b>' + fmt(t[m.k]) + '<small> ' + m.unit + '</small></b>'
+        + '<em>' + (target ? 'Target ' + fmt(target) + (m.k === 'kcal' ? '' : ' g') : 'Day total') + '</em></div>';
+    }).join('') + '</div>';
+    (plan.meals || []).forEach(function(m){
+      var first = sum(m.options[0] ? m.options[0].items : []);
+      h += '<div class="ps-meal"><div class="ps-meal-head"><h3>' + esc(m.name || 'Meal') + '</h3><span>' + macroLine(first) + '</span></div>';
+      m.options.forEach(function(o, oi){
+        var items = o.items.filter(function(it){ return (it.name && it.name.trim()) || num(it.kcal) != null || num(it.p) != null; });
+        if (oi > 0) h += '<p class="ps-or">— OR —</p>';
+        if (!items.length) { h += '<table><tbody><tr><td style="color:rgba(7,31,53,.45);font-weight:600;">Nothing added yet</td></tr></tbody></table>'; return; }
+        h += '<table><thead><tr><th>Food</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th></tr></thead><tbody>';
+        items.forEach(function(it){
+          h += '<tr><td>' + esc(it.name || '—') + '</td><td>' + fmt(itemKcal(it)) + '</td><td>' + fmt(num(it.p) || 0) + 'g</td><td>' + fmt(num(it.c) || 0) + 'g</td><td>' + fmt(num(it.f) || 0) + 'g</td></tr>';
+        });
+        if (items.length > 1) {
+          var s = sum(items);
+          h += '<tr class="ps-sum"><td>Total</td><td>' + fmt(s.kcal) + '</td><td>' + fmt(s.p) + 'g</td><td>' + fmt(s.c) + 'g</td><td>' + fmt(s.f) + 'g</td></tr>';
+        }
+        h += '</tbody></table>';
+      });
+      h += '</div>';
+    });
+    if (plan.notes && plan.notes.trim()) h += '<div class="ps-notes"><b>Notes</b>' + esc(plan.notes) + '</div>';
+    h += '<div class="ps-foot"><span>Day totals count the first option of each meal. “OR” options are swaps.</span><span>Chasing Change</span></div></div>';
+    return h;
+  }
+
+  function sheetHost(){
+    var host = document.querySelector('.ps-host');
+    if (!host) { host = document.createElement('div'); host.className = 'ps-host'; host.setAttribute('aria-hidden', 'true'); document.body.appendChild(host); }
+    return host;
+  }
+  async function buildSheet(plan){
+    var host = sheetHost();
+    host.innerHTML = sheetHtml(plan);
+    await Promise.all([].map.call(host.querySelectorAll('img'), function(img){
+      return img.complete ? null : new Promise(function(res){ img.onload = img.onerror = res; });
+    }));
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+    return host.firstChild;
+  }
+
+  var scripts = {};
+  function loadScript(src){
+    if (!scripts[src]) scripts[src] = new Promise(function(res, rej){
+      var s = document.createElement('script'); s.src = src; s.onload = res;
+      s.onerror = function(){ delete scripts[src]; rej(new Error('Couldn’t load ' + src)); };
+      document.head.appendChild(s);
+    });
+    return scripts[src];
+  }
+  var HTML2CANVAS = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+  var JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+
+  function slug(s){ return (String(s || 'meal-plan').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'meal-plan'); }
+
+  async function deliver(blob, name, type){
+    var file = typeof File === 'function' ? new File([blob], name, { type:type }) : null;
+    // Phones: the share sheet (Save to Files / Photos, Messages…).
+    if (file && navigator.canShare && navigator.canShare({ files:[file] }) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files:[file], title:name }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function busy(msg, isError){
+    var el = $('mpBusy'); if (!el) return;
+    el.hidden = !msg; el.textContent = msg || '';
+    el.style.color = isError ? '#c92a2a' : '';
+  }
+
+  async function exportPlan(plan, kind){
+    if (kind === 'print') {
+      await buildSheet(plan);
+      document.body.classList.add('mp-printing');
+      var done = function(){ document.body.classList.remove('mp-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      window.print();
+      setTimeout(done, 1500); // some browsers never send afterprint
+      return;
+    }
+    busy(kind === 'pdf' ? 'Making the PDF…' : 'Making the image…');
+    try {
+      await loadScript(HTML2CANVAS);
+      if (kind === 'pdf') await loadScript(JSPDF);
+      var sheet = await buildSheet(plan);
+      var SCALE = 2;
+      var canvas = await window.html2canvas(sheet, { scale:SCALE, backgroundColor:'#ffffff', useCORS:true, logging:false });
+      var name = slug(plan.title);
+      if (kind === 'png') {
+        var png = await new Promise(function(res){ canvas.toBlob(res, 'image/png'); });
+        await deliver(png, name + '.png', 'image/png');
+      } else {
+        await deliver(sheetPdf(sheet, canvas, SCALE), name + '.pdf', 'application/pdf');
+      }
+      busy('');
+    } catch (e) {
+      busy('Couldn’t make the file. Try Print and choose “Save as PDF” instead.', true);
+    } finally {
+      sheetHost().innerHTML = '';
+    }
+  }
+
+  // US Letter, split into pages between meals rather than through them.
+  function sheetPdf(sheet, canvas, scale){
+    var jsPDF = window.jspdf.jsPDF;
+    var pdf = new jsPDF({ unit:'pt', format:'letter' });
+    var PW = 612, PH = 792, k = PW / sheet.offsetWidth;   // pt per CSS px
+    var pagePx = PH / k, topPad = 36 / k;                  // later pages get a small top margin
+    var H = sheet.offsetHeight, base = sheet.getBoundingClientRect().top;
+    var cuts = [].map.call(sheet.querySelectorAll('.ps-meal, .ps-notes, .ps-foot'), function(el){ return el.getBoundingClientRect().top - base - 8; });
+    var y = 0, page = 0;
+    while (y < H - 1) {
+      var room = pagePx - (page ? topPad : 0), end = y + room;
+      if (end < H) {
+        var fit = cuts.filter(function(c){ return c > y + 40 && c <= end; });
+        if (fit.length) end = fit[fit.length - 1];
+      } else end = H;
+      var slice = document.createElement('canvas');
+      slice.width = canvas.width; slice.height = Math.ceil((end - y) * scale);
+      var ctx = slice.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, slice.width, slice.height);
+      ctx.drawImage(canvas, 0, Math.floor(y * scale), canvas.width, slice.height, 0, 0, slice.width, slice.height);
+      if (page) pdf.addPage();
+      pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', 0, page ? 36 : 0, PW, (end - y) * k);
+      y = end; page++;
+    }
+    return pdf.output('blob');
+  }
+
+  async function loadProfile(){
+    var r = await sb.from('client_nutrition_targets').select('*').eq('client_id', st.clientId).maybeSingle();
+    st.profile = r.error ? null : r.data;
+    st.profileReady = !r.error || st.isCoach;
+    if (r.error && st.isCoach) {
+      var box = $('ntCard');
+      box.innerHTML = '<p class="cp-kicker">Nutrition profile</p><p class="nt-empty">Run scripts/client_nutrition_targets.sql in Supabase to show this client’s calorie and macro targets here.</p>';
+      box.hidden = false; st.profileReady = false;
+    }
+    var g = st.profile && PROFILE_GOAL[st.profile.goal];
+    if (g) st.newGoal = g.plan;
+  }
+  async function loadName(){
+    var r = await sb.from('profiles').select('preferred_name, full_name').eq('id', st.clientId).maybeSingle();
+    if (r.data) st.clientName = r.data.preferred_name || r.data.full_name || '';
+  }
+
   async function init(){
     $('mpFoods').innerHTML = FOODS.map(function(f){ return '<option value="' + esc(f.name) + '">' + esc(fmt(f.kcal) + ' kcal · ' + f.p + 'P / ' + f.c + 'C / ' + f.f + 'F') + '</option>'; }).join('');
     var { data } = await sb.auth.getSession();
@@ -436,7 +757,11 @@
     st.clientId = st.isCoach ? param : user.id;
     if (st.isCoach) $('mpSub').textContent = 'This client’s meal plans. You and they can both edit them. Make one for a cut, a bulk or maintenance.';
 
-    var r = await sb.from('client_meal_plans').select('*').eq('client_id', st.clientId).order('created_at');
+    var r = (await Promise.all([
+      sb.from('client_meal_plans').select('*').eq('client_id', st.clientId).order('created_at'),
+      loadProfile(), loadName()
+    ]))[0];
+    renderProfile();
     if (r.error) {
       gate(st.isCoach ? 'Run scripts/client_meal_plans.sql in Supabase to turn on meal plans.' : 'Meal plans aren’t switched on yet.');
       return;
@@ -449,7 +774,11 @@
     var section = $('mpSection');
     section.addEventListener('input', onInput);
     section.addEventListener('change', function(e){
-      if (e.target.getAttribute && e.target.name === 'mpStart') { st.newStart = e.target.value; return; }
+      if (e.target.getAttribute && e.target.name === 'mpStart') {
+        st.newStart = e.target.value;
+        document.querySelectorAll('.mp-start').forEach(function(l){ l.classList.toggle('is-checked', l.contains(e.target)); });
+        return;
+      }
       onInput(e);
     });
     section.addEventListener('click', onClick);

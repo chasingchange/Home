@@ -614,6 +614,13 @@
         background: #fff;
       }
 
+      .mc-save-btn[disabled] { opacity: .55; cursor: default; }
+      .mc-save-status a { color: #071f35; font-weight: 700; }
+      .mc-save-status.is-ok { color: #2b8a3e; font-weight: 700; }
+      .mc-save-status.is-error { color: #c92a2a; font-weight: 700; }
+      .mc-for { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
+      .mc-for small { display: block; font-weight: 600; color: rgba(255,255,255,.65); }
+
       .mc-save-btn--ghost {
         background: #fff;
         color: #071f35;
@@ -878,11 +885,13 @@
           </section>
 
           <section class="mc-save-card">
-            <p class="mc-save-title">Send these targets to Split Sculptor</p>
-            <p class="mc-save-status" id="saveStatusOut">Saves your calories and macros to the training ledger.</p>
+            <p class="mc-for" id="mcForClient" hidden></p>
+            <p class="mc-save-title" id="saveTitleOut">Save these targets</p>
+            <p class="mc-save-status" id="saveStatusOut">Saves your calories and macros to your profile, so your meal plans and Body page use them. They go to Split Sculptor's training ledger too.</p>
             <div class="mc-save-actions">
-              <button type="button" class="mc-save-btn" id="saveTargetsBtn">Save targets</button>
-              <a href="../split-sculptor/" class="mc-save-link">Open Split Sculptor</a>
+              <button type="button" class="mc-save-btn" id="saveTargetsBtn">Save to my profile</button>
+              <a href="../client-portal/body/#mealplans" class="mc-save-link" id="openMealPlansLink">Open my meal plans</a>
+              <a href="../split-sculptor/" class="mc-save-link" id="openSculptorLink">Open Split Sculptor</a>
               <button type="button" class="mc-save-btn mc-save-btn--ghost" id="saveImageBtn">Save as image</button>
             </div>
             <p id="syncStatus" class="mt-2 text-xs text-cc-text/60" aria-live="polite"></p>
@@ -928,6 +937,7 @@
       let activity = "moderate";
       let physiqueLookLb = null;
       let lastSavedOutputs = null;
+      let lastStats = null;
 
       const el = (id) => document.getElementById(id);
       const num = (v) => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
@@ -1194,6 +1204,19 @@
         updateIdealBodyWeights();
 
         lastSavedOutputs = { calories: caloriesR, protein: proteinR, carbs: carbsR, fat: fatR };
+        lastStats = {
+          goal: dg,
+          stats: {
+            weight_lb: weightLb ? Math.round(weightLb * 10) / 10 : null,
+            height_in: totalInches ? Math.round(totalInches * 10) / 10 : null,
+            age: age || null, sex, body_fat: bodyFat || null, activity,
+            bmr: Math.round(bmr), tdee: Math.round(tdee),
+            weekly_lb: dg === "maintain" ? 0 : weeklyLbFinal,
+            units: unit, macro_style: macroStyle, goal_mode: goalMode,
+            target_weight_lb: goalMode === "targetWeight" && targetWeightLb ? Math.round(targetWeightLb) : null,
+            target_body_fat: goalMode === "targetBodyFat" && targetBodyFat ? targetBodyFat : null
+          }
+        };
       }
 
       // Units
@@ -1279,23 +1302,134 @@
         input.addEventListener("input", render);
       });
 
-      // Save targets to Split Sculptor ledger
-      el("saveTargetsBtn").addEventListener("click", () => {
-        if (!lastSavedOutputs || !lastSavedOutputs.calories) {
-          el("saveStatusOut").textContent = "Enter your stats first so we have targets to save.";
+      // ─── Save targets: to the profile (client_nutrition_targets, read by the
+      // Body page and meal plans) and to Split Sculptor's ledger. A coach saves
+      // for a client by opening /macro/?client=<id>.
+      const sbClient = window.ToolSync && window.ToolSync.getClient ? window.ToolSync.getClient() : null;
+      const forClientId = new URLSearchParams(location.search).get("client");
+      const saveState = { user: null, isCoach: false, clientId: null, clientName: "" };
+      const saveStatusEl = el("saveStatusOut");
+      const saveBtn = el("saveTargetsBtn");
+
+      function setSaveStatus(html, kind) {
+        saveStatusEl.innerHTML = html;
+        saveStatusEl.classList.toggle("is-ok", kind === "ok");
+        saveStatusEl.classList.toggle("is-error", kind === "error");
+      }
+
+      function bodyUrl() {
+        return "../client-portal/body/" + (saveState.isCoach && saveState.clientId ? "?client=" + encodeURIComponent(saveState.clientId) : "") + "#mealplans";
+      }
+
+      // Load the stats someone saved last time back into the form.
+      function applySavedStats(row) {
+        const s = (row && row.stats) || {};
+        if (s.units === "metric" || s.units === "us") setUnit(s.units);
+        if (s.weight_lb) weightInput.value = String(unit === "us" ? Math.round(s.weight_lb) : Math.round(s.weight_lb * LB));
+        if (s.height_in) {
+          if (unit === "us") { heightFtInput.value = String(Math.floor(s.height_in / 12)); heightInInput.value = String(Math.round(s.height_in % 12)); }
+          else heightCmInput.value = String(Math.round(s.height_in * 2.54));
+        }
+        if (s.age) ageInput.value = String(s.age);
+        bodyFatInput.value = s.body_fat ? String(s.body_fat) : "";
+        if (s.sex === "female" || s.sex === "male") { sex = s.sex; setSeg(sex === "male" ? sexMaleBtn : sexFemaleBtn, [sexMaleBtn, sexFemaleBtn]); }
+        const actBtn = s.activity && activityListEl.querySelector(`[data-activity="${s.activity}"]`);
+        if (actBtn) { activity = s.activity; setSeg(actBtn, activityListEl.querySelectorAll(".mc-activity-row")); }
+        if (s.macro_style === "keto" || s.macro_style === "standard") {
+          macroStyle = s.macro_style;
+          setSeg(macroStyle === "keto" ? styleKetoBtn : styleStandardBtn, [styleStandardBtn, styleKetoBtn]);
+        }
+        if (s.goal_mode === "targetWeight" && s.target_weight_lb) {
+          targetWeightInput.value = String(toDisplayLb(s.target_weight_lb)); setGoalMode("targetWeight");
+        } else if (s.goal_mode === "targetBodyFat" && s.target_body_fat) {
+          targetBodyFatInput.value = String(s.target_body_fat); setGoalMode("targetBodyFat");
+        } else if (row && row.goal) {
+          setGoalMode("standard"); setGoal(row.goal);
+        }
+        if (s.weekly_lb) {
+          render();
+          if ([...weeklySelect.options].some((o) => o.value === String(s.weekly_lb))) weeklySelect.value = String(s.weekly_lb);
+        }
+        render();
+      }
+
+      async function initSave() {
+        if (!sbClient) { saveBtn.textContent = "Save targets"; return; }
+        const { data } = await sbClient.auth.getSession();
+        const user = data && data.session && data.session.user;
+        saveState.user = user || null;
+        if (!user) {
+          saveBtn.textContent = "Save targets";
+          el("openMealPlansLink").hidden = true;
+          setSaveStatus('Saves your targets on this device for Split Sculptor. <a href="../client-portal/">Sign in</a> to save them to your profile and meal plans.');
           return;
         }
-        const payload = { ...lastSavedOutputs, source: "Macro Calculator", savedAt: new Date().toISOString() };
-        localStorage.setItem(LEDGER_TARGETS_KEY, JSON.stringify(payload));
-        if (targetsSync) targetsSync.save();
-        el("saveStatusOut").textContent = `Saved ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })} — open Split Sculptor to review your targets.`;
+        const { data: prof } = await sbClient.from("profiles").select("role").eq("id", user.id).maybeSingle();
+        saveState.isCoach = !!(prof && prof.role === "coach");
+        saveState.clientId = saveState.isCoach && forClientId ? forClientId : user.id;
+        if (saveState.isCoach && forClientId) {
+          const { data: c } = await sbClient.from("profiles").select("full_name, preferred_name, email").eq("id", forClientId).maybeSingle();
+          saveState.clientName = (c && (c.preferred_name || c.full_name || c.email)) || "this client";
+          const box = el("mcForClient");
+          box.hidden = false;
+          box.innerHTML = "Working out targets for " + saveState.clientName.replace(/[<>&]/g, "") + "<small>Saving puts them on their profile and meal plans.</small>";
+          saveBtn.textContent = "Save to " + saveState.clientName.split(" ")[0] + "’s profile";
+          el("openMealPlansLink").textContent = "Open their meal plans";
+          el("openSculptorLink").hidden = true;
+          setSaveStatus("Saves these calories and macros to their profile, so their Body page and meal plans use them.");
+        } else if (saveState.isCoach) {
+          setSaveStatus("Saves to your own profile. To save for a client, open the macro calculator from their Body page.");
+        }
+        el("openMealPlansLink").href = bodyUrl();
+        const { data: saved, error } = await sbClient.from("client_nutrition_targets").select("*").eq("client_id", saveState.clientId).maybeSingle();
+        if (!error && saved) {
+          applySavedStats(saved);
+          const when = new Date(saved.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+          setSaveStatus(`On ${saveState.isCoach && forClientId ? "their" : "your"} profile: <b>${(saved.kcal || 0).toLocaleString()} kcal</b> · ${saved.protein}P / ${saved.carbs}C / ${saved.fat}F, saved ${when}. The form is filled in from it; change anything and save again.`);
+        }
+      }
+
+      saveBtn.addEventListener("click", async () => {
+        if (!lastSavedOutputs || !lastSavedOutputs.calories) {
+          setSaveStatus("Enter your stats first so there are targets to save.", "error");
+          return;
+        }
+        // Split Sculptor's ledger (your own, on this device + tool_saves).
+        if (!(saveState.isCoach && forClientId)) {
+          const payload = { ...lastSavedOutputs, source: "Macro Calculator", savedAt: new Date().toISOString() };
+          localStorage.setItem(LEDGER_TARGETS_KEY, JSON.stringify(payload));
+          if (targetsSync) targetsSync.save();
+        }
+        if (!sbClient || !saveState.user) {
+          setSaveStatus(`Saved ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })} for Split Sculptor. <a href="../client-portal/">Sign in</a> to save to your profile too.`, "ok");
+          return;
+        }
+        saveBtn.disabled = true;
+        setSaveStatus("Saving…");
+        const row = {
+          client_id: saveState.clientId,
+          kcal: lastSavedOutputs.calories, protein: lastSavedOutputs.protein,
+          carbs: lastSavedOutputs.carbs, fat: lastSavedOutputs.fat,
+          goal: lastStats.goal, stats: lastStats.stats,
+          source: "Macro Calculator", updated_by: saveState.user.id
+        };
+        const { error } = await sbClient.from("client_nutrition_targets").upsert(row, { onConflict: "client_id" });
+        saveBtn.disabled = false;
+        if (error) {
+          setSaveStatus(/relation|does not exist|schema cache/i.test(error.message)
+            ? "Profile targets aren’t switched on yet (run scripts/client_nutrition_targets.sql in Supabase). Saved for Split Sculptor."
+            : "Couldn’t save to the profile: " + error.message, "error");
+          return;
+        }
+        const who = saveState.isCoach && forClientId ? saveState.clientName.split(" ")[0] + "’s" : "your";
+        setSaveStatus(`Saved to ${who} profile. Meal plans that follow the profile now aim for ${row.kcal.toLocaleString()} kcal · ${row.protein}P / ${row.carbs}C / ${row.fat}F. <a href="${bodyUrl()}">Open meal plans</a>`, "ok");
       });
 
       // Save results as an image
       el("saveImageBtn").addEventListener("click", async () => {
         if (typeof window.html2canvas !== "function") return;
         const statusEl = el("saveStatusOut");
-        const previousStatus = statusEl.textContent;
+        const previousStatus = statusEl.innerHTML;
         statusEl.textContent = "Preparing image…";
 
         const capture = document.createElement("div");
@@ -1318,7 +1452,7 @@
         try {
           const canvas = await window.html2canvas(capture, { backgroundColor: "#eaeaee", scale: 2, useCORS: true });
           canvas.toBlob((blob) => {
-            if (!blob) { statusEl.textContent = previousStatus; return; }
+            if (!blob) { statusEl.innerHTML = previousStatus; return; }
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
@@ -1327,10 +1461,10 @@
             link.click();
             link.remove();
             URL.revokeObjectURL(url);
-            statusEl.textContent = previousStatus;
+            statusEl.innerHTML = previousStatus;
           }, "image/png");
         } catch (err) {
-          statusEl.textContent = previousStatus;
+          statusEl.innerHTML = previousStatus;
         } finally {
           capture.remove();
         }
@@ -1340,6 +1474,7 @@
       buildActivityRows();
       activityListEl.querySelector('[data-activity="moderate"]').classList.add("is-active");
       render();
+      initSave();
     </script>
   </body>
 </html>
