@@ -25,6 +25,13 @@
 //     Objectives are copied to their Notion Check In row.
 //   - Opening the page runs a sync, and so does "Sync Notion".
 //
+// Program week: each row shows "Week 6 of 12" — the week of their program
+// the client is on at that check-in, from client_dashboard's onboard /
+// offboard dates (same math as the portal's programTimeline()).
+//
+// Navigator: a sticky panel down the left lists the week's days with each
+// client under them (time, name, week); clicking jumps to their row.
+//
 // Archive (scripts/client_checkin_archive.sql): after the check-in, the
 // coach can archive a client's row for the week; it folds down to one line
 // and "Reopen" brings it back. Saved as archived_at on the notes row; until
@@ -80,6 +87,7 @@
   var archCols = true;  // false until client_checkin_archive.sql has been run
   var subOpen = {};     // client_id -> their full check-in is unfolded
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
+  var dash = {};        // client_id -> client_dashboard row (onboard_date / offboard_date / week_now / week_total)
   var timers = {};      // client_id -> debounce timer
   var pending = {};     // client_id -> true while unsaved
   var loadSeq = 0;
@@ -146,8 +154,11 @@
       sb.from('client_status').select('client_id, status'),
       sb.from('client_calendar_connections').select('client_id, connected, synced_at'),
       sb.from('client_notion_bridge').select('client_id, on_notion'),
-      sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle()
+      sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle(),
+      // Program dates, for "Week 6 of 12" (same source as the portal's route header).
+      sb.from('client_dashboard').select('*')
     ]);
+    (res[5].data || []).forEach(function(r){ dash[r.client_id] = r; });
     // The coach's current wording of the check-in questions (see form.js).
     if (window.CC_PRECALL && res[4].data && res[4].data.fields) preCallFields = window.CC_PRECALL.normalize(res[4].data.fields);
     (res[3].data || []).forEach(function(r){ if (r.on_notion) onNotion[r.client_id] = true; });
@@ -582,7 +593,7 @@
     // Calendar times can move clients to another day; regroup unless typing.
     var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#cnList');
     if (!typing && groupSignature() !== renderedGroups) renderList();
-    else { clients.forEach(refreshRowParts); renderStats(); }
+    else { clients.forEach(refreshRowParts); renderStats(); renderNav(); }
   }
 
   // ─── render ─────────────────────────────────────────────────────────────
@@ -660,22 +671,97 @@
 
   function groupKey(id){ var t = meetingTime(id); return t ? dayKey(t.at) : ''; }
 
+  // Which week of their program the client is on at this check-in: counted
+  // from their program start (client_dashboard.onboard_date) to the day of
+  // this week's meeting, or the Monday of the week shown when there's no
+  // meeting. Same math as the portal's programTimeline(), so the numbers
+  // match what the client sees. → { label, short, state } or null.
+  function dateOnly(s){ return s && /^\d{4}-\d{2}-\d{2}/.test(String(s)) ? parseKey(String(s).slice(0, 10)) : null; }
+  function programWeek(id){
+    var d = dash[id]; if (!d) return null;
+    var on = dateOnly(d.onboard_date), off = dateOnly(d.offboard_date);
+    if (on && off && off > on) {
+      var total = Math.max(1, Math.ceil(Math.round((off - on) / 864e5) / 7));
+      var t = meetingTime(id);
+      var day = t ? new Date(t.at) : parseKey(week);
+      day.setHours(0, 0, 0, 0);
+      var elapsed = Math.round((day - on) / 864e5);
+      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', state: 'pre' };
+      var w = Math.floor(elapsed / 7) + 1;
+      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', state: 'post' };
+      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, state: w === total ? 'last' : '' };
+    }
+    // No dates on file: the stored week is only right for the current week.
+    if (d.week_now && week === thisWeek()) {
+      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, state: '' };
+    }
+    return null;
+  }
+  function weekChip(id){
+    var pw = programWeek(id);
+    return pw ? '<span class="cn-chip cn-chip--week' + (pw.state ? ' is-' + pw.state : '') + '" title="Program week at this check-in">' + esc(pw.label) + '</span>' : '';
+  }
+
+  // ─── navigator: every day this week with its clients, down the left side.
+  // Clicking a name unfolds that day and jumps to the client's row.
+  var navGroups = [];   // [{ key, clients }] in the order the list shows them
+  function renderNav(){
+    var el = $('cnNav'); if (!el) return;
+    var today = dayKey(new Date());
+    var h = '<p class="cn-nav-title">Jump to</p>';
+    if (!navGroups.length) { el.innerHTML = h + '<p class="cn-nav-empty">No clients to show.</p>'; return; }
+    h += navGroups.map(function(g){
+      var title = g.key ? parseKey(g.key).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }) : 'No meeting';
+      return '<div class="cn-nav-day' + (g.key === today ? ' is-today' : '') + '">'
+        + '<button type="button" class="cn-nav-date" data-nav-day="' + esc(g.key) + '">' + esc(title)
+        + (g.key === today ? ' <span class="cn-nav-today">today</span>' : '') + '</button>'
+        + '<ul class="cn-nav-list">' + g.clients.map(function(c){
+          var t = meetingTime(c.id), pw = programWeek(c.id), arch = isArchived(c.id);
+          return '<li><button type="button" class="cn-nav-client' + (arch ? ' is-archived' : '') + '" data-nav-client="' + esc(c.id) + '">'
+            + '<span class="cn-nav-time">' + (t ? esc(t.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) : '') + '</span>'
+            + '<span class="cn-nav-name">' + esc(c.name) + (arch ? ' ✓' : '') + '</span>'
+            + (pw ? '<span class="cn-nav-wk">' + esc(pw.short) + '</span>' : '') + '</button></li>';
+        }).join('') + '</ul></div>';
+    }).join('');
+    el.innerHTML = h;
+  }
+  function navJump(id){
+    var row = document.querySelector('.cn-row[data-client="' + id + '"]'); if (!row) return;
+    var sec = row.closest('.cn-day');
+    if (sec && sec.classList.contains('is-folded')) toggleDay(sec);
+    row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    row.classList.remove('is-flash'); void row.offsetWidth; row.classList.add('is-flash');
+  }
+  function navDay(k){
+    var sec = document.querySelector('.cn-day[data-day="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]'); if (!sec) return;
+    if (sec.classList.contains('is-folded')) toggleDay(sec);
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('cnNav').addEventListener('click', function(e){
+    var c = e.target.closest('[data-nav-client]');
+    if (c) { navJump(c.getAttribute('data-nav-client')); return; }
+    var d = e.target.closest('[data-nav-day]');
+    if (d) navDay(d.getAttribute('data-nav-day'));
+  });
+
   function renderList(){
     renderStats();
     var list = visibleClients();
-    if (!clients.length) { $('cnList').innerHTML = '<p class="cn-empty">No clients yet.</p>'; return; }
-    if (!list.length) { $('cnList').innerHTML = '<p class="cn-empty">No clients match.</p>'; return; }
+    if (!clients.length) { navGroups = []; renderNav(); $('cnList').innerHTML = '<p class="cn-empty">No clients yet.</p>'; return; }
+    if (!list.length) { navGroups = []; renderNav(); $('cnList').innerHTML = '<p class="cn-empty">No clients match.</p>'; return; }
     var groups = {};
     list.forEach(function(c){ var k = groupKey(c.id); (groups[k] = groups[k] || []).push(c); });
     var keys = Object.keys(groups).filter(Boolean).sort();
     if (groups['']) keys.push('');
     var today = dayKey(new Date());
+    navGroups = [];
     $('cnList').innerHTML = keys.map(function(k){
       var open = dayIsOpen(k, today);
       var rows = groups[k].slice().sort(function(a, b){
         var ta = meetingTime(a.id), tb = meetingTime(b.id);
         return ta && tb ? ta.at - tb.at : a.name.localeCompare(b.name);
       });
+      navGroups.push({ key: k, clients: rows });
       var title = k ? parseKey(k).toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' }) : 'No meeting found this week';
       var names = rows.map(function(c){ return c.name.split(' ')[0] + (isArchived(c.id) ? ' ✓' : ''); }).join(', ');
       return '<section class="cn-day' + (k === today ? ' is-today' : '') + (open ? '' : ' is-folded') + '" data-day="' + esc(k) + '">'
@@ -687,6 +773,7 @@
         + '<div class="cn-day-body"' + (open ? '' : ' hidden') + '>' + rows.map(rowHtml).join('') + '</div></section>';
     }).join('');
     renderedGroups = groupSignature();
+    renderNav();
   }
 
   // "12/1 3:42 PM"
@@ -790,14 +877,14 @@
     if (isArchived(c.id)) {
       var at = n.archived_at ? new Date(n.archived_at) : null;
       return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
-        + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>'
+        + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
         + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
         + subChip
         + '<span class="cn-status" data-status></span>'
         + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button></div></div>';
     }
     var h = '<div class="cn-row" data-client="' + esc(c.id) + '">'
-      + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>'
+      + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
       + subChip
       + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
       + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
@@ -955,7 +1042,7 @@
       }).join(', ');
     }
     var f = $('cnFilter').value;
-    if (f === 'open' || f === 'archived') renderList(); else renderStats();
+    if (f === 'open' || f === 'archived') renderList(); else { renderStats(); renderNav(); }
     if (archCols) queueSave(id, 0);
     else setStatus(id, on ? 'Archived (this browser only — run scripts/client_checkin_archive.sql to save it)' : '');
   }
