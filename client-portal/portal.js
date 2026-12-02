@@ -3500,7 +3500,7 @@
   // Cores with a page load it in a frame (?embed=1 hides the site nav and
   // footer); the rest show "Coming soon". Ctrl/Cmd/middle-click still opens
   // the full page in a new tab.
-  var CORE_PAGES = { body: true };
+  var CORE_PAGES = { body: true, mind: true, life: true };
   var corePopReturnFocus = null;
 
   function openCorePopup(key, trigger){

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mind | Client Portal | Chasing Change</title>
+    <meta name="description" content="Your Mind core: the fears you are facing and the skills you are learning." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../shared.css" />
+    <link rel="stylesheet" href="../core-page.css" />
+    <link rel="stylesheet" href="../core-lists.css" />
+    <script>
+      // ?embed=1 = shown inside the core pop-up on the portal (see openCorePopup in ../portal.js).
+      if (/[?&]embed=1(&|$)/.test(location.search) && window.self !== window.top) document.documentElement.classList.add('cp-embed');
+    </script>
+    <script src="../../shared-global-nav.js" defer></script>
+    <script src="../../shared-global-footer.js" defer></script>
+  </head>
+  <body class="cc-page">
+    <main class="cp-dash">
+      <div class="cp-dash-head">
+        <a class="cp-back" href="../">← Client Portal</a>
+        <div class="cp-core-kicker"><span class="cp-dot" style="background:#2a9df0"></span><p class="cp-kicker">The Six Cores</p></div>
+        <h1 class="cp-h1">Mind</h1>
+      </div>
+
+      <nav class="bd-tabs" role="tablist" aria-label="Mind">
+        <button type="button" class="bd-tab is-active" data-core-tab="fears" role="tab" aria-selected="true">Fear List</button>
+        <button type="button" class="bd-tab" data-core-tab="skills" role="tab" aria-selected="false">Skills</button>
+      </nav>
+
+      <p class="cp-gate" id="mdGate" hidden></p>
+
+      <div class="bd-panel" data-core-panel="fears">
+        <section id="mdFears"></section>
+      </div>
+      <div class="bd-panel" data-core-panel="skills" hidden>
+        <section id="mdSkills"></section>
+      </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../../shared-supabase-config.js"></script>
+    <script src="../core-page.js"></script>
+    <script src="../core-lists.js"></script>
+    <script>
+    (async function(){
+      // Mind: the Fear List and Skills — living lists the client and coach
+      // both keep up (client_list_items, list_key 'fears' / 'skills').
+      CorePage.tabs(['fears', 'skills']);
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        CorePage.gate(document.getElementById('mdGate'), ctx.gate, 'Mind page');
+        document.querySelectorAll('[data-core-panel]').forEach(function(p){ p.hidden = true; });
+        return;
+      }
+
+      var FEAR = ['Not yet','Facing it','Faced it'];
+      CoreLists.mount(document.getElementById('mdFears'), {
+        key:'fears', kicker:'Mind', title:'Fear List',
+        desc:'Name what you’re afraid of, picture the worst that could realistically happen, and pick the smallest next step toward it. Fear shrinks when it’s written down and faced one rep at a time.',
+        columns:[
+          { key:'name', label:'Fear', type:'text', title:true, placeholder:'e.g. Speaking up in meetings', w:'minmax(0,1.4fr)' },
+          { key:'worst', label:'Worst that could happen', type:'long', placeholder:'And how I’d recover', w:'minmax(0,1.7fr)' },
+          { key:'step', label:'Next step to face it', type:'long', placeholder:'Small and specific', w:'minmax(0,1.7fr)' },
+          { key:'status', label:'Status', type:'select', options:FEAR, w:'130px' }
+        ],
+        views:[
+          { key:'open', label:'Still to face', filter:function(d){ return d.status !== 'Faced it'; }, empty:'Every fear on your list is faced. Add the next one.' },
+          { key:'all', label:'All' }
+        ],
+        defaults:function(){ return { status:'Not yet' }; },
+        addLabel:'Add a fear',
+        empty:'Nothing here yet. Start with one fear that’s holding you back right now.'
+      }, ctx);
+
+      var SKILL = ['Want to learn','Learning','Practicing','Mastered'];
+      CoreLists.mount(document.getElementById('mdSkills'), {
+        key:'skills', kicker:'Mind', title:'Skills',
+        desc:'The skills you want to learn or master, why they matter to you and how you’ll get there — coding, public speaking, painting, a language, anything.',
+        groupBy:'status', groupEmpty:'No status',
+        columns:[
+          { key:'name', label:'Skill', type:'text', title:true, placeholder:'e.g. Public speaking', w:'minmax(0,1.3fr)' },
+          { key:'status', label:'Status', type:'select', options:SKILL, colors:{ 'Want to learn':'#9aa5b1', 'Learning':'#2a9df0', 'Practicing':'#ffbd59', 'Mastered':'#77d770' }, w:'150px' },
+          { key:'why', label:'Why it matters', type:'long', w:'minmax(0,1.6fr)' },
+          { key:'how', label:'How I’ll learn it', type:'long', placeholder:'Class, book, coach, reps…', w:'minmax(0,1.6fr)' }
+        ],
+        views:[
+          { key:'active', label:'In progress', filter:function(d){ return d.status !== 'Mastered'; }, empty:'Everything here is mastered. What’s next?' },
+          { key:'all', label:'All' }
+        ],
+        defaults:function(){ return { status:'Want to learn' }; },
+        addLabel:'Add a skill',
+        empty:'No skills yet. Add one you’ve always wanted to learn or master.'
+      }, ctx);
+    })();
+    </script>
+  </body>
+</html>

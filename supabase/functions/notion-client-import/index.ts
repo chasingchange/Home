@@ -38,6 +38,10 @@
 //             their portal onboarding form, marked done, so they aren't asked
 //             to fill it in again. A form they already filled in on the
 //             portal is kept unless overwrite is on.
+//   lists     The Master Grocery List, Circle of Influence, Companion Chart,
+//             Home Sweet Home and Prospecting Peace databases on their
+//             dashboard → client_list_items (scripts/client_core_lists.sql),
+//             shown on the Body page (Grocery List) and the Life page.
 //   cover     The cover photo on their Notion dashboard (or, failing that,
 //             their CRM page) → the banner on their portal dashboard. The
 //             image is copied into the vision-boards bucket. A banner already
@@ -52,7 +56,7 @@
 //   { action: "crm_list" }                              → { clients: [{ page_id, name, email, status, portal_id, … }] }
 //   { action: "create", crm_page_id, email? }           → { client_id, name, email, created } (no email sent)
 //   { action: "link", client_id }                       → { link, notes }
-//   { action: "homework"|"goals"|"uploads"|"cookbook"|"cover"|"crm"|"onboarding", client_id, overwrite? }
+//   { action: "homework"|"goals"|"uploads"|"cookbook"|"lists"|"cover"|"crm"|"onboarding", client_id, overwrite? }
 //                                                       → { created, updated, unchanged, notes, … }
 //   { action: "crm_set", client_id, field: "testimonial"|"case_study"|"renewal", value }
 //                                                       → { ok, notion }
@@ -1197,6 +1201,147 @@ async function doCookbook(clientId: string, link: Link) {
   return out;
 }
 
+// ─── lists (Grocery List, Life charts) ───────────────────────────────────
+// The databases every client dashboard is duplicated with → rows in
+// client_list_items (scripts/client_core_lists.sql), shown on the Body page
+// (Grocery List) and the Life page (Relationships / Environment /
+// Experiences). Keyed on the Notion row, so a re-run updates instead of
+// copying twice; rows already edited on the site are kept unless overwrite.
+
+function multi(p: Json): string[] {
+  return p?.type === "multi_select" ? (p.multi_select ?? []).map((o: Json) => o.name).filter(Boolean) : [];
+}
+function numberOf(p: Json): number | null {
+  return p?.type === "number" && typeof p.number === "number" ? p.number : null;
+}
+function checked(p: Json): boolean {
+  return p?.type === "checkbox" ? !!p.checkbox : false;
+}
+function placeText(p: Json): string {
+  if (!p) return "";
+  if (p.type === "place") {
+    const pl = p.place ?? {};
+    return String(pl.address ?? pl.name ?? "").trim();
+  }
+  return text(p);
+}
+
+const LISTS: { key: string; re: RegExp; name: string; map: (props: Json) => Json }[] = [
+  {
+    key: "grocery", re: /grocery/i, name: "Master Grocery List",
+    map: (p) => ({
+      name: text(titleProp(p)), category: text(prop(p, "Category")),
+      cadence: text(prop(p, "Cadence")), have: checked(prop(p, "Have")),
+    }),
+  },
+  {
+    key: "circle", re: /circle\s*of\s*influence/i, name: "Circle of Influence",
+    map: (p) => ({
+      name: text(titleProp(p)), types: multi(prop(p, "Relationship Type")),
+      tags: multi(prop(p, "Attributes & Activities", "Attributes and Activities")),
+      place: placeText(prop(p, "Place")), last_hang: (text(prop(p, "Last Hang")) || "").slice(0, 10),
+    }),
+  },
+  {
+    key: "companion", re: /companion\s*chart/i, name: "Companion Chart",
+    map: (p) => {
+      const out: Json = { name: text(titleProp(p)) };
+      for (let i = 1; i <= 5; i++) out["c" + i] = numberOf(prop(p, "Criteria " + i));
+      return out;
+    },
+  },
+  {
+    key: "homes", re: /home\s*sweet\s*home/i, name: "Home Sweet Home",
+    map: (p) => ({
+      name: text(titleProp(p)), address: placeText(prop(p, "Address")), status: text(prop(p, "Status")),
+      city: text(prop(p, "City")), cost: numberOf(prop(p, "Monthly Cost")), beds: numberOf(prop(p, "Beds")),
+      baths: numberOf(prop(p, "Baths")), commute: numberOf(prop(p, "Commute (min)", "Commute")),
+      move_in: (text(prop(p, "Move-in Date", "Move in Date")) || "").slice(0, 10), link: text(prop(p, "Link")),
+      dealbreaker: checked(prop(p, "Dealbreakers", "Dealbreaker")), notes: text(prop(p, "Notes")),
+      r1: checked(prop(p, "Requirement 1")), r2: checked(prop(p, "Requirement 2")), r3: checked(prop(p, "Requirement 3")),
+    }),
+  },
+  {
+    key: "peace", re: /prospecting\s*peace/i, name: "Prospecting Peace",
+    map: (p) => ({ name: text(titleProp(p)), type: text(prop(p, "Type")), who: multi(prop(p, "Who")) }),
+  },
+];
+
+// Every database anywhere on the dashboard (callouts, columns, untitled
+// sub-pages, the Relationships / Environment / Experiences pages).
+async function dashboardDatabases(rootId: string, maxDepth = 3, budget = { calls: 120 }): Promise<Json[]> {
+  const found: Json[] = [];
+  let level = [rootId];
+  for (let depth = 0; depth <= maxDepth && level.length; depth++) {
+    const next: string[] = [];
+    for (const id of level) {
+      if (budget.calls-- <= 0) return found;
+      let kids: Json[];
+      try { kids = await children(id, 300); } catch { continue; }
+      for (const b of kids) {
+        if (b.type === "child_database") { found.push(b); continue; }
+        // Cook Books can be huge and never hold these lists.
+        if (b.type === "child_page" && /cook\s*-?\s*book|recipes?/i.test(blockTitle(b))) continue;
+        if (b.has_children || b.type === "child_page") next.push(b.id);
+      }
+    }
+    level = next;
+  }
+  return found;
+}
+
+async function doLists(clientId: string, link: Link, overwrite: boolean) {
+  const out: Json = { lists: {} as Json, created: 0, updated: 0, unchanged: 0, notes: [] as string[] };
+  const root = link.dashboard_id || link.crm_page_id;
+  if (!root) { out.notes.push("No Notion dashboard found for this client."); return out; }
+  const dbs = await dashboardDatabases(root);
+
+  for (const def of LISTS) {
+    const db = dbs.find((b) => def.re.test(blockTitle(b)));
+    if (!db) { out.lists[def.key] = null; continue; }
+    let rows: Json[];
+    try {
+      rows = await queryAll(normalizeId(db.id), { sorts: [{ timestamp: "created_time", direction: "ascending" }] }, 1000);
+    } catch (e) {
+      out.notes.push(dbError(e, def.name));
+      out.lists[def.key] = null;
+      continue;
+    }
+    const { data: existing, error: exErr } = await admin.from("client_list_items")
+      .select("id, notion_page_id, created_at, updated_at").eq("client_id", clientId).eq("list_key", def.key);
+    if (exErr) {
+      if (/client_list_items/.test(exErr.message)) throw new Error("Run scripts/client_core_lists.sql in Supabase first.");
+      throw new Error(exErr.message);
+    }
+    const byNotion = new Map((existing ?? []).filter((r: Json) => r.notion_page_id).map((r: Json) => [r.notion_page_id, r]));
+    let count = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const data = def.map(r.properties ?? {});
+      if (!String(data.name ?? "").trim()) continue; // blank template rows
+      count++;
+      const pid = normalizeId(r.id);
+      const cur = byNotion.get(pid) as Json | undefined;
+      if (cur) {
+        // Edited on the site since it came in? Keep it, unless overwrite.
+        const edited = new Date(cur.updated_at).getTime() - new Date(cur.created_at).getTime() > 2000;
+        if (edited && !overwrite) { out.unchanged++; continue; }
+        const { error } = await admin.from("client_list_items").update({ data }).eq("id", cur.id);
+        if (error) throw new Error(error.message);
+        out.updated++;
+      } else {
+        const { error } = await admin.from("client_list_items").insert({
+          client_id: clientId, list_key: def.key, data, position: i + 1, notion_page_id: pid,
+        });
+        if (error) throw new Error(error.message);
+        out.created++;
+      }
+    }
+    out.lists[def.key] = count;
+  }
+  return out;
+}
+
 // ─── handler ─────────────────────────────────────────────────────────────
 
 // ─── cover ───────────────────────────────────────────────────────────────
@@ -1586,6 +1731,7 @@ Deno.serve(async (req) => {
     if (action === "goals") return json(await doGoals(dbs, clientId, link, overwrite));
     if (action === "uploads") return json(await doUploads(clientId, who));
     if (action === "cookbook") return json(await doCookbook(clientId, link));
+    if (action === "lists") return json(await doLists(clientId, link, overwrite));
     if (action === "cover") return json(await doCover(clientId, link, overwrite));
     if (action === "crm") return json(await doCrm(clientId, link, who, overwrite));
     if (action === "onboarding") return json(await doOnboarding(dbs, clientId, link, who, overwrite));

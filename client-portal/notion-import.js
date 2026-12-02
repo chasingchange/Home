@@ -12,6 +12,8 @@
 //   precall   past Client Pre Call Forms → Check-ins (notion-checkins)
 //   uploads   homework uploaded on those forms → attached to its assignment
 //   cookbook  Cook Book → their Body page
+//   lists     Master Grocery List → Body page; Circle of Influence, Companion
+//             Chart, Home Sweet Home, Prospecting Peace → Life page
 //   cover     the cover photo on their Notion dashboard → their portal banner
 // Steps run through supabase/functions/notion-client-import, except precall,
 // which reuses supabase/functions/notion-checkins with a client_id filter.
@@ -125,6 +127,14 @@
       replaceLast('<b>Cook Book:</b> ' + (d.created || d.updated ? 'copied to the Body page (' + plural(d.blocks || 0, 'block') + ').' : 'not imported.'));
       notes(d);
     },
+    lists: async function(ctx){
+      log('Grocery List &amp; Life charts…');
+      var d = await call(FN, { action:'lists', client_id:ctx.id, link:ctx.link, overwrite:ctx.overwrite });
+      var names = { grocery:'Grocery List', circle:'Circle of Influence', companion:'Companion Chart', homes:'Home Sweet Home', peace:'Prospecting Peace' };
+      var bits = Object.keys(names).filter(function(k){ return d.lists && d.lists[k] != null; }).map(function(k){ return names[k] + ' (' + d.lists[k] + ')'; });
+      replaceLast('<b>Grocery List &amp; Life charts:</b> ' + (bits.length ? bits.join(', ') + ' — ' + (d.created || 0) + ' new, ' + (d.updated || 0) + ' updated.' : 'none found on their dashboard.'));
+      notes(d);
+    },
     onboarding: async function(ctx){
       log('Onboarding form…');
       var d = await call(FN, { action:'onboarding', client_id:ctx.id, link:ctx.link, overwrite:ctx.overwrite });
@@ -155,7 +165,7 @@
   }
 
   // Pre-calls before uploads: uploads are matched from the imported forms.
-  var ORDER = ['crm', 'onboarding', 'homework', 'goals', 'precall', 'uploads', 'cookbook', 'cover'];
+  var ORDER = ['crm', 'onboarding', 'homework', 'goals', 'precall', 'uploads', 'cookbook', 'lists', 'cover'];
 
   // ─── the import window ──────────────────────────────────────────────────
   // One window for everything: tick what to import, then tick who it's for —

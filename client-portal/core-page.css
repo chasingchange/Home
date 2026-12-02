@@ -1,0 +1,27 @@
+/* Page shell for the core pages built on core-lists.js (Life, Mind).
+   Same look as the Body page (body/index.html). */
+body.cc-page{margin:0;background:#eaeaee;color:#071f35;font-family:"Muli","Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;}
+.cp-dash{width:min(100%,1120px);margin:0 auto;padding:0 24px 96px;box-sizing:border-box;}
+.cp-dash-head{padding:24px 0 36px;}
+.cp-back{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.5);text-decoration:none;}
+.cp-back:hover{color:rgba(7,31,53,.8);}
+.cp-kicker{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(7,31,53,.45);margin:0;}
+.cp-core-kicker{display:flex;align-items:center;gap:8px;margin-top:28px;}
+.cp-dot{width:8px;height:8px;border-radius:999px;background:#77d770;}
+.cp-h1{font-family:"Raleway",sans-serif;font-weight:800;letter-spacing:-.02em;margin:16px 0 0;line-height:1.06;font-size:clamp(34px,6vw,52px);}
+.cp-gate{margin:0 0 20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.68);}
+.cp-gate a{color:#071f35;font-weight:800;}
+.bd-tabs{display:flex;gap:6px;margin:0 0 20px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:center;}
+.bd-tabs::-webkit-scrollbar{display:none;}
+.bd-tab{all:unset;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:12px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);text-decoration:none;}
+.bd-tab:hover{color:rgba(7,31,53,.8);}
+.bd-tab:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+.bd-tab.is-active{background:#071f35;color:#fff;}
+.bd-panel[hidden]{display:none !important;}
+.cp-coachbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 18px;font-size:13px;font-weight:700;color:rgba(7,31,53,.6);}
+.cp-coachbar .is-error{color:#c92a2a;}
+.cp-embed .cc-global-nav-wrap,.cp-embed .cc-global-footer,.cp-embed .cp-back{display:none !important;}
+.cp-embed .cp-dash{padding-bottom:32px;}
+.cp-embed .cp-dash-head{padding:22px 0 24px;}
+.cp-embed .cp-core-kicker{margin-top:0;}
+@media(max-width:600px){.cp-dash{padding:0 16px 72px;}}
