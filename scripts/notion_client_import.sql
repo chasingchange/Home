@@ -71,9 +71,11 @@ drop policy if exists "own or coach can read cookbook" on public.client_cookbook
 create policy "own or coach can read cookbook" on public.client_cookbooks for select
   using (client_id = auth.uid() or public.is_coach(auth.uid()));
 
+-- The client and the coach can both edit the Cook Book on the Body page.
 drop policy if exists "coach can write cookbook" on public.client_cookbooks;
-create policy "coach can write cookbook" on public.client_cookbooks for all
-  using (public.is_coach(auth.uid()))
-  with check (public.is_coach(auth.uid()));
+drop policy if exists "own or coach can write cookbook" on public.client_cookbooks;
+create policy "own or coach can write cookbook" on public.client_cookbooks for all
+  using (client_id = auth.uid() or public.is_coach(auth.uid()))
+  with check (client_id = auth.uid() or public.is_coach(auth.uid()));
 
 grant select, insert, update, delete on public.client_cookbooks to authenticated;
