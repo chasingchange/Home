@@ -960,7 +960,7 @@
     var groups = {};
     r.data.forEach(function(a){
       var patch = { title: title, instructions: keepTicks(a.instructions, text), core_key: t.core_key || '' };
-      if (hasCover) patch.cover_url = t.cover_url || null;
+      if (hasCover) patch.cover_url = t.cover_url || '';
       var same = Object.keys(patch).every(function(k){ return (a[k] || '') === (patch[k] || ''); });
       if (same) return;
       var key = JSON.stringify(patch);
