@@ -359,8 +359,8 @@
     } else {
       $('alList').innerHTML = list.map(function(i){
         var n = useCount(i.id);
-        var snippet = String(i.outcome || i.relevance || i.instructions || i.article || '').replace(/\s+/g, ' ').slice(0, 160);
-        var sub = [i.category, snippet].filter(Boolean).join(' · ');
+        // Preview line: just what kind of item it is.
+        var sub = isArticle(i.category) ? 'Article' : isExtraCredit(i.category) ? 'Extra Credit' : (String(i.category || '').trim() || 'Assignment');
         return '<div class="al-row'+(selected[i.id] ? ' is-selected' : '')+(i.archived_at ? ' is-archived' : '')+'" data-id="'+i.id+'">'
           + '<input type="checkbox" data-sel="'+i.id+'"'+(selected[i.id] ? ' checked' : '')+' aria-label="Select '+esc(i.title)+'" />'
           + '<div class="al-col-code">'+(itemCode(i) ? '<span class="al-code">'+esc(itemCode(i))+'</span>' : '<span class="al-code al-code--none">—</span>')+'</div>'
@@ -370,6 +370,7 @@
           + (sub ? '<p class="al-row-sub">'+esc(sub)+'</p>' : '')
           + ((i.tags || []).length ? '<div>' + i.tags.map(function(t){ return '<span class="al-tag">'+esc(t)+'</span>'; }).join('') + '</div>' : '')
           + '</div>'
+          + '<div class="al-col-due al-row-meta">'+(i.default_due_days != null ? plural(i.default_due_days, 'day') : '—')+'</div>'
           + '<div class="al-col-core">'+coreChip(i.core_key)+'</div>'
           + '<div class="al-col-used al-row-meta">'+(n ? plural(n, 'client') : 'Not yet')+'</div>'
           + '<div class="al-row-actions"><button type="button" class="al-btn al-btn-sm" data-assign="'+i.id+'">Assign</button></div>'
