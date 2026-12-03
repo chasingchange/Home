@@ -203,7 +203,7 @@
 
   function openModal(id){ $(id).hidden = false; document.body.style.overflow = 'hidden'; }
   function closeModal(id){
-    if (id === 'alEditor' && !$(id).hidden) flushAutosave();
+    if (id === 'alEditor' && !$(id).hidden) { flushAutosave(); if (audit) auditEnd(); }
     $(id).hidden = true; if (!document.querySelector('.al-modal:not([hidden])')) document.body.style.overflow = ''; }
   document.addEventListener('click', function(e){
     var c = e.target.closest('[data-close]'); if (c) closeModal(c.getAttribute('data-close'));
@@ -1231,65 +1231,149 @@
 
   // New assignments start in the week you're looking at.
   // ─── Audit assignments ──────────────────────────────────────────────────
-  // Same audit as before on the Check-in Master Database (it lives in
-  // ../checkin-notes/assign.js): every current client's open assignments on
-  // their track up to their program week, one at a time. Loads client status
-  // and program dates the first time it's opened.
-  var auditReady = null;
-  function auditDateOnly(v){
-    var m = v && String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
-  }
-  // Their program week today: same math as the check-in page's programWeek().
-  function auditWeek(d){
-    if (!d) return null;
-    var on = auditDateOnly(d.onboard_date), off = auditDateOnly(d.offboard_date);
-    if (on && off && off > on) {
-      var total = Math.max(1, Math.ceil(Math.round((off - on) / 864e5) / 7));
-      var day = new Date(); day.setHours(0, 0, 0, 0);
-      var elapsed = Math.round((day - on) / 864e5);
-      if (elapsed < 0) return null;
-      var w = Math.floor(elapsed / 7) + 1;
-      return w > total ? null : w;
+  // Steps through every master in the library (archived ones left out), one
+  // at a time, in the editor, in code order. Each shows what looks missing or
+  // off (no Relevance, no week, a duplicate title…), updating as you fix it;
+  // edits autosave as usual. "Looks good" marks it reviewed and opens the
+  // next. Reviewed ones are remembered in this browser, so starting the audit
+  // again picks up at the first one not yet reviewed.
+  var AUDIT_KEY = 'ccAssignLibAudit';
+  var audit = null;   // { ids: [...], pos, gapsOnly }
+  function auditDone(){ try { return JSON.parse(localStorage.getItem(AUDIT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function auditSave(d){ try { localStorage.setItem(AUDIT_KEY, JSON.stringify(d)); } catch (e) {} }
+  function auditGaps(i){
+    var g = [], has = function(k){ return !!String(i[k] || '').trim(); };
+    var title = String(i.title || '').trim(), lower = title.toLowerCase();
+    var others = items.filter(function(o){ return o.id !== i.id && !o.archived_at; });
+    if (!title) g.push('No title');
+    else {
+      if (title.length > 70) g.push('Long title (' + title.length + ' characters)');
+      if (/[A-Z]/.test(title) && title === title.toUpperCase()) g.push('Title in all capitals');
+      if (/\s{2,}/.test(title)) g.push('Double spaces in the title');
+      var twin = others.filter(function(o){ return String(o.title || '').trim().toLowerCase() === lower; })[0];
+      if (twin) g.push('Same title as another' + (itemCode(twin) ? ' (' + itemCode(twin) + ')' : ''));
     }
-    return d.week_now ? Number(d.week_now) : null;
+    if (i.week == null || i.week === '') g.push('No week, so no code');
+    else {
+      var code = itemCode(i);
+      if (code && others.some(function(o){ return itemCode(o) === code; })) g.push('Code ' + code + ' is used twice');
+    }
+    if (!has('category')) g.push('No category');
+    if (hasComponents && CORE_COMPONENTS[i.core_key] && !has('component')) g.push('No component');
+    if (isArticle(i.category)) {
+      if (!has('article') && !has('relevance')) g.push('Article is empty');
+    } else {
+      var sections = items.some(function(x){ return 'relevance' in x; });
+      if (sections && !has('relevance')) g.push('No Relevance');
+      if (sections && !has('outcome')) g.push('No Outcome');
+      if (!has('instructions')) g.push('No To Do');
+      else if (!String(i.instructions).split('\n').some(function(l){ return STEP_RE.test(l); })) g.push('To Do has no steps to tick');
+    }
+    if (hasCover && !has('cover_url')) g.push('No cover image');
+    if (i.default_due_days == null || i.default_due_days === '') g.push('No “due after” days');
+    return g;
   }
-  function auditPrepare(){
-    if (auditReady) return auditReady;
-    auditReady = (async function(){
-      var res = await Promise.all([
-        sb.from('client_status').select('client_id, status'),
-        sb.from('client_dashboard').select('*')
-      ]);
-      var status = {}, dash = {};
-      (res[0].data || []).forEach(function(r){ status[r.client_id] = r.status || ''; });
-      (res[1].data || []).forEach(function(r){ dash[r.client_id] = r; });
-      await window.CheckinAssign.start(sb, {
-        programWeek: function(id){ return auditWeek(dash[id]); },
-        status: function(cid, msg, isError){ toast(msg, isError); },
-        auditClosed: function(){ $('alAuditBtn').setAttribute('aria-expanded', 'false'); refreshUses(); }
-      });
-      return status;
-    })();
-    auditReady.catch(function(){ auditReady = null; });
-    return auditReady;
+  function auditOrder(a, b){
+    var ci = function(k){ return k ? CORE_DEFS.map(function(c){ return c.key; }).indexOf(k) : -1; };
+    var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
+    return wa - wb || ci(a.core_key) - ci(b.core_key) || String(a.title).localeCompare(String(b.title));
   }
-  async function refreshUses(){
-    var u = await sb.from('client_assignments').select('library_id, client_id, status').not('library_id', 'is', null);
-    if (!u.error) { uses = u.data || []; renderAll(); }
+  function auditIds(gapsOnly){
+    return items.filter(function(i){ return !i.archived_at && (!gapsOnly || auditGaps(i).length); })
+      .sort(auditOrder).map(function(i){ return i.id; });
   }
-  $('alAuditBtn').addEventListener('click', async function(){
-    var box = $('alAudit'), btn = $('alAuditBtn');
-    if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); refreshUses(); return; }
-    if (!window.CheckinAssign) { toast('Couldn’t load the audit. Reload the page and try again.', true); return; }
-    btn.setAttribute('aria-expanded', 'true');
-    box.hidden = false;
-    box.innerHTML = '<p class="cn-hint" style="margin:0;">Loading clients…</p>';
-    var status;
-    try { status = await auditPrepare(); }
-    catch (err) { box.innerHTML = '<p class="cn-hint" style="margin:0;">Couldn’t load: ' + esc(err && err.message || String(err)) + '</p>'; return; }
-    var INACTIVE = { Graduated:1, Terminated:1 };
-    window.CheckinAssign.audit(box, clients.filter(function(c){ return !INACTIVE[status[c.id]]; }));
+  function auditCurrent(){ return audit && audit.ids[audit.pos] != null && audit.ids[audit.pos] === editingId ? byId(editingId) : null; }
+  function renderAuditBar(){
+    var bar = $('alEdAudit'), item = auditCurrent();
+    if (!item) { bar.hidden = true; bar.innerHTML = ''; return; }
+    var done = auditDone(), n = audit.ids.length;
+    var reviewed = audit.ids.filter(function(id){ return done[id]; }).length;
+    // Gaps from what's in the editor now, so they clear as you fix them.
+    var live = Object.assign({}, item, editorFields());
+    var gaps = auditGaps(live);
+    bar.innerHTML = '<div class="al-audit-top"><span class="al-audit-label">Audit</span>'
+      + '<span>' + (audit.pos + 1) + ' of ' + n + ' · ' + reviewed + ' reviewed'
+      + (done[item.id] ? ' · <span class="al-audit-done">✓ Reviewed</span>' : '') + '</span>'
+      + '<label class="al-check"><input type="checkbox" data-au-gaps' + (audit.gapsOnly ? ' checked' : '') + ' /> Only ones with gaps</label>'
+      + '<button type="button" class="al-btn al-btn-sm al-audit-end" data-au-end>End audit</button></div>'
+      + (gaps.length ? '<ul class="al-audit-gaps">' + gaps.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+        : '<p class="al-audit-ok">Nothing missing. Read it through, then mark it reviewed.</p>')
+      + '<div class="al-audit-nav">'
+      + '<button type="button" class="al-btn al-btn-sm" data-au-go="-1"' + (audit.pos ? '' : ' disabled') + '>‹ Back</button>'
+      + '<button type="button" class="al-btn al-btn-sm" data-au-go="1">Skip ›</button>'
+      + '<button type="button" class="al-btn al-btn--primary al-btn-sm" data-au-ok>Looks good, next ›</button></div>';
+    bar.hidden = false;
+  }
+  var auditBarQueued = false;
+  function queueAuditBar(){
+    if (!audit || auditBarQueued) return;
+    auditBarQueued = true;
+    requestAnimationFrame(function(){ auditBarQueued = false; renderAuditBar(); });
+  }
+  $('alEditor').addEventListener('input', queueAuditBar);
+  $('alEditor').addEventListener('change', queueAuditBar);
+  $('alEditor').addEventListener('click', queueAuditBar);
+  async function auditSettle(){
+    clearTimeout(autoTimer);
+    if (autoRunning) await autoRunning;
+    if (edDirty()) return !!(await saveEditor(true));
+    return true;
+  }
+  async function auditGo(pos){
+    if (!audit) return;
+    if (!(await auditSettle())) return;
+    if (pos >= audit.ids.length) {
+      var done = auditDone(), left = audit.ids.filter(function(id){ return !done[id]; }).length;
+      auditEnd();
+      closeModal('alEditor');
+      toast(left ? 'End of the list. ' + plural(left, 'assignment') + ' not reviewed yet; Audit assignments starts at the first of them.'
+        : 'Audit finished: every assignment reviewed.');
+      return;
+    }
+    audit.pos = Math.max(0, pos);
+    var item = byId(audit.ids[audit.pos]);
+    if (!item) { audit.ids.splice(audit.pos, 1); return auditGo(audit.pos); }
+    openEditor(item);
+    renderAuditBar();
+    $('alEditor').querySelector('.al-sheet').scrollTop = 0;
+  }
+  function auditEnd(){ audit = null; renderAuditBar(); }
+  $('alEdAudit').addEventListener('click', async function(e){
+    if (!audit) return;
+    var t = e.target;
+    if (t.closest('[data-au-end]')) { await auditSettle(); auditEnd(); return; }
+    var go = t.closest('[data-au-go]');
+    if (go) { auditGo(audit.pos + Number(go.getAttribute('data-au-go'))); return; }
+    if (t.closest('[data-au-ok]')) {
+      var id = editingId;
+      if (!(await auditSettle())) return;
+      var done = auditDone(); done[id] = true; auditSave(done);
+      auditGo(audit.pos + 1);
+    }
+  });
+  $('alEdAudit').addEventListener('change', async function(e){
+    if (!audit || !e.target.matches('[data-au-gaps]')) return;
+    e.stopPropagation();
+    if (!(await auditSettle())) return;
+    var cur = editingId;
+    audit.gapsOnly = e.target.checked;
+    audit.ids = auditIds(audit.gapsOnly);
+    if (audit.ids.indexOf(cur) === -1 && audit.gapsOnly) audit.ids.unshift(cur);   // stay on this one
+    audit.pos = Math.max(0, audit.ids.indexOf(cur));
+    if (!audit.ids.length) { auditEnd(); toast('No assignments with gaps.'); return; }
+    renderAuditBar();
+  });
+  $('alAuditBtn').addEventListener('click', function(){
+    var ids = auditIds(false);
+    if (!ids.length) { toast('No assignments to audit yet.'); return; }
+    var done = auditDone();
+    var first = ids.findIndex(function(id){ return !done[id]; });
+    if (first === -1) {
+      if (!confirm('All ' + ids.length + ' assignments are marked reviewed. Start the audit over?')) return;
+      auditSave({}); first = 0;
+    }
+    audit = { ids: ids, pos: first, gapsOnly: false };
+    auditGo(first);
   });
 
   $('alNewBtn').addEventListener('click', function(){

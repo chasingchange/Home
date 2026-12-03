@@ -1228,7 +1228,7 @@
 
   function mapAssignment(a){
     return {
-      id: a.id, title: a.title, instructions: a.instructions || '', coreKey: a.core_key || '', coverUrl: a.cover_url || '',
+      id: a.id, title: a.title, instructions: a.instructions || '', coreKey: a.core_key || '', component: a.component || '', coverUrl: a.cover_url || '',
       dueDate: a.due_date || '', status: a.status || 'assigned', clientNote: a.client_note || '',
       coachFeedback: a.coach_feedback || '', files: a.files || [], submittedAt: a.submitted_at,
       reviewedAt: a.reviewed_at, createdAt: a.created_at,
@@ -4588,15 +4588,30 @@
     return '<span class="cp-due-chip'+(overdue?' is-overdue':'')+'">'+esc(parts.join(' · '))+'</span>';
   }
 
+  // Cards show no preview of the content: just the title, the core (with its
+  // component, e.g. "Body · Nutrition") and whether it's an assignment or an
+  // article. Opening the card shows the rest.
   function hwCardHtml(a){
     var def = hwStatusDef(a.status);
-    var foot = hwCoreChip(a.coreKey);
+    var core = a.coreKey ? a.coreKey.charAt(0).toUpperCase() + a.coreKey.slice(1) : '';
+    var foot = core
+      ? '<span class="cp-core-tag" style="--core:'+coreColor(a.coreKey)+'">'+esc(core + (a.component ? ' · ' + a.component : ''))+'</span>'
+      : '<span class="cp-todo-general">'+esc('General' + (a.component ? ' · ' + a.component : ''))+'</span>';
+    foot += '<span class="cp-todo-general">'+(hwIsArticle(a) ? 'Article' : 'Assignment')+'</span>';
     if (a.files.length) foot += '<span class="cp-due-chip">📎 '+a.files.length+'</span>';
     if (a.coachFeedback) foot += '<span class="cp-due-chip">💬 Feedback</span>';
+    // Coach only: a check bubble to mark it reviewed (reviewed_at), without
+    // opening it. A new submission after the review un-ticks it.
+    var rev = '';
+    if (isCoachUser) {
+      var on = hwIsReviewed(a);
+      rev = '<button type="button" class="cp-hw-rev'+(on ? ' is-on' : '')+'" data-hw-rev="'+esc(a.id)+'" aria-pressed="'+on+'"'
+        + ' title="'+(on ? 'Reviewed' + (a.reviewedAt ? ' ' + esc(shortDate(new Date(a.reviewedAt))) : '') + ' · click to undo' : 'Mark reviewed')+'"'
+        + ' aria-label="'+(on ? 'Reviewed. Click to undo' : 'Mark reviewed')+'">✓</button>';
+    }
     return '<div class="cp-hw-card" role="button" tabindex="0" data-hw-id="'+esc(a.id)+'">'
-      + '<div class="cp-hw-card-top"><span class="cp-hw-pills">'+hwStatusPills(a)+'</span>'+dueChip(a)+'</div>'
+      + '<div class="cp-hw-card-top"><span class="cp-hw-pills">'+hwStatusPills(a)+'</span><span class="cp-hw-card-right">'+dueChip(a)+rev+'</span></div>'
       + '<p class="cp-hw-card-title">'+esc(a.title)+'</p>'
-      + (a.instructions ? '<p class="cp-hw-card-snippet">'+esc(a.instructions)+'</p>' : '')
       + (foot ? '<div class="cp-hw-card-foot">'+foot+'</div>' : '')
       + '</div>';
   }
@@ -4856,7 +4871,26 @@
     replaceAssignment(r.data); renderHomeworkTab();
   });
 
+  function hwIsReviewed(a){
+    return !!a.reviewedAt && (!a.submittedAt || new Date(a.reviewedAt) >= new Date(a.submittedAt));
+  }
+  async function toggleHwReviewed(id){
+    var a = (portalData.assignments || []).filter(function(x){ return x.id === id; })[0];
+    if (!a || !isCoachUser) return;
+    var prev = a.reviewedAt;
+    a.reviewedAt = hwIsReviewed(a) ? null : new Date().toISOString();
+    renderHomeworkTab();
+    var r = await sb.from('client_assignments').update({ reviewed_at: a.reviewedAt }).eq('id', id).select().single();
+    if (r.error) { a.reviewedAt = prev; renderHomeworkTab(); alert('Could not mark it reviewed: ' + r.error.message); return; }
+    replaceAssignment(r.data); renderHomeworkTab();
+  }
+
   function onHwCardActivate(e){
+    var revBtn = e.target.closest('[data-hw-rev]');
+    if (revBtn) {
+      if (e.type === 'click') { e.preventDefault(); toggleHwReviewed(revBtn.getAttribute('data-hw-rev')); }
+      return;   // Enter / Space on the bubble clicks it; don't open the card
+    }
     if (e.type === 'click' && e.target.closest('[data-hw-done-toggle]')) {
       setHwPref('assignments', !hwPref('assignments')); renderHomeworkTab(); return;
     }

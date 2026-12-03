@@ -10,9 +10,8 @@
 //
 // "Expected" assignments are library items tagged "Expected" (set the tag in
 // the Assignment Library editor). They're starred. Nothing is flagged as
-// behind on its own: the coach runs "Audit assignments" (a button on the
-// Assignment Library page, which loads this file too) whenever they like and
-// goes through each open item one by one (see the audit section below).
+// behind on its own: the coach runs "Audit assignments" whenever they like
+// and goes through each open item one by one (see the audit section below).
 //
 // "Not needed": the coach can waive a required item for one client (they
 // already have it, e.g. their Ideal Gem). Waived items are greyed out, drop
