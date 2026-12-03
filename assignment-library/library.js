@@ -1129,8 +1129,8 @@
   function hwEmbedHtml(name, url){
     var u = esc(url), n = esc(name || 'Attachment');
     if (/\.pdf(?:[?#]|$)/i.test(url)) {
-      return '<div class="hw-embed hw-embed--pdf"><iframe src="' + u + '#view=FitH" title="' + n + '" loading="lazy"></iframe>'
-        + '<a href="' + u + '" target="_blank" rel="noopener">' + n + ' — open PDF ↗</a></div>';
+      // The pages themselves are drawn in by shared-file-viewer.js.
+      return '<div class="hw-embed hw-embed--pdf" data-pdf="' + u + '" data-pdf-name="' + n + '"></div>';
     }
     return '<a class="hw-embed hw-embed--img" href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + n + '" loading="lazy" /></a>';
   }
