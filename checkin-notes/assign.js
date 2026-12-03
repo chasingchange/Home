@@ -59,15 +59,17 @@
     if (i.required === true || i.required === false) return i.required;
     return !isOffTrack(i) || (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); });
   }
-  function codeOf(i){
+  // Core letter + component letter + week: BN.1 = Body · Nutrition, week 1.
+  function codeOf(i, noComponent){
     var c = CORE_BY_KEY[i.core_key], hasWeek = i.week != null && i.week !== '';
-    var suf = isArticle(i) ? 'A' : isExtraCredit(i) ? 'EC' : '';
+    var cm = noComponent ? null : String(i.component || '').match(/[A-Za-z]/);
+    var suf = (cm ? cm[0].toUpperCase() : '') + (isArticle(i) ? 'A' : isExtraCredit(i) ? 'EC' : '');
     if (!hasWeek && !suf) return '';
     return (c ? c.letter : 'G') + suf + (hasWeek ? '.' + i.week : '');
   }
-  // "B.2 · Title" / "B2 Title" / "[B.2] Title" → "B.2"
+  // "BN.2 · Title" / "B.2 · Title" / "B2 Title" / "[B.2] Title" → "BN.2" / "B.2"
   function titleCode(t){
-    var m = String(t || '').trim().match(/^[\[(]?\s*([BMASCLG])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])/i);
+    var m = String(t || '').trim().match(/^[\[(]?\s*([BMASCLGbmasclg][A-Z]?)\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])/);
     return m ? m[1].toUpperCase() + '.' + Number(m[2]) : '';
   }
   function clientText(r){
@@ -81,10 +83,12 @@
 
   // The client's best row for a library item (complete beats open beats none).
   function rowFor(cid, item){
-    var code = codeOf(item);
+    // Titles made before codes had a component letter still say "B.2".
+    var code = codeOf(item), oldCode = codeOf(item, true);
     var best = null;
     (hw[cid] || []).forEach(function(a){
-      var hit = a.library_id ? a.library_id === item.id : (code && !isOffTrack(item) && titleCode(a.title) === code);
+      var tc = code && !isOffTrack(item) ? titleCode(a.title) : '';
+      var hit = a.library_id ? a.library_id === item.id : (tc && (tc === code || tc === oldCode));
       if (!hit) return;
       if (!best || (RANK[a.status] || 0) > (RANK[best.status] || 0)) best = a;
     });

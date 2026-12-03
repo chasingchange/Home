@@ -4649,15 +4649,17 @@
         return wa - wb || String(a.title).localeCompare(String(b.title));
       });
   }
-  // "B.2 · Title" / "B2 Title" → "B.2" (older / Notion-imported homework without a library_id).
+  // "BN.2 · Title" / "B.2 · Title" / "B2 Title" → "BN.2" / "B.2" (older / Notion-imported homework without a library_id).
   function trackTitleCode(t){
-    var m = String(t || '').trim().match(/^[\[(]?\s*([BMASCLG])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])/i);
+    var m = String(t || '').trim().match(/^[\[(]?\s*([BMASCLGbmasclg][A-Z]?)\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])/);
     return m ? m[1].toUpperCase() + '.' + Number(m[2]) : '';
   }
   function trackRow(item){
-    var code = libCode(item), best = null;
+    // Titles made before codes had a component letter still say "B.2".
+    var code = libCode(item), oldCode = libCode(item, true), best = null;
     (portalData.assignments || []).forEach(function(a){
-      var hit = a.libraryId ? a.libraryId === item.id : (code && trackTitleCode(a.title) === code);
+      var tc = code ? trackTitleCode(a.title) : '';
+      var hit = a.libraryId ? a.libraryId === item.id : (tc && (tc === code || tc === oldCode));
       if (hit && (!best || (TRACK_RANK[a.status] || 0) > (TRACK_RANK[best.status] || 0))) best = a;
     });
     return best;
@@ -5454,9 +5456,16 @@
     return linkify(text).replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
   }
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
+  // "- / * / •" lines become a bulleted list, "1." / "1)" lines a numbered one.
+  var HW_LIST_RE = /^\s*(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/;
   function hwProse(text){
-    var out = '', buf = [], rows = [];
-    function flushText(){ var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="cp-hw-instructions">' + hwInline(t) + '</div>'; buf = []; }
+    var out = '', buf = [], rows = [], list = null;
+    function flushList(){
+      if (!list) return;
+      out += '<' + list.tag + ' class="cp-hw-list">' + list.items.map(function(t){ return '<li>' + hwInline(t) + '</li>'; }).join('') + '</' + list.tag + '>';
+      list = null;
+    }
+    function flushText(){ flushList(); var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="cp-hw-instructions">' + hwInline(t) + '</div>'; buf = []; }
     function flushTable(){
       if (!rows.length) return;
       var body = rows.filter(function(r){ return !/^[\s|:\-]+$/.test(r); }).map(hwCells);
@@ -5472,6 +5481,14 @@
       var hm = l.match(/^\s*#{1,3}\s+(.+)$/);
       if (hm) { flushText(); out += '<p class="cp-hw-sub">' + hwInline(hm[1].trim()) + '</p>'; return; }
       if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="cp-hw-hr" />'; return; }
+      var lm = l.match(HW_LIST_RE);
+      if (lm) {
+        var tag = lm[1] ? 'ul' : 'ol';
+        if (!list || list.tag !== tag) { flushText(); list = { tag: tag, items: [] }; }
+        list.items.push(lm[3]); return;
+      }
+      if (list && !l.trim()) return;  // a blank line between items keeps one list
+      flushList();
       buf.push(l);
     });
     flushTable(); flushText();
@@ -5655,10 +5672,12 @@
     if (filled.length === 1 && filled[0][0] === 'instructions') return String(t.instructions).trim();
     return filled.map(function(x){ return x[1] + '\n' + String(t[x[0]]).trim(); }).join('\n\n');
   }
-  function libCode(t){
-    // Articles add "A" (BA), extra credit adds "EC" (BEC, AEC) after the core letter.
+  function libCode(t, noComponent){
+    // Core letter + component letter + week: BN.1 = Body · Nutrition, week 1.
+    // Articles add "A" (BA, BNA.2), extra credit adds "EC" (BEC, BNEC.2).
     var cat = String(t.category || '').trim();
-    var suf = /^articles?$/i.test(cat) ? 'A' : /^extra[\s-]*credits?$/i.test(cat) ? 'EC' : '';
+    var cm = noComponent ? null : String(t.component || '').match(/[A-Za-z]/);
+    var suf = (cm ? cm[0].toUpperCase() : '') + (/^articles?$/i.test(cat) ? 'A' : /^extra[\s-]*credits?$/i.test(cat) ? 'EC' : '');
     if (t.week == null && !suf) return '';
     var c = CORE_DEFS.filter(function(d){ return d.key === t.core_key; })[0];
     return (c ? c.label[0] : 'G') + suf + (t.week == null ? '' : '.' + t.week);

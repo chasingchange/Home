@@ -81,9 +81,10 @@
     var n = m ? Number(m[1]) : 0;
     return n >= 1 && n <= 99 ? n : null;
   }
-  // Code: core letter + "." + week, e.g. B.1 = Body, Week 1.
-  // Articles add an "A" after the core letter: BA (Body article), BA.2 with a week.
-  // Extra credit adds "EC": BEC (Body extra credit), AEC (Art), BEC.2 with a week.
+  // Code: core letter + component letter + "." + week, e.g. BN.1 = Body ·
+  // Nutrition, Week 1; CW.1 = Career · Wealth. No component → B.1.
+  // Articles add an "A" after those letters (BA, BNA.2); extra credit adds
+  // "EC" (BEC, BNEC.2).
   function isArticle(category){ return /^articles?$/i.test(String(category || '').trim()); }
   function isExtraCredit(category){ return /^extra[\s-]*credits?$/i.test(String(category || '').trim()); }
   // Required vs optional: the `required` column when set, else assignments are
@@ -104,15 +105,16 @@
     return list;
   }
   function codeSuffix(category){ return isArticle(category) ? 'A' : isExtraCredit(category) ? 'EC' : ''; }
-  function codeFor(coreKey, week, category){
-    var suf = codeSuffix(category);
+  function compLetter(component){ var m = String(component || '').match(/[A-Za-z]/); return m ? m[0].toUpperCase() : ''; }
+  function codeFor(coreKey, week, category, component){
+    var suf = compLetter(component) + codeSuffix(category);
     var hasWeek = !(week == null || week === '');
     if (!hasWeek && !suf) return '';
     var c = CORE_BY_KEY[coreKey];
     // No core = the General core, letter G (GA = General article, GEC = General extra credit).
     return (c ? c.label[0] : 'G') + suf + (hasWeek ? '.' + week : '');
   }
-  function itemCode(i){ return codeFor(i.core_key, i.week, i.category); }
+  function itemCode(i){ return codeFor(i.core_key, i.week, i.category, i.component); }
   // "B.1" / "b 1" / "B1" → { core_key:'body', week:1 }
   // "BA" / "BA.1" → { core_key:'body', week:null|1, category:'Article' }
   function parseCode(v){
@@ -121,15 +123,23 @@
     if (ec) return { core_key: CORE_BY_LETTER[ec[1].toUpperCase()] || '', week: ec[2] ? weekNum(ec[2]) : null, category: 'Extra Credit' };
     var a = s.match(/^([BMASCLGW])A(?:\s*[.\-]?\s*(\d{1,2}))?$/i);
     if (a) return { core_key: CORE_BY_LETTER[a[1].toUpperCase()] || '', week: a[2] ? weekNum(a[2]) : null, category: 'Article' };
-    var m = s.match(/^([A-Za-z])\s*[.\-]?\s*(\d{1,2})$/);
+    // "BN.1" → Body, the Body component starting with N (Nutrition), week 1.
+    var m = s.match(/^([A-Za-z])([A-Za-z])?\s*[.\-]?\s*(\d{1,2})$/);
     if (!m) return null;
-    var week = weekNum(m[2]);
+    var week = weekNum(m[3]);
     if (week == null) return null;
-    return { core_key: CORE_BY_LETTER[m[1].toUpperCase()] || '', week: week };
+    var core = CORE_BY_LETTER[m[1].toUpperCase()] || '';
+    var out = { core_key: core, week: week };
+    if (m[2]) {
+      var comp = componentsFor(core).filter(function(c){ return compLetter(c) === m[2].toUpperCase(); })[0];
+      if (comp) out.component = comp;
+    }
+    return out;
   }
   // "B.1 Journal" / "[B.1] Journal" / "B.1 - Journal" → { title:'Journal', code:{…} }.
   // The code is shown on its own, so it shouldn't repeat in the title.
-  var TITLE_CODE_RE = /^\s*[\[(]?\s*([BMASCLG])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])\s*[\])]?\s*(?:[-–—:·|.)]\s*)?(?=\S)/i;
+  // The component letter must be a capital, so "Go 5 miles" isn't read as a code.
+  var TITLE_CODE_RE = /^\s*[\[(]?\s*([BMASCLGbmasclg][A-Z]?)\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])\s*[\])]?\s*(?:[-–—:·|.)]\s*)?(?=\S)/;
   function splitTitleCode(raw){
     var title = String(raw || '').trim();
     var m = title.match(TITLE_CODE_RE);
@@ -1129,9 +1139,16 @@
   // rest stays as pre-wrapped text. Mirrors hwProse in client-portal/portal.js.
   var HW_ROW_RE = /^\s*\|.*\|\s*$/;
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
+  // "- / * / •" lines become a bulleted list, "1." / "1)" lines a numbered one.
+  var HW_LIST_RE = /^\s*(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/;
   function hwProse(text){
-    var out = '', buf = [], rows = [];
-    function flushText(){ var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="hw-text">' + hwLinkify(t) + '</div>'; buf = []; }
+    var out = '', buf = [], rows = [], list = null;
+    function flushList(){
+      if (!list) return;
+      out += '<' + list.tag + ' class="hw-list">' + list.items.map(function(t){ return '<li>' + hwLinkify(t) + '</li>'; }).join('') + '</' + list.tag + '>';
+      list = null;
+    }
+    function flushText(){ flushList(); var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="hw-text">' + hwLinkify(t) + '</div>'; buf = []; }
     function flushTable(){
       if (!rows.length) return;
       var body = rows.filter(function(r){ return !/^[\s|:\-]+$/.test(r); }).map(hwCells);
@@ -1147,6 +1164,14 @@
       var hm = l.match(/^\s*#{1,3}\s+(.+)$/);
       if (hm) { flushText(); out += '<p class="hw-sub">' + hwLinkify(hm[1].trim()) + '</p>'; return; }
       if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="hw-hr" />'; return; }
+      var lm = l.match(HW_LIST_RE);
+      if (lm) {
+        var tag = lm[1] ? 'ul' : 'ol';
+        if (!list || list.tag !== tag) { flushText(); list = { tag: tag, items: [] }; }
+        list.items.push(lm[3]); return;
+      }
+      if (list && !l.trim()) return;  // a blank line between items keeps one list
+      flushList();
       buf.push(l);
     });
     flushTable(); flushText();
@@ -1218,7 +1243,7 @@
   $('alEdTitle').addEventListener('input', function(){ if (!$('alEdPreview').hidden) renderEdPreview(); });
 
   function renderEdCode(){
-    var code = codeFor($('alEdCore').value, weekNum($('alEdWeek').value), $('alEdCategory').value);
+    var code = codeFor($('alEdCore').value, weekNum($('alEdWeek').value), $('alEdCategory').value, hasComponents ? $('alEdComponent').value : '');
     $('alEdCode').textContent = code;
     $('alEdCode').hidden = !code;
   }
@@ -2061,7 +2086,7 @@
     $('alImCount').textContent = plural(importRows.length, 'assignment') + ' found' + (dupes ? ' · ' + dupes + ' already in the library' : '') + '.';
     $('alImRows').innerHTML = importRows.map(function(r, idx){
       return '<tr><td><input type="checkbox" data-im-row="'+idx+'"'+(r.include ? ' checked' : '')+' style="accent-color:#071f35;" aria-label="Include '+esc(r.title)+'" /></td>'
-        + '<td><b>'+(codeFor(r.core_key, r.week) ? esc(codeFor(r.core_key, r.week)) + ' · ' : '')+esc(r.title)+'</b></td>'
+        + '<td><b>'+(codeFor(r.core_key, r.week, '', r.component) ? esc(codeFor(r.core_key, r.week, '', r.component)) + ' · ' : '')+esc(r.title)+'</b></td>'
         + '<td>'+esc((CORE_BY_KEY[r.core_key] || {}).label || 'General')+'</td>'
         + '<td>'+esc((r.tags || []).join(', '))+'</td>'
         + '<td class="al-snip">'+esc(String(r.outcome || r.instructions || '').replace(/\s+/g, ' ').slice(0, 120))+'</td>'
