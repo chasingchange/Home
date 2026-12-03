@@ -464,6 +464,8 @@
       .cp-goal-core-opt + label .cp-dot{background:var(--core);}
       .cp-goal-core-opt:checked + label{background:var(--core);color:#fff;}
       .cp-goal-core-opt:checked + label .cp-dot{background:#fff;}
+      .cp-goal-core-opt:focus-visible + label{outline:2px solid #071f35;outline-offset:2px;}
+      #cpGoalQuestGrid [hidden]{display:none;}
       .cp-goal-form-actions{display:flex;gap:10px;margin-top:20px;}
       .cp-goal-form-cancel{all:unset;cursor:pointer;flex:1;height:46px;border-radius:980px;background:rgba(7,31,53,.06);color:#071f35;font-family:"Raleway",sans-serif;font-weight:700;font-size:15px;text-align:center;display:flex;align-items:center;justify-content:center;transition:background-color .2s;}
       .cp-goal-form-cancel:hover{background:rgba(7,31,53,.1);}
@@ -2251,6 +2253,16 @@
               <label>Which core does this live in? <span class="cp-smart-tag" style="--smart:#6a3fa0">R</span></label>
               <div class="cp-goal-core-grid" id="cpGoalCoreGrid"></div>
             </div>
+            <div class="cp-goal-form-field" id="cpGoalQuestField">
+              <label>Main or side quest?</label>
+              <p class="cp-goal-form-hint">Main quests are the goals that matter most right now. Side quests are worth doing, but they come second.</p>
+              <div class="cp-goal-core-grid" id="cpGoalQuestGrid" role="radiogroup" aria-label="Quest">
+                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_main" value="main" class="cp-goal-core-opt"><label for="cpGoalQuest_main" style="--core:#1a6fa8"><span class="cp-dot"></span>Main Quest</label>
+                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_side" value="side" class="cp-goal-core-opt"><label for="cpGoalQuest_side" style="--core:#a07820"><span class="cp-dot"></span>Side Quest</label>
+                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_none" value="" class="cp-goal-core-opt"><label for="cpGoalQuest_none" style="--core:#7a8592"><span class="cp-dot"></span>Not set</label>
+                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_the_quest" value="the_quest" class="cp-goal-core-opt" data-coach-only><label for="cpGoalQuest_the_quest" style="--core:#071f35" data-coach-only><span class="cp-dot"></span>The Quest (overall goal)</label>
+              </div>
+            </div>
             <div class="cp-goal-form-field">
               <label for="cpGoalMsInput">To-dos <span class="cp-goal-form-optional">Optional</span></label>
               <p class="cp-goal-form-hint">Break it into steps you can tick off. Each one can have its own date and shows on the To Do list too.</p>
@@ -2268,15 +2280,6 @@
               <div class="cp-goal-form-field">
                 <label for="cpGoalStatus">Status</label><select id="cpGoalStatus" class="cp-goal-form-input"></select>
               </div>
-            </div>
-            <div class="cp-goal-form-field" id="cpGoalQuestField" hidden>
-              <label for="cpGoalQuest">Quest</label>
-              <select id="cpGoalQuest" class="cp-goal-form-input">
-                <option value="">None</option>
-                <option value="the_quest">The Quest (their overall goal)</option>
-                <option value="main">Main Quest</option>
-                <option value="side">Side Quest</option>
-              </select>
             </div>
             <div class="cp-goal-form-field" id="cpGoalNoteField" hidden>
               <label for="cpGoalNote" id="cpGoalNoteLabel">Note for the client</label>

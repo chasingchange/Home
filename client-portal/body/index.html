@@ -80,7 +80,7 @@
       .rt-share-foot{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.4);}
       .rt-share-foot img{width:18px;height:18px;border-radius:4px;vertical-align:-4px;margin-right:6px;}
 
-      /* ─── Fitness · Nutrition · Trainerize navigator (same look as the portal tabs) ── */
+      /* ─── Fitness · Nutrition navigator (same look as the portal tabs) ── */
       .bd-tabs{display:flex;gap:6px;margin:0 0 20px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
       .bd-tabs::-webkit-scrollbar{display:none;}
       .bd-tab{all:unset;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:12px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);text-decoration:none;}
@@ -88,9 +88,14 @@
       .bd-tab:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .bd-tab.is-active{background:#071f35;color:#fff;}
       .bd-tab small{font-size:12px;opacity:.7;}
-      .bd-panel[hidden]{display:none !important;}
-      .cb-none{margin:0;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.6);}
-      #cbSection:not([hidden]) + .cb-none{display:none;}
+      .bd-panel[hidden],.bd-subpanel[hidden]{display:none !important;}
+      .bd-sub{display:flex;gap:4px;margin:0 0 18px;padding:4px;background:#f1f1f4;border-radius:999px;width:max-content;max-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:none;}
+      .bd-sub::-webkit-scrollbar{display:none;}
+      .bd-subtab{all:unset;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:800;color:rgba(7,31,53,.55);text-decoration:none;}
+      .bd-subtab:hover{color:#071f35;}
+      .bd-subtab:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .bd-subtab.is-active{background:#fff;color:#071f35;box-shadow:0 1px 4px rgba(7,31,53,.12);}
+      .bd-subtab small{font-size:11px;opacity:.7;}
 
       .rt-gate{margin:0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.68);}
 
@@ -126,6 +131,20 @@
       .cb-body figure{margin:12px 0;}
       .cb-body img{display:block;max-width:100%;height:auto;border-radius:12px;border:1px solid rgba(7,31,53,.08);}
       .cb-body figcaption{margin-top:6px;font-size:13px;color:rgba(7,31,53,.55);}
+      .cb-head-text{flex:1 1 260px;min-width:0;}
+      .cb-title-input{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-family:"Raleway",sans-serif;font-weight:800;font-size:clamp(22px,2.6vw,28px);color:#071f35;border:1px solid rgba(7,31,53,.15);border-radius:10px;padding:4px 10px;}
+      .cb-title-input[hidden]{display:none;}
+      .cb-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:16px;padding:6px;background:#f4f5f7;border-radius:12px;position:sticky;top:8px;z-index:2;}
+      .cb-toolbar[hidden]{display:none;}
+      .cb-toolbar button{all:unset;cursor:pointer;padding:6px 11px;border-radius:8px;font-size:13px;font-weight:700;color:#071f35;}
+      .cb-toolbar button:hover{background:#fff;}
+      .cb-toolbar button:focus-visible{outline:2px solid #071f35;}
+      .cb-tb-sep{width:1px;height:18px;background:rgba(7,31,53,.15);margin:0 4px;}
+      .cb-body[contenteditable="true"]{outline:none;border:1px dashed rgba(7,31,53,.25);border-radius:12px;padding:14px 18px;min-height:220px;}
+      .cb-body[contenteditable="true"]:focus{border-color:#071f35;border-style:solid;}
+      .cb-body [data-keep]{opacity:.75;}
+      .cb-hint{margin:10px 0 0;font-size:13px;line-height:1.5;color:rgba(7,31,53,.55);}
+      .cb-hint[hidden]{display:none;}
       .cb-empty{margin:14px 0 0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.6);}
 
       /* ─── Nutrition profile (client_nutrition_targets, from the macro calculator) ─── */
@@ -370,21 +389,21 @@
         <h1 class="cp-h1">Body</h1>
       </div>
 
-      <!-- NUTRITION PROFILE: current calorie + macro targets and the stats behind
-           them (client_nutrition_targets, saved from the macro calculator). -->
-      <section class="nt-card" id="ntCard" hidden></section>
-
-      <!-- Navigator: Training Week (Fitness + Trainerize review), Cook Book (Nutrition), Meal Plans,
-           and a Trainerize tab that just opens Trainerize. -->
+      <!-- Two top-level navigators, each with its own sub-tabs:
+             Fitness   → Training Week, Trainerize (opens Trainerize)
+             Nutrition → Meal Plans, Cook Book, Grocery List
+           The choice is kept in the URL hash (#fitness, #nutrition/cookbook…). -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
-        <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Training Week</button>
-        <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Cook Book</button>
-        <button type="button" class="bd-tab" data-body-tab="mealplans" role="tab" aria-selected="false">Meal Plans</button>
-        <button type="button" class="bd-tab" data-body-tab="grocery" role="tab" aria-selected="false">Grocery List</button>
-        <a class="bd-tab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
+        <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Fitness</button>
+        <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Nutrition</button>
       </nav>
 
       <div class="bd-panel" data-body-panel="fitness">
+      <nav class="bd-sub" role="tablist" aria-label="Fitness">
+        <button type="button" class="bd-subtab is-active" data-body-sub="training" role="tab" aria-selected="true">Training Week</button>
+        <a class="bd-subtab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
+      </nav>
+      <div class="bd-subpanel" data-sub-panel="training">
 
       <!-- TRAINING WEEK (built from the client's calendar) -->
       <section class="rt-section" id="rtSection">
@@ -420,25 +439,54 @@
         </div>
       </section>
       </div>
+      </div>
 
       <div class="bd-panel" data-body-panel="nutrition" hidden>
+      <!-- NUTRITION PROFILE: current calorie + macro targets and the stats behind
+           them (client_nutrition_targets, saved from the macro calculator). -->
+      <section class="nt-card" id="ntCard" hidden></section>
+
+      <nav class="bd-sub" role="tablist" aria-label="Nutrition">
+        <button type="button" class="bd-subtab is-active" data-body-sub="mealplans" role="tab" aria-selected="true">Meal Plans</button>
+        <button type="button" class="bd-subtab" data-body-sub="cookbook" role="tab" aria-selected="false">Cook Book</button>
+        <button type="button" class="bd-subtab" data-body-sub="grocery" role="tab" aria-selected="false">Grocery List</button>
+      </nav>
+
+      <div class="bd-subpanel" data-sub-panel="cookbook" hidden>
       <!-- COOK BOOK (client_cookbooks, imported from Notion) -->
       <section class="cb-section" id="cbSection" hidden>
         <div class="cb-head">
-          <div>
+          <div class="cb-head-text">
             <p class="cp-kicker">Nutrition</p>
             <h2 class="cp-card-title" style="margin-top:6px;" id="cbTitle">Cook Book</h2>
+            <input class="cb-title-input" id="cbTitleInput" aria-label="Cook Book name" maxlength="120" hidden>
           </div>
           <div class="cb-actions">
             <button type="button" class="rt-btn" id="cbImport" hidden>Import from Notion</button>
+            <button type="button" class="rt-btn" id="cbEdit" hidden>Edit</button>
+            <button type="button" class="rt-btn" id="cbCancel" hidden>Cancel</button>
+            <button type="button" class="rt-btn rt-btn--primary" id="cbSave" hidden>Save</button>
           </div>
+        </div>
+        <div class="cb-toolbar" id="cbToolbar" role="toolbar" aria-label="Formatting" hidden>
+          <button type="button" data-cb-cmd="h2" title="Section heading (e.g. Breakfast)">Heading</button>
+          <button type="button" data-cb-cmd="h3" title="Smaller heading">Subheading</button>
+          <button type="button" data-cb-cmd="p" title="Plain text">Text</button>
+          <span class="cb-tb-sep" aria-hidden="true"></span>
+          <button type="button" data-cb-cmd="ul" title="Bulleted list">• List</button>
+          <button type="button" data-cb-cmd="ol" title="Numbered list">1. List</button>
+          <span class="cb-tb-sep" aria-hidden="true"></span>
+          <button type="button" data-cb-cmd="bold" title="Bold (Ctrl/⌘ B)"><b>B</b></button>
+          <button type="button" data-cb-cmd="italic" title="Italic (Ctrl/⌘ I)"><i>I</i></button>
+          <button type="button" data-cb-cmd="link" title="Link">Link</button>
+          <button type="button" data-cb-cmd="hr" title="Divider line">Divider</button>
         </div>
         <p class="rt-status" id="cbStatus" role="status"></p>
         <div class="cb-body" id="cbBody"></div>
+        <p class="cb-hint" id="cbHint" hidden>Type straight into the page. Tip: one line per meal, like <em>Overnight Oats | 365kcal | 34g P / 43g C / 7g F</em>. Photos and tables from Notion stay as they are.</p>
       </section>
-        <p class="cb-none">No Cook Book yet. Your coach will add your go-to meals here.</p>
       </div>
-      <div class="bd-panel" data-body-panel="mealplans" hidden>
+      <div class="bd-subpanel" data-sub-panel="mealplans">
       <!-- MEAL PLANS (client_meal_plans: scripts/client_meal_plans.sql) -->
       <section class="mp-section" id="mpSection">
         <div class="mp-section-head"><div>
@@ -453,10 +501,11 @@
       </section>
       <datalist id="mpFoods"></datalist>
       </div>
-      <div class="bd-panel" data-body-panel="grocery" hidden>
+      <div class="bd-subpanel" data-sub-panel="grocery" hidden>
       <!-- MASTER GROCERY LIST (client_list_items, list_key 'grocery': scripts/client_core_lists.sql) -->
       <section id="grSection"></section>
       <p class="rt-gate" id="grGate" hidden></p>
+      </div>
       </div>
     </main>
 
@@ -483,26 +532,51 @@
     </script>
     <script>
     (function(){
-      // Body navigator: Fitness / Nutrition panels, remembered in the URL hash
-      // (#nutrition) so a refresh or a shared link lands on the same tab.
-      var tabs = document.querySelectorAll('[data-body-tab]');
-      function show(name){
-        if (name !== 'nutrition' && name !== 'mealplans' && name !== 'grocery') name = 'fitness';
-        tabs.forEach(function(t){
-          var on = t.getAttribute('data-body-tab') === name;
+      // Body navigator: Fitness / Nutrition, each with sub-tabs, remembered in
+      // the URL hash (#nutrition/cookbook) so a refresh or a shared link lands
+      // on the same place. Old single-tab hashes (#mealplans, #grocery,
+      // #cookbook) still work.
+      var SUBS = { fitness:['training'], nutrition:['mealplans','cookbook','grocery'] };
+      var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
+      var last = { fitness:'training', nutrition:'mealplans' };
+      function parse(h){
+        h = LEGACY[h] || h;
+        var parts = h.split('/'), top = SUBS[parts[0]] ? parts[0] : 'fitness';
+        var sub = SUBS[top].indexOf(parts[1]) >= 0 ? parts[1] : last[top];
+        return { top:top, sub:sub };
+      }
+      function mark(els, attr, name){
+        els.forEach(function(t){
+          var on = t.getAttribute(attr) === name;
           t.classList.toggle('is-active', on);
           t.setAttribute('aria-selected', on);
         });
-        document.querySelectorAll('[data-body-panel]').forEach(function(p){ p.hidden = p.getAttribute('data-body-panel') !== name; });
       }
-      tabs.forEach(function(t){
-        t.addEventListener('click', function(){
-          var name = t.getAttribute('data-body-tab');
-          show(name);
-          try { history.replaceState(null, '', name === 'fitness' ? location.pathname + location.search : '#' + name); } catch (e) {}
+      function show(top, sub){
+        last[top] = sub;
+        mark(document.querySelectorAll('[data-body-tab]'), 'data-body-tab', top);
+        document.querySelectorAll('[data-body-panel]').forEach(function(p){
+          var name = p.getAttribute('data-body-panel');
+          p.hidden = name !== top;
+          mark(p.querySelectorAll('[data-body-sub]'), 'data-body-sub', last[name]);
+          p.querySelectorAll('[data-sub-panel]').forEach(function(sp){ sp.hidden = sp.getAttribute('data-sub-panel') !== last[name]; });
         });
+        // Let panels that size themselves (note boxes, charts) re-measure.
+        window.dispatchEvent(new Event('resize'));
+      }
+      function go(top, sub){
+        show(top, sub);
+        var h = top === 'fitness' && sub === 'training' ? '' : '#' + top + (sub === SUBS[top][0] ? '' : '/' + sub);
+        try { history.replaceState(null, '', h || location.pathname + location.search); } catch (e) {}
+      }
+      document.querySelectorAll('[data-body-tab]').forEach(function(t){
+        t.addEventListener('click', function(){ var top = t.getAttribute('data-body-tab'); go(top, last[top]); });
       });
-      show(location.hash.slice(1));
+      document.querySelectorAll('[data-body-sub]').forEach(function(t){
+        t.addEventListener('click', function(){ go(t.closest('[data-body-panel]').getAttribute('data-body-panel'), t.getAttribute('data-body-sub')); });
+      });
+      var start = parse(location.hash.slice(1));
+      show(start.top, start.sub);
     })();
     </script>
     <script>
@@ -854,17 +928,24 @@
     </script>
     <script>
     (function(){
-      // Cook Book: the client's meals from their Notion dashboard, imported by
-      // supabase/functions/notion-client-import into client_cookbooks.blocks
-      // (block format: scripts/notion_client_import.sql). Everything is built
-      // from text with esc(), never stored HTML. The coach can (re)import it
-      // from here; the client only reads it.
+      // Cook Book: the client's go-to meals, first imported from their Notion
+      // dashboard by supabase/functions/notion-client-import into
+      // client_cookbooks.blocks (block format: scripts/notion_client_import.sql).
+      // Both the client and the coach can edit it here: Edit turns the page
+      // into a plain rich-text editor, and Save reads the page back into the
+      // same block format. Everything is rendered from text with esc() and
+      // saved as text, never as stored HTML. Images, files and toggles can't
+      // be edited in place; they are kept as they are (data-keep).
       var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
       var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
       var COACH_EMAIL  = 'tywadebusiness@gmail.com';
       var BUCKET = 'client-uploads';
       var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      var st = { clientId:null, isCoach:false };
+      var st = { clientId:null, isCoach:false, row:null, blocks:[], urls:{}, editing:false, dirty:false, saving:false };
+      var KEEP = { image:1, file:1, toggle:1 };
+      var STARTER = ['Breakfast','Lunch','Dinner','Snacks'].map(function(n){
+        return [{ t:'h2', rt:[{ text:n }] }, { t:'ul', items:[{ rt:[{ text:'' }] }] }];
+      }).reduce(function(a, b){ return a.concat(b); }, []);
 
       function $(id){ return document.getElementById(id); }
       function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
@@ -891,8 +972,10 @@
         return out;
       }
 
-      function render(blocks, urls){
-        return (blocks || []).map(function(b){
+      // editing: wrap blocks that can't be edited in place so Save keeps them as-is.
+      function render(blocks, urls, editing){
+        return (blocks || []).map(function(b, i){
+          if (editing && KEEP[b.t]) return '<div contenteditable="false" data-keep="' + i + '">' + render([b], urls) + '</div>';
           switch (b.t) {
             case 'h1': return '<h3>' + spans(b.rt) + '</h3>';
             case 'h2': return '<h4>' + spans(b.rt) + '</h4>';
@@ -929,32 +1012,245 @@
         }).join('');
       }
 
+      // ── Reading the edited page back into blocks ──
+      function spanList(node){
+        var out = [];
+        (function walk(n, f){
+          if (n.nodeType === 3) { if (n.nodeValue) out.push(Object.assign({ text:n.nodeValue.replace(/ /g, ' ') }, f)); return; }
+          if (n.nodeType !== 1) return;
+          var tag = n.tagName;
+          if (tag === 'BR') { out.push(Object.assign({ text:'\n' }, f)); return; }
+          if (/^(UL|OL|TABLE|DIV|P|H\d|BLOCKQUOTE|HR|FIGURE|DETAILS)$/.test(tag)) return; // block children are handled by the caller
+          var g = Object.assign({}, f);
+          var w = n.style && n.style.fontWeight;
+          if (tag === 'B' || tag === 'STRONG' || w === 'bold' || +w >= 600) g.b = true;
+          if (tag === 'I' || tag === 'EM' || (n.style && n.style.fontStyle === 'italic')) g.i = true;
+          if (tag === 'A' && safeUrl(n.getAttribute('href'))) g.href = safeUrl(n.getAttribute('href'));
+          n.childNodes.forEach(function(c){ walk(c, g); });
+        })(node, {});
+        return out;
+      }
+      function inline(el){
+        var spans = [];
+        el.childNodes.forEach(function(c){ spans = spans.concat(spanList(c)); });
+        var merged = [];
+        spans.forEach(function(sp){
+          var prev = merged[merged.length - 1];
+          if (prev && !!prev.b === !!sp.b && !!prev.i === !!sp.i && (prev.href || '') === (sp.href || '')) prev.text += sp.text;
+          else merged.push(sp);
+        });
+        // Drop the trailing line break browsers leave at the end of a line.
+        if (merged.length) {
+          var last = merged[merged.length - 1];
+          last.text = last.text.replace(/\n+$/, '');
+          if (!last.text) merged.pop();
+        }
+        return merged.map(function(sp){
+          var o = { text:sp.text };
+          if (sp.b) o.b = true; if (sp.i) o.i = true; if (sp.href) o.href = sp.href;
+          return o;
+        });
+      }
+      function hasText(rt){ return rt.some(function(sp){ return sp.text.trim(); }); }
+      var BLOCK_TAG = /^(UL|OL|DIV|P|H\d|BLOCKQUOTE|HR|TABLE|FIGURE|DETAILS)$/;
+      function hasBlockKids(el){ return Array.prototype.some.call(el.children, function(c){ return BLOCK_TAG.test(c.tagName); }); }
+
+      function parse(container){
+        var out = [], loose = document.createElement('div');
+        function flush(){
+          if (!loose.childNodes.length) return;
+          var rt = inline(loose);
+          if (hasText(rt)) out.push({ t:'p', rt:rt });
+          loose = document.createElement('div');
+        }
+        container.childNodes.forEach(function(n){
+          if (n.nodeType === 3 || (n.nodeType === 1 && !BLOCK_TAG.test(n.tagName))) {
+            if (n.nodeType === 1 && n.tagName === 'BR' && !loose.childNodes.length) return;
+            loose.appendChild(n.cloneNode(true)); return;
+          }
+          if (n.nodeType !== 1) return;
+          flush();
+          var tag = n.tagName, keep = n.getAttribute('data-keep');
+          if (keep != null) { if (st.blocks[+keep]) out.push(st.blocks[+keep]); return; }
+          if (tag === 'HR') { out.push({ t:'divider' }); return; }
+          if (/^H[1-3]$/.test(tag)) { var r1 = inline(n); if (hasText(r1)) out.push({ t:'h1', rt:r1 }); return; }
+          if (tag === 'H4') { var r2 = inline(n); if (hasText(r2)) out.push({ t:'h2', rt:r2 }); return; }
+          if (/^H[5-6]$/.test(tag)) { var r3 = inline(n); if (hasText(r3)) out.push({ t:'h3', rt:r3 }); return; }
+          if (tag === 'UL' || tag === 'OL') {
+            var todo = n.classList.contains('cb-todo');
+            var items = Array.prototype.filter.call(n.children, function(li){ return li.tagName === 'LI'; }).map(function(li){
+              var it = { rt:inline(li) };
+              var kids = document.createElement('div');
+              Array.prototype.forEach.call(li.children, function(c){ if (BLOCK_TAG.test(c.tagName)) kids.appendChild(c.cloneNode(true)); });
+              var ch = parse(kids);
+              if (ch.length) it.children = ch;
+              if (todo && li.classList.contains('is-done')) it.done = true;
+              return it;
+            }).filter(function(it){ return hasText(it.rt) || it.children; });
+            if (items.length) out.push({ t: todo ? 'todo' : tag === 'OL' ? 'ol' : 'ul', items:items });
+            return;
+          }
+          if (tag === 'BLOCKQUOTE' || (tag === 'DIV' && n.classList.contains('cb-callout'))) {
+            var q = { t: tag === 'BLOCKQUOTE' ? 'quote' : 'callout', rt:inline(n) };
+            var qk = document.createElement('div');
+            Array.prototype.forEach.call(n.children, function(c){ if (BLOCK_TAG.test(c.tagName)) qk.appendChild(c.cloneNode(true)); });
+            var qc = parse(qk); if (qc.length) q.children = qc;
+            if (hasText(q.rt) || q.children) out.push(q);
+            return;
+          }
+          var table = tag === 'TABLE' ? n : (tag === 'DIV' && n.classList.contains('cb-table-wrap') ? n.querySelector('table') : null);
+          if (table) {
+            var rows = Array.prototype.map.call(table.querySelectorAll('tr'), function(tr){
+              return Array.prototype.map.call(tr.children, function(td){ return inline(td); });
+            });
+            if (rows.length) out.push({ t:'table', header: !!table.querySelector('thead'), rows:rows });
+            return;
+          }
+          // P, DIV (browsers wrap new lines in either), anything else block-level.
+          if (hasBlockKids(n)) { out = out.concat(parse(n)); return; }
+          var rt = inline(n);
+          if (hasText(rt)) out.push({ t:'p', rt:rt });
+        });
+        flush();
+        return out;
+      }
+
+      // ── View / edit ──
+      function showButtons(){
+        var has = st.blocks.length > 0;
+        $('cbEdit').hidden = st.editing;
+        $('cbEdit').textContent = has ? 'Edit' : 'Start a Cook Book';
+        $('cbCancel').hidden = $('cbSave').hidden = !st.editing;
+        $('cbToolbar').hidden = $('cbHint').hidden = !st.editing;
+        $('cbTitle').hidden = st.editing;
+        $('cbTitleInput').hidden = !st.editing;
+        // Import lives on the roster; the button only shows here while there's nothing to show yet.
+        $('cbImport').hidden = !(st.isCoach && !has && !st.editing);
+      }
+
+      function paint(){
+        var body = $('cbBody');
+        $('cbTitle').textContent = (st.row && st.row.title) || 'Cook Book';
+        if (st.editing) {
+          body.innerHTML = render(st.blocks.length ? st.blocks : STARTER, st.urls, true) || '<p><br></p>';
+          body.setAttribute('contenteditable', 'true');
+          body.setAttribute('role', 'textbox');
+          body.setAttribute('aria-multiline', 'true');
+          body.setAttribute('aria-label', 'Cook Book');
+        } else {
+          body.removeAttribute('contenteditable'); body.removeAttribute('role');
+          body.removeAttribute('aria-multiline'); body.removeAttribute('aria-label');
+          body.innerHTML = st.blocks.length ? render(st.blocks, st.urls)
+            : '<p class="cb-empty">' + (st.isCoach
+              ? 'No Cook Book yet. Import it from their Notion dashboard, or start one here.'
+              : 'No Cook Book yet. Start one with the meals you make most, or your coach will add them.') + '</p>';
+        }
+        showButtons();
+      }
+
       async function load(){
         var { data: row, error } = await sb.from('client_cookbooks').select('*').eq('client_id', st.clientId).maybeSingle();
         $('cbSection').hidden = false;
         if (error) {
-          // Table not there yet (scripts/notion_client_import.sql): stay out of the client's way.
-          if (!st.isCoach) { $('cbSection').hidden = true; return; }
-          $('cbBody').innerHTML = '<p class="cb-empty">Run scripts/notion_client_import.sql in Supabase to turn on Cook Books.</p>';
+          // Table not there yet (scripts/notion_client_import.sql).
+          $('cbBody').innerHTML = st.isCoach
+            ? '<p class="cb-empty">Run scripts/notion_client_import.sql in Supabase to turn on Cook Books.</p>'
+            : '<p class="cb-empty">No Cook Book yet. Your coach will add your go-to meals here.</p>';
           return;
         }
-        var blocks = row && Array.isArray(row.blocks) ? row.blocks : [];
-        $('cbTitle').textContent = (row && row.title) || 'Cook Book';
-        // Import lives on the roster; the button only shows here while there's nothing to show yet.
-        $('cbImport').hidden = !(st.isCoach && !blocks.length);
-        if (!blocks.length) {
-          if (!st.isCoach) { $('cbSection').hidden = true; return; }
-          $('cbBody').innerHTML = '<p class="cb-empty">No Cook Book yet. Import it from their Notion dashboard.</p>';
-          return;
-        }
-        var paths = collectPaths(blocks, []);
-        var urls = {};
+        st.row = row || null;
+        st.blocks = row && Array.isArray(row.blocks) ? row.blocks : [];
+        var paths = collectPaths(st.blocks, []);
+        st.urls = {};
         if (paths.length) {
           var signed = await sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
-          (signed.data || []).forEach(function(s){ if (s.signedUrl) urls[s.path] = s.signedUrl; });
+          (signed.data || []).forEach(function(s){ if (s.signedUrl) st.urls[s.path] = s.signedUrl; });
         }
-        $('cbBody').innerHTML = render(blocks, urls);
+        paint();
       }
+
+      function startEdit(){
+        st.editing = true; st.dirty = false; status('');
+        $('cbTitleInput').value = (st.row && st.row.title) || 'Cook Book';
+        paint();
+        var body = $('cbBody');
+        body.focus();
+        // Cursor at the end of the first line, ready to type.
+        try {
+          var first = body.querySelector('li, p, h3, h4, h5') || body;
+          var r = document.createRange(); r.selectNodeContents(first); r.collapse(false);
+          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        } catch (e) {}
+      }
+
+      function stopEdit(){
+        st.editing = false; st.dirty = false;
+        paint();
+      }
+
+      async function save(){
+        if (st.saving) return;
+        var blocks = parse($('cbBody'));
+        var title = $('cbTitleInput').value.trim() || 'Cook Book';
+        st.saving = true; $('cbSave').disabled = true; status('Saving…');
+        var res = await sb.from('client_cookbooks').upsert({ client_id:st.clientId, title:title, blocks:blocks }, { onConflict:'client_id' }).select('*').maybeSingle();
+        st.saving = false; $('cbSave').disabled = false;
+        if (res.error) {
+          status(/row-level security|permission/i.test(res.error.message)
+            ? 'Couldn’t save: editing the Cook Book needs scripts/notion_client_import.sql re-run in Supabase.'
+            : 'Couldn’t save: ' + res.error.message, true);
+          return;
+        }
+        st.row = res.data || Object.assign({}, st.row, { title:title, blocks:blocks });
+        st.blocks = blocks;
+        stopEdit();
+        status('Saved.');
+        setTimeout(function(){ if (!st.editing && $('cbStatus').textContent === 'Saved.') status(''); }, 2500);
+      }
+
+      // Toolbar. mousedown keeps the text selection inside the editor.
+      $('cbToolbar').addEventListener('mousedown', function(e){ if (e.target.closest('button')) e.preventDefault(); });
+      $('cbToolbar').addEventListener('click', function(e){
+        var b = e.target.closest('[data-cb-cmd]'); if (!b) return;
+        var cmd = b.getAttribute('data-cb-cmd');
+        var body = $('cbBody');
+        if (!body.contains(document.getSelection().anchorNode)) body.focus();
+        if (cmd === 'h2') document.execCommand('formatBlock', false, '<h4>');
+        else if (cmd === 'h3') document.execCommand('formatBlock', false, '<h5>');
+        else if (cmd === 'p') document.execCommand('formatBlock', false, '<p>');
+        else if (cmd === 'ul') document.execCommand('insertUnorderedList');
+        else if (cmd === 'ol') document.execCommand('insertOrderedList');
+        else if (cmd === 'bold' || cmd === 'italic') document.execCommand(cmd);
+        else if (cmd === 'hr') document.execCommand('insertHorizontalRule');
+        else if (cmd === 'link') {
+          var url = prompt('Link address (https://…)');
+          if (url == null) return;
+          url = url.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+          if (url) document.execCommand('createLink', false, url); else document.execCommand('unlink');
+        }
+        st.dirty = true;
+      });
+      $('cbBody').addEventListener('input', function(){ if (st.editing) st.dirty = true; });
+      $('cbTitleInput').addEventListener('input', function(){ st.dirty = true; });
+      // Paste as plain text so nothing foreign (styles, scripts, Word markup) gets in.
+      $('cbBody').addEventListener('paste', function(e){
+        if (!st.editing) return;
+        e.preventDefault();
+        var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+        document.execCommand('insertText', false, text);
+      });
+      $('cbBody').addEventListener('keydown', function(e){
+        if (!st.editing) return;
+        if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
+        if (e.key === 'Escape') { e.stopPropagation(); }
+      });
+      $('cbEdit').addEventListener('click', startEdit);
+      $('cbSave').addEventListener('click', save);
+      $('cbCancel').addEventListener('click', function(){
+        if (st.dirty && !confirm('Discard your Cook Book changes?')) return;
+        status(''); stopEdit();
+      });
+      window.addEventListener('beforeunload', function(e){ if (st.editing && st.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
       async function call(body){
         var r = await sb.functions.invoke('notion-client-import', { body: body });

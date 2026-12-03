@@ -3341,8 +3341,12 @@
     $('cpGoalMsInput').value = '';
     renderGoalFormMs();
     $('cpGoalNoteField').hidden = !isCoachUser;
-    $('cpGoalQuestField').hidden = !isCoachUser;
-    $('cpGoalQuest').value = goal ? (goal.quest || '') : '';
+    // Main / Side Quest: the client and the coach both choose. Only the coach
+    // can make a goal The Quest; a client editing The Quest leaves it as is.
+    var quest = goal ? (goal.quest || '') : '';
+    $('cpGoalQuestField').hidden = !isCoachUser && quest === 'the_quest';
+    $('cpGoalQuestGrid').querySelectorAll('[data-coach-only]').forEach(function(el){ el.hidden = !isCoachUser; });
+    $('cpGoalQuestGrid').querySelectorAll('input[type=radio]').forEach(function(r){ r.checked = r.value === quest; });
     $('cpGoalNoteLabel').textContent = 'Note for ' + (viewingClientName || 'the client');
     $('cpGoalNote').value = goal ? goal.coachNote : '';
     var radios = $('cpGoalCoreGrid').querySelectorAll('input[type=radio]');
@@ -3392,10 +3396,12 @@
       milestones: goalFormMs.filter(function(m){ return !m.asTodo; })
     };
     var newTodos = goalFormMs.filter(function(m){ return m.asTodo; });
-    if (isCoachUser) {
-      fields.coach_note = $('cpGoalNote').value.trim();
-      fields.quest = $('cpGoalQuest').value;
+    var questEl = $('cpGoalQuestGrid').querySelector('input[type=radio]:checked');
+    if (!$('cpGoalQuestField').hidden) {
+      var quest = questEl ? questEl.value : '';
+      if (isCoachUser || quest !== 'the_quest') fields.quest = quest;
     }
+    if (isCoachUser) fields.coach_note = $('cpGoalNote').value.trim();
 
     setLoading($('cpGoalFormSave'), true, 'Saving…');
     var res = goalEditingId
