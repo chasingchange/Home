@@ -2050,9 +2050,12 @@
     if (!done) btns += '<button type="button" class="cp-btn-sm" data-onb-act="skip">Mark as already onboarded</button>';
     if (row) btns += '<button type="button" class="cp-btn-sm" data-onb-act="reset">' + (done ? 'Ask them to fill it in' : 'Clear their answers') + '</button>';
     btns += '<button type="button" class="cp-btn-sm" data-onb-act="editq">Edit questions</button>';
-    // Suggested goals: read automatically once the form is in, before review.
+    // Suggested goals: read automatically once the form is in, before review,
+    // but only while they have no goals yet and the coach hasn't already gone
+    // through suggestions for them. After that it's the "Suggest goals" button.
     if (row && pfHasAnswers(row) && isCoachSession && !clientMode) {
-      if (row.status === 'submitted' && (!onbSug || onbSug.clientId !== viewingClientId)) setTimeout(onbSuggest, 0);
+      if (row.status === 'submitted' && (!onbSug || onbSug.clientId !== viewingClientId)
+        && !((portalData && portalData.goals) || []).length && !onbSugSeen(viewingClientId).handled) setTimeout(onbSuggest, 0);
       body += onbSugHtml(row);
     }
     var n = oclClient && !oclClient.missing ? oclCount(oclItems()) : null;
@@ -2074,6 +2077,20 @@
   // Until that function is deployed, simple suggestions come straight from
   // the answers (goal weight, cardio goal, salary…).
   var onbSug = null;   // { clientId, status: loading|ok, goals, source: ai|answers, note }
+
+  // Per client, on this device: suggestions already added, edited or
+  // dismissed (by title) so they aren't offered again, and whether the coach
+  // has gone through them (stops the automatic read).
+  var ONB_SUG_KEY = 'cp-onb-sug-seen-v1';
+  function onbSugAll(){ try { return JSON.parse(localStorage.getItem(ONB_SUG_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function onbSugSeen(cid){ var s = onbSugAll()[cid] || {}; return { handled: !!s.handled, titles: s.titles || [] }; }
+  function onbSugMark(cid, title){
+    var all = onbSugAll(), s = all[cid] || (all[cid] = { titles: [] });
+    s.handled = true; s.titles = s.titles || [];
+    var t = String(title || '').trim().toLowerCase();
+    if (t && s.titles.indexOf(t) === -1) s.titles.push(t);
+    try { localStorage.setItem(ONB_SUG_KEY, JSON.stringify(all)); } catch (e) { /* storage off */ }
+  }
 
   function onbAnswerText(v){ return Array.isArray(v) ? v.filter(Boolean).join(', ') : String(v == null ? '' : v).trim(); }
   function onbClip(s, n){ s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; }
@@ -2128,7 +2145,7 @@
     }
     if (viewingClientId !== cid) return;
     var have = {};
-    existing.forEach(function(t){ have[String(t).trim().toLowerCase()] = true; });
+    existing.concat(onbSugSeen(cid).titles).forEach(function(t){ have[String(t).trim().toLowerCase()] = true; });
     onbSug = {
       clientId: cid, status: 'ok', source: goals ? 'ai' : 'answers', note: note,
       goals: (goals || onbRuleGoals(a)).filter(function(g){ return g.title && !have[g.title.trim().toLowerCase()]; })
@@ -2167,8 +2184,9 @@
     if (!onbSug || onbSug.clientId !== viewingClientId) return;
     var i = +b.getAttribute('data-i'), g = onbSug.goals[i]; if (!g) return;
     var ms = (g.milestones || []).map(function(m){ return { label: m, done: false }; });
-    if (act === 'dismiss') { onbSug.goals.splice(i, 1); renderOnbCard(); return; }
+    if (act === 'dismiss') { onbSugMark(viewingClientId, g.title); onbSug.goals.splice(i, 1); renderOnbCard(); return; }
     if (act === 'edit') {
+      onbSugMark(viewingClientId, g.title);
       onbSug.goals.splice(i, 1);
       renderOnbCard();
       openGoalForm(null);
@@ -2187,6 +2205,7 @@
       if (viewingClientId !== cid) return;
       if (res.error) { b.disabled = false; setNote('cpOnbCardNote', 'Couldn’t add the goal: ' + res.error.message, true); return; }
       portalData.goals = (portalData.goals || []).concat([mapGoal(res.data)]);
+      onbSugMark(cid, g.title);
       onbSug.goals = onbSug.goals.filter(function(x){ return x !== g; });
       renderOnbCard();
       if (typeof renderGoalsTab === 'function') renderGoalsTab();
@@ -4490,12 +4509,10 @@
       var st = row ? (row.status === 'complete' ? 'done' : (row.status === 'submitted' || row.status === 'review') ? 'review' : 'open') : 'none';
       var off = !!waived[i.id] && st !== 'done';
       if (off) st = 'waived';
-      var behind = !off && trackIsExpected(i) && st !== 'done' && st !== 'review' && wk && i.week != null && i.week < wk;
-      return { item: i, row: row, st: st, behind: behind };
+      return { item: i, row: row, st: st };
     });
     var exp = states.filter(function(s){ return trackIsExpected(s.item) && s.st !== 'waived'; });
     var expDone = exp.filter(function(s){ return s.st === 'done'; }).length;
-    var behind = states.filter(function(s){ return s.behind; }).length;
     var avail = TRACK_CORES.filter(function(c){ return trackItems(c.key).length; });
 
     var h ='<div class="cp-hw-track-head"><p class="cp-hw-track-title">Assignment track <span class="cp-hw-track-only">only you see this</span></p>';
@@ -4504,12 +4521,11 @@
         return '<button type="button" role="tab" class="cp-hw-track-core' + (c.key === core ? ' is-active' : '') + '" aria-selected="' + (c.key === core) + '" data-track-core="' + c.key + '">' + esc(c.label) + '</button>';
       }).join('') + '</span>';
     }
-    h += '<span class="cp-hw-track-sum">' + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : '')
-      + (behind ? (exp.length ? ' · ' : '') + '<span class="cp-hw-track-behind">' + behind + ' behind</span>' : '') + '</span></div>';
+    h += '<span class="cp-hw-track-sum">' + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : '') + '</span></div>';
     h += '<div class="cp-hw-track-pills">' + states.map(function(s){
       var i = s.item, code = libCode(i);
       var label = code || (String(i.title).length > 16 ? String(i.title).slice(0, 15) + '…' : i.title);
-      return '<button type="button" class="cp-hw-track-pill is-' + s.st + (s.behind ? ' is-behind' : '') + (wk && i.week === wk ? ' is-now' : '')
+      return '<button type="button" class="cp-hw-track-pill is-' + s.st + (wk && i.week === wk ? ' is-now' : '')
         + (hwTrack.sel === i.id ? ' is-sel' : '') + '" data-track-item="' + esc(i.id) + '" title="' + esc((code ? code + ' · ' : '') + i.title) + '">'
         + (s.st === 'done' ? '✓ ' : '') + esc(label) + (trackIsExpected(i) ? '<span aria-label="expected">★</span>' : '') + '</button>';
     }).join('') + '</div>';

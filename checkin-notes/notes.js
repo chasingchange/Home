@@ -225,7 +225,8 @@
     if (window.CheckinImport) window.CheckinImport.start(sb, { before: flushAll, after: loadWeek });   // import.js
     if (window.CheckinAssign) window.CheckinAssign.start(sb, {   // assign.js
       programWeek: function(id){ var pw = programWeek(id); return pw && pw.num || null; },
-      status: setStatus
+      status: setStatus,
+      auditClosed: function(){ $('cnAuditBtn').setAttribute('aria-expanded', 'false'); }
     });
     renderCalBar();
     await loadWeek();
@@ -362,6 +363,15 @@
   $('cnBcBtn').addEventListener('click', function(){ bcToggle($('cnBc').hidden); });
   $('cnBcClose').addEventListener('click', function(){ bcToggle(false); });
   $('cnBcRun').addEventListener('click', bcRun);
+
+  // ─── Audit assignments (assign.js): runs only when the coach asks for it.
+  $('cnAuditBtn').addEventListener('click', function(){
+    var box = $('cnAudit');
+    if (!box.hidden) { box.hidden = true; $('cnAuditBtn').setAttribute('aria-expanded', 'false'); return; }
+    if (!window.CheckinAssign) return;
+    $('cnAuditBtn').setAttribute('aria-expanded', 'true');
+    window.CheckinAssign.audit(box, clients.filter(function(c){ return !INACTIVE[c.status]; }));
+  });
 
   // Claude's talking points (coach only; the Monday scheduled run writes them).
   async function savePrep(clientId){

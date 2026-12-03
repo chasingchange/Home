@@ -9,12 +9,13 @@
 // client's To Do's tab the same way.
 //
 // "Expected" assignments are library items tagged "Expected" (set the tag in
-// the Assignment Library editor). They're starred, and once the client is
-// past that week without it done, the pill turns orange.
+// the Assignment Library editor). They're starred. Nothing is flagged as
+// behind on its own: the coach runs "Audit assignments" whenever they like
+// and goes through each open item one by one (see the audit section below).
 //
 // "Not needed": the coach can waive a required item for one client (they
 // already have it, e.g. their Ideal Gem). Waived items are greyed out, drop
-// out of the "expected done" count and never show as behind. Stored in
+// out of the "expected done" count. Stored in
 // public.client_assignment_waivers (scripts/client_assignment_waivers.sql).
 //
 // A client's homework counts as a library item when it has that library_id,
@@ -120,8 +121,7 @@
     var st = r ? (r.status === 'complete' ? 'done' : (r.status === 'submitted' || r.status === 'review') ? 'review' : 'open') : 'none';
     var off = isWaived(cid, item) && st !== 'done';
     if (off) st = 'waived';
-    var behind = !off && isExpected(item) && st !== 'done' && st !== 'review' && wk && item.week != null && item.week < wk;
-    return { row: r, st: st, behind: behind, waived: off };
+    return { row: r, st: st, waived: off };
   }
 
   function html(cid){
@@ -142,7 +142,6 @@
     var expDone = exp.filter(function(i){ var s = pillState(cid, i, wk).st; return s === 'done'; }).length;
     var open = items.filter(function(i){ var s = pillState(cid, i, wk).st; return s === 'open' || s === 'review'; }).length;
     var nWaived = items.filter(function(i){ return pillState(cid, i, wk).waived; }).length;
-    var behind = items.filter(function(i){ return pillState(cid, i, wk).behind; }).length;
     var avail = coresWithTrack();
     var h = '<div class="cn-as-head"><span class="cn-label">Assignments</span>';
     h += avail.length > 1
@@ -154,7 +153,6 @@
       + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : 'No expected assignments tagged')
       + (open ? ' · ' + open + ' open' : '')
       + (nWaived ? ' · ' + nWaived + ' not needed' : '')
-      + (behind ? ' · <span class="cn-as-behind">' + behind + ' expected behind</span>' : '')
       + '</span></div>';
     h += '<div class="cn-as-pills">' + items.map(function(i){
       var s = pillState(cid, i, wk);
@@ -162,7 +160,7 @@
       var label = code || (String(i.title).length > 16 ? String(i.title).slice(0, 15) + '…' : i.title);
       var tip = (code ? code + ' · ' : '') + i.title + (isExpected(i) ? ' (expected)' : '') + ' — '
         + (s.waived ? 'not needed for this client' : s.row ? (LABELS[s.row.status] || s.row.status) : 'not assigned') + (wk && i.week === wk ? ' · this week' : '');
-      return '<button type="button" class="cn-as-pill is-' + s.st + (s.behind ? ' is-behind' : '') + (isExpected(i) ? ' is-expected' : '')
+      return '<button type="button" class="cn-as-pill is-' + s.st + (isExpected(i) ? ' is-expected' : '')
         + (wk && i.week === wk ? ' is-now' : '') + (sel[cid] === i.id ? ' is-sel' : '') + '" data-as-item="' + esc(i.id) + '" title="' + esc(tip) + '">'
         + (s.st === 'done' ? '✓ ' : '') + esc(label) + (isExpected(i) ? '<span class="cn-as-star" aria-label="expected">★</span>' : '') + '</button>';
     }).join('') + '</div>';
@@ -281,10 +279,116 @@
     document.querySelectorAll('.cn-as[data-assign]').forEach(function(el){ refresh(el.getAttribute('data-assign')); });
   }
 
+  // ─── Audit assignments ─────────────────────────────────────────────────
+  // On request only. Builds a list of every assignment on each current
+  // client's track (the core shown on their row) up to their program week
+  // that isn't complete or marked not needed, then shows them one at a time
+  // so the coach can review each: assign it, mark it not needed, open it in
+  // the portal, or mark it reviewed and move on. Nothing is changed unless
+  // the coach clicks one of those.
+  var AUDIT_KEY = 'cn-assign-audit-v1';
+  var audit = null;   // { items: [{ cid, name, id, wk }], pos, done: {idx:'reviewed'|'skipped'}, box }
+  function auditLast(){ try { return localStorage.getItem(AUDIT_KEY) || ''; } catch (e) { return ''; } }
+  function itemById(id){ return lib.filter(function(x){ return x.id === id; })[0]; }
+
+  function auditBuild(list){
+    var items = [], noWeek = [];
+    list.forEach(function(c){
+      var wk = opts.programWeek ? opts.programWeek(c.id) : null;
+      var core = coreFor(c.id);
+      if (!core) return;
+      if (!wk) { noWeek.push(c.name); return; }
+      track(core).forEach(function(i){
+        if (i.week == null || i.week > wk) return;
+        var st = pillState(c.id, i, wk).st;
+        if (st === 'done' || st === 'waived') return;
+        items.push({ cid: c.id, name: c.name, id: i.id, wk: wk });
+      });
+    });
+    return { items: items, noWeek: noWeek };
+  }
+
+  function auditHtml(){
+    if (!audit) return '';
+    var n = audit.items.length;
+    var reviewed = Object.keys(audit.done).length;
+    var h = '<div class="cn-imp-row" style="justify-content:space-between;"><span class="cn-label" style="margin:0;">Audit assignments</span>'
+      + '<span class="cn-hint">' + reviewed + ' of ' + n + ' reviewed</span></div>';
+    if (audit.noWeek.length) h += '<p class="cn-hint" style="margin:0;">Not included (no program start date, so no week): ' + esc(audit.noWeek.join(', ')) + '.</p>';
+    if (!n) return h + '<p class="cn-hint" style="margin:0;">Nothing to review: every current client has their assignments up to their week complete or marked not needed.</p>'
+      + '<div class="cn-imp-row"><button type="button" class="cn-btn" data-au-close>Close</button></div>';
+    if (audit.pos >= n) {
+      return h + '<p class="cn-hint" style="margin:0;">All ' + n + ' gone through. ' + reviewed + ' marked reviewed.</p>'
+        + '<div class="cn-imp-row"><button type="button" class="cn-btn" data-au-go="0">Start over</button><button type="button" class="cn-btn" data-au-close>Close</button></div>';
+    }
+    var a = audit.items[audit.pos], i = itemById(a.id);
+    var cid = a.cid;
+    var s = i ? pillState(cid, i, a.wk) : null;
+    var code = i ? codeOf(i) : '';
+    h += '<p class="cn-hint" style="margin:0;">' + (audit.pos + 1) + ' of ' + n + (audit.done[audit.pos] ? ' · <b>' + (audit.done[audit.pos] === 'reviewed' ? 'Reviewed' : 'Skipped') + '</b>' : '') + '</p>';
+    h += '<div class="cn-as-detail" style="margin-top:0;"><span class="cn-as-title"><b>' + esc(a.name) + '</b> · week ' + a.wk + '</span></div>';
+    if (!i) h += '<p class="cn-hint" style="margin:0;">This item is no longer in the library.</p>';
+    else {
+      h += '<div class="cn-as-detail" style="margin-top:0;"><span class="cn-as-title">' + (code ? '<b>' + esc(code) + '</b> · ' : '') + esc(i.title) + '</span>'
+        + (isExpected(i) ? '<span class="cn-chip">Expected</span>' : '');
+      if (s.waived) h += '<span class="cn-chip">Not needed</span>';
+      else if (s.row) {
+        h += '<span class="cn-chip' + (s.st === 'done' ? ' cn-chip--in' : '') + '">' + esc(LABELS[s.row.status] || s.row.status) + '</span>'
+          + (s.row.due_date ? '<span class="cn-hint">due ' + esc(shortDate(s.row.due_date)) + '</span>' : '')
+          + (s.row.created_at ? '<span class="cn-hint">assigned ' + esc(shortDate(s.row.created_at)) + '</span>' : '');
+      } else h += '<span class="cn-hint">Not assigned</span>';
+      h += '<a class="cn-minilink" href="../client-portal/?client=' + encodeURIComponent(cid) + '#homework" target="_blank" rel="noopener">Open in portal →</a>'
+        + '<button type="button" class="cn-linkbtn" data-au-show>Show their row</button></div>';
+      h += '<div class="cn-imp-row">';
+      if (!s.row && !s.waived) h += '<button type="button" class="cn-btn" data-au-assign' + (busy[cid] ? ' disabled' : '') + '>' + (busy[cid] ? 'Assigning…' : 'Assign') + '</button>';
+      if (waiversOn && !s.waived && s.st !== 'done') h += '<button type="button" class="cn-btn" data-au-waive' + (busy[cid] ? ' disabled' : '') + '>Mark not needed</button>';
+      if (s.waived) h += '<button type="button" class="cn-btn" data-au-unwaive' + (busy[cid] ? ' disabled' : '') + '>Needed again</button>';
+      h += '</div>';
+    }
+    h += '<div class="cn-imp-row">'
+      + '<button type="button" class="cn-btn" data-au-go="' + (audit.pos - 1) + '"' + (audit.pos ? '' : ' disabled') + '>‹ Back</button>'
+      + '<button type="button" class="cn-btn cn-btn--primary" data-au-mark="reviewed">Reviewed · next ›</button>'
+      + '<button type="button" class="cn-btn" data-au-mark="skipped">Skip</button>'
+      + '<button type="button" class="cn-btn" data-au-close>Close</button></div>';
+    return h;
+  }
+  function auditRender(){ if (audit && audit.box) audit.box.innerHTML = auditHtml(); }
+
+  function auditStart(box, list){
+    if (!ready) { box.hidden = false; box.innerHTML = '<p class="cn-hint" style="margin:0;">' + esc(error || 'Assignments are still loading, try again in a moment.') + '</p>'; return; }
+    var b = auditBuild(list);
+    audit = { items: b.items, noWeek: b.noWeek, pos: 0, done: {}, box: box };
+    try { localStorage.setItem(AUDIT_KEY, new Date().toISOString()); } catch (e) { /* storage off */ }
+    box.hidden = false;
+    auditRender();
+  }
+
+  document.addEventListener('click', async function(e){
+    if (!audit || !audit.box || !e.target.closest || !audit.box.contains(e.target)) return;
+    var a = audit.items[audit.pos];
+    if (e.target.closest('[data-au-close]')) { audit.box.hidden = true; if (opts.auditClosed) opts.auditClosed(); return; }
+    var go = e.target.closest('[data-au-go]');
+    if (go) { var to = Number(go.getAttribute('data-au-go')); if (to === 0 && audit.pos >= audit.items.length) audit.done = {}; audit.pos = Math.max(0, to); auditRender(); return; }
+    var mk = e.target.closest('[data-au-mark]');
+    if (mk) { audit.done[audit.pos] = mk.getAttribute('data-au-mark'); audit.pos++; auditRender(); return; }
+    if (!a) return;
+    if (e.target.closest('[data-au-show]')) {
+      var row = document.querySelector('.cn-row[data-client="' + a.cid + '"]');
+      if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'start' }); sel[a.cid] = a.id; refresh(a.cid); }
+      return;
+    }
+    if (e.target.closest('[data-au-assign]')) { var p1 = assign(a.cid, a.id); auditRender(); await p1; auditRender(); return; }
+    if (e.target.closest('[data-au-waive]')) { var p2 = setWaived(a.cid, a.id, true); auditRender(); await p2; auditRender(); return; }
+    if (e.target.closest('[data-au-unwaive]')) { var p3 = setWaived(a.cid, a.id, false); auditRender(); await p3; auditRender(); }
+  });
+
   window.CheckinAssign = {
     // o: { programWeek(clientId) -> number|null, status(clientId, text, isError) }
     start: function(client, o){ sb = client; opts = o || {}; return load(); },
     reload: load,
-    html: html
+    html: html,
+    // Audit assignments: box is the panel element, list is [{ id, name }] of current clients.
+    audit: auditStart,
+    lastAudit: auditLast
   };
 })();
