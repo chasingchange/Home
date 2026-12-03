@@ -9827,7 +9827,23 @@
     return src + '#pos=' + Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10 + (z > 100 ? ',' + z : '');
   }
 
+  // The banner is never enlarged past the photo's own pixels: one image pixel
+  // per screen (CSS) pixel at most. Filling the width sets the floor; zoom can
+  // only go as far as the photo stays crisp, so a saved zoom is capped on wide
+  // screens rather than blowing the photo up.
+  var VISION_MIN_WIDTH = 1920; // px; narrower uploads would soften on a full-HD screen
+  function visionFitScale(){
+    var img = $('cpVisionImg');
+    if (!img.naturalWidth || !img.clientWidth) return 0;
+    return Math.max(img.clientWidth / img.naturalWidth, img.clientHeight / img.naturalHeight);
+  }
+  function visionCrispZoom(){
+    var fit = visionFitScale();
+    return fit ? Math.max(100, Math.min(VISION_MAX_ZOOM, 100 / fit)) : VISION_MAX_ZOOM;
+  }
+
   function applyVisionPos(x, y, z){
+    z = Math.min(z || 100, visionCrispZoom());
     var pos = x + '% ' + y + '%', img = $('cpVisionImg');
     img.style.objectPosition = pos;
     img.style.transformOrigin = pos;
@@ -9885,6 +9901,18 @@
     $('cpVisionFrame').style.width = '';
     $('cpVisionFill').hidden = true;
     $('cpVisionBackdrop').hidden = true;
+    // Re-apply the framing now that the photo's size is known, so the zoom cap
+    // for this screen width takes effect.
+    var img = $('cpVisionImg'), low = $('cpVisionLowRes');
+    if (img.hidden || !portalData || !portalData.visionBoardUrl) { low.hidden = true; return; }
+    var p = visionEdit || parseVisionUrl(portalData.visionBoardUrl);
+    applyVisionPos(p.x, p.y, p.z);
+    // A photo with fewer pixels than the band is wide has to be enlarged to
+    // span it, and looks soft. Tell whoever manages the board (only they see
+    // the controls) to swap it for a bigger one.
+    var fit = visionFitScale();
+    low.hidden = !(fit > 1.05);
+    if (!low.hidden) low.textContent = 'This photo is only ' + img.naturalWidth + 'px wide, so it looks soft across the screen. Change it to one at least ' + VISION_MIN_WIDTH + 'px wide.';
   }
 
   $('cpVisionImg').addEventListener('load', fitVisionImage);
@@ -9895,6 +9923,16 @@
       raf = requestAnimationFrame(function(){ raf = 0; fitVisionImage(); });
     });
   })();
+
+  // Reads an image file's pixel size before it's uploaded.
+  function imageFileSize(file){
+    return new Promise(function(resolve){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function(){ URL.revokeObjectURL(u); resolve({ w: im.naturalWidth, h: im.naturalHeight }); };
+      im.onerror = function(){ URL.revokeObjectURL(u); resolve(null); };
+      im.src = u;
+    });
+  }
 
   function startVisionReposition(){
     if (!portalData || !portalData.visionBoardUrl) return;
@@ -9911,7 +9949,7 @@
   $('cpVisionSavePosBtn').addEventListener('click', async function(){
     if (!visionEdit || !portalData || !portalData.visionBoardUrl) return;
     var prevUrl = portalData.visionBoardUrl;
-    var url = buildVisionUrl(parseVisionUrl(prevUrl).src, visionEdit.x, visionEdit.y, visionEdit.z);
+    var url = buildVisionUrl(parseVisionUrl(prevUrl).src, visionEdit.x, visionEdit.y, Math.min(visionEdit.z, visionCrispZoom()));
     portalData.visionBoardUrl = url;
     visionEdit = null;
     setVisionBusy(true);
@@ -9940,7 +9978,7 @@
     img.addEventListener('pointerdown', function(e){
       if (!visionEdit || !img.naturalWidth) return;
       e.preventDefault();
-      var o = overhang(visionEdit.z || 100);
+      var o = overhang(Math.min(visionEdit.z || 100, visionCrispZoom()));
       drag = {
         id: e.pointerId, startX: e.clientX, startY: e.clientY,
         x0: visionEdit.x, y0: visionEdit.y, overX: o.x, overY: o.y
@@ -9965,10 +10003,12 @@
     img.addEventListener('wheel', function(e){
       if (!visionEdit || drag || !img.naturalWidth) return;
       var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      var z0 = visionEdit.z || 100;
-      var z = clampZoom(z0 * Math.exp(-dy * 0.002));
+      // Zoom stops where the photo would start to lose sharpness.
+      var zMax = visionCrispZoom();
+      var z0 = Math.min(visionEdit.z || 100, zMax);
+      var z = Math.min(zMax, clampZoom(z0 * Math.exp(-dy * 0.002)));
       // At either end of the range, let the page scroll as normal.
-      if (Math.abs(z - z0) < 0.01 && (z0 <= 100 ? dy > 0 : dy < 0)) return;
+      if (Math.abs(z - z0) < 0.01) return;
       e.preventDefault();
       visionEdit.z = z;
       applyVisionPos(visionEdit.x, visionEdit.y, visionEdit.z);
@@ -10004,6 +10044,13 @@
     if (!file || !viewingClientId) return;
     if (!/^image\//.test(file.type)) { alert('Please choose an image file.'); return; }
     if (file.size > 50 * 1024 * 1024) { alert('That image is too large — please choose one under 50MB.'); return; }
+    // The banner spans the whole screen, so a small photo would have to be
+    // blown up to fill it and turn soft or pixelated.
+    var dim = await imageFileSize(file);
+    if (dim && dim.w < VISION_MIN_WIDTH) {
+      alert('That image is only ' + dim.w + 'px wide. The vision board spans the full width of the screen, so it needs to be at least ' + VISION_MIN_WIDTH + 'px wide to stay sharp. Please choose a larger version.');
+      return;
+    }
 
     setVisionBusy(true);
     var path = viewingClientId + '/vision-board';

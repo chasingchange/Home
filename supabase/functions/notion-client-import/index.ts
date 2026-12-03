@@ -1350,12 +1350,50 @@ const VISION_BUCKET = "vision-boards";
 const VISION_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const VISION_MAX_BYTES = 50 * 1024 * 1024;
 
+const VISION_MIN_WIDTH = 1920; // px, same floor as uploads in the portal
+
 function coverUrl(page: Json): string {
   const c = page?.cover;
   if (!c) return "";
-  const u = String(c.type === "external" ? c.external?.url ?? "" : c.file?.url ?? "");
+  let u = String(c.type === "external" ? c.external?.url ?? "" : c.file?.url ?? "");
   // Notion's built-in covers can come back as a path on notion.so.
-  return u.startsWith("/") ? "https://www.notion.so" + u : u;
+  if (u.startsWith("/")) u = "https://www.notion.so" + u;
+  // Unsplash covers can carry a small size; ask for a full-width one.
+  try {
+    const url = new URL(u);
+    if (url.hostname === "images.unsplash.com") {
+      for (const k of ["w", "h", "fit", "crop"]) url.searchParams.delete(k);
+      url.searchParams.set("w", "3200");
+      u = url.toString();
+    }
+  } catch { /* leave it as is */ }
+  return u;
+}
+
+// Pixel width of a PNG, JPEG, GIF or WebP from its header; 0 if unknown.
+function imageWidth(b: Uint8Array): number {
+  const u16be = (i: number) => (b[i] << 8) | b[i + 1];
+  const u16le = (i: number) => b[i] | (b[i + 1] << 8);
+  if (b[0] === 0x89 && b[1] === 0x50) return (b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0; // PNG
+  if (b[0] === 0x47 && b[1] === 0x49) return u16le(6); // GIF
+  if (b[0] === 0x52 && b[8] === 0x57) { // WebP
+    const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (kind === "VP8 ") return u16le(26) & 0x3fff;
+    if (kind === "VP8L") return 1 + (((b[22] & 0x3f) << 8) | b[21]);
+    if (kind === "VP8X") return 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+    return 0;
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) { // JPEG: find the start-of-frame marker
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return u16be(i + 7);
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      i += 2 + u16be(i + 2);
+    }
+  }
+  return 0;
 }
 
 async function doCover(clientId: string, link: Link, overwrite: boolean) {
@@ -1393,6 +1431,13 @@ async function doCover(clientId: string, link: Link, overwrite: boolean) {
   if (type === "image/jpg") type = "image/jpeg";
   if (!VISION_TYPES.includes(type)) { out.notes.push(`The Notion cover is a ${type || "non-image"} file, which the banner can't show.`); return out; }
   if (buf.length > VISION_MAX_BYTES) { out.notes.push("The Notion cover photo is over 50MB, too large for the banner."); return out; }
+  // The banner spans the full screen width; a narrower photo would be blown up
+  // and look soft or pixelated, so leave the banner as it is instead.
+  const w = imageWidth(buf);
+  if (w && w < VISION_MIN_WIDTH) {
+    out.notes.push(`The Notion cover is only ${w}px wide, too small to stay sharp across the banner (it needs ${VISION_MIN_WIDTH}px). Upload a larger version in the portal.`);
+    return out;
+  }
 
   const path = `${clientId}/vision-board`;
   const up = await admin.storage.from(VISION_BUCKET).upload(path, buf, { contentType: type, upsert: true });
