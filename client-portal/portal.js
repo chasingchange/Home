@@ -5806,7 +5806,8 @@
   // client sees on their Portal tab, so it only lives in one place.
   var COACH_NOTE_FIELDS = [
     { key:'wins',             label:'Wins',                placeholder:'What went well for them this week…' },
-    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What you want to cover or push on…' }
+    // A checklist for the coach (shared-todo-box.js): tick items off during the call.
+    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true }
   ];
   var COACH_FLAGS = [
     { key:'calendar_reviewed', label:'Went over routine' },
@@ -6041,7 +6042,7 @@
       h += '<div class="cp-cn-checks" data-cn-checks>' + checksHtml(wk, n) + '</div>';
       COACH_NOTE_FIELDS.forEach(function(f){
         h += '<label class="cp-cn-field"><span class="cp-ci-key">' + esc(f.label) + '</span>'
-          + '<textarea class="cp-textarea cp-cn-input" data-note-box data-cn-field="' + f.key + '" placeholder="' + esc(f.placeholder) + '" maxlength="4000">' + esc(n[f.key]) + '</textarea></label>';
+          + '<textarea class="cp-textarea cp-cn-input" ' + (f.todo ? 'data-todo-box' : 'data-note-box') + ' data-cn-field="' + f.key + '" placeholder="' + esc(f.placeholder) + '" maxlength="4000">' + esc(n[f.key]) + '</textarea></label>';
       });
       return h + '</div>';
     }
@@ -6052,7 +6053,8 @@
     }
     COACH_NOTE_FIELDS.forEach(function(f){
       if (!n[f.key].trim()) return;
-      r += '<div class="cp-ci-row"><span class="cp-ci-key">' + esc(f.label) + '</span><div class="cp-ci-value">' + linkify(n[f.key]) + '</div></div>';
+      var shown = f.todo ? n[f.key].replace(/^☐ /gm, '• ').replace(/^☑ /gm, '✓ ') : n[f.key];
+      r += '<div class="cp-ci-row"><span class="cp-ci-key">' + esc(f.label) + '</span><div class="cp-ci-value">' + linkify(shown) + '</div></div>';
     });
     if (!hasCoachNote(n)) r += '<p class="cp-cn-hint" style="margin-top:10px;">' + (isCurrent ? 'Your coach’s notes for this week will show here.' : 'No notes from your coach this week.') + '</p>';
     return r + '</div>';
@@ -6061,7 +6063,7 @@
   function renderCiCoachCard(){
     var card = $('cpCiCoachCard');
     // Don't rebuild under the coach's cursor.
-    if (card.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-cn-next],[data-prep-text]')) { refreshCoachParts(); return; }
+    if (card.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-cn-next],[data-prep-text],.cc-todo input')) { refreshCoachParts(); return; }
     card.innerHTML = coachColumnHtml(weekKeyOf(new Date()), true, thisWeekClosed());
   }
 
@@ -6553,7 +6555,7 @@
     if (ciOpenFor !== viewingClientId) { ciOpenIds = {}; ciOpenFor = viewingClientId; }
     var hist = $('cpCiHistory');
     // Don't rebuild under the coach's cursor.
-    if (hist.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-prep-text]')) { refreshCoachParts(); return; }
+    if (hist.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-prep-text],.cc-todo input')) { refreshCoachParts(); return; }
     var thisWk = weekKeyOf(new Date());
     var weeks = {};
     (portalData.preCallSubmissions || []).forEach(function(sub){

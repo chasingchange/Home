@@ -48,7 +48,8 @@
   var COACH_EMAIL = 'tywadebusiness@gmail.com';
   var FIELDS = [
     { key:'wins',             label:'Wins',                placeholder:'What went well for them this week…' },
-    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What you want to cover or push on…' }
+    // A checklist (shared-todo-box.js): tick items off while you go over their check-in.
+    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true }
   ];
   var INACTIVE = { Graduated:1, Terminated:1 };
   // Same OAuth client and token function as the client portal's Calendar tab
@@ -144,6 +145,7 @@
   function mondayOf(d){ var x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
   function shiftWeek(k, n){ var d = parseKey(k); d.setDate(d.getDate() + 7 * n); return dayKey(d); }
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
+  function carryOver(text){ return window.ccTodoBox ? window.ccTodoBox.openOnly(text) : String(text || ''); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
   function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, meeting_at:null, updated_at:null, notion_pushed_at:null, archived_at:null }; }
   // Their pre-call form for the week, marked reviewed (here or on their
@@ -1023,9 +1025,11 @@
     FIELDS.forEach(function(f){
       var id = 'cn_' + c.id + '_' + f.key;
       h += '<div class="cn-field"><label class="cn-label" for="' + esc(id) + '">' + esc(f.label) + '</label>'
-        + '<textarea class="cn-input" id="' + esc(id) + '" data-note-box data-field="' + f.key + '" maxlength="4000" placeholder="' + esc(f.placeholder) + '">' + esc(n[f.key]) + '</textarea>';
+        + '<textarea class="cn-input" id="' + esc(id) + '" ' + (f.todo ? 'data-todo-box' : 'data-note-box') + ' data-field="' + f.key + '" maxlength="4000" placeholder="' + esc(f.placeholder) + '">' + esc(n[f.key]) + '</textarea>';
       if (prev && String(prev[f.key] || '').trim()) {
-        h += '<p class="cn-prev">Last week: ' + esc(prev[f.key]) + (n[f.key].trim() ? '' : '<button type="button" data-copy="' + f.key + '">Copy</button>') + '</p>';
+        // Objectives carry over only what wasn't ticked off.
+        var carry = f.todo ? carryOver(prev[f.key]) : prev[f.key];
+        h += '<p class="cn-prev">Last week: ' + esc(prev[f.key]) + (n[f.key].trim() || !String(carry || '').trim() ? '' : '<button type="button" data-copy="' + f.key + '">' + (f.todo ? 'Copy unfinished' : 'Copy') + '</button>') + '</p>';
       }
       h += '</div>';
     });
@@ -1149,12 +1153,15 @@
     var id = row.getAttribute('data-client');
     var key = btn.getAttribute('data-copy');
     var n = noteFor(id);
+    var todo = FIELDS.some(function(f){ return f.key === key && f.todo; });
     n[key] = (prevNotes[id] && prevNotes[id][key]) || '';
+    if (todo) n[key] = carryOver(n[key]);
     var ta = row.querySelector('[data-field="' + key + '"]');
     ta.value = n[key];
     if (window.ccNoteBox) window.ccNoteBox.fit(ta);
+    if (window.ccTodoBox) window.ccTodoBox.sync(ta);
     btn.remove();
-    ta.focus();
+    if (todo && ta._ccTodo) ta._ccTodo.querySelector('.cc-todo-new').focus(); else ta.focus();
     queueSave(id);
   });
 
