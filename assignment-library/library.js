@@ -469,6 +469,12 @@
     var art = edIsArticle();
     $('alEdKindAssignment').setAttribute('aria-checked', String(!art));
     $('alEdKindArticle').setAttribute('aria-checked', String(art));
+    // Required / Extra Credit (assignments only; Extra Credit = category
+    // "Extra Credit", which also gives the EC code, e.g. GEC.2).
+    var ec = isExtraCredit($('alEdCategory').value);
+    $('alEdReqWrap').hidden = art;
+    $('alEdReqRequired').setAttribute('aria-checked', String(!ec));
+    $('alEdReqExtra').setAttribute('aria-checked', String(ec));
     SECTIONS.forEach(function(x){
       var box = document.querySelector('[data-sec="' + x.key + '"]');
       var filled = !!secEl(x.key).value.trim();
@@ -485,6 +491,15 @@
   }
   $('alEdKindAssignment').addEventListener('click', function(){ setEdKind(false); });
   $('alEdKindArticle').addEventListener('click', function(){ setEdKind(true); });
+  function setEdRequired(extra){
+    var cat = $('alEdCategory');
+    if (extra && !isExtraCredit(cat.value)) cat.value = 'Extra Credit';
+    if (!extra && isExtraCredit(cat.value)) cat.value = '';
+    renderEdCode(); renderEdKind();
+    if (!$('alEdPreview').hidden) renderEdPreview();
+  }
+  $('alEdReqRequired').addEventListener('click', function(){ setEdRequired(false); });
+  $('alEdReqExtra').addEventListener('click', function(){ setEdRequired(true); });
   $('alEdCategory').addEventListener('input', renderEdKind);
 
   // ─── Cover image ────────────────────────────────────────────────────────

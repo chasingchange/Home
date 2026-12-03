@@ -34,10 +34,14 @@
     btns.forEach(function(t){
       t.addEventListener('click', function(){
         var name = t.getAttribute('data-core-tab');
+        var url = name === names[0] ? location.pathname + location.search : '#' + name;
+        var cur = location.hash.slice(1) || names[0];
         show(name);
-        try { history.replaceState(null, '', name === names[0] ? location.pathname + location.search : '#' + name); } catch (e) {}
+        // A new history entry per tab, so the browser's Back returns to the last one.
+        if (cur !== name) { try { history.pushState(null, '', url); } catch (e) {} }
       });
     });
+    window.addEventListener('popstate', function(){ show(location.hash.slice(1)); });
     show(location.hash.slice(1));
   }
 

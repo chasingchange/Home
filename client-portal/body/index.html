@@ -567,8 +567,13 @@
       function go(top, sub){
         show(top, sub);
         var h = top === 'fitness' && sub === 'training' ? '' : '#' + top + (sub === SUBS[top][0] ? '' : '/' + sub);
-        try { history.replaceState(null, '', h || location.pathname + location.search); } catch (e) {}
+        // A new history entry per move, so the browser's Back returns to the last tab.
+        if ((h || '') !== location.hash) { try { history.pushState(null, '', h || location.pathname + location.search); } catch (e) {} }
       }
+      window.addEventListener('popstate', function(){
+        var p = parse(location.hash.slice(1));
+        show(p.top, p.sub);
+      });
       document.querySelectorAll('[data-body-tab]').forEach(function(t){
         t.addEventListener('click', function(){ var top = t.getAttribute('data-body-tab'); go(top, last[top]); });
       });

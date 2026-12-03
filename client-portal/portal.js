@@ -657,6 +657,30 @@
 
   function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 
+  // ─── Browser history ──────────────────────────────────────────────────
+  // The portal is one page, so moving between coach tabs, clients and
+  // portal tabs only rewrites the URL. A move the user makes (a click or a
+  // key press) adds a history entry, so Back returns to where they were;
+  // everything else (restoring on load, bouncing off a hidden tab, Back
+  // itself) just updates the current entry. One action = one entry, even
+  // when it rewrites the URL more than once (open client, then its tab).
+  var navTurn = false, navPushed = false;
+  ['click', 'keydown'].forEach(function(type){
+    document.addEventListener(type, function(){
+      if (navTurn) return;
+      navTurn = true; navPushed = false;
+      setTimeout(function(){ navTurn = false; }, 0);
+    }, true);
+  });
+  function writeUrl(url){
+    if (url === window.location.pathname + window.location.search + window.location.hash) return;
+    var push = navTurn && !navPushed;
+    try {
+      if (push) history.pushState(null, '', url); else history.replaceState(history.state, '', url);
+    } catch (e) {}
+    if (push) navPushed = true;
+  }
+
   // Back / forward can hand back a frozen copy of this page (bfcache) whose
   // auth lock, realtime socket and half-done loads are stale, and it shows
   // up broken. Start fresh instead.
@@ -1350,13 +1374,34 @@
   }
 
   // ─── Coach: homework review + weekly check-in queues ───────────────────
+  // The dashboard's To do card: onboarding forms that came in (review them and
+  // set goals, on the client's Onboarding tab), then homework to review.
   function renderHwQueue(){
-    $('cpHwQueueSummary').textContent = hwReviewQueue.length ? (hwReviewQueue.length + ' submitted, waiting on you.') : 'Nothing to review right now.';
-    $('cpHwQueueList').innerHTML = hwReviewQueue.map(function(r){
-      var when = r.submittedAt ? ' · ' + shortDate(new Date(r.submittedAt)) : '';
-      return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(r.clientId)+'" data-queue-tab="homework">'
-        + '<p class="cp-flag-name">'+esc(r.clientName)+'</p><p class="cp-flag-why">'+esc(r.title)+esc(when)+'</p></div>';
-    }).join('');
+    var onb = roster.filter(function(c){ return c.onboarding && c.onboarding.status === 'submitted'; })
+      .sort(function(a, b){ return String(a.onboarding.submittedAt || '').localeCompare(String(b.onboarding.submittedAt || '')); });
+    var bits = [];
+    if (onb.length) bits.push(onb.length + ' onboarding form' + (onb.length === 1 ? '' : 's'));
+    if (hwReviewQueue.length) bits.push(hwReviewQueue.length + ' homework');
+    $('cpHwQueueSummary').textContent = bits.length ? bits.join(' · ') + ' waiting on you.' : 'You’re all caught up.';
+    function head(t){ return '<p class="cp-todo-head">' + t + '</p>'; }
+    var h = '';
+    if (onb.length) {
+      h += head('Onboarding forms');
+      h += onb.map(function(c){
+        var when = c.onboarding.submittedAt ? 'Sent ' + shortDate(new Date(c.onboarding.submittedAt)) + ' · ' : '';
+        return '<div class="cp-flag-row cp-queue-click cp-todo-onb" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="onboarding">'
+          + '<p class="cp-flag-name">'+esc(c.name)+'</p><p class="cp-flag-why">'+esc(when)+'Review their form and set goals</p></div>';
+      }).join('');
+    }
+    if (hwReviewQueue.length) {
+      if (onb.length) h += head('Homework');
+      h += hwReviewQueue.map(function(r){
+        var when = r.submittedAt ? ' · ' + shortDate(new Date(r.submittedAt)) : '';
+        return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(r.clientId)+'" data-queue-tab="homework">'
+          + '<p class="cp-flag-name">'+esc(r.clientName)+'</p><p class="cp-flag-why">'+esc(r.title)+esc(when)+'</p></div>';
+      }).join('');
+    }
+    $('cpHwQueueList').innerHTML = h;
   }
 
   function renderCiQueue(){
@@ -1523,9 +1568,10 @@
     q.delete('tab');
     if (clientId) q.set('client', clientId); else q.delete('client');
     if (clientId && clientMode) q.set('as', 'client'); else q.delete('as');
+    // Back on the roster: the coach tab they were on (Forms, Competencies…).
+    if (!clientId && coachSection && coachSection !== 'dashboard') q.set('open', coachSection); else q.delete('open');
     var search = q.toString() ? '?' + q.toString() : '';
-    if (search === window.location.search) return;
-    try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
+    writeUrl(window.location.pathname + search + (clientId ? window.location.hash : ''));
   }
 
   function enterClientPortalView(clientId, name, tab, asClient){
@@ -1795,10 +1841,10 @@
   // ─── Coach: onboarding checklist (Onboarding & Offboarding tab) ───────
   // Was the "Onboarding" page under each client in the Notion CRM. The
   // template is edited from the Forms tab ("Onboarding checklist") and saved
-  // in public.form_settings (key 'onboarding_checklist'). A client gets their
-  // own copy (public.client_onboarding_checklist,
-  // scripts/client_onboarding_checklist.sql) the first time one of their
-  // tasks is ticked, so template edits reach clients who haven't started.
+  // in public.form_settings (key 'onboarding_checklist'). Every client shows
+  // that one template; their ticks are saved in
+  // public.client_onboarding_checklist (scripts/client_onboarding_checklist.sql)
+  // and matched by task id, so template edits reach every client.
   //
   // Item types: section (a card; `core` colours it), heading, task (`url`
   // turns its label into a link).
@@ -1878,7 +1924,19 @@
     };
     renderOnbCard();
   }
-  function oclItems(){ return oclClient && oclClient.items ? oclClient.items : oclTemplate; }
+  // The checklist is always the coach's template, so edits (new Body
+  // Onboarding tasks, renames, removals) reach every client, including ones
+  // already under way. A client's saved copy only carries their ticks,
+  // matched by task id.
+  function oclItems(){
+    var done = {};
+    if (oclClient && oclClient.items) oclClient.items.forEach(function(i){ if (i.done) done[i.id] = true; });
+    return oclTemplate.map(function(i){
+      var o = Object.assign({}, i);
+      if (o.type === 'task' && done[o.id]) o.done = true; else delete o.done;
+      return o;
+    });
+  }
   function oclCount(items){
     var t = items.filter(function(i){ return i.type === 'task'; });
     return { done: t.filter(function(i){ return i.done; }).length, total: t.length };
@@ -1989,6 +2047,11 @@
     if (!done) btns += '<button type="button" class="cp-btn-sm" data-onb-act="skip">Mark as already onboarded</button>';
     if (row) btns += '<button type="button" class="cp-btn-sm" data-onb-act="reset">' + (done ? 'Ask them to fill it in' : 'Clear their answers') + '</button>';
     btns += '<button type="button" class="cp-btn-sm" data-onb-act="editq">Edit questions</button>';
+    // Suggested goals: read automatically once the form is in, before review.
+    if (row && pfHasAnswers(row) && isCoachSession && !clientMode) {
+      if (row.status === 'submitted' && (!onbSug || onbSug.clientId !== viewingClientId)) setTimeout(onbSuggest, 0);
+      body += onbSugHtml(row);
+    }
     var n = oclClient && !oclClient.missing ? oclCount(oclItems()) : null;
     el.innerHTML = '<details class="cp-onb-wrap"' + (oclClosed().card ? '' : ' open') + ' data-ocl-card>'
       + '<summary class="cp-crm-head"><p><span class="cp-ocl-caret" aria-hidden="true"></span>Onboarding</p><div class="cp-crm-meta">'
@@ -2001,6 +2064,132 @@
       + '</details>';
     el.hidden = false;
   }
+
+  // ─── Coach: goals suggested from the onboarding form ─────────────────
+  // Claude reads their answers (supabase/functions/onboarding-goals) and
+  // suggests goals; each can be added as is, edited first, or dismissed.
+  // Until that function is deployed, simple suggestions come straight from
+  // the answers (goal weight, cardio goal, salary…).
+  var onbSug = null;   // { clientId, status: loading|ok, goals, source: ai|answers, note }
+
+  function onbAnswerText(v){ return Array.isArray(v) ? v.filter(Boolean).join(', ') : String(v == null ? '' : v).trim(); }
+  function onbClip(s, n){ s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; }
+  function onbIsNa(s){ return !s || /^(n\/?a|none|no|nope|-)\.?$/i.test(s.trim()); }
+
+  // Fallback: goals straight from the answers, no AI.
+  function onbRuleGoals(a){
+    var out = [];
+    function add(title, core, desc, ms){ out.push({ title: onbClip(title, 90), core_key: core, description: desc, milestones: ms || [] }); }
+    var g = onbAnswerText(a.goal);
+    if (!onbIsNa(g)) add(g, '', 'Their identity goal from onboarding.', []);
+    var cw = onbNum(a.current_weight), gw = onbNum(a.goal_weight);
+    if (gw != null) {
+      var weeks = cw != null ? Math.ceil(Math.abs(cw - gw) / (cw > gw ? 2 : 1)) : null;
+      add('Reach ' + gw + ' lbs', 'body', (cw != null ? 'From ' + cw + ' lbs' + (weeks ? ', about ' + weeks + ' weeks at a safe pace' : '') + '. ' : '') + 'From their onboarding weight goal.',
+        ['Set calorie & macro targets', 'Weigh in daily on the body scale', 'Hit every gym day for 2 weeks']);
+    }
+    var cg = onbAnswerText(a.cardio_goal);
+    if (!onbIsNa(cg)) add(cg, 'body', 'Their cardio goal' + (onbAnswerText(a.preferred_cardio) ? ' (prefers ' + onbAnswerText(a.preferred_cardio) + ')' : '') + '.', ['Do both cardio days every week', 'Log a baseline time or distance']);
+    var sk = onbAnswerText(a.skill_to_master);
+    if (!onbIsNa(sk)) add('Learn ' + sk.replace(/^(to\s+)?(learn|master)\s+/i, ''), 'mind', 'The skill they’ve always wanted to learn or master.', ['Pick a course or teacher', 'Practice 3 times a week']);
+    var ag = onbAnswerText(a.art_goal);
+    if (!onbIsNa(ag)) add(ag, 'art', 'Their long-term art goal.', ['Set a weekly creative block', 'Finish a first small piece']);
+    var rel = onbAnswerText(a.religion);
+    if (!onbIsNa(rel)) add(/relig|faith|church|god|pray/i.test(rel) ? 'Build a steady faith practice' : 'Build a daily mindfulness practice', 'soul', onbClip(rel, 200), ['Choose a time of day for it', 'Keep it up 5 days a week']);
+    var pay = onbAnswerText(a.pay);
+    if (!onbIsNa(pay)) add('Reach a ' + pay + ' salary', 'career', 'Their ideal yearly salary' + (onbAnswerText(a.employment) ? ', from ' + onbAnswerText(a.employment) : '') + '.', ['Update résumé and LinkedIn', 'List 10 target roles or companies']);
+    var af = onbAnswerText(a.afraid_to_do);
+    if (!onbIsNa(af)) add(af, 'life', 'The thing they’re afraid to do but always wanted to.', ['Break it into a first small step', 'Put a date on it']);
+    return out.slice(0, 6);
+  }
+
+  async function onbSuggest(){
+    var cid = viewingClientId, row = onbRow();
+    if (!cid || !row || !pfHasAnswers(row)) return;
+    if (onbSug && onbSug.clientId === cid && onbSug.status === 'loading') return;
+    onbSug = { clientId: cid, status: 'loading', goals: [] };
+    renderOnbCard();
+    var a = row.answers || {};
+    var answers = (PF_FIELDS.onboarding || []).map(function(f){ return { question: f.label, answer: onbAnswerText(a[f.key]) }; })
+      .filter(function(x){ return x.answer; });
+    var existing = ((portalData && portalData.goals) || []).map(function(g){ return g.title; });
+    var goals = null, note = '';
+    try {
+      var r = await sb.functions.invoke('onboarding-goals', { body: { client_name: viewingClientName || '', answers: answers, existing_goals: existing } });
+      var err = r.error ? (r.error.message || String(r.error)) : (r.data && !r.data.ok && r.data.error);
+      if (err) throw new Error(err);
+      goals = (r.data && r.data.goals) || [];
+    } catch (e) {
+      goals = null;
+      note = 'Quick suggestions from their answers. For Claude’s read of the whole form, deploy supabase/functions/onboarding-goals' + (/no_api_key/.test(String(e && e.message)) ? ' and set ANTHROPIC_API_KEY' : '') + '.';
+    }
+    if (viewingClientId !== cid) return;
+    var have = {};
+    existing.forEach(function(t){ have[String(t).trim().toLowerCase()] = true; });
+    onbSug = {
+      clientId: cid, status: 'ok', source: goals ? 'ai' : 'answers', note: note,
+      goals: (goals || onbRuleGoals(a)).filter(function(g){ return g.title && !have[g.title.trim().toLowerCase()]; })
+    };
+    renderOnbCard();
+  }
+
+  function onbSugHtml(row){
+    var h = '<div class="cp-onb-sug"><div class="cp-onb-sug-head"><h4>Suggested goals</h4>';
+    if (!onbSug || onbSug.clientId !== viewingClientId) {
+      return h + '<button type="button" class="cp-btn-sm" data-onb-sug="run">Suggest goals</button></div>'
+        + '<p class="cp-onb-sug-note">Read their onboarding answers and suggest goals to set with them.</p></div>';
+    }
+    if (onbSug.status === 'loading') return h + '</div><p class="cp-onb-sug-note">Reading their onboarding form…</p></div>';
+    h += '<button type="button" class="cp-onb-sug-again" data-onb-sug="run" title="Suggest again">↻ Again</button></div>';
+    h += '<p class="cp-onb-sug-note">' + esc(onbSug.source === 'ai' ? 'From Claude’s read of their form. Add what fits; nothing is set until you do.' : onbSug.note) + '</p>';
+    if (!onbSug.goals.length) return h + '<p class="cp-onb-sug-note">Nothing left to suggest.</p></div>';
+    h += onbSug.goals.map(function(g, i){
+      var core = g.core_key ? CORE_DEFS.filter(function(d){ return d.key === g.core_key; })[0] : null;
+      return '<div class="cp-onb-sug-card"' + (core ? ' style="--core:' + core.color + '"' : '') + '>'
+        + '<p class="cp-onb-sug-core">' + esc(core ? core.label : 'Any core') + '</p>'
+        + '<p class="cp-onb-sug-title">' + esc(g.title) + '</p>'
+        + (g.description ? '<p class="cp-onb-sug-desc">' + esc(g.description) + '</p>' : '')
+        + (g.milestones && g.milestones.length ? '<ul class="cp-onb-sug-ms">' + g.milestones.map(function(m){ return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' : '')
+        + '<div class="cp-onb-sug-btns"><button type="button" class="cp-btn-sm cp-btn-sm--primary" data-onb-sug="add" data-i="' + i + '">Add goal</button>'
+        + '<button type="button" class="cp-btn-sm" data-onb-sug="edit" data-i="' + i + '">Edit first</button>'
+        + '<button type="button" class="cp-onb-sug-x" data-onb-sug="dismiss" data-i="' + i + '">Dismiss</button></div></div>';
+    }).join('');
+    return h + '</div>';
+  }
+
+  $('cpOnbCard').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-onb-sug]'); if (!b || !isCoachSession) return;
+    var act = b.getAttribute('data-onb-sug');
+    if (act === 'run') { onbSug = null; onbSuggest(); return; }
+    if (!onbSug || onbSug.clientId !== viewingClientId) return;
+    var i = +b.getAttribute('data-i'), g = onbSug.goals[i]; if (!g) return;
+    var ms = (g.milestones || []).map(function(m){ return { label: m, done: false }; });
+    if (act === 'dismiss') { onbSug.goals.splice(i, 1); renderOnbCard(); return; }
+    if (act === 'edit') {
+      onbSug.goals.splice(i, 1);
+      renderOnbCard();
+      openGoalForm(null);
+      $('cpGoalTitle').value = g.title;
+      $('cpGoalDesc').value = g.description || '';
+      $('cpGoalCoreGrid').querySelectorAll('input[type=radio]').forEach(function(r){ r.checked = r.value === (g.core_key || ''); });
+      goalFormMs = ms;
+      renderGoalFormMs();
+      return;
+    }
+    if (act === 'add') {
+      var cid = viewingClientId;
+      b.disabled = true;
+      var res = await sb.from('client_goals').insert({ client_id: cid, created_by: 'coach', title: g.title, description: g.description || '',
+        core_key: g.core_key || '', status: 'not_started', milestones: ms }).select().single();
+      if (viewingClientId !== cid) return;
+      if (res.error) { b.disabled = false; setNote('cpOnbCardNote', 'Couldn’t add the goal: ' + res.error.message, true); return; }
+      portalData.goals = (portalData.goals || []).concat([mapGoal(res.data)]);
+      onbSug.goals = onbSug.goals.filter(function(x){ return x !== g; });
+      renderOnbCard();
+      if (typeof renderGoalsTab === 'function') renderGoalsTab();
+      setNote('cpOnbCardNote', 'Added “' + onbClip(g.title, 40) + '” to their Goals');
+    }
+  });
 
   // Remember which cards are collapsed. (toggle doesn't bubble: capture it.)
   $('cpOnbCard').addEventListener('toggle', function(e){
@@ -2096,8 +2285,7 @@
 
   // ─── Coach: onboarding checklist editor (Forms tab / Onboarding tab) ──────
   // Edits a draft of the template. Saving changes the checklist for every
-  // client who hasn't ticked anything yet (new clients); clients already
-  // under way keep their own copy.
+  // client at once (see oclItems); their ticks are kept by task id.
   var oclDraft = [], oclDirty = false;
   function oclSetDirty(d){ oclDirty = d; setNote('cpOclEdNote', d ? 'Unsaved changes' : ''); }
 
@@ -2192,7 +2380,7 @@
     oclDraft = JSON.parse(JSON.stringify(items));
     oclSetDirty(false);
     renderOclEditor();
-    setNote('cpOclEdNote', 'Saved. New clients get this checklist; clients you’ve already started keep theirs.');
+    setNote('cpOclEdNote', 'Saved. Every client’s checklist shows this now; their ticks stay.');
     renderOnbCard();
     if (coachSection === 'forms') renderFormsList(false);
   });
@@ -2826,7 +3014,7 @@
   function writeTabHash(tab){
     var hash = tab && tab !== 'portal' ? '#' + tab : '';
     if (window.location.hash === hash) return;
-    try { history.replaceState(history.state, '', window.location.pathname + window.location.search + hash); } catch (e) {}
+    writeUrl(window.location.pathname + window.location.search + hash);
   }
 
   function setPortalTab(tab){
@@ -6749,9 +6937,13 @@
     // ?open=curriculum / ?open=database come from the coach nav on other pages.
     var open = q.get('open');
     if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database' && open !== 'forms') return;
-    q.delete('open');
-    var search = q.toString() ? '?' + q.toString() : '';
-    try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
+    // Coach tabs stay in the URL (setCoachSection keeps ?open= current), so
+    // a refresh or Back lands on the same tab; the form editor is one-off.
+    if (open === 'checkin-form' || !(isCoachUser && state.view === 'coach')) {
+      q.delete('open');
+      var search = q.toString() ? '?' + q.toString() : '';
+      writeUrl(window.location.pathname + search + window.location.hash);
+    }
     if (!(isCoachUser && state.view === 'coach')) return;
     if (open === 'checkin-form') openFormEditor('pre_call');
     else setCoachSection(open);
@@ -7151,28 +7343,34 @@
     curRender();
   }
 
-  function compEditHtml(c, lib){
+  // One competency in the coach editor: the title reads like a heading and
+  // edits in place; timeline, core and delete sit on a quiet line above it.
+  // Its place in the list comes from its assignments' weeks, so there's no
+  // manual reordering.
+  function compEditHtml(c, lib, n){
     var items = compItems(c, lib);
     var linked = {};
     c.libraryIds.forEach(function(id){ linked[id] = true; });
     var h = '<div class="cp-comp-edit" data-comp-id="' + esc(c.id) + '">'
-      + '<div class="cp-comp-edit-head">'
-      + '<input type="text" class="cp-ci-input" data-comp-title value="' + esc(c.title) + '" maxlength="120" aria-label="Competency" />'
-      + '<select class="cp-comp-core" data-comp-core aria-label="Core">' + CORE_DEFS.map(function(d){
+      + '<div class="cp-comp-edit-meta">'
+      + '<span class="cp-comp-edit-n">' + n + '</span>'
+      + '<span class="cp-comp-edit-span">' + esc(compSpanText(compSpan(c, lib))) + '</span>'
+      + '<select class="cp-comp-core" data-comp-core aria-label="Core" title="Move to another core">' + CORE_DEFS.map(function(d){
           return '<option value="' + d.key + '"' + (d.key === c.coreKey ? ' selected' : '') + '>' + esc(d.label) + '</option>';
         }).join('') + '</select>'
-      + '<button type="button" class="cp-comp-del" data-comp-del aria-label="Delete competency" title="Delete competency">✕</button></div>'
-      + '<p class="cp-comp-span">Timeline: ' + esc(compSpanText(compSpan(c, lib))) + '</p>'
-      + '<textarea class="cp-textarea cp-comp-desc-input" data-comp-desc placeholder="What can a client do once they have this competency?" aria-label="Description">' + esc(c.description) + '</textarea>'
+      + '<button type="button" class="cp-comp-del" data-comp-del aria-label="Delete competency" title="Delete competency">Delete</button></div>'
+      + '<input type="text" class="cp-comp-title-input" data-comp-title value="' + esc(c.title) + '" maxlength="120" placeholder="Competency name" aria-label="Competency name" />'
+      + '<textarea class="cp-comp-desc-input" data-comp-desc rows="2" placeholder="Add a description — what can a client do once they have this?" aria-label="Description">' + esc(c.description) + '</textarea>'
+      + '<p class="cp-comp-edit-sub">Built by</p>'
       + '<div class="cp-comp-chips">';
     h += items.map(function(i){
       var code = libCode(i);
       return '<span class="cp-comp-chip is-link">' + (code ? '<b>' + esc(code) + '</b> ' : '') + esc(i.title)
-        + '<button type="button" data-comp-unlink="' + esc(i.id) + '" aria-label="Unlink ' + esc(i.title) + '">✕</button></span>';
+        + '<button type="button" data-comp-unlink="' + esc(i.id) + '" aria-label="Unlink ' + esc(i.title) + '" title="Unlink">✕</button></span>';
     }).join('');
     var gone = c.libraryIds.length - items.length;
     if (gone > 0) h += '<span class="cp-comp-chip is-none">' + gone + ' archived / deleted assignment' + (gone === 1 ? '' : 's') + '</span>';
-    h += '</div><select class="cp-comp-link" data-comp-link aria-label="Link a master assignment"><option value="">+ Link a master assignment…</option>';
+    h += '<select class="cp-comp-link" data-comp-link aria-label="Link a master assignment"><option value="">+ Link assignment</option>';
     CORE_DEFS.concat([{ key:'', label:'No core' }]).forEach(function(d){
       var opts = (hwLibrary || []).filter(function(i){ return (i.core_key || '') === d.key && !linked[i.id]; }).sort(compByWeek);
       if (!opts.length) return;
@@ -7181,7 +7379,7 @@
         return '<option value="' + esc(i.id) + '">' + esc((code ? code + ' · ' : '') + i.title) + '</option>';
       }).join('') + '</optgroup>';
     });
-    return h + '</select></div>';
+    return h + '</select></div></div>';
   }
 
   function curRender(){
@@ -7197,7 +7395,7 @@
     } else {
       var comps = compSort(compBank.filter(function(c){ return c.coreKey === curCore; }), lib);
       $('cpCompBody').innerHTML = comps.length
-        ? comps.map(function(c, n){ return '<div class="cp-comp-rank"><span class="cp-comp-rank-n">' + (n + 1) + '</span>' + compEditHtml(c, lib) + '</div>'; }).join('')
+        ? comps.map(function(c, n){ return compEditHtml(c, lib, n + 1); }).join('')
         : '<div class="cp-goal-empty" style="margin:0;">No ' + esc(coreLabel(curCore)) + ' competencies yet — add one below.</div>';
     }
 
@@ -7205,10 +7403,10 @@
     var h = '';
     if (!groups.length) h = '<div class="cp-goal-empty" style="margin:0;">No ' + esc(coreLabel(curCore)) + ' questions yet — add some below.</div>';
     groups.forEach(function(g){
-      h += '<div class="cp-cur-group"><div class="cp-cur-group-head"><input type="text" class="cp-ci-input" data-cur-comp="'+esc(g.name)+'" value="'+esc(g.name)+'" aria-label="Competency name" /></div>';
-      g.items.forEach(function(q){
-        h += '<div class="cp-cur-row" data-cur-id="'+esc(q.id)+'"><textarea class="cp-textarea" data-cur-q aria-label="Question">'+esc(q.question)+'</textarea>'
-          + '<div class="cp-cur-row-actions"><button type="button" data-cur-move="-1" aria-label="Move up">↑</button><button type="button" data-cur-move="1" aria-label="Move down">↓</button><button type="button" data-cur-del aria-label="Delete question">✕</button></div></div>';
+      h += '<div class="cp-cur-group"><div class="cp-cur-group-head"><input type="text" class="cp-cur-group-title" data-cur-comp="'+esc(g.name)+'" value="'+esc(g.name)+'" aria-label="Competency name" /></div>';
+      g.items.forEach(function(q, i){
+        h += '<div class="cp-cur-row" data-cur-id="'+esc(q.id)+'"><span class="cp-cur-row-n">'+(i + 1)+'.</span><textarea class="cp-cur-q" data-cur-q rows="1" aria-label="Question">'+esc(q.question)+'</textarea>'
+          + '<div class="cp-cur-row-actions"><button type="button" data-cur-move="-1" aria-label="Move up" title="Move up"'+(i === 0 ? ' disabled' : '')+'>↑</button><button type="button" data-cur-move="1" aria-label="Move down" title="Move down"'+(i === g.items.length - 1 ? ' disabled' : '')+'>↓</button><button type="button" data-cur-del aria-label="Delete question" title="Delete question">✕</button></div></div>';
       });
       h += '</div>';
     });
@@ -7219,7 +7417,17 @@
       .concat(groups.map(function(g){ return g.name; }))
       .forEach(function(n){ if (names.indexOf(n) === -1) names.push(n); });
     $('cpCurCompetencyList').innerHTML = names.map(function(n){ return '<option value="'+esc(n)+'"></option>'; }).join('');
+    curFitAll();
   }
+
+  // Descriptions and questions grow with their text instead of scrolling.
+  function curFit(el){ el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  function curFitAll(){
+    Array.prototype.forEach.call(document.querySelectorAll('#cpCurCard .cp-comp-desc-input, #cpCurCard .cp-cur-q'), curFit);
+  }
+  $('cpCurCard').addEventListener('input', function(e){
+    if (e.target.matches('.cp-comp-desc-input, .cp-cur-q')) curFit(e.target);
+  });
 
   $('cpEduAddBtn').addEventListener('click', openCurriculum);
 
@@ -9783,7 +9991,36 @@
     if (coachSection === 'forms') renderFormsList(true);
     if (coachSection === 'curriculum') loadCurriculum();
     if (window.ccCoachNav) window.ccCoachNav.setActive(coachSection);
+    if (state.view === 'coach') writeClientParam(null); // ?open=<tab>, so Back returns here
   }
+
+  // Back / Forward: put the page back the way that URL describes it.
+  window.addEventListener('popstate', function(){
+    if (!currentUser) return;
+    var q = new URLSearchParams(window.location.search);
+    var tab = tabFromHash() || 'portal';
+    if (!isCoachSession) {
+      if (state.view === 'client') setPortalTab(tab);
+      return;
+    }
+    var cid = q.get('client');
+    if (cid) {
+      var asClient = q.get('as') === 'client';
+      if (state.view === 'client' && viewingClientId === cid) {
+        if (asClient !== clientMode) toggleClientMode();
+        setPortalTab(tab);
+        return;
+      }
+      var c = findRosterClient(cid);
+      if (!c) return;
+      if (state.view === 'client') exitClientPortalView();
+      enterClientPortalView(cid, c.name, tab, asClient);
+      return;
+    }
+    if (hwOpenId) closeHwSheet();
+    if (state.view === 'client') exitClientPortalView();
+    setCoachSection(q.get('open') || 'dashboard');
+  });
 
   // Forms tab: every form clients fill in (weekly check-in, onboarding and
   // the program milestone forms), each opening the form editor.
@@ -9830,8 +10067,8 @@
     var n = oclCount(oclTemplate).total;
     return '<div class="cp-forms-row"><span class="cp-pf-dot" style="--pf:#071f35"></span>'
       + '<div class="cp-forms-main"><p class="cp-forms-name">Onboarding checklist</p>'
-      + '<p class="cp-forms-desc">Your to-dos for each new client (Pre/Post Onboarding, Body Onboarding), on their Onboarding &amp; Offboarding tab. Only you see it.</p>'
-      + '<p class="cp-forms-meta">' + n + ' task' + (n === 1 ? '' : 's') + ' · For new clients</p></div>'
+      + '<p class="cp-forms-desc">Your onboarding to-dos (Pre/Post Onboarding, Body Onboarding), on every client’s Onboarding &amp; Offboarding tab. Edits show for every client at once. Only you see it.</p>'
+      + '<p class="cp-forms-meta">' + n + ' task' + (n === 1 ? '' : 's') + ' · Shared by every client</p></div>'
       + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="onboarding_checklist">Edit</button></div>';
   }
   $('cpCoachNav').addEventListener('coachnav', function(e){
