@@ -335,7 +335,6 @@
     $('alCoreFilter').innerHTML = '<option value="">All cores</option>' + '<option value="none">General</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
     $('alCoreFilter').value = core;
     var cats = categories();
-    var catOpts = cats.indexOf('Extra Credit') === -1 ? cats.concat('Extra Credit') : cats;
     $('alCatFilter').innerHTML = '<option value="">All categories</option>' + cats.map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('');
     $('alCatFilter').value = cats.indexOf(cat) === -1 ? '' : cat;
     // Components of the core picked in the core filter (or every component).
@@ -349,7 +348,6 @@
     $('alCompFilter').value = comps.indexOf(comp) === -1 && comp !== 'none' ? '' : comp;
     $('alCompFilter').hidden = !hasComponents;
     $('alCatFilter').hidden = !cats.length;
-    $('alCatList').innerHTML = catOpts.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
   }
 
   function renderWeeks(){
@@ -515,6 +513,137 @@
 
   // ─── editor ─────────────────────────────────────────────────────────────
   $('alEdCore').innerHTML = '<option value="">General</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
+
+  // ─── Pick-lists ─────────────────────────────────────────────────────────
+  // Core, Component and Category are colored pick-lists, like a Notion
+  // select: one value each, chosen from a list of colored chips. Component and
+  // Category also take a new value typed into the search box. Each wraps the
+  // original (hidden) field, which keeps its id and value, so the rest of the
+  // editor reads and sets it exactly as before; setting .value redraws the
+  // chip, and picking fires the field's input + change events.
+  var PICK_COLORS = ['#2a9df0', '#77d770', '#ffbd59', '#aa70d7', '#f02348', '#f58b1c', '#1fb5a6', '#e05fa6', '#5b6cf0', '#a0794a'];
+  function nameColor(name){
+    var h = 0, s = String(name).trim().toLowerCase();
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return PICK_COLORS[h % PICK_COLORS.length];
+  }
+  function pickChip(label, color){
+    return '<span class="al-chip al-chip--core" style="--core:' + color + '">' + esc(label) + '</span>';
+  }
+  function makePicker(fieldId, opt){
+    var field = $(fieldId), host = document.querySelector('[data-pick="' + fieldId + '"]');
+    var proto = Object.getPrototypeOf(field), desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    Object.defineProperty(field, 'value', {
+      configurable: true,
+      get: function(){ return desc.get.call(field); },
+      set: function(v){ desc.set.call(field, v); render(); }
+    });
+    host.innerHTML = '<button type="button" class="al-sel-btn" id="' + fieldId + 'Pick" aria-haspopup="listbox" aria-expanded="false"></button>'
+      + '<div class="al-sel-pop" hidden>'
+      + (opt.create ? '<input type="text" class="al-sel-search" maxlength="60" placeholder="Search or add…" aria-label="Search or add" />' : '')
+      + '<div class="al-sel-list" role="listbox"></div></div>';
+    var btn = host.querySelector('.al-sel-btn'), pop = host.querySelector('.al-sel-pop');
+    var search = host.querySelector('.al-sel-search'), list = host.querySelector('.al-sel-list');
+    var shown = [], active = 0;
+    function find(v){
+      var o = opt.options().filter(function(x){ return x.value.toLowerCase() === String(v).trim().toLowerCase(); })[0];
+      return o || (v ? { value: v, label: v, color: nameColor(v) } : null);
+    }
+    function render(){
+      var cur = find(field.value);
+      btn.innerHTML = cur ? pickChip(cur.label, cur.color)
+        : '<span class="al-sel-empty">' + esc(typeof opt.placeholder === 'function' ? opt.placeholder() : opt.placeholder) + '</span>';
+    }
+    function renderList(){
+      var q = search ? search.value.trim() : '', ql = q.toLowerCase();
+      shown = opt.options().filter(function(x){ return !ql || x.label.toLowerCase().indexOf(ql) !== -1; });
+      if (opt.create && q && !shown.some(function(x){ return x.label.toLowerCase() === ql; })) {
+        shown.push({ value: q, label: q, color: nameColor(q), add: true });
+      }
+      if (opt.create && !q && field.value) shown.push({ value: '', label: 'Clear', clear: true });
+      active = Math.max(0, Math.min(active, shown.length - 1));
+      var curL = String(field.value).trim().toLowerCase();
+      list.innerHTML = shown.length ? shown.map(function(x, i){
+        var cls = 'al-sel-opt' + (i === active ? ' is-active' : '') + (!x.add && !x.clear && x.value.toLowerCase() === curL ? ' is-current' : '');
+        return '<button type="button" role="option" class="' + cls + '" data-i="' + i + '" tabindex="-1">'
+          + (x.add ? 'Add ' : '') + (x.clear ? esc(x.label) : pickChip(x.label, x.color)) + '</button>';
+      }).join('') : '<div class="al-sel-none">Type to add one</div>';
+      var a = list.querySelector('.is-active'); if (a) a.scrollIntoView({ block: 'nearest' });
+    }
+    function open(){
+      if (!pop.hidden) return;
+      document.querySelectorAll('.al-sel-pop').forEach(function(p){ p.hidden = true; });
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      if (search) search.value = '';
+      var curL = String(field.value).trim().toLowerCase();
+      active = Math.max(0, opt.options().map(function(x){ return x.value.toLowerCase(); }).indexOf(curL));
+      renderList();
+      (search || btn).focus();
+    }
+    function close(refocus){
+      if (pop.hidden) return;
+      pop.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      if (refocus) btn.focus();
+    }
+    function choose(i){
+      var x = shown[i]; if (!x) return;
+      var before = field.value;
+      field.value = x.value;
+      close(true);
+      if (field.value !== before) {
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+    function keys(e){
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (pop.hidden) return open();
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(1, shown.length);
+        renderList();
+      } else if (e.key === 'Enter' && !pop.hidden) { e.preventDefault(); choose(active); }
+      else if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'Tab') close(false);
+    }
+    btn.addEventListener('click', function(){ pop.hidden ? open() : close(true); });
+    btn.addEventListener('keydown', keys);
+    if (search) {
+      search.addEventListener('keydown', keys);
+      search.addEventListener('input', function(){ active = 0; renderList(); });
+    }
+    list.addEventListener('mousedown', function(e){ e.preventDefault(); });
+    list.addEventListener('click', function(e){
+      var b = e.target.closest('[data-i]'); if (b) choose(+b.getAttribute('data-i'));
+    });
+    document.addEventListener('mousedown', function(e){ if (!host.contains(e.target)) close(false); });
+    render();
+    return { render: render };
+  }
+  makePicker('alEdCore', {
+    placeholder: 'General',
+    options: function(){
+      return [{ value: '', label: 'General', color: GENERAL_COLOR }].concat(CORE_DEFS.map(function(c){ return { value: c.key, label: c.label, color: c.color }; }));
+    }
+  });
+  var compPick = makePicker('alEdComponent', {
+    create: true,
+    placeholder: function(){
+      var opts = CORE_COMPONENTS[$('alEdCore').value];
+      return opts ? 'e.g. ' + opts.join(', ') : 'e.g. a part of this core';
+    },
+    options: function(){
+      return componentsFor($('alEdCore').value).map(function(c){ return { value: c, label: c, color: nameColor(c) }; });
+    }
+  });
+  makePicker('alEdCategory', {
+    create: true,
+    placeholder: 'e.g. Onboarding',
+    options: function(){
+      var cats = categories();
+      ['Article', 'Extra Credit'].forEach(function(c){ if (cats.indexOf(c) === -1) cats.push(c); });
+      return cats.map(function(c){ return { value: c, label: c, color: nameColor(c) }; });
+    }
+  });
 
   $('alEdSections').innerHTML = SECTIONS.map(function(x){
     var id = x.key === 'instructions' ? 'alEdInstructions' : 'alEd_' + x.key;
@@ -872,9 +1001,7 @@
   // Component picker: the chosen core's components.
   function renderEdComponents(){
     $('alEdCompWrap').hidden = !hasComponents;
-    $('alCompList').innerHTML = componentsFor($('alEdCore').value).map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
-    var opts = CORE_COMPONENTS[$('alEdCore').value];
-    $('alEdComponent').placeholder = opts ? 'e.g. ' + opts.join(', ') : 'e.g. a part of this core';
+    compPick.render();
   }
   $('alEdCore').addEventListener('change', renderEdComponents);
 
