@@ -1103,6 +1103,68 @@
   $('alEdCategory').addEventListener('input', renderEdCode);
 
   // New assignments start in the week you're looking at.
+  // ─── Audit assignments ──────────────────────────────────────────────────
+  // Same audit as before on the Check-in Master Database (it lives in
+  // ../checkin-notes/assign.js): every current client's open assignments on
+  // their track up to their program week, one at a time. Loads client status
+  // and program dates the first time it's opened.
+  var auditReady = null;
+  function auditDateOnly(v){
+    var m = v && String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  }
+  // Their program week today: same math as the check-in page's programWeek().
+  function auditWeek(d){
+    if (!d) return null;
+    var on = auditDateOnly(d.onboard_date), off = auditDateOnly(d.offboard_date);
+    if (on && off && off > on) {
+      var total = Math.max(1, Math.ceil(Math.round((off - on) / 864e5) / 7));
+      var day = new Date(); day.setHours(0, 0, 0, 0);
+      var elapsed = Math.round((day - on) / 864e5);
+      if (elapsed < 0) return null;
+      var w = Math.floor(elapsed / 7) + 1;
+      return w > total ? null : w;
+    }
+    return d.week_now ? Number(d.week_now) : null;
+  }
+  function auditPrepare(){
+    if (auditReady) return auditReady;
+    auditReady = (async function(){
+      var res = await Promise.all([
+        sb.from('client_status').select('client_id, status'),
+        sb.from('client_dashboard').select('*')
+      ]);
+      var status = {}, dash = {};
+      (res[0].data || []).forEach(function(r){ status[r.client_id] = r.status || ''; });
+      (res[1].data || []).forEach(function(r){ dash[r.client_id] = r; });
+      await window.CheckinAssign.start(sb, {
+        programWeek: function(id){ return auditWeek(dash[id]); },
+        status: function(cid, msg, isError){ toast(msg, isError); },
+        auditClosed: function(){ $('alAuditBtn').setAttribute('aria-expanded', 'false'); refreshUses(); }
+      });
+      return status;
+    })();
+    auditReady.catch(function(){ auditReady = null; });
+    return auditReady;
+  }
+  async function refreshUses(){
+    var u = await sb.from('client_assignments').select('library_id, client_id, status').not('library_id', 'is', null);
+    if (!u.error) { uses = u.data || []; renderAll(); }
+  }
+  $('alAuditBtn').addEventListener('click', async function(){
+    var box = $('alAudit'), btn = $('alAuditBtn');
+    if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); refreshUses(); return; }
+    if (!window.CheckinAssign) { toast('Couldn’t load the audit. Reload the page and try again.', true); return; }
+    btn.setAttribute('aria-expanded', 'true');
+    box.hidden = false;
+    box.innerHTML = '<p class="cn-hint" style="margin:0;">Loading clients…</p>';
+    var status;
+    try { status = await auditPrepare(); }
+    catch (err) { box.innerHTML = '<p class="cn-hint" style="margin:0;">Couldn’t load: ' + esc(err && err.message || String(err)) + '</p>'; return; }
+    var INACTIVE = { Graduated:1, Terminated:1 };
+    window.CheckinAssign.audit(box, clients.filter(function(c){ return !INACTIVE[status[c.id]]; }));
+  });
+
   $('alNewBtn').addEventListener('click', function(){
     openEditor(null, weekFilter && weekFilter !== 'none' ? { week: Number(weekFilter) } : null);
   });
