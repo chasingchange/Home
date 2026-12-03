@@ -1,0 +1,199 @@
+// Checklist boxes (Coach's Objectives): used by the check-in notes page and
+// the Check-ins tab of the client portal.
+//
+// Any <textarea data-todo-box> is hidden and shown as a to-do list instead:
+//   - each line is one item with a checkbox you tick off during the call;
+//   - type in the "Add" line and press Enter to add an item (focus stays
+//     there, ready for the next one); Enter inside an item adds one below it;
+//   - Backspace on an empty item removes it.
+// The list is still saved as plain text in the textarea, one item per line,
+// "☐ " for open and "☑ " for done, so Notion, the client's view and the
+// "Add to every client" broadcast keep working. Old lines without a box
+// (plain or "• ") read as open items. Every change writes the textarea and
+// fires a normal "input" event on it, so the page saves as usual.
+//
+// When a page sets the textarea's value itself, call ccTodoBox.sync(ta).
+(function(){
+  if (window.ccTodoBox) return;
+  var SEL = 'textarea[data-todo-box]';
+  var OPEN = '☐ ', DONE = '☑ ';
+
+  function parse(text){
+    return String(text || '').split('\n').map(function(line){
+      var t = line.trim(), done = false;
+      if (!t) return null;
+      var m = t.match(/^(☑|✓|✔|\[x\])\s*/i);
+      if (m) { done = true; t = t.slice(m[0].length); }
+      else {
+        m = t.match(/^(☐|\[ \]|•|-|\*)\s*/);
+        if (m) t = t.slice(m[0].length);
+      }
+      return t ? { text: t, done: done } : null;
+    }).filter(Boolean);
+  }
+  function serialize(items){
+    return items.filter(function(i){ return i.text.trim(); })
+      .map(function(i){ return (i.done ? DONE : OPEN) + i.text.trim(); }).join('\n');
+  }
+
+  // Unfinished items only, for carrying a list over to a new week.
+  function openOnly(text){ return serialize(parse(text).filter(function(i){ return !i.done; })); }
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+
+  function itemHtml(it){
+    return '<li class="cc-todo-item' + (it.done ? ' is-done' : '') + '">'
+      + '<input type="checkbox" class="cc-todo-check" aria-label="Done"' + (it.done ? ' checked' : '') + ' />'
+      + '<input type="text" class="cc-todo-text" maxlength="500" value="' + esc(it.text) + '" />'
+      + '<button type="button" class="cc-todo-del" aria-label="Remove" title="Remove">×</button></li>';
+  }
+
+  function render(ta){
+    var box = ta._ccTodo;
+    var items = parse(ta.value);
+    var ph = ta.getAttribute('placeholder') || 'Add an item';
+    box.innerHTML = '<ul class="cc-todo-list">' + items.map(itemHtml).join('') + '</ul>'
+      + '<div class="cc-todo-add"><span class="cc-todo-plus" aria-hidden="true">+</span>'
+      + '<input type="text" class="cc-todo-new" maxlength="500" placeholder="' + esc(items.length ? 'Add another, press Enter' : ph + ' Press Enter to add.') + '" /></div>';
+    var done = items.filter(function(i){ return i.done; }).length;
+    box.setAttribute('data-count', items.length ? done + '/' + items.length : '');
+  }
+
+  function readItems(box){
+    return Array.prototype.map.call(box.querySelectorAll('.cc-todo-item'), function(li){
+      return { text: li.querySelector('.cc-todo-text').value, done: li.querySelector('.cc-todo-check').checked };
+    });
+  }
+
+  function write(ta){
+    var box = ta._ccTodo;
+    var items = readItems(box);
+    var v = serialize(items);
+    var done = items.filter(function(i){ return i.done && i.text.trim(); }).length;
+    var all = items.filter(function(i){ return i.text.trim(); }).length;
+    box.setAttribute('data-count', all ? done + '/' + all : '');
+    var ph = box.querySelector('.cc-todo-new');
+    if (ph) ph.placeholder = all ? 'Add another, press Enter' : (ta.getAttribute('placeholder') || 'Add an item') + ' Press Enter to add.';
+    if (v === ta.value) return;
+    ta.value = v;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function newItem(box, after, text){
+    var tmp = document.createElement('ul');
+    tmp.innerHTML = itemHtml({ text: text || '', done: false });
+    var li = tmp.firstChild;
+    var list = box.querySelector('.cc-todo-list');
+    if (after && after.nextSibling) list.insertBefore(li, after.nextSibling); else list.appendChild(li);
+    return li;
+  }
+
+  function attach(ta){
+    if (ta._ccTodo) return;
+    var box = document.createElement('div');
+    box.className = 'cc-todo';
+    ta._ccTodo = box;
+    ta.style.display = 'none';
+    ta.insertAdjacentElement('afterend', box);
+    render(ta);
+
+    // Native events stay inside the list: the page only hears the textarea.
+    box.addEventListener('input', function(e){ e.stopPropagation(); if (e.target.matches('.cc-todo-text')) write(ta); });
+    box.addEventListener('change', function(e){
+      e.stopPropagation();
+      if (e.target.matches('.cc-todo-check')) {
+        e.target.closest('.cc-todo-item').classList.toggle('is-done', e.target.checked);
+        write(ta);
+      }
+    });
+    box.addEventListener('click', function(e){
+      var del = e.target.closest('.cc-todo-del'); if (!del) return;
+      var li = del.closest('.cc-todo-item');
+      var next = li.nextElementSibling || li.previousElementSibling;
+      li.remove();
+      write(ta);
+      (next ? next.querySelector('.cc-todo-text') : box.querySelector('.cc-todo-new')).focus();
+    });
+    box.addEventListener('keydown', function(e){
+      if (e.isComposing) return;
+      var inp = e.target;
+      if (inp.matches('.cc-todo-new')) {
+        if (e.key === 'ArrowUp') {
+          var all = box.querySelectorAll('.cc-todo-text');
+          if (all.length) { e.preventDefault(); all[all.length - 1].focus(); }
+          return;
+        }
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var t = inp.value.trim(); if (!t) return;
+        newItem(box, null, t);
+        inp.value = '';
+        write(ta);
+        return;
+      }
+      if (!inp.matches('.cc-todo-text')) return;
+      var li = inp.closest('.cc-todo-item');
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!inp.value.trim()) { box.querySelector('.cc-todo-new').focus(); return; }
+        // Split at the cursor, like a normal list.
+        var rest = inp.value.slice(inp.selectionEnd);
+        inp.value = inp.value.slice(0, inp.selectionStart);
+        var fresh = newItem(box, li, rest).querySelector('.cc-todo-text');
+        fresh.focus(); fresh.setSelectionRange(0, 0);
+        write(ta);
+      } else if (e.key === 'Backspace' && inp.selectionStart === 0 && inp.selectionEnd === 0) {
+        var prev = li.previousElementSibling;
+        if (inp.value && !prev) return;
+        e.preventDefault();
+        var keep = inp.value;
+        li.remove();
+        if (prev) {
+          var p = prev.querySelector('.cc-todo-text'), at = p.value.length;
+          p.value += keep; p.focus(); p.setSelectionRange(at, at);
+        } else {
+          var nx = box.querySelector('.cc-todo-text') || box.querySelector('.cc-todo-new');
+          nx.focus();
+        }
+        write(ta);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        var sib = e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
+        var to = sib ? sib.querySelector('.cc-todo-text') : (e.key === 'ArrowDown' ? box.querySelector('.cc-todo-new') : null);
+        if (to) { e.preventDefault(); to.focus(); }
+      }
+    });
+  }
+
+  function sync(ta){ if (ta && ta._ccTodo) render(ta); }
+
+  function watch(root){
+    if (!root.querySelectorAll) return;
+    var list = root.matches && root.matches(SEL) ? [root] : root.querySelectorAll(SEL);
+    Array.prototype.forEach.call(list, attach);
+  }
+  function start(){
+    var st = document.createElement('style');
+    st.textContent = ''
+      + '.cc-todo{border:1px solid rgba(7,31,53,.16);border-radius:12px;background:#fff;padding:6px 8px;position:relative;}'
+      + '.cc-todo:focus-within{border-color:rgba(7,31,53,.45);}'
+      + '.cc-todo-list{list-style:none;margin:0;padding:0;}'
+      + '.cc-todo-item,.cc-todo-add{display:flex;align-items:center;gap:8px;padding:2px 0;}'
+      + '.cc-todo-check{flex:none;width:18px;height:18px;margin:0;cursor:pointer;accent-color:#071f35;}'
+      + '.cc-todo-text,.cc-todo-new{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:15px;line-height:1.5;color:#071f35;padding:4px 2px;}'
+      + '.cc-todo-item.is-done .cc-todo-text{text-decoration:line-through;color:rgba(7,31,53,.45);}'
+      + '.cc-todo-del{flex:none;border:0;background:transparent;color:rgba(7,31,53,.35);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px;visibility:hidden;}'
+      + '.cc-todo-item:hover .cc-todo-del,.cc-todo-item:focus-within .cc-todo-del{visibility:visible;}'
+      + '.cc-todo-del:hover{color:#b3261e;background:rgba(179,38,30,.08);}'
+      + '.cc-todo-plus{flex:none;width:18px;text-align:center;color:rgba(7,31,53,.4);font-size:18px;}'
+      + '.cc-todo-new::placeholder{color:rgba(7,31,53,.4);}'
+      + '.cc-todo[data-count]:not([data-count=""])::after{content:attr(data-count) " done";position:absolute;top:-22px;right:4px;font-size:12px;color:rgba(7,31,53,.5);}';
+    document.head.appendChild(st);
+    watch(document.body);
+    new MutationObserver(function(muts){
+      muts.forEach(function(m){ Array.prototype.forEach.call(m.addedNodes, function(n){ if (n.nodeType === 1) watch(n); }); });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+
+  window.ccTodoBox = { sync: sync, parse: parse, serialize: serialize, openOnly: openOnly };
+})();
