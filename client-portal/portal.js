@@ -6203,6 +6203,7 @@
     var field = ta.getAttribute('data-cn-field');
     var n = ensureCoachNote(wk);
     n[field] = ta.value;
+    if (field === 'coach_objectives') renderSessionCard();
     setCnStatus(box, 'Editing…');
     var key = clientId + '|' + wk;
     clearTimeout(cnTimers[key]);
@@ -8014,8 +8015,30 @@
 
   function renderSessionCard(){
     $('cpSessionLabel').textContent = portalData.nextSessionLabel || 'Not scheduled yet';
-    $('cpSessionAgenda').textContent = portalData.nextSessionAgenda || 'Your coach hasn\'t set an agenda yet.';
+    var agenda = portalData.nextSessionAgenda || '';
+    var items = sessionObjectives();
+    var h = agenda ? '<p style="margin:0;">' + esc(agenda) + '</p>' : '';
+    if (items.length) {
+      h += '<ul class="cp-session-objectives">' + items.map(function(it){
+        return '<li' + (it.done ? ' class="is-done"' : '') + '>' + esc(it.text) + '</li>';
+      }).join('') + '</ul>';
+    }
+    $('cpSessionAgenda').innerHTML = h || esc('Your coach hasn\'t set an agenda yet.');
     renderSessionCTA();
+  }
+  // The coach's Objectives for the next check-in: this week's list, or the
+  // nearest upcoming week's if this week has none yet.
+  function sessionObjectives(){
+    var notes = (portalData && portalData.coachNotes) || {};
+    var thisWk = weekKeyOf(new Date());
+    var weeks = Object.keys(notes).filter(function(wk){ return wk >= thisWk; }).sort();
+    for (var i = 0; i < weeks.length; i++) {
+      var text = notes[weeks[i]].coach_objectives || '';
+      var items = window.ccTodoBox ? window.ccTodoBox.parse(text)
+        : text.split('\n').map(function(l){ return l.trim(); }).filter(Boolean).map(function(t){ return { text: t, done: false }; });
+      if (items.length) return items;
+    }
+    return [];
   }
 
   // ─── Calendar connect (Google / Outlook) ───────────────────────────────
@@ -9710,9 +9733,8 @@
       btn.href = meeting.joinUrl;
       btn.classList.remove('cp-cta-schedule');
     } else {
-      btn.textContent = 'Schedule a call';
-      btn.href = calScheduleCallUrl();
-      btn.classList.add('cp-cta-schedule');
+      // "Schedule a call" is switched off for now: no button without a call to join.
+      $('cpSessionCard').querySelector('.cp-cta-row').hidden = true;
     }
   }
 
@@ -9855,38 +9877,15 @@
     $('cpVisionEditControls').hidden = !(isOwner && url && editing);
   }
 
-  // Keep small photos sharp: never enlarge the image past VISION_MAX_UPSCALE
-  // times its real pixels on this screen (devicePixelRatio counts, so Retina
-  // needs twice the pixels). If filling the band would go past that, narrow the
-  // image to the widest crisp size and centre it; its sides fade into the
-  // page. Photos big enough to fill the band are left full-bleed.
-  var VISION_MAX_UPSCALE = 1.5;
+  // The photo always spans the band edge to edge (object-fit: cover): it is
+  // scaled in proportion until it fills the full width and height, and the
+  // overflow is cropped, never stretched. Reposition/zoom picks what shows.
   function fitVisionImage(){
-    var band = $('cpVisionBand'), img = $('cpVisionImg'), backdrop = $('cpVisionBackdrop');
-    if (img.hidden || !img.naturalWidth) return;
-    var frame = $('cpVisionFrame'), inner = frame.parentNode;
-    var bw = inner.clientWidth, bh = inner.clientHeight;
-    if (!bw || !bh) return;
-    var nw = img.naturalWidth, nh = img.naturalHeight;
-    var maxScale = VISION_MAX_UPSCALE / (window.devicePixelRatio || 1);
-    // object-fit:cover scale for a box of width w is max(w/nw, bh/nh). Height
-    // alone sets a floor on the scale that narrowing the width can't lower.
-    var aspectW = bh * nw / nh;          // the photo's own shape at the band's height
-    var crispW = Math.max(nw * maxScale, aspectW);
-    // On a wide desktop band, filling edge to edge would crop a normal photo
-    // down to a thin strip and blow it up (it reads as stretched). Never crop
-    // away more than VISION_MAX_CROP of its height; show it closer to its own
-    // shape instead and fill the sides.
-    var w = Math.min(crispW, aspectW / (1 - VISION_MAX_CROP));
-    var contain = w < bw - 1;
-    band.classList.toggle('is-contained', contain);
-    frame.style.width = contain ? Math.round(w) + 'px' : '';
-    // No blurred copy or colour wash behind a small photo any more: it sits
-    // centred, sharp, and its edges fade into the page.
+    $('cpVisionBand').classList.remove('is-contained');
+    $('cpVisionFrame').style.width = '';
     $('cpVisionFill').hidden = true;
-    backdrop.hidden = true;
+    $('cpVisionBackdrop').hidden = true;
   }
-  var VISION_MAX_CROP = 0.18;
 
   $('cpVisionImg').addEventListener('load', fitVisionImage);
   (function(){
