@@ -1689,10 +1689,16 @@ async function doCreate(dbs: Json, pageId: string, emailIn: string) {
   let clientId: string = hit?.id ?? "";
   let created = false;
   if (!clientId) {
-    // Account only — no email goes out. Inviting them sends Supabase's
-    // invite email to this (still unconfirmed) address.
+    // Account only — no email goes out, and no password is set. The address
+    // is created CONFIRMED: Supabase treats an unconfirmed account as a
+    // half-finished signup, so "Email me a sign-in link" fails for it ("No
+    // account found…" when sign-ups are off) or sends a "Confirm your signup"
+    // email instead. Confirmed, every way in works: the sign-in link, Forgot
+    // password, and the coach's invite (invite-client sends a "set your
+    // password" email for a confirmed address). has_password stays false,
+    // so the portal opens on Set Password the first time they sign in.
     const { data, error } = await admin.auth.admin.createUser({
-      email, email_confirm: false, user_metadata: row.name ? { full_name: row.name } : undefined,
+      email, email_confirm: true, user_metadata: row.name ? { full_name: row.name } : undefined,
     });
     if (error) throw new Error(/already|registered|exists/i.test(error.message)
       ? `${email} already has a login but no portal profile — run scripts/client_profiles_autocreate.sql, then try again.`
