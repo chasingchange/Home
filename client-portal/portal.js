@@ -6203,6 +6203,7 @@
     var field = ta.getAttribute('data-cn-field');
     var n = ensureCoachNote(wk);
     n[field] = ta.value;
+    if (field === 'coach_objectives') renderSessionCard();
     setCnStatus(box, 'Editing…');
     var key = clientId + '|' + wk;
     clearTimeout(cnTimers[key]);
@@ -8014,8 +8015,30 @@
 
   function renderSessionCard(){
     $('cpSessionLabel').textContent = portalData.nextSessionLabel || 'Not scheduled yet';
-    $('cpSessionAgenda').textContent = portalData.nextSessionAgenda || 'Your coach hasn\'t set an agenda yet.';
+    var agenda = portalData.nextSessionAgenda || '';
+    var items = sessionObjectives();
+    var h = agenda ? '<p style="margin:0;">' + esc(agenda) + '</p>' : '';
+    if (items.length) {
+      h += '<ul class="cp-session-objectives">' + items.map(function(it){
+        return '<li' + (it.done ? ' class="is-done"' : '') + '>' + esc(it.text) + '</li>';
+      }).join('') + '</ul>';
+    }
+    $('cpSessionAgenda').innerHTML = h || esc('Your coach hasn\'t set an agenda yet.');
     renderSessionCTA();
+  }
+  // The coach's Objectives for the next check-in: this week's list, or the
+  // nearest upcoming week's if this week has none yet.
+  function sessionObjectives(){
+    var notes = (portalData && portalData.coachNotes) || {};
+    var thisWk = weekKeyOf(new Date());
+    var weeks = Object.keys(notes).filter(function(wk){ return wk >= thisWk; }).sort();
+    for (var i = 0; i < weeks.length; i++) {
+      var text = notes[weeks[i]].coach_objectives || '';
+      var items = window.ccTodoBox ? window.ccTodoBox.parse(text)
+        : text.split('\n').map(function(l){ return l.trim(); }).filter(Boolean).map(function(t){ return { text: t, done: false }; });
+      if (items.length) return items;
+    }
+    return [];
   }
 
   // ─── Calendar connect (Google / Outlook) ───────────────────────────────

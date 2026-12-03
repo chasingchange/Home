@@ -1625,6 +1625,8 @@
          viewport edges). The photo bleeds straight off the left, right and top edges;
          only the bottom fades out, so the welcome heading can sit over its tail. */
       #cpRoot{overflow-x:clip;}
+      .cp-session-objectives{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;}
+      .cp-session-objectives li.is-done{text-decoration:line-through;opacity:.55;}
       .cp-vision-band{position:relative;width:100vw;margin:0 calc(50% - 50vw) 8px;}
       .cp-vision-band-inner{position:relative;height:clamp(220px,34vw,440px);overflow:hidden;}
       /* The frame holds the fade and clips; the photo inside it can be zoomed
@@ -1901,7 +1903,7 @@
             <div class="cp-card" id="cpSessionCard">
               <p class="cp-kicker">Next Session</p>
               <h3 class="cp-card-title" id="cpSessionLabel"></h3>
-              <p class="cp-body-text" id="cpSessionAgenda"></p>
+              <div class="cp-body-text" id="cpSessionAgenda"></div>
               <div class="cp-cta-row"><a class="cp-cta-primary" id="cpJoinCallBtn" href="#" target="_blank" rel="noopener">Join call</a><span class="cp-cta-secondary">Reschedule</span></div>
             </div>
           </div>
@@ -2705,6 +2707,6 @@
     <script src="../shared-todo-box.js?v=20261203a"></script>
     <script src="../shared-file-viewer.js?v=20261203a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
-    <script src="portal.js?v=20261203d"></script>
+    <script src="portal.js?v=20261203e"></script>
   </body>
 </html>
