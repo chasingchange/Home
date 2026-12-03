@@ -86,6 +86,23 @@
   // Extra credit adds "EC": BEC (Body extra credit), AEC (Art), BEC.2 with a week.
   function isArticle(category){ return /^articles?$/i.test(String(category || '').trim()); }
   function isExtraCredit(category){ return /^extra[\s-]*credits?$/i.test(String(category || '').trim()); }
+  // Required vs optional: the `required` column when set, else assignments are
+  // required and Extra Credit / Articles are optional.
+  function isRequired(i){
+    if (i.required === true || i.required === false) return i.required;
+    return !isExtraCredit(i.category) && !isArticle(i.category);
+  }
+  // Components within each core. Body's are fixed; other cores suggest what's
+  // already in use until they get their own list.
+  var CORE_COMPONENTS = { body: ['Fitness', 'Nutrition', 'Review'] };
+  function componentsFor(coreKey){
+    var list = (CORE_COMPONENTS[coreKey] || []).slice();
+    items.forEach(function(i){
+      var c = String(i.component || '').trim();
+      if (c && (i.core_key || '') === coreKey && list.indexOf(c) === -1) list.push(c);
+    });
+    return list;
+  }
   function codeSuffix(category){ return isArticle(category) ? 'A' : isExtraCredit(category) ? 'EC' : ''; }
   function codeFor(coreKey, week, category){
     var suf = codeSuffix(category);
@@ -236,6 +253,8 @@
     items = res[0].data || [];
     // Cover images need the cover_url columns (latest scripts/assignment_library.sql).
     hasCover = items.length ? 'cover_url' in items[0] : !(await sb.from('assignment_library').select('cover_url').limit(1)).error;
+    // Component / required columns (scripts/assignment_library_components.sql).
+    hasComponents = items.length ? 'component' in items[0] : !(await sb.from('assignment_library').select('component').limit(1)).error;
     await cleanTitleCodes();
     clients = (res[1].data || []).filter(function(p){ return p.role !== 'coach' && p.email !== COACH_EMAIL; }).map(function(p){
       return { id: p.id, name: p.preferred_name || p.full_name || p.email || 'Client', email: p.email || '' };
@@ -289,6 +308,16 @@
     var catOpts = cats.indexOf('Extra Credit') === -1 ? cats.concat('Extra Credit') : cats;
     $('alCatFilter').innerHTML = '<option value="">All categories</option>' + cats.map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('');
     $('alCatFilter').value = cats.indexOf(cat) === -1 ? '' : cat;
+    // Components of the core picked in the core filter (or every component).
+    var comp = $('alCompFilter').value;
+    var comps = [];
+    (core && core !== 'none' ? [core] : core === 'none' ? [''] : [''].concat(CORE_DEFS.map(function(c){ return c.key; }))).forEach(function(k){
+      componentsFor(k).forEach(function(c){ if (comps.indexOf(c) === -1) comps.push(c); });
+    });
+    $('alCompFilter').innerHTML = '<option value="">All components</option>' + comps.map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('')
+      + (hasComponents ? '<option value="none">No component</option>' : '');
+    $('alCompFilter').value = comps.indexOf(comp) === -1 && comp !== 'none' ? '' : comp;
+    $('alCompFilter').hidden = !hasComponents;
     $('alCatFilter').hidden = !cats.length;
     $('alCatList').innerHTML = catOpts.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
   }
@@ -317,14 +346,17 @@
 
   function visibleItems(){
     var q = norm($('alSearch').value), core = $('alCoreFilter').value, cat = $('alCatFilter').value;
+    var comp = $('alCompFilter').value, req = $('alReqFilter').value;
     var showArchived = $('alShowArchived').checked;
     var list = items.filter(function(i){
       if (!!i.archived_at !== showArchived) return false;
       if (weekFilter === 'none' ? i.week != null : (weekFilter && String(i.week) !== weekFilter)) return false;
       if (core === 'none' ? i.core_key : (core && i.core_key !== core)) return false;
       if (cat && i.category !== cat) return false;
+      if (comp === 'none' ? String(i.component || '').trim() : (comp && String(i.component || '').trim() !== comp)) return false;
+      if (req && (req === 'required') !== isRequired(i)) return false;
       if (q) {
-        var hay = norm([itemCode(i), i.title, i.category, (i.tags || []).join(' ')].concat(SECTION_KEYS.map(function(k){ return i[k]; })).join(' '));
+        var hay = norm([itemCode(i), i.title, i.category, i.component || '', (i.tags || []).join(' ')].concat(SECTION_KEYS.map(function(k){ return i[k]; })).join(' '));
         if (q.split(' ').some(function(w){ return hay.indexOf(w) === -1; })) return false;
       }
       return true;
@@ -368,10 +400,11 @@
           + '<div style="min-width:0;"><p class="al-row-title">'+esc(i.title)
           + (i.source === 'notion' || i.notion_page_id ? '<span class="al-src">Notion</span>' : '') + '</p>'
           + (sub ? '<p class="al-row-sub">'+esc(sub)+'</p>' : '')
-          + ((i.tags || []).length ? '<div>' + i.tags.map(function(t){ return '<span class="al-tag">'+esc(t)+'</span>'; }).join('') + '</div>' : '')
           + '</div>'
+          + '<div class="al-col-req">'+(isRequired(i) ? '<span class="al-req al-req--required">Required</span>' : '<span class="al-req al-req--optional">Optional</span>')+'</div>'
           + '<div class="al-col-due al-row-meta">'+(i.default_due_days != null ? plural(i.default_due_days, 'day') : '—')+'</div>'
           + '<div class="al-col-core">'+coreChip(i.core_key)+'</div>'
+          + '<div class="al-col-comp">'+(String(i.component || '').trim() ? esc(i.component) : '<span class="al-row-meta">—</span>')+'</div>'
           + '<div class="al-col-used al-row-meta">'+(n ? plural(n, 'client') : 'Not yet')+'</div>'
           + '<div class="al-row-actions"><button type="button" class="al-btn al-btn-sm" data-assign="'+i.id+'">Assign</button></div>'
           + '</div>';
@@ -400,9 +433,11 @@
 
   function renderAll(){ renderFilters(); renderStats(); renderWeeks(); renderList(); }
 
-  ['alSearch','alCoreFilter','alCatFilter','alSort'].forEach(function(id){
+  ['alSearch','alCatFilter','alCompFilter','alReqFilter','alSort'].forEach(function(id){
     $(id).addEventListener(id === 'alSearch' ? 'input' : 'change', renderList);
   });
+  // A new core changes which components the component filter offers.
+  $('alCoreFilter').addEventListener('change', function(){ renderFilters(); renderList(); });
   $('alShowArchived').addEventListener('change', function(){ renderWeeks(); renderList(); });
   weekFilter = lsGet(WEEK_KEY);
 
@@ -470,12 +505,14 @@
     var art = edIsArticle();
     $('alEdKindAssignment').setAttribute('aria-checked', String(!art));
     $('alEdKindArticle').setAttribute('aria-checked', String(art));
-    // Required / Extra Credit (assignments only; Extra Credit = category
-    // "Extra Credit", which also gives the EC code, e.g. GEC.2).
-    var ec = isExtraCredit($('alEdCategory').value);
-    $('alEdReqWrap').hidden = art;
-    $('alEdReqRequired').setAttribute('aria-checked', String(!ec));
-    $('alEdReqExtra').setAttribute('aria-checked', String(ec));
+    // Required / Optional. For an assignment, Optional = category "Extra
+    // Credit" (EC code, e.g. GEC.2). An article is optional unless set to
+    // Required (needs the `required` column).
+    var req = edIsRequired();
+    $('alEdReqWrap').hidden = art && !hasComponents;
+    $('alEdReqRequired').setAttribute('aria-checked', String(req));
+    $('alEdReqExtra').setAttribute('aria-checked', String(!req));
+    $('alEdReqExtra').textContent = art ? 'Optional' : 'Optional · Extra Credit';
     SECTIONS.forEach(function(x){
       var box = document.querySelector('[data-sec="' + x.key + '"]');
       var filled = !!secEl(x.key).value.trim();
@@ -492,10 +529,16 @@
   }
   $('alEdKindAssignment').addEventListener('click', function(){ setEdKind(false); });
   $('alEdKindArticle').addEventListener('click', function(){ setEdKind(true); });
+  function edIsRequired(){ return isRequired({ category: $('alEdCategory').value, required: edRequired }); }
   function setEdRequired(extra){
     var cat = $('alEdCategory');
-    if (extra && !isExtraCredit(cat.value)) cat.value = 'Extra Credit';
-    if (!extra && isExtraCredit(cat.value)) cat.value = '';
+    if (edIsArticle()) {
+      edRequired = extra ? null : true;   // articles default to optional
+    } else {
+      if (extra && !isExtraCredit(cat.value)) cat.value = 'Extra Credit';
+      if (!extra && isExtraCredit(cat.value)) cat.value = '';
+      edRequired = null;                  // the category says it
+    }
     renderEdCode(); renderEdKind();
     if (!$('alEdPreview').hidden) renderEdPreview();
   }
@@ -508,6 +551,8 @@
   // Imported from Notion's page cover; uploaded here to the same bucket as
   // embedded files. Copied onto the client's to-do when assigned.
   var hasCover = false;
+  var hasComponents = false;
+  var edRequired = null;   // editor: null = default for its type, true / false = set by hand
   var edCover = '';
   var COVER_MAX_ZOOM = 300; // %
   // The cover's framing rides along in the link as #x=..&y=..&z=..
@@ -737,6 +782,9 @@
     $('alEdWeek').value = src.week == null ? '' : src.week;
     renderEdCode();
     $('alEdCategory').value = src.category || '';
+    edRequired = src.required === true || src.required === false ? src.required : null;
+    $('alEdComponent').value = src.component || '';
+    renderEdComponents();
     $('alEdDue').value = src.default_due_days == null ? '' : src.default_due_days;
     $('alEdTags').value = (src.tags || []).join(', ');
     SECTION_KEYS.forEach(function(k){ secEl(k).value = src[k] || ''; });
@@ -775,8 +823,23 @@
       alternative: secEl('alternative').value.replace(/\s+$/, ''),
       examples: secEl('examples').value.replace(/\s+$/, ''),
       article: secEl('article').value.replace(/\s+$/, '')
-    }, hasCover ? { cover_url: edCover } : {});
+    }, hasCover ? { cover_url: edCover } : {},
+    hasComponents ? { component: $('alEdComponent').value.trim(), required: edRequiredToSave() } : {});
   }
+  // Only store `required` when it differs from the type's default.
+  function edRequiredToSave(){
+    if (edRequired == null) return null;
+    var dflt = isRequired({ category: $('alEdCategory').value, required: null });
+    return edRequired === dflt ? null : edRequired;
+  }
+  // Component picker: the chosen core's components.
+  function renderEdComponents(){
+    $('alEdCompWrap').hidden = !hasComponents;
+    $('alCompList').innerHTML = componentsFor($('alEdCore').value).map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
+    var opts = CORE_COMPONENTS[$('alEdCore').value];
+    $('alEdComponent').placeholder = opts ? 'e.g. ' + opts.join(', ') : 'e.g. a part of this core';
+  }
+  $('alEdCore').addEventListener('change', renderEdComponents);
 
   async function saveEditor(){
     var f = editorFields();
@@ -1120,9 +1183,9 @@
   function csvCell(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 
   function toCsv(rows){
-    var head = ['Title','Code','Week','Core','Category','Tags','Due in days'].concat(SECTIONS.map(function(x){ return x.label; }));
+    var head = ['Title','Code','Week','Core','Component','Category','Required','Due in days'].concat(SECTIONS.map(function(x){ return x.label; }));
     var lines = [head.join(',')].concat(rows.map(function(i){
-      return [i.title, itemCode(i), i.week == null ? '' : i.week, (CORE_BY_KEY[i.core_key] || {}).label || '', i.category, (i.tags || []).join(', '), i.default_due_days == null ? '' : i.default_due_days].concat(SECTION_KEYS.map(function(k){ return i[k] || ''; })).map(csvCell).join(',');
+      return [i.title, itemCode(i), i.week == null ? '' : i.week, (CORE_BY_KEY[i.core_key] || {}).label || '', i.component || '', i.category, isRequired(i) ? 'Required' : 'Optional', i.default_due_days == null ? '' : i.default_due_days].concat(SECTION_KEYS.map(function(k){ return i[k] || ''; })).map(csvCell).join(',');
     }));
     return '﻿' + lines.join('\r\n');
   }
@@ -1132,8 +1195,9 @@
     if (itemCode(i)) props.push('Code: ' + itemCode(i));
     if (i.week != null) props.push('Week: ' + i.week);
     if (CORE_BY_KEY[i.core_key]) props.push('Core: ' + CORE_BY_KEY[i.core_key].label);
+    if (i.component) props.push('Component: ' + i.component);
     if (i.category) props.push('Category: ' + i.category);
-    if ((i.tags || []).length) props.push('Tags: ' + i.tags.join(', '));
+    props.push('Required: ' + (isRequired(i) ? 'Yes' : 'No'));
     if (i.default_due_days != null) props.push('Due in days: ' + i.default_due_days);
     return '# ' + i.title + '\n\n' + (props.length ? props.join('\n') + '\n\n' : '') + mdBody(i) + '\n';
   }
@@ -1464,6 +1528,8 @@
       article: cleanMd(pick(rec, ['article','article text'])),
       notion_page_id: ''
     };
+    var comp = pick(rec, ['component','components','sub core','subcore']);
+    if (hasComponents && comp) out.component = comp;
     // A single body column that itself holds "RELEVANCE | …" sections.
     if (!hasSections(out) && SECTION_RE.test(out.instructions.split('\n')[0] || '')) Object.assign(out, splitSections(out.instructions));
     return articleBody(out);

@@ -60,9 +60,13 @@
       .al-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:rgba(7,31,53,.7);cursor:pointer;user-select:none;}
       .al-check input{width:17px;height:17px;accent-color:#071f35;margin:0;}
 
-      .al-list-head{display:grid;grid-template-columns:28px 64px 72px minmax(0,1fr) 84px 110px 110px 92px;gap:12px;align-items:center;padding:10px 16px;font-size:12px;font-weight:700;letter-spacing:.02em;color:rgba(7,31,53,.45);border-bottom:1px solid rgba(7,31,53,.06);}
-      .al-row{display:grid;grid-template-columns:28px 64px 72px minmax(0,1fr) 84px 110px 110px 92px;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(7,31,53,.06);cursor:pointer;transition:background-color .12s;}
+      .al-list-head{display:grid;grid-template-columns:28px 60px 64px minmax(0,1fr) 84px 76px 92px 100px 90px 92px;gap:12px;align-items:center;padding:10px 16px;font-size:12px;font-weight:700;letter-spacing:.02em;color:rgba(7,31,53,.45);border-bottom:1px solid rgba(7,31,53,.06);}
+      .al-row{display:grid;grid-template-columns:28px 60px 64px minmax(0,1fr) 84px 76px 92px 100px 90px 92px;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(7,31,53,.06);cursor:pointer;transition:background-color .12s;}
       .al-row:last-child{border-bottom:0;}
+      .al-req{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;}
+      .al-req--required{background:rgba(7,31,53,.08);color:#071f35;}
+      .al-req--optional{background:transparent;border:1px dashed rgba(7,31,53,.25);color:rgba(7,31,53,.55);}
+      .al-col-comp{font-size:13px;color:rgba(7,31,53,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .al-row:hover{background:rgba(7,31,53,.025);}
       .al-row.is-selected{background:rgba(42,157,240,.07);}
       .al-row.is-archived .al-row-title{color:rgba(7,31,53,.45);}
@@ -129,7 +133,7 @@
       textarea.al-input.al-paste{min-height:180px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;}
       .al-row-inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
       .al-row-inline .al-input{flex:1 1 260px;width:auto;}
-      .al-grid4{display:grid;grid-template-columns:1.2fr .8fr 1.2fr 1fr;gap:12px;}
+      .al-grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;}
       .al-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(7,31,53,.06);color:#071f35;white-space:nowrap;}
       .al-chip--core{font-weight:800;background:color-mix(in srgb,var(--core) 16%,transparent);color:color-mix(in srgb,var(--core) 70%,#071f35);}
       .al-chip-dot{width:8px;height:8px;border-radius:50%;flex:none;}
@@ -220,6 +224,7 @@
         .al-row .al-col-core{grid-column:2;grid-row:3;}
         .al-row .al-col-used{display:none;}
         .al-row .al-col-due{display:none;}
+        .al-row .al-col-req,.al-row .al-col-comp{display:none;}
         .al-row .al-row-actions{grid-column:3;grid-row:1 / span 3;}
         .al-grid3,.al-grid2{grid-template-columns:1fr;}
         .al-grid4{grid-template-columns:1fr 1fr;}
@@ -279,9 +284,15 @@
 
         <div class="al-card">
           <div class="al-toolbar">
-            <input type="search" class="al-search" id="alSearch" placeholder="Search titles, instructions, tags…" aria-label="Search assignments" />
+            <input type="search" class="al-search" id="alSearch" placeholder="Search titles, instructions, components…" aria-label="Search assignments" />
             <select class="al-select" id="alWeekFilter" aria-label="Filter by week"></select>
             <select class="al-select" id="alCoreFilter" aria-label="Filter by core"></select>
+            <select class="al-select" id="alCompFilter" aria-label="Filter by component" hidden></select>
+            <select class="al-select" id="alReqFilter" aria-label="Filter by required or optional">
+              <option value="">Required &amp; optional</option>
+              <option value="required">Required</option>
+              <option value="optional">Optional</option>
+            </select>
             <select class="al-select" id="alCatFilter" aria-label="Filter by category"></select>
             <select class="al-select" id="alSort" aria-label="Sort">
               <option value="code">By code (week, core)</option>
@@ -294,7 +305,7 @@
           </div>
           <div class="al-list-head">
             <input type="checkbox" id="alSelectAll" aria-label="Select all shown" style="width:17px;height:17px;accent-color:#071f35;margin:0;" />
-            <span>Code</span><span>Week</span><span>Assignment</span><span>Due after</span><span>Core</span><span>Assigned</span><span></span>
+            <span>Code</span><span>Week</span><span>Assignment</span><span>Required</span><span>Due after</span><span>Core</span><span>Component</span><span>Assigned</span><span></span>
           </div>
           <div id="alList"></div>
         </div>
@@ -334,11 +345,13 @@
         </div>
         <div class="al-grid4">
           <div class="al-field"><label for="alEdCore">Core</label><select class="al-input" id="alEdCore"></select></div>
+          <div class="al-field" id="alEdCompWrap"><label for="alEdComponent">Component</label><input type="text" class="al-input" id="alEdComponent" list="alCompList" placeholder="e.g. Fitness" maxlength="60" /><datalist id="alCompList"></datalist></div>
           <div class="al-field"><label for="alEdWeek">Week <span class="al-code-preview" id="alEdCode" hidden></span></label><input type="number" class="al-input" id="alEdWeek" min="1" max="99" placeholder="—" /></div>
           <div class="al-field"><label for="alEdCategory">Category</label><input type="text" class="al-input" id="alEdCategory" list="alCatList" placeholder="e.g. Onboarding" maxlength="60" /></div>
           <div class="al-field"><label for="alEdDue">Due after (days)</label><input type="number" class="al-input" id="alEdDue" min="0" max="365" placeholder="—" /></div>
         </div>
-        <div class="al-field">
+        <!-- Tags are retired from the UI; the field stays hidden so saving keeps any old tags. -->
+        <div class="al-field" hidden>
           <label for="alEdTags">Tags</label>
           <input type="text" class="al-input" id="alEdTags" placeholder="Comma separated, e.g. journaling, week 1" />
         </div>
@@ -351,9 +364,9 @@
         </div>
         <div class="al-ed-view" id="alEdReqWrap">
           <span class="al-ed-view-label">Counts as</span>
-          <div class="al-ed-tabs" role="radiogroup" aria-label="Required or extra credit">
+          <div class="al-ed-tabs" role="radiogroup" aria-label="Required or optional">
             <button type="button" class="al-ed-tab" role="radio" id="alEdReqRequired" aria-checked="true">Required</button>
-            <button type="button" class="al-ed-tab" role="radio" id="alEdReqExtra" aria-checked="false">Extra Credit</button>
+            <button type="button" class="al-ed-tab" role="radio" id="alEdReqExtra" aria-checked="false">Optional</button>
           </div>
         </div>
         <div class="al-ed-view">
