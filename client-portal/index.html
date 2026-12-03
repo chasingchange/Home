@@ -1212,10 +1212,14 @@
       .cp-dash:has(#cpCoachView:not([hidden])){width:min(100%,1400px);padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px);box-sizing:border-box;}
       .cp-coach-view{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;}
       .cp-coach-view > *{min-width:0;max-width:100%;}
-      .cp-coach-view.is-database .cp-roster-stats,.cp-coach-view.is-forms .cp-roster-stats{display:none;}
+      .cp-coach-view.is-database .cp-roster-stats,.cp-coach-view.is-forms .cp-roster-stats,.cp-coach-view.is-curriculum .cp-roster-stats{display:none;}
       .cp-coach-nav{grid-column:1 / -1;margin-bottom:0 !important;}
       .cp-coach-view.is-database .cp-roster-card:not(.cp-db-card),.cp-coach-view.is-database .cp-coach-aside{display:none;}
       .cp-coach-view.is-forms .cp-roster-card:not(.cp-forms-card),.cp-coach-view.is-forms .cp-coach-aside{display:none;}
+      .cp-coach-view.is-curriculum .cp-roster-card:not(.cp-cur-card),.cp-coach-view.is-curriculum .cp-coach-aside{display:none;}
+      /* Education Curriculum tab (coach): one curriculum shared by every client */
+      .cp-cur-card{grid-column:1 / -1;min-width:0;}
+      .cp-cur-card .cp-core-chips{margin-top:16px;}
       /* Forms tab (coach): every form clients fill in, each opens the form editor */
       .cp-forms-card{grid-column:1 / -1;min-width:0;}
       .cp-forms-list{margin-top:16px;display:grid;gap:10px;}
@@ -1428,11 +1432,6 @@
       .cp-sheet-overlay{position:fixed;inset:0;z-index:10200;background:rgba(7,31,53,.28);display:flex;justify-content:flex-end;}
       .cp-sheet-overlay[hidden]{display:none;}
       .cp-sheet-backdrop{flex:1;cursor:pointer;}
-      /* Full-page variant (Education Curriculum): fills the screen, content centred. */
-      .cp-sheet-overlay--page{background:#fff;}
-      .cp-sheet-overlay--page .cp-sheet-backdrop{display:none;}
-      .cp-sheet.cp-sheet--page{width:100%;border-left:0;padding:40px max(24px, calc((100% - 880px) / 2)) 80px;}
-      @media(max-width:600px){.cp-sheet.cp-sheet--page{padding:28px 16px 64px;}}
       .cp-sheet{width:min(600px,100%);height:100%;background:#fff;border-left:1px solid rgba(7,31,53,.1);overflow:auto;padding:32px 36px 56px;box-sizing:border-box;}
       .cp-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;}
       .cp-sheet-title{font-family:"Raleway",sans-serif;font-weight:800;font-size:30px;line-height:1.12;letter-spacing:-.01em;margin:12px 0 0;}
@@ -2351,7 +2350,7 @@
           </aside>
           <div class="cp-card cp-roster-card cp-db-card" id="cpDbCard" hidden>
             <div class="cp-card-head" style="align-items:center;">
-              <div><p class="cp-kicker">Master database</p><h3 class="cp-card-title">Client database</h3></div>
+              <div><p class="cp-kicker">Coach</p><h3 class="cp-card-title">Client database</h3></div>
               <div class="cp-db-filter" role="group" aria-label="Show">
                 <button type="button" class="cp-btn-sm is-on" data-db-filter="active" aria-pressed="true">Current</button>
                 <button type="button" class="cp-btn-sm" data-db-filter="all" aria-pressed="false">All</button>
@@ -2363,6 +2362,21 @@
             <div><p class="cp-kicker">Forms</p><h3 class="cp-card-title">Client forms</h3></div>
             <p class="cp-body-text" style="margin-top:6px;">Every form your clients fill in. Edit one to reword, reorder or add questions; nothing changes for clients until you save.</p>
             <div class="cp-forms-list" id="cpFormsList"></div>
+          </div>
+          <div class="cp-card cp-roster-card cp-cur-card" id="cpCurCard" hidden>
+            <div><p class="cp-kicker">Education</p><h3 class="cp-card-title" id="cpCurTitle">Curriculum</h3></div>
+            <p class="cp-body-text" style="margin-top:6px;">Every client sees these questions and answers them out loud on calls. Edits save as you go.</p>
+            <div class="cp-core-chips" id="cpCurCoreChips" role="tablist" aria-label="Core"></div>
+            <div id="cpCurBody"></div>
+            <div class="cp-panel" style="margin-top:24px;background:#f5f5f7;">
+              <p class="cp-ci-label" style="margin-bottom:12px;">Add questions to <span id="cpCurCoreName"></span></p>
+              <label class="cp-ci-hint" for="cpCurCompetency">Competency</label>
+              <input type="text" id="cpCurCompetency" class="cp-ci-input" style="max-width:none;" list="cpCurCompetencyList" placeholder="e.g. Protein basics" maxlength="80" />
+              <datalist id="cpCurCompetencyList"></datalist>
+              <label class="cp-ci-hint" for="cpCurQuestions" style="display:block;margin-top:14px;">Questions — one per line</label>
+              <textarea id="cpCurQuestions" class="cp-textarea" placeholder="Why does protein matter in a calorie deficit?&#10;Roughly how much protein do you aim for per day?"></textarea>
+              <div class="cp-btn-row"><button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpCurAddBtn">Add questions</button><span class="cp-save-note" id="cpCurNote"></span></div>
+            </div>
           </div>
         </div>
       </section>
@@ -2384,29 +2398,6 @@
       <div class="cp-sheet-backdrop" data-close-hw-sheet></div>
       <div class="cp-sheet" id="cpHwSheet" role="dialog" aria-modal="true" aria-labelledby="cpHwSheetTitle"></div>
       <input type="file" id="cpHwFileInput" multiple hidden />
-    </div>
-
-    <!-- EDUCATION CURRICULUM EDITOR (coach) — one curriculum shared by every client -->
-    <div class="cp-sheet-overlay cp-sheet-overlay--page" id="cpCurOverlay" hidden>
-      <div class="cp-sheet-backdrop" data-close-cur></div>
-      <div class="cp-sheet cp-sheet--page" role="dialog" aria-modal="true" aria-labelledby="cpCurTitle">
-        <div class="cp-sheet-head">
-          <div><p class="cp-kicker">Education</p><h2 class="cp-sheet-title" id="cpCurTitle">Curriculum</h2></div>
-          <button type="button" class="cp-sheet-close" data-close-cur aria-label="Close">×</button>
-        </div>
-        <p class="cp-sheet-lede">Every client sees these questions and answers them out loud on calls. Edits save as you go.</p>
-        <div class="cp-core-chips" id="cpCurCoreChips" role="tablist" aria-label="Core"></div>
-        <div id="cpCurBody"></div>
-        <div class="cp-panel" style="margin-top:24px;background:#f5f5f7;">
-          <p class="cp-ci-label" style="margin-bottom:12px;">Add questions to <span id="cpCurCoreName"></span></p>
-          <label class="cp-ci-hint" for="cpCurCompetency">Competency</label>
-          <input type="text" id="cpCurCompetency" class="cp-ci-input" style="max-width:none;" list="cpCurCompetencyList" placeholder="e.g. Protein basics" maxlength="80" />
-          <datalist id="cpCurCompetencyList"></datalist>
-          <label class="cp-ci-hint" for="cpCurQuestions" style="display:block;margin-top:14px;">Questions — one per line</label>
-          <textarea id="cpCurQuestions" class="cp-textarea" placeholder="Why does protein matter in a calorie deficit?&#10;Roughly how much protein do you aim for per day?"></textarea>
-          <div class="cp-btn-row"><button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpCurAddBtn">Add questions</button><span class="cp-save-note" id="cpCurNote"></span></div>
-        </div>
-      </div>
     </div>
 
     <!-- ONBOARDING CHECKLIST EDITOR (coach) — the template new clients' checklists start from -->
