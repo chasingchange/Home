@@ -846,19 +846,26 @@
       .cp-comp-qlabel{margin:16px 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:rgba(7,31,53,.45);}
       .cp-comp-qs{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14.5px;line-height:1.5;color:#071f35;}
       /* competencies (coach editor) */
-      .cp-comp-editor{display:grid;gap:12px;}
-      .cp-comp-rank{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;}
-      .cp-comp-rank-n{width:28px;height:28px;margin-top:14px;border-radius:50%;background:#071f35;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;}
-      .cp-comp-edit{border:1px solid rgba(7,31,53,.12);border-radius:14px;padding:14px 16px;background:#fff;}
-      .cp-comp-edit-head{display:flex;gap:8px;align-items:center;}
-      .cp-comp-edit-head .cp-ci-input{flex:1;max-width:none;font-weight:700;}
-      .cp-comp-core,.cp-comp-link{font:inherit;font-size:13px;font-weight:600;height:36px;border-radius:10px;border:1px solid rgba(7,31,53,.16);background:#fff;color:#071f35;padding:0 10px;}
-      .cp-comp-link{margin-top:10px;max-width:100%;}
-      .cp-comp-del{all:unset;cursor:pointer;padding:6px 9px;border-radius:8px;color:rgba(7,31,53,.45);}
+      .cp-comp-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
+      .cp-comp-edit{border:1px solid rgba(7,31,53,.1);border-radius:16px;padding:16px 20px 18px;background:#fff;transition:border-color .15s,box-shadow .15s;}
+      .cp-comp-edit:focus-within{border-color:rgba(26,111,168,.4);box-shadow:0 0 0 3px rgba(26,111,168,.08);}
+      .cp-comp-edit-meta{display:flex;align-items:center;gap:10px;min-height:28px;}
+      .cp-comp-edit-n{flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:rgba(7,31,53,.07);color:rgba(7,31,53,.6);font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
+      .cp-comp-edit-span{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:rgba(7,31,53,.5);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .cp-comp-core{flex:none;width:auto;font:inherit;font-size:12.5px;font-weight:700;height:28px;border-radius:999px;border:1px solid rgba(7,31,53,.14);background:#fff;color:#071f35;padding:0 8px;cursor:pointer;}
+      .cp-comp-del{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;color:rgba(7,31,53,.4);}
       .cp-comp-del:hover{color:#c01a38;background:rgba(192,26,56,.08);}
-      .cp-comp-edit .cp-comp-span{margin:8px 0 0;}
-      .cp-comp-desc-input{margin-top:8px;min-height:64px;}
-      @media(max-width:600px){.cp-comp-edit-head{flex-wrap:wrap;}.cp-comp-edit-head .cp-ci-input{flex-basis:100%;}}
+      .cp-comp-title-input,.cp-comp-desc-input,.cp-cur-group-title,.cp-cur-q{display:block;width:100%;box-sizing:border-box;border:1px solid transparent;border-radius:10px;background:transparent;color:#071f35;outline:none;transition:background .15s,border-color .15s;}
+      .cp-comp-title-input:hover,.cp-comp-desc-input:hover,.cp-cur-group-title:hover,.cp-cur-q:hover{background:rgba(7,31,53,.035);}
+      .cp-comp-title-input:focus,.cp-comp-desc-input:focus,.cp-cur-group-title:focus,.cp-cur-q:focus{background:#fff;border-color:rgba(26,111,168,.45);}
+      .cp-comp-title-input{margin:8px 0 0 -10px;width:calc(100% + 20px);padding:6px 10px;font-family:"Raleway",sans-serif;font-size:19px;font-weight:800;line-height:1.3;}
+      .cp-comp-desc-input{margin:2px 0 0 -10px;width:calc(100% + 20px);padding:6px 10px;font-family:"Muli","Mulish",sans-serif;font-size:14.5px;line-height:1.55;color:rgba(7,31,53,.78);resize:none;overflow:hidden;min-height:0;}
+      .cp-comp-desc-input::placeholder,.cp-comp-title-input::placeholder{color:rgba(7,31,53,.35);}
+      .cp-comp-edit-sub{margin:12px 0 0;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:rgba(7,31,53,.42);}
+      .cp-comp-edit .cp-comp-chips{margin-top:8px;align-items:center;}
+      .cp-comp-link{width:auto;flex:none;font:inherit;font-size:12.5px;font-weight:700;height:30px;max-width:100%;border-radius:999px;border:1px dashed rgba(7,31,53,.3);background:#fff;color:rgba(7,31,53,.65);padding:0 12px;cursor:pointer;}
+      .cp-comp-link:hover{border-color:#071f35;color:#071f35;}
+      @media(max-width:600px){.cp-comp-edit{padding:14px 14px 16px;}.cp-comp-title-input{font-size:17px;}.cp-comp-edit-span{white-space:normal;}}
       .cp-edu-list{display:grid;gap:12px;}
       .cp-edu-card{background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:20px 22px;}
       .cp-edu-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
@@ -1030,14 +1037,26 @@
       .cp-core-chip.is-active small{color:rgba(255,255,255,.65);}
       .cp-core-chip:disabled{cursor:default;opacity:.5;}
       .cp-core-chip:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}
-      .cp-cur-group{margin-top:22px;}
-      .cp-cur-group-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
-      .cp-cur-group-head input{max-width:none;flex:1;font-family:"Raleway",sans-serif;font-weight:800;}
-      .cp-cur-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px;}
-      .cp-cur-row .cp-textarea{min-height:64px;flex:1;}
-      .cp-cur-row-actions{display:flex;flex-direction:column;gap:2px;}
-      .cp-cur-row-actions button{all:unset;cursor:pointer;width:30px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(7,31,53,.5);}
+      .cp-cur-section-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:22px 0 12px;}
+      .cp-cur-section-head .cp-ci-label{margin:0;}
+      .cp-cur-section-hint{font-size:12.5px;color:rgba(7,31,53,.45);}
+      .cp-cur-section-head .cp-save-note{margin-left:auto;}
+      .cp-cur-add{display:flex;gap:8px;align-items:center;margin-top:12px;padding:10px;border:1px dashed rgba(7,31,53,.2);border-radius:16px;}
+      .cp-cur-add .cp-ci-input{flex:1;max-width:none;height:40px;border-color:transparent;background:transparent;}
+      .cp-cur-add .cp-ci-input:focus{border-color:rgba(26,111,168,.45);background:#fff;outline:none;}
+      @media(max-width:600px){.cp-cur-add{flex-wrap:wrap;}.cp-cur-add .cp-ci-input{flex:1 1 100%;}}
+      .cp-cur-group{margin-top:14px;border:1px solid rgba(7,31,53,.1);border-radius:16px;padding:12px 14px 10px;background:#fff;}
+      .cp-cur-group-head{margin:0 0 4px;}
+      .cp-cur-group-title{padding:6px 8px;font-family:"Raleway",sans-serif;font-size:16px;font-weight:800;}
+      .cp-cur-row{display:flex;gap:6px;align-items:flex-start;padding:2px 0;}
+      .cp-cur-row-n{flex:none;width:22px;padding-top:9px;text-align:right;font-size:13px;font-weight:700;color:rgba(7,31,53,.4);font-variant-numeric:tabular-nums;}
+      .cp-cur-q{flex:1;min-width:0;padding:7px 8px;font-family:"Muli","Mulish",sans-serif;font-size:14.5px;line-height:1.5;resize:none;overflow:hidden;}
+      .cp-cur-row-actions{display:flex;gap:2px;padding-top:4px;opacity:0;transition:opacity .15s;}
+      .cp-cur-row:hover .cp-cur-row-actions,.cp-cur-row:focus-within .cp-cur-row-actions{opacity:1;}
+      @media(hover:none){.cp-cur-row-actions{opacity:1;}}
+      .cp-cur-row-actions button{all:unset;cursor:pointer;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(7,31,53,.5);}
       .cp-cur-row-actions button:hover{background:rgba(7,31,53,.07);color:#071f35;}
+      .cp-cur-row-actions button:disabled{cursor:default;opacity:.25;background:none;}
       .cp-cur-row-actions button[data-cur-del]:hover{background:rgba(240,35,72,.1);color:#c01a38;}
       .cp-queue-click:hover{background:rgba(7,31,53,.03);}
       .cp-client-view{display:grid;grid-template-columns:264px 1fr;gap:28px;align-items:start;}
@@ -1430,6 +1449,24 @@
       .cp-onb-form-head span{font-size:12px;color:rgba(7,31,53,.5);}
       .cp-onb-answers > summary{list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:#1a6fa8;padding:4px 0;}
       .cp-onb-answers[open] > summary{margin-bottom:10px;}
+      .cp-todo-head{margin:14px 0 4px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:rgba(7,31,53,.45);}
+      .cp-todo-head:first-child{margin-top:4px;}
+      .cp-todo-onb{padding-left:12px !important;box-shadow:inset 3px 0 0 #2a9df0;}
+      /* goals suggested from the onboarding form */
+      .cp-onb-sug{margin-top:16px;padding:14px;border-radius:14px;background:#f5f7fa;}
+      .cp-onb-sug-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+      .cp-onb-sug-head h4{margin:0;font-family:"Raleway",sans-serif;font-weight:800;font-size:14px;color:#071f35;}
+      .cp-onb-sug-note{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:rgba(7,31,53,.55);}
+      .cp-onb-sug-again{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:rgba(7,31,53,.5);padding:4px 8px;border-radius:8px;}
+      .cp-onb-sug-again:hover{color:#071f35;background:rgba(7,31,53,.06);}
+      .cp-onb-sug-card{margin-top:10px;padding:12px 14px 12px 16px;border-radius:12px;background:#fff;border:1px solid rgba(7,31,53,.08);border-left:4px solid var(--core,rgba(7,31,53,.2));}
+      .cp-onb-sug-core{margin:0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:rgba(7,31,53,.45);}
+      .cp-onb-sug-title{margin:2px 0 0;font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;line-height:1.35;color:#071f35;}
+      .cp-onb-sug-desc{margin:4px 0 0;font-size:13.5px;line-height:1.5;color:rgba(7,31,53,.72);}
+      .cp-onb-sug-ms{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:rgba(7,31,53,.72);}
+      .cp-onb-sug-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;}
+      .cp-onb-sug-x{all:unset;cursor:pointer;margin-left:auto;font-size:12.5px;font-weight:700;color:rgba(7,31,53,.4);padding:4px 8px;border-radius:8px;}
+      .cp-onb-sug-x:hover{color:#c01a38;background:rgba(192,26,56,.08);}
       /* Onboarding checklist editor */
       .cp-ocl-ed-list{margin-top:24px;display:grid;gap:8px;}
       .cp-ocl-ed-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px;border-radius:12px;border:1px solid rgba(7,31,53,.08);}
@@ -2378,7 +2415,7 @@
             </div>
             <div class="cp-card cp-roster-card">
               <p class="cp-kicker">To Do List</p>
-              <h3 class="cp-card-title">To review</h3>
+              <h3 class="cp-card-title">To do</h3>
               <p class="cp-body-text" id="cpHwQueueSummary"></p>
               <div class="cp-flag-list" id="cpHwQueueList"></div>
             </div>
@@ -2409,14 +2446,13 @@
             <div><p class="cp-kicker">Education</p><h3 class="cp-card-title" id="cpCurTitle">Competencies</h3></div>
             <p class="cp-body-text" style="margin-top:6px;">The skills every client builds, each earned through master assignments from the Assignment Library. A competency’s timeline is its assignments’ weeks (B.9 → B.11 = Weeks 9–11) and the list is ranked by it. Edits save as you go and show on every client’s Education tab.</p>
             <div class="cp-core-chips" id="cpCurCoreChips" role="tablist" aria-label="Core"></div>
-            <p class="cp-ci-label" style="margin:22px 0 12px;"><span id="cpCompCoreName"></span> competencies · timeline order</p>
+            <div class="cp-cur-section-head"><p class="cp-ci-label"><span id="cpCompCoreName"></span> competencies</p><span class="cp-cur-section-hint">Ordered by their assignments’ weeks</span><span class="cp-save-note" id="cpCompNote"></span></div>
             <div id="cpCompBody" class="cp-comp-editor"></div>
-            <div class="cp-panel" id="cpCompAdd" style="margin-top:16px;background:#f5f5f7;">
-              <label class="cp-ci-hint" for="cpCompTitle">New competency</label>
-              <input type="text" id="cpCompTitle" class="cp-ci-input" style="max-width:none;" placeholder="e.g. Repeatable meal system" maxlength="120" />
-              <div class="cp-btn-row"><button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpCompAddBtn">Add competency</button><span class="cp-save-note" id="cpCompNote"></span></div>
+            <div class="cp-cur-add" id="cpCompAdd">
+              <input type="text" id="cpCompTitle" class="cp-ci-input" placeholder="New competency, e.g. Repeatable meal system" maxlength="120" aria-label="New competency" />
+              <button type="button" class="cp-btn-sm cp-btn-sm--primary" id="cpCompAddBtn">Add competency</button>
             </div>
-            <p class="cp-ci-label" style="margin:32px 0 4px;">Review questions</p>
+            <p class="cp-ci-label" style="margin:36px 0 4px;">Review questions</p>
             <p class="cp-body-text" style="margin:0 0 4px;">Clients answer these out loud on calls. Questions filed under a competency’s exact name show on that competency’s card.</p>
             <div id="cpCurBody"></div>
             <div class="cp-panel" style="margin-top:24px;background:#f5f5f7;">
@@ -2451,7 +2487,7 @@
       <input type="file" id="cpHwFileInput" multiple hidden />
     </div>
 
-    <!-- ONBOARDING CHECKLIST EDITOR (coach) — the template new clients' checklists start from -->
+    <!-- ONBOARDING CHECKLIST EDITOR (coach) — the one checklist every client's Onboarding tab shows -->
     <div class="cp-sheet-overlay" id="cpOclOverlay" hidden>
       <div class="cp-sheet-backdrop" data-close-ocl></div>
       <div class="cp-sheet cp-fm-sheet" role="dialog" aria-modal="true" aria-labelledby="cpOclTitle">
@@ -2459,7 +2495,7 @@
           <div><p class="cp-kicker">Forms</p><h2 class="cp-sheet-title" id="cpOclTitle">Onboarding checklist</h2></div>
           <button type="button" class="cp-sheet-close" data-close-ocl aria-label="Close">×</button>
         </div>
-        <p class="cp-sheet-lede">Your to-dos for each new client, on their Onboarding &amp; Offboarding tab. A <b>Card</b> starts a new box (like Body Onboarding), a <b>Heading</b> groups the tasks under it. Reword, reorder or add tasks; saving changes the checklist for new clients. Clients you’ve already started ticking keep theirs.</p>
+        <p class="cp-sheet-lede">Your to-dos for each new client, on their Onboarding &amp; Offboarding tab. A <b>Card</b> starts a new box (like Body Onboarding), a <b>Heading</b> groups the tasks under it. Reword, reorder or add tasks; saving updates the checklist for every client right away. Ticks they already have stay ticked.</p>
         <div class="cp-ocl-ed-list" id="cpOclEdList"></div>
         <div class="cp-btn-row" style="margin-top:14px;">
           <button type="button" class="cp-btn-sm" data-ocl-new="task">+ Task</button>
