@@ -25,26 +25,19 @@
       .al-lede{margin:12px 0 0;font-size:16px;line-height:1.6;color:rgba(7,31,53,.6);max-width:640px;}
       .al-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;padding-bottom:28px;}
       .al-head-actions{display:flex;gap:8px;flex-wrap:wrap;}
-      /* Audit assignments panel (markup from ../checkin-notes/assign.js, which uses cn- classes). */
-      .al-audit{margin-bottom:20px;}
-      .cn-btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border-radius:980px;font-family:"Raleway",sans-serif;font-size:14px;font-weight:700;color:#071f35;background:rgba(7,31,53,.07);white-space:nowrap;}
-      .cn-btn:hover{background:rgba(7,31,53,.12);}
-      .cn-btn:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}
-      .cn-btn--primary{background:#071f35;color:#fff;}
-      .cn-btn--primary:hover{background:#071f35;opacity:.88;}
-      .cn-btn:disabled{opacity:.4;cursor:not-allowed;}
-      .cn-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(7,31,53,.06);color:rgba(7,31,53,.7);white-space:nowrap;}
-      .cn-chip--in{background:rgba(119,215,112,.18);color:#2f7a2b;}
-      .cn-label{font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;}
-      .cn-linkbtn{all:unset;cursor:pointer;font-weight:700;color:#1a6fa8;}
-      .cn-linkbtn:hover{text-decoration:underline;}
-      .cn-minilink{font-size:13px;font-weight:700;color:#1a6fa8;text-decoration:none;}
-      .cn-minilink:hover{text-decoration:underline;}
-      .cn-hint{font-size:12.5px;color:rgba(7,31,53,.5);}
-      .cn-import{display:grid;gap:12px;padding:16px;}
-      .cn-imp-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;}
-      .cn-as-detail{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(7,31,53,.035);font-size:13.5px;}
-      .cn-as-title{color:#071f35;}
+      /* Audit assignments: a bar at the top of the editor while stepping through the masters. */
+      .al-audit-bar{display:grid;gap:10px;margin:0 0 18px;padding:14px 16px;border-radius:14px;background:rgba(42,157,240,.07);border:1px solid rgba(42,157,240,.22);}
+      .al-audit-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13.5px;color:rgba(7,31,53,.65);}
+      .al-audit-label{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#1a6fa8;}
+      .al-audit-top .al-check{font-size:13px;}
+      .al-audit-top .al-check input{width:15px;height:15px;}
+      .al-audit-end{margin-left:auto;}
+      .al-audit-gaps{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;}
+      .al-audit-gaps li{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:700;background:rgba(245,139,28,.14);color:#9a520a;}
+      .al-audit-ok{margin:0;font-size:13.5px;font-weight:700;color:#2f7a2b;}
+      .al-audit-done{font-weight:800;color:#2f7a2b;}
+      .al-audit-nav{display:flex;flex-wrap:wrap;gap:8px;}
+      .al-audit-nav .al-btn--primary{margin-left:auto;}
       .al-back{display:inline-block;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);text-decoration:none;margin-bottom:14px;}
       .al-back:hover{color:#071f35;}
 
@@ -156,6 +149,21 @@
       .al-grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;}
       .al-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(7,31,53,.06);color:#071f35;white-space:nowrap;}
       .al-chip--core{font-weight:800;background:color-mix(in srgb,var(--core) 16%,transparent);color:color-mix(in srgb,var(--core) 70%,#071f35);}
+      /* Colored pick-lists (Core / Component / Category), like a Notion select. */
+      .al-sel{position:relative;}
+      .al-sel-btn{display:flex;align-items:center;gap:8px;width:100%;height:44px;box-sizing:border-box;border-radius:12px;border:1px solid rgba(7,31,53,.16);background:#fff;padding:0 10px 0 10px;font:inherit;font-size:15px;color:#071f35;cursor:pointer;text-align:left;}
+      .al-sel-btn:focus{outline:none;border-color:rgba(7,31,53,.4);}
+      .al-sel-btn::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:2px solid rgba(7,31,53,.4);border-bottom:2px solid rgba(7,31,53,.4);transform:translateY(-2px) rotate(45deg);}
+      .al-sel-btn .al-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+      .al-sel-empty{color:rgba(7,31,53,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .al-sel-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:280px;box-sizing:border-box;background:#fff;border:1px solid rgba(7,31,53,.12);border-radius:12px;box-shadow:0 10px 30px rgba(7,31,53,.16);padding:6px;}
+      .al-sel-search{width:100%;box-sizing:border-box;height:34px;border-radius:8px;border:1px solid rgba(7,31,53,.16);padding:0 10px;font:inherit;font-size:14px;color:#071f35;outline:none;margin-bottom:6px;}
+      .al-sel-search:focus{border-color:rgba(7,31,53,.4);}
+      .al-sel-list{max-height:240px;overflow-y:auto;}
+      .al-sel-opt{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:5px 6px;border-radius:8px;font:inherit;font-size:13px;color:rgba(7,31,53,.6);cursor:pointer;text-align:left;}
+      .al-sel-opt.is-active{background:rgba(7,31,53,.06);}
+      .al-sel-opt.is-current::after{content:"✓";margin-left:auto;font-weight:800;color:#071f35;}
+      .al-sel-none{padding:6px;font-size:13px;color:rgba(7,31,53,.45);}
       .al-chip-dot{width:8px;height:8px;border-radius:50%;flex:none;}
       .al-tag{display:inline-block;font-size:12px;font-weight:600;color:rgba(7,31,53,.6);background:rgba(7,31,53,.05);border-radius:999px;padding:2px 9px;margin:6px 4px 0 0;}
       .al-src{display:inline-block;vertical-align:2px;font-family:"Muli","Mulish",system-ui,sans-serif;font-size:11px;font-weight:700;color:rgba(7,31,53,.5);border:1px solid rgba(7,31,53,.14);border-radius:999px;padding:0 7px;line-height:17px;margin-left:8px;}
@@ -294,12 +302,10 @@
                 <button type="button" data-export="json">Download JSON backup<small>Re-importable here</small></button>
               </div>
             </div>
-            <button type="button" class="al-btn" id="alAuditBtn" aria-expanded="false" aria-controls="alAudit" title="Go through every current client's open assignments up to their week, one at a time">Audit assignments</button>
+            <button type="button" class="al-btn" id="alAuditBtn" title="Go through every assignment in the library, one at a time, and check its title, core, sections and the rest">Audit assignments</button>
             <button type="button" class="al-btn al-btn--primary" id="alNewBtn">+ New assignment</button>
           </div>
         </header>
-
-        <div class="al-card cn-import al-audit" id="alAudit" hidden aria-live="polite"></div>
 
         <div class="al-stats">
           <div class="al-card al-stat"><p class="al-stat-label">In library</p><p class="al-stat-num" id="alStatTotal">0</p></div>
@@ -352,6 +358,7 @@
       <div class="al-sheet">
         <button type="button" class="al-x" data-close="alEditor" aria-label="Close">✕</button>
         <p class="al-kicker">Assignment library</p>
+        <div class="al-audit-bar" id="alEdAudit" hidden aria-live="polite"></div>
         <h2 class="al-sheet-title" id="alEdHeading">New assignment</h2>
         <p class="al-meta-line" id="alEdMeta"></p>
         <div class="al-ed-cover" id="alEdCover" hidden>
@@ -367,10 +374,10 @@
           <input type="text" class="al-input" id="alEdTitle" maxlength="140" placeholder="e.g. Write your I AM statements" />
         </div>
         <div class="al-grid4">
-          <div class="al-field"><label for="alEdCore">Core</label><select class="al-input" id="alEdCore"></select></div>
-          <div class="al-field" id="alEdCompWrap"><label for="alEdComponent">Component</label><input type="text" class="al-input" id="alEdComponent" list="alCompList" placeholder="e.g. Fitness" maxlength="60" /><datalist id="alCompList"></datalist></div>
+          <div class="al-field"><label for="alEdCorePick">Core</label><select id="alEdCore" hidden></select><div class="al-sel" data-pick="alEdCore"></div></div>
+          <div class="al-field" id="alEdCompWrap"><label for="alEdComponentPick">Component</label><input type="hidden" id="alEdComponent" /><div class="al-sel" data-pick="alEdComponent"></div></div>
           <div class="al-field"><label for="alEdWeek">Week <span class="al-code-preview" id="alEdCode" hidden></span></label><input type="number" class="al-input" id="alEdWeek" min="1" max="99" placeholder="—" /></div>
-          <div class="al-field"><label for="alEdCategory">Category</label><input type="text" class="al-input" id="alEdCategory" list="alCatList" placeholder="e.g. Onboarding" maxlength="60" /></div>
+          <div class="al-field"><label for="alEdCategoryPick">Category</label><input type="hidden" id="alEdCategory" /><div class="al-sel" data-pick="alEdCategory"></div></div>
           <div class="al-field"><label for="alEdDue">Due after (days)</label><input type="number" class="al-input" id="alEdDue" min="0" max="365" placeholder="—" /></div>
         </div>
         <!-- Tags are retired from the UI; the field stays hidden so saving keeps any old tags. -->
@@ -416,7 +423,6 @@
         </div>
       </div>
     </div>
-    <datalist id="alCatList"></datalist>
 
     <!-- Assign -->
     <div class="al-modal" id="alAssign" hidden role="dialog" aria-modal="true" aria-labelledby="alAsHeading">
@@ -585,7 +591,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-file-viewer.js?v=20261201a"></script>
-    <script src="../checkin-notes/assign.js?v=20261203a"></script>
-    <script src="library.js?v=20261203c"></script>
+    <script src="library.js?v=20261203e"></script>
   </body>
 </html>
