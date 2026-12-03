@@ -4406,12 +4406,20 @@
   var hwTrack = { loading: false, waivers: {}, picks: {}, sel: null };  // waivers: client_id -> { library_id: true }
 
   function trackIsOff(i){ return /^(articles?|extra[\s-]*credits?)$/i.test(String(i.category || '').trim()); }
-  function trackIsExpected(i){ return (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); }); }
+  // Expected (★) = Required in the Assignment Library: the `required` column
+  // when set, else every assignment except Articles / Extra Credit. Old
+  // "Expected" / "Required" tags still count.
+  function trackIsExpected(i){
+    if (i.required === true || i.required === false) return i.required;
+    return !trackIsOff(i) || (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); });
+  }
   // The six cores plus General (library items with no core, codes G.1, G.2 …).
   var TRACK_CORES = CORE_DEFS.concat([{ key:'general', label:'General' }]);
   function trackCoreOf(i){ return i.core_key || 'general'; }
   function trackItems(core){
-    return (hwLibrary || []).filter(function(i){ return trackCoreOf(i) === core && ((i.week != null && !trackIsOff(i)) || trackIsExpected(i)); })
+    // Weekly items, plus anything explicitly Required (e.g. a required Article) or tagged so.
+    var pinned = function(i){ return i.required === true || (i.required !== false && (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); })); };
+    return (hwLibrary || []).filter(function(i){ return trackCoreOf(i) === core && ((i.week != null && !trackIsOff(i)) || pinned(i)); })
       .sort(function(a, b){
         var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
         return wa - wb || String(a.title).localeCompare(String(b.title));

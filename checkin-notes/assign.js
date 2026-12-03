@@ -51,7 +51,13 @@
   function isArticle(i){ return /^articles?$/i.test(String(i.category || '').trim()); }
   function isExtraCredit(i){ return /^extra[\s-]*credits?$/i.test(String(i.category || '').trim()); }
   function isOffTrack(i){ return isArticle(i) || isExtraCredit(i); }  // not part of the weekly track
-  function isExpected(i){ return (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); }); }
+  // Expected (★) = Required in the Assignment Library: the `required` column
+  // when set, else every assignment except Articles / Extra Credit. Old
+  // "Expected" / "Required" tags still count.
+  function isExpected(i){
+    if (i.required === true || i.required === false) return i.required;
+    return !isOffTrack(i) || (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); });
+  }
   function codeOf(i){
     var c = CORE_BY_KEY[i.core_key], hasWeek = i.week != null && i.week !== '';
     var suf = isArticle(i) ? 'A' : isExtraCredit(i) ? 'EC' : '';
@@ -85,7 +91,9 @@
   }
 
   function track(core){
-    return lib.filter(function(i){ return (i.core_key || 'general') === core &&((i.week != null && !isOffTrack(i)) || isExpected(i)); })
+    // Weekly items, plus anything explicitly Required (e.g. a required Article) or tagged so.
+    var pinned = function(i){ return i.required === true || (i.required !== false && (i.tags || []).some(function(t){ return /^(expected|required)$/i.test(String(t).trim()); })); };
+    return lib.filter(function(i){ return (i.core_key || 'general') === core && ((i.week != null && !isOffTrack(i)) || pinned(i)); })
       .sort(function(a, b){
         var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
         return wa - wb || String(a.title).localeCompare(String(b.title));
