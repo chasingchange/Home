@@ -434,7 +434,6 @@
           + '<div class="al-col-core">'+coreChip(i.core_key)+'</div>'
           + '<div class="al-col-comp">'+(String(i.component || '').trim() ? esc(i.component) : '<span class="al-row-meta">—</span>')+'</div>'
           + '<div class="al-col-used al-row-meta">'+(n ? plural(n, 'client') : 'Not yet')+'</div>'
-          + '<div class="al-row-actions"><button type="button" class="al-btn al-btn-sm" data-assign="'+i.id+'">Assign</button></div>'
           + '</div>';
       }).join('');
     }
@@ -478,8 +477,6 @@
   $('alList').addEventListener('click', function(e){
     var sel = e.target.closest('[data-sel]');
     if (sel) { var id = sel.getAttribute('data-sel'); if (sel.checked) selected[id] = true; else delete selected[id]; renderList(); return; }
-    var as = e.target.closest('[data-assign]');
-    if (as) { openAssign([as.getAttribute('data-assign')]); return; }
     var row = e.target.closest('.al-row');
     if (row) openEditor(byId(row.getAttribute('data-id')));
   });
