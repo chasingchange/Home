@@ -1275,6 +1275,14 @@
     renderClientPortal();
     renderViewToggle();
     renderVisionBand();
+    if (hwOpenFromDash && hwOpenFromDash.clientId === clientId) {
+      var hwId = hwOpenFromDash.id;
+      hwOpenFromDash = null;
+      if ((data.assignments || []).some(function(a){ return a.id === hwId; })) {
+        openHwSheet(hwId);
+        hwSheetFromDash = true;
+      }
+    }
     loadCrmCard(clientId);
     loadProfileCard(clientId);
     calLoadForClient(clientId);
@@ -1385,7 +1393,7 @@
     var nameById = {};
     clients.forEach(function(p){ nameById[p.id] = p.preferred_name || p.full_name || p.email; });
     hwReviewQueue = hwRows.map(function(r){
-      return { clientId: r.client_id, clientName: nameById[r.client_id] || 'Client', title: r.title, submittedAt: r.submitted_at };
+      return { id: r.id, clientId: r.client_id, clientName: nameById[r.client_id] || 'Client', title: r.title, submittedAt: r.submitted_at };
     });
     ciWeekByClient = {};
     // This week's form(s) all marked Completed (reviewed) on their Check-ins tab.
@@ -1449,7 +1457,7 @@
       .sort(function(a, b){ return String(a.onboarding.submittedAt || '').localeCompare(String(b.onboarding.submittedAt || '')); });
     var bits = [];
     if (onb.length) bits.push(onb.length + ' onboarding form' + (onb.length === 1 ? '' : 's'));
-    if (hwReviewQueue.length) bits.push(hwReviewQueue.length + ' homework');
+    if (hwReviewQueue.length) bits.push(hwReviewQueue.length + ' assignment' + (hwReviewQueue.length === 1 ? '' : 's') + ' to review');
     $('cpHwQueueSummary').textContent = bits.length ? bits.join(' · ') + ' waiting on you.' : 'You’re all caught up.';
     function head(t){ return '<p class="cp-todo-head">' + t + '</p>'; }
     var h = '';
@@ -1462,11 +1470,14 @@
       }).join('');
     }
     if (hwReviewQueue.length) {
-      if (onb.length) h += head('Homework');
+      if (onb.length) h += head('Assignments to review');
+      // A checklist: tick to mark the assignment complete (reviewed), or click
+      // the row to open the assignment itself.
       h += hwReviewQueue.map(function(r){
-        var when = r.submittedAt ? ' · ' + shortDate(new Date(r.submittedAt)) : '';
-        return '<div class="cp-flag-row cp-queue-click" role="button" tabindex="0" data-queue-client="'+esc(r.clientId)+'" data-queue-tab="homework">'
-          + '<p class="cp-flag-name">'+esc(r.clientName)+'</p><p class="cp-flag-why">'+esc(r.title)+esc(when)+'</p></div>';
+        var when = r.submittedAt ? ' · Submitted ' + shortDate(new Date(r.submittedAt)) : '';
+        return '<div class="cp-flag-row cp-queue-click cp-hwq-row" role="button" tabindex="0" data-queue-client="'+esc(r.clientId)+'" data-queue-tab="homework" data-queue-hw="'+esc(r.id)+'">'
+          + '<button type="button" class="cp-hw-rev" data-hwq-done="'+esc(r.id)+'" aria-pressed="false" title="Mark complete" aria-label="Mark '+esc(r.title)+' complete">✓</button>'
+          + '<div class="cp-hwq-text"><p class="cp-flag-name">'+esc(r.title)+'</p><p class="cp-flag-why">'+esc(r.clientName)+esc(when)+'</p></div></div>';
       }).join('');
     }
     $('cpHwQueueList').innerHTML = h;
@@ -1608,7 +1619,42 @@
     renderCiQueue();
   }
 
+  // To Do List tick: the assignment is marked complete (and reviewed) without
+  // opening it, then drops off the list.
+  async function onHwQueueDone(btn){
+    var id = btn.getAttribute('data-hwq-done');
+    var row = btn.closest('.cp-hwq-row');
+    btn.disabled = true;
+    btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true');
+    if (row) row.classList.add('is-done');
+    var now = new Date().toISOString();
+    var res = await sb.from('client_assignments').update({ status: 'complete', reviewed_at: now }).eq('id', id);
+    if (res.error) {
+      btn.disabled = false;
+      btn.classList.remove('is-on'); btn.setAttribute('aria-pressed', 'false');
+      if (row) row.classList.remove('is-done');
+      alert('Could not mark it complete: ' + res.error.message);
+      return;
+    }
+    setTimeout(function(){
+      hwReviewQueue = hwReviewQueue.filter(function(r){ return r.id !== id; });
+      renderHwQueue();
+    }, 350);
+  }
+
+  // An assignment opened from the dashboard's To Do List: its client's portal
+  // loads behind it, and closing it goes back to the dashboard.
+  var hwOpenFromDash = null; // { clientId, id } until the portal has loaded and opened it
+  var hwSheetFromDash = false;
+
   function onQueueActivate(e){
+    var done = e.target.closest('[data-hwq-done]');
+    if (done) {
+      if (e.type === 'keydown') return;  // the button handles its own Enter / Space as a click
+      e.preventDefault(); e.stopPropagation();
+      if (!done.disabled) onHwQueueDone(done);
+      return;
+    }
     var quick = e.target.closest('[data-ci-quick]');
     if (quick) {
       if (e.type === 'keydown') return;  // the button handles its own Enter / Space as a click
@@ -1621,6 +1667,8 @@
     e.preventDefault();
     var cid = row.getAttribute('data-queue-client');
     var c = findRosterClient(cid);
+    var hwId = row.getAttribute('data-queue-hw');
+    hwOpenFromDash = hwId ? { clientId: cid, id: hwId } : null;
     enterClientPortalView(cid, c ? c.name : '', row.getAttribute('data-queue-tab'));
   }
   ['cpHwQueueList','cpCiQueueList'].forEach(function(id){
@@ -5283,8 +5331,17 @@
     hwSheetTimer = setTimeout(function(){ ov.classList.remove('is-entering'); }, 700);
   }
 
+  // Closed by the coach (✕, backdrop or Escape): if it was opened from the
+  // dashboard's To Do List, go straight back there.
+  function closeHwSheetByUser(){
+    var back = hwSheetFromDash && state.view === 'client' && isCoachUser;
+    closeHwSheet();
+    if (back) exitClientPortalView();
+  }
+
   function closeHwSheet(){
     var ov = $('cpHwSheetOverlay');
+    hwSheetFromDash = false;
     hwOpenId = null;
     document.body.style.overflow = '';
     clearTimeout(hwSheetTimer);
@@ -5593,7 +5650,7 @@
   }
 
   $('cpHwSheetOverlay').addEventListener('click', async function(e){
-    if (e.target.closest('[data-close-hw-sheet]')) { closeHwSheet(); return; }
+    if (e.target.closest('[data-close-hw-sheet]')) { closeHwSheetByUser(); return; }
     var a = currentHw(); if (!a) return;
 
     var rm = e.target.closest('[data-file-remove-ctx="hw"]');
@@ -10681,7 +10738,7 @@
     if(!$('cpQeOverlay').hidden) { closeQuickEdit(); return; }
     if(!$('cpHwFormOverlay').hidden) { closeModal('cpHwFormOverlay'); return; }
     if(!$('cpGoalFormOverlay').hidden) { closeGoalForm(); return; }
-    if(!$('cpHwSheetOverlay').hidden) closeHwSheet();
+    if(!$('cpHwSheetOverlay').hidden) closeHwSheetByUser();
   });
 
   // ─── Coach: Client details (the roster's Edit button) ──────────────────
