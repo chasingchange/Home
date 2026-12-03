@@ -175,7 +175,7 @@ function codeFrom(raw: string): { core_key: string; week: number | null; categor
 
 // Notion titles often lead with the code ("B.1 Journal", "[B.1] Journal",
 // "B.1 - Journal"). The library shows the code on its own, so split it off.
-const TITLE_CODE_RE = /^\s*[\[(]?\s*([BMASCL])\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])\s*[\])]?\s*(?:[-–—:·|.)]\s*)?(?=\S)/i;
+const TITLE_CODE_RE = /^\s*[\[(]?\s*([BMASCLbmascl])[A-Z]?\s*[.\-]?\s*(\d{1,2})(?![A-Za-z0-9])\s*[\])]?\s*(?:[-–—:·|.)]\s*)?(?=\S)/;
 
 function splitTitleCode(raw: string): { title: string; code: { core_key: string; week: number } | null } {
   const title = String(raw ?? "").trim();
@@ -195,8 +195,10 @@ function isExtraCredit(category: string | null | undefined): boolean {
   return /^extra[\s-]*credits?$/i.test(String(category ?? "").trim());
 }
 
-function codeFor(coreKey: string, week: number | null, category?: string | null): string {
-  const suf = isArticle(category) ? "A" : isExtraCredit(category) ? "EC" : "";
+// Core letter + component letter + week: BN.1 = Body · Nutrition, week 1.
+function codeFor(coreKey: string, week: number | null, category?: string | null, component?: string | null): string {
+  const comp = (String(component ?? "").match(/[A-Za-z]/)?.[0] ?? "").toUpperCase();
+  const suf = comp + (isArticle(category) ? "A" : isExtraCredit(category) ? "EC" : "");
   if (week == null && !suf) return "";
   return (CORES[coreKey]?.[0] ?? "W") + suf + (week == null ? "" : "." + week);
 }
@@ -489,7 +491,7 @@ function propsFor(row: Json, schema: Json): Json {
   const named = (names: string[]) => entries.find(([k]) => names.includes(k.trim().toLowerCase()));
   // No Code column in Notion → keep the code in the page title there, as the
   // database had it, so pushing doesn't strip "B.1" off Notion pages.
-  const titleCode = named(["code", "assignment code"]) ? "" : codeFor(row.core_key, row.week, row.category);
+  const titleCode = named(["code", "assignment code"]) ? "" : codeFor(row.core_key, row.week, row.category, row.component);
   const bareTitle = splitTitleCode(row.title || "").title || "Untitled assignment";
   props[titleName] = { title: chunks(titleCode ? titleCode + " " + bareTitle : bareTitle) };
 
@@ -503,7 +505,7 @@ function propsFor(row: Json, schema: Json): Json {
 
   setText(named(["core", "cores", "core key"]), CORES[row.core_key] ?? "");
   setText(named(["category", "type", "section", "group"]), row.category ?? "");
-  setText(named(["code", "assignment code"]), codeFor(row.core_key, row.week, row.category));
+  setText(named(["code", "assignment code"]), codeFor(row.core_key, row.week, row.category, row.component));
   const week = named(["week", "wk", "week #", "week number"]);
   if (week && week[1].type === "number") props[week[0]] = { number: row.week ?? null };
   else setText(week, row.week == null ? "" : "Week " + row.week);

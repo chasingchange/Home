@@ -118,5 +118,93 @@
     show(img ? img.getAttribute('alt') : a.textContent.replace(/\s*—\s*open PDF ↗\s*$/, ''), img ? 'img' : 'pdf', a.getAttribute('href'));
   });
 
+  // ─── PDFs embedded in an assignment ──────────────────────────────────────
+  // <div class="… cp-hw-embed--pdf" data-pdf="url" data-pdf-name="name"> is
+  // filled with the PDF's own pages (drawn with PDF.js), one under another,
+  // instead of the browser's PDF viewer in a frame, which on phones shows only
+  // a still of the first page. Pages are kept per URL, so the library's live
+  // preview doesn't redraw them on every keystroke. If PDF.js can't load the
+  // file, it falls back to the browser viewer.
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  var pdfLib = null, pdfPages = {};
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = ''
+      + '.cc-pdf{max-height:75vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;border:1px solid rgba(7,31,53,.12);border-radius:12px;background:#eef1f4;}'
+      + '.cc-pdf img{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;border-radius:4px;box-shadow:0 1px 4px rgba(7,31,53,.18);}'
+      + '.cc-pdf img:last-child{margin-bottom:0;}'
+      + '.cc-pdf-msg{margin:0;padding:24px 8px;text-align:center;font-size:14px;color:rgba(7,31,53,.55);}';
+    (document.head || document.documentElement).appendChild(st);
+  })();
+  function loadPdfLib(){
+    if (pdfLib) return pdfLib;
+    pdfLib = new Promise(function(res, rej){
+      if (window.pdfjsLib) return res(window.pdfjsLib);
+      var s = document.createElement('script');
+      s.src = PDFJS + 'pdf.min.js';
+      s.onload = function(){
+        if (!window.pdfjsLib) return rej(new Error('PDF.js missing'));
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+        res(window.pdfjsLib);
+      };
+      s.onerror = rej;
+      document.head.appendChild(s);
+    });
+    pdfLib.catch(function(){ pdfLib = null; });
+    return pdfLib;
+  }
+  // url → Promise<[blob URL of each page image]>
+  function pagesFor(url){
+    if (pdfPages[url]) return pdfPages[url];
+    var p = pdfPages[url] = loadPdfLib().then(function(lib){
+      return lib.getDocument({ url: url }).promise;
+    }).then(function(doc){
+      var width = Math.min(1600, Math.round(900 * Math.min(window.devicePixelRatio || 1, 2)));
+      var out = [], chain = Promise.resolve();
+      for (var n = 1; n <= doc.numPages; n++) (function(n){
+        chain = chain.then(function(){ return doc.getPage(n); }).then(function(page){
+          var vp1 = page.getViewport({ scale: 1 });
+          var vp = page.getViewport({ scale: width / vp1.width });
+          var c = document.createElement('canvas');
+          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function(){
+            return new Promise(function(res){ c.toBlob(function(b){ out.push(b ? URL.createObjectURL(b) : c.toDataURL('image/png')); res(); }, 'image/png'); });
+          });
+        });
+      })(n);
+      return chain.then(function(){ return out; });
+    });
+    p.catch(function(){ delete pdfPages[url]; });
+    return p;
+  }
+  function fillPdf(box){
+    if (box._ccPdf) return;
+    box._ccPdf = true;
+    var url = box.getAttribute('data-pdf'), name = box.getAttribute('data-pdf-name') || 'PDF';
+    if (!url) return;
+    box.innerHTML = '<div class="cc-pdf" role="document" aria-label="' + esc(name) + '"><p class="cc-pdf-msg">Loading ' + esc(name) + '…</p></div>';
+    pagesFor(url).then(function(srcs){
+      var wrap = box.querySelector('.cc-pdf'); if (!wrap) return;
+      wrap.innerHTML = srcs.map(function(s, i){
+        return '<img src="' + esc(s) + '" alt="' + esc(name) + ' — page ' + (i + 1) + ' of ' + srcs.length + '" />';
+      }).join('');
+    }, function(){
+      var u = esc(url);
+      box.innerHTML = '<iframe src="' + u + '#view=FitH" title="' + esc(name) + '" loading="lazy"></iframe>'
+        + '<a href="' + u + '" target="_blank" rel="noopener">' + esc(name) + ' — open PDF ↗</a>';
+    });
+  }
+  function scanPdfs(root){
+    var list = (root.querySelectorAll ? root : document).querySelectorAll('[data-pdf]');
+    Array.prototype.forEach.call(list, function(box){ if (!box._ccPdf) fillPdf(box); });
+  }
+  function startPdfWatch(){
+    scanPdfs(document);
+    new MutationObserver(function(muts){
+      for (var i = 0; i < muts.length; i++) if (muts[i].addedNodes.length) { scanPdfs(document); return; }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) startPdfWatch(); else document.addEventListener('DOMContentLoaded', startPdfWatch);
+
   window.CCFileViewer = { show: show, close: close, kindOf: kindOf };
 })();
