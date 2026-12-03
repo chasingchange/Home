@@ -401,7 +401,7 @@
           + (i.source === 'notion' || i.notion_page_id ? '<span class="al-src">Notion</span>' : '') + '</p>'
           + (sub ? '<p class="al-row-sub">'+esc(sub)+'</p>' : '')
           + '</div>'
-          + '<div class="al-col-req">'+(isRequired(i) ? '<span class="al-req al-req--required">Required</span>' : '<span class="al-req al-req--optional">Optional</span>')+'</div>'
+          + '<div class="al-col-req">'+(isRequired(i) ? '<span class="al-req al-req--required">Required</span>' : '<span class="al-req al-req--optional">Extra Credit</span>')+'</div>'
           + '<div class="al-col-due al-row-meta">'+(i.default_due_days != null ? plural(i.default_due_days, 'day') : '—')+'</div>'
           + '<div class="al-col-core">'+coreChip(i.core_key)+'</div>'
           + '<div class="al-col-comp">'+(String(i.component || '').trim() ? esc(i.component) : '<span class="al-row-meta">—</span>')+'</div>'
@@ -505,14 +505,18 @@
     var art = edIsArticle();
     $('alEdKindAssignment').setAttribute('aria-checked', String(!art));
     $('alEdKindArticle').setAttribute('aria-checked', String(art));
-    // Required / Optional. For an assignment, Optional = category "Extra
-    // Credit" (EC code, e.g. GEC.2). An article is optional unless set to
-    // Required (needs the `required` column).
+    // Required / Extra Credit. For an assignment, Extra Credit = category
+    // "Extra Credit" (EC code, e.g. GEC.2). An article is extra credit unless
+    // set to Required (needs the `required` column).
     var req = edIsRequired();
-    $('alEdReqWrap').hidden = art && !hasComponents;
+    // Articles get the same Required / Extra Credit choice as assignments
+    // (saved in the `required` column: scripts/assignment_library_components.sql).
+    $('alEdReqWrap').hidden = false;
+    $('alEdReqRequired').disabled = art && !hasComponents;
+    $('alEdReqRequired').title = art && !hasComponents ? 'Run scripts/assignment_library_components.sql in Supabase to make articles required' : '';
     $('alEdReqRequired').setAttribute('aria-checked', String(req));
     $('alEdReqExtra').setAttribute('aria-checked', String(!req));
-    $('alEdReqExtra').textContent = art ? 'Optional' : 'Optional · Extra Credit';
+    $('alEdReqExtra').textContent = 'Extra Credit';
     SECTIONS.forEach(function(x){
       var box = document.querySelector('[data-sec="' + x.key + '"]');
       var filled = !!secEl(x.key).value.trim();
@@ -533,7 +537,7 @@
   function setEdRequired(extra){
     var cat = $('alEdCategory');
     if (edIsArticle()) {
-      edRequired = extra ? null : true;   // articles default to optional
+      edRequired = extra ? null : true;   // articles default to extra credit
     } else {
       if (extra && !isExtraCredit(cat.value)) cat.value = 'Extra Credit';
       if (!extra && isExtraCredit(cat.value)) cat.value = '';
@@ -1185,7 +1189,7 @@
   function toCsv(rows){
     var head = ['Title','Code','Week','Core','Component','Category','Required','Due in days'].concat(SECTIONS.map(function(x){ return x.label; }));
     var lines = [head.join(',')].concat(rows.map(function(i){
-      return [i.title, itemCode(i), i.week == null ? '' : i.week, (CORE_BY_KEY[i.core_key] || {}).label || '', i.component || '', i.category, isRequired(i) ? 'Required' : 'Optional', i.default_due_days == null ? '' : i.default_due_days].concat(SECTION_KEYS.map(function(k){ return i[k] || ''; })).map(csvCell).join(',');
+      return [i.title, itemCode(i), i.week == null ? '' : i.week, (CORE_BY_KEY[i.core_key] || {}).label || '', i.component || '', i.category, isRequired(i) ? 'Required' : 'Extra Credit', i.default_due_days == null ? '' : i.default_due_days].concat(SECTION_KEYS.map(function(k){ return i[k] || ''; })).map(csvCell).join(',');
     }));
     return '﻿' + lines.join('\r\n');
   }

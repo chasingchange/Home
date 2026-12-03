@@ -173,6 +173,9 @@
       .nt-stat dd{margin:4px 0 0;font-family:"Raleway",sans-serif;font-size:18px;font-weight:800;color:#071f35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .nt-stat dd small{font-family:"Muli",sans-serif;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);}
       .nt-stat dd.is-empty{color:rgba(7,31,53,.3);}
+      .bp-stats{grid-template-columns:repeat(5,minmax(0,1fr));margin:16px 0 0;}
+      .bp-sub{margin:4px 0 0;font-size:12px;line-height:1.4;color:rgba(7,31,53,.55);}
+      @media(max-width:700px){.bp-stats{grid-template-columns:repeat(2,minmax(0,1fr));}}
       .nt-foot{margin:12px 0 0;font-size:13px;color:rgba(7,31,53,.6);}
       .nt-empty{margin:12px 0 0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.7);}
 
@@ -393,6 +396,9 @@
              Fitness   → Training Week, Trainerize (opens Trainerize)
              Nutrition → Meal Plans, Cook Book, Grocery List
            The choice is kept in the URL hash (#fitness, #nutrition/cookbook…). -->
+      <!-- BODY PROFILE: their stats from the Profile tab (meal-plans.js, renderBody) -->
+      <section class="nt-card" id="bpCard" hidden></section>
+
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
         <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Fitness</button>
         <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Nutrition</button>
@@ -1301,7 +1307,8 @@
       })();
     })();
     </script>
-    <script src="meal-plans.js"></script>
+    <script src="../../shared-profile.js?v=20261203a"></script>
+    <script src="meal-plans.js?v=20261203a"></script>
     <script src="../core-lists.js"></script>
     <script>
     (async function(){

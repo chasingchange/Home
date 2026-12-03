@@ -24,6 +24,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-tool-sync.js"></script>
+    <script src="../shared-profile.js?v=20261203a"></script>
 
     <style>
       body.cc-page {
@@ -1381,12 +1382,43 @@
           setSaveStatus("Saves to your own profile. To save for a client, open the macro calculator from their Body page.");
         }
         el("openMealPlansLink").href = bodyUrl();
-        const { data: saved, error } = await sbClient.from("client_nutrition_targets").select("*").eq("client_id", saveState.clientId).maybeSingle();
+        const [{ data: saved, error }, profStats] = await Promise.all([
+          sbClient.from("client_nutrition_targets").select("*").eq("client_id", saveState.clientId).maybeSingle(),
+          window.CCProfile ? window.CCProfile.load(sbClient, saveState.clientId).catch(() => null) : null
+        ]);
+        if (!error && saved) applySavedStats(saved);
+        const used = applyProfileStats(profStats, !(saved && !error));
         if (!error && saved) {
-          applySavedStats(saved);
           const when = new Date(saved.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-          setSaveStatus(`On ${saveState.isCoach && forClientId ? "their" : "your"} profile: <b>${(saved.kcal || 0).toLocaleString()} kcal</b> · ${saved.protein}P / ${saved.carbs}C / ${saved.fat}F, saved ${when}. The form is filled in from it; change anything and save again.`);
+          setSaveStatus(`On ${saveState.isCoach && forClientId ? "their" : "your"} profile: <b>${(saved.kcal || 0).toLocaleString()} kcal</b> · ${saved.protein}P / ${saved.carbs}C / ${saved.fat}F, saved ${when}. The form is filled in from it${used.length ? " and today’s " + used.join(", ") + " from the Profile tab" : ""}; change anything and save again.`);
+        } else if (used.length) {
+          setSaveStatus(`Filled in from ${saveState.isCoach && forClientId ? "their" : "your"} profile: ${used.join(", ")}. Pick ${saveState.isCoach && forClientId ? "their" : "your"} sex and activity level, check the numbers, then save.`);
         }
+      }
+
+      // The client's stats from the portal's Profile tab (current weight,
+      // height, age from their birthday, goal weight). They're the latest
+      // numbers, so they win over what was saved with the last targets; the
+      // goal weight only sets the goal when no targets were saved yet.
+      function applyProfileStats(p, withGoal) {
+        const used = [];
+        if (!p || p.missing || p.error || !window.CCProfile) return used;
+        const w = p.current_weight != null ? +p.current_weight : p.weight != null ? +p.weight : null;
+        if (w) { weightInput.value = String(unit === "us" ? Math.round(w) : Math.round(w * LB)); used.push("weight"); }
+        const h = p.height_in != null ? +p.height_in : null;
+        if (h) {
+          if (unit === "us") { heightFtInput.value = String(Math.floor(h / 12)); heightInInput.value = String(Math.round(h % 12)); }
+          else heightCmInput.value = String(Math.round(h * 2.54));
+          used.push("height");
+        }
+        const age = window.CCProfile.ageFrom(p.birthday);
+        if (age) { ageInput.value = String(age); used.push("age"); }
+        const g = p.goal_weight != null ? +p.goal_weight : null;
+        if (withGoal && g && w && Math.abs(g - w) >= 0.5) {
+          targetWeightInput.value = String(toDisplayLb(g)); setGoalMode("targetWeight"); used.push("goal weight");
+        }
+        if (used.length) render();
+        return used;
       }
 
       saveBtn.addEventListener("click", async () => {

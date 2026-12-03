@@ -138,7 +138,8 @@
     { key:"textarea", label:"Long answer" },
     { key:"choice",   label:"Pick one" },
     { key:"multi",    label:"Pick any" },
-    { key:"scale",    label:"1–5 rating" }
+    { key:"scale",    label:"1–5 rating" },
+    { key:"date",     label:"Date" }
   ];
   var PROGRAM_FORMS = [
     { key:"midpoint", label:"Midpoint check-in", short:"Midpoint", color:"#f58b1c",
@@ -213,12 +214,14 @@
     defaults:[
       { key:"emergency_contact", label:"Emergency contact", hint:"In the event of a perceived emergency (physical or mental), your coach will contact this person. Ideally someone local to you. Include their name, number and email.", type:"textarea", required:true },
       { key:"ship_address",      label:"Address to ship required equipment", hint:"Chasing Change covers the cost of required equipment like body scales and food scales. Include an address packages can be delivered to (address, city, state, zip), or a local pick-up location (e.g. Whole Foods Market).", type:"textarea", required:true },
+      { key:"birthday",          label:"When’s your birthday?", hint:"Used to work out your calorie and macro targets.", type:"date", required:true },
       { key:"cores",             label:"Which core(s) will you be improving on during the program?", hint:"This should be what you and your coach agreed on during your discovery call.", type:"multi", options:ONB_CORE_OPTIONS, required:true },
       { key:"health",            label:"Health & life circumstances", hint:"Any medication, medical or mental health conditions, injuries, physical limitations, major life responsibilities, or anything else that may impact your participation in coaching. If none, put NA.", type:"textarea", required:true },
       { key:"goal",              label:"One goal that would change your identity and life for the better", hint:"Short or long term. e.g. “I want to publish a book that captures gay romance authentically.”", type:"textarea" },
       // Body
-      { key:"current_weight",    label:"What’s your current weight?", type:"text", showIf:onbIf('Body') },
-      { key:"goal_weight",       label:"What’s your goal weight?", hint:"Safe and realistic fat loss is up to 2 lbs per week. Safe and realistic muscle gain is up to 1 lb per week.", type:"text", showIf:onbIf('Body') },
+      { key:"height",            label:"How tall are you?", hint:"e.g. 5'10\" or 178 cm.", type:"text", showIf:onbIf('Body') },
+      { key:"current_weight",    label:"What’s your current weight?", hint:"In lbs.", type:"text", showIf:onbIf('Body') },
+      { key:"goal_weight",       label:"What’s your goal weight?", hint:"In lbs. Safe and realistic fat loss is up to 2 lbs per week. Safe and realistic muscle gain is up to 1 lb per week.", type:"text", showIf:onbIf('Body') },
       { key:"nutrition",         label:"Dietary restrictions, allergies or foods you avoid", hint:"e.g. gluten, shellfish, dairy, nuts. If none, put NA.", type:"textarea", showIf:onbIf('Body') },
       { key:"gym_type",          label:"Equipment access", type:"multi", options:["Apartment Gym","Commercial or Local Gym","Home Gym","Currently No Gym Access"], showIf:onbIf('Body') },
       { key:"equipment",         label:"Select the equipment you have", hint:"As in, you know where it is and it works.", type:"multi", options:["I have a working body scale that tracks my body %","I have a working food scale","I have a wearable (Apple Watch/Garmin/Etc.)","I don't have any of this equipment"], showIf:onbIf('Body') },
@@ -301,8 +304,38 @@
     data.forEach(function(r){
       var p = pfDef(String(r.key).replace(/^pf_/, '')); if (!p || !r.fields) return;
       if (Array.isArray(r.fields.questions) && r.fields.questions.length) PF_FIELDS[p.key] = normalizePfFields(r.fields.questions);
+      if (p.key === 'onboarding') PF_FIELDS.onboarding = onbEnsureProfileQs(PF_FIELDS.onboarding);
       if (p.due) PF_DUE[p.key] = normalizePfDue(r.fields.due, p.due);
     });
+  }
+
+  // The onboarding form builds the client's profile (birthday, height,
+  // current and goal weight), so a saved question list always keeps those
+  // questions. An old "Age" question becomes the birthday one; a missing one
+  // goes back where the default form has it.
+  var ONB_PROFILE_KEYS = ['birthday', 'height', 'current_weight', 'goal_weight'];
+  function onbEnsureProfileQs(list){
+    list = list.slice();
+    var defs = normalizePfFields(ONBOARDING_FORM.defaults);
+    function has(k){ return list.some(function(f){ return f.key === k; }); }
+    if (!has('birthday')) {
+      var ai = -1;
+      list.forEach(function(f, i){ if (ai === -1 && (f.key === 'age' || /^\s*(what(’|'|\s+i)?s\s+your\s+)?age\b/i.test(f.label))) ai = i; });
+      if (ai !== -1) list[ai] = Object.assign({}, defs.filter(function(f){ return f.key === 'birthday'; })[0], { required: list[ai].required || true });
+    }
+    ONB_PROFILE_KEYS.forEach(function(k){
+      if (has(k)) return;
+      var di = -1;
+      defs.forEach(function(f, i){ if (f.key === k) di = i; });
+      var at = list.length;
+      for (var j = di - 1; j >= 0; j--) {
+        var prevKey = defs[j].key, pi = -1;
+        list.forEach(function(f, i){ if (f.key === prevKey) pi = i; });
+        if (pi !== -1) { at = pi + 1; break; }
+      }
+      list.splice(at, 0, defs[di]);
+    });
+    return list;
   }
 
   // The week a form is due in a program of `total` weeks.
@@ -1017,8 +1050,39 @@
     if (res.error) { setNote('cpOnbNote', 'Could not save: ' + res.error.message + '. Try again in a moment.', true); return; }
     g.row = mapProgramForm(res.data);
     if (status === 'draft') { setNote('cpOnbNote', 'Draft saved. You can come back and finish any time.'); return; }
-    await onbSeedQuest(g.user.id, got.answers.goal);
+    await Promise.all([onbSeedQuest(g.user.id, got.answers.goal), onbFillProfile(g.user.id, got.answers)]);
     renderOnbGate(true);
+  }
+
+  // Profile fields from the onboarding answers: birthday, height, weights,
+  // address (and the time zone it's in) and emergency contact. Only blanks
+  // are filled, so anything the coach already set stays. Best-effort.
+  function onbProfilePatch(a, cur){
+    var P = window.CCProfile, patch = {};
+    if (!P) return patch;
+    cur = cur || {};
+    function blank(v){ return v == null || String(v).trim() === ''; }
+    function txt(v){ return typeof v === 'string' ? v.trim() : ''; }
+    if (blank(cur.birthday) && /^\d{4}-\d{2}-\d{2}$/.test(txt(a.birthday))) patch.birthday = txt(a.birthday);
+    var h = P.parseHeight(a.height);
+    if (blank(cur.height_in) && h) patch.height_in = h;
+    var cw = P.num(a.current_weight), gw = P.num(a.goal_weight);
+    if (blank(cur.current_weight) && cw != null) patch.current_weight = cw;
+    if (blank(cur.weight) && cw != null) patch.weight = cw;
+    if (blank(cur.goal_weight) && gw != null) patch.goal_weight = gw;
+    if (blank(cur.address) && txt(a.ship_address)) patch.address = txt(a.ship_address).slice(0, 500);
+    if (blank(cur.emergency_contact) && txt(a.emergency_contact)) patch.emergency_contact = txt(a.emergency_contact).slice(0, 1000);
+    var addr = patch.address || cur.address;
+    if (blank(cur.time_zone) && addr) { var tz = P.tzFromAddress(addr); if (tz) patch.time_zone = tz; }
+    return patch;
+  }
+  async function onbFillProfile(clientId, answers){
+    try {
+      var cur = await window.CCProfile.load(sb, clientId);
+      if (!cur || cur.missing || cur.error) return;
+      var patch = onbProfilePatch(answers || {}, cur);
+      if (Object.keys(patch).length) await sb.rpc('save_client_profile', { target: clientId, patch: patch });
+    } catch (e) { /* the coach can still copy them over from the Onboarding tab */ }
   }
 
   // Their onboarding goal becomes The Quest (as Import from Notion does with
@@ -1212,6 +1276,7 @@
     renderViewToggle();
     renderVisionBand();
     loadCrmCard(clientId);
+    loadProfileCard(clientId);
     calLoadForClient(clientId);
     subscribePortalRealtime(clientId);
   }
@@ -1651,7 +1716,8 @@
     return '<select class="cp-crm-select" data-crm-client="' + clientId + '" data-crm-field="' + field + '" aria-label="' + esc(label || CRM_FIELDS[field].label) + '">' + crmOptions(field, value) + '</select>';
   }
   function weightGoal(c){
-    var w = c.weight != null ? String(+c.weight) : '', g = c.goal_weight != null ? String(+c.goal_weight) : '';
+    var cw = c.current_weight != null ? c.current_weight : c.weight;
+    var w = cw != null ? String(+cw) : '', g = c.goal_weight != null ? String(+c.goal_weight) : '';
     return w && g ? w + ' → ' + g : (w || (g ? 'Goal ' + g : ''));
   }
 
@@ -1815,21 +1881,17 @@
     function section(title, body, cls){
       return '<div class="cp-crm-section"><h3>' + esc(title) + '</h3><div class="cp-crm-row' + (cls ? ' ' + cls : '') + '">' + body + '</div></div>';
     }
-    el.innerHTML = '<div class="cp-crm-head"><p>Client details</p><div class="cp-crm-meta">'
+    el.innerHTML = '<div class="cp-crm-head"><p>Coach only</p><div class="cp-crm-meta">'
       + '<span id="cpCrmSaveState" class="cp-crm-save"></span>'
       + '<span>' + (c.synced_at ? 'Imported from Notion ' + esc(shortDate(new Date(c.synced_at))) : 'Not imported from Notion yet') + '</span>'
       + (c.notion_url ? '<a href="' + esc(c.notion_url) + '" target="_blank" rel="noopener">Open in Notion ↗</a>' : '')
       + '</div></div>'
       + section('Program', program, 'cp-crm-row--5') + programLengthChips() + hint
-      + section('Contact', crmField('Email', crmInput('email', c.email))
-          + crmField('Time zone', crmInput('time_zone', c.time_zone))
-          + crmField('Address', crmInput('address', c.address), 'cp-crm-wide'))
+      // Contact and body details are on the Profile card above (the client
+      // sees and edits that one too). Renewal / Testimonial / Case study
+      // live on the Client Database, coach eyes only.
       + section('Coaching', '<div class="cp-crm-field cp-crm-wide"><span>Cores</span><div class="cp-crm-cores" role="group" aria-label="Cores">' + chips + '</div></div>'
-          + crmField('Start weight', crmInput('weight', c.weight))
-          + crmField('Goal weight', crmInput('goal_weight', c.goal_weight)))
-      + section('Follow-up', crmField('Renewal', crmSelect(viewingClientId, 'renewal', c.renewal))
-          + crmField('Testimonial', crmSelect(viewingClientId, 'testimonial', c.testimonial))
-          + crmField('Case study', crmSelect(viewingClientId, 'case_study', c.case_study)), 'cp-crm-row--3')
+          + crmField('Start weight', crmInput('weight', c.weight)))
       + section('Coaching call', callLinkRow
           ? crmField('Google Meet link', '<input class="cp-crm-input" type="url" maxlength="500" placeholder="https://meet.google.com/abc-defg-hij" data-call-link value="' + esc(callLinkRow.meet_url) + '">', 'cp-crm-wide')
             + '<p class="cp-crm-wide" style="margin:0;font-size:13px;opacity:.75;">Kept off the calendar invite. The client gets it at <b>chasingchange.co/join</b> only after sending their pre-call form (within the last 6 days). Put that address in the invite instead of the Meet link.</p>'
@@ -1840,6 +1902,131 @@
     renderOnbCard();
     onbSyncCrm();
   }
+
+  // ─── Profile tab (clients and coach) ──────────────────────────────────
+  // Name, contact, address (its time zone is worked out from it), birthday,
+  // height, current / goal weight and emergency contact. The onboarding form
+  // fills it in; the client edits it here, and so does the coach. Read and
+  // written through get_client_profile / save_client_profile
+  // (scripts/client_profile_fields.sql), so a client only ever touches these
+  // fields of their client_crm row. Fields save when you leave them.
+  var profRow = null, profLoaded = false, profMissing = false;
+
+  var PROF_FIELDS = {
+    full_name:         { label: 'Name',              type: 'text',   max: 200, required: true },
+    email:             { label: 'Email',             type: 'email',  max: 320 },
+    birthday:          { label: 'Birthday',          type: 'date' },
+    emergency_contact: { label: 'Emergency contact', type: 'area',   max: 1000, placeholder: 'Name, phone number and email' },
+    address:           { label: 'Address',           type: 'area',   max: 500, placeholder: 'Street, city, state, ZIP' },
+    time_zone:         { label: 'Time zone',         type: 'text',   max: 120, placeholder: 'e.g. America/New_York' },
+    height_in:         { label: 'Height',            type: 'height' },
+    current_weight:    { label: 'Current weight',    type: 'number', unit: 'lbs' },
+    goal_weight:       { label: 'Goal weight',       type: 'number', unit: 'lbs' }
+  };
+
+  async function loadProfileCard(clientId){
+    profRow = null; profLoaded = false; profMissing = false;
+    $('cpProfileCard').hidden = true;
+    syncDetailsTab();
+    if (!window.CCProfile) return;
+    var r = await window.CCProfile.load(sb, clientId);
+    if (viewingClientId !== clientId) return;
+    profMissing = !!(r.missing || r.error);
+    profRow = profMissing ? null : r;
+    profLoaded = true;
+    renderProfileCard();
+  }
+
+  function profSetStatus(kind, text){
+    var el = $('cpProfSaveState'); if (!el) return;
+    el.className = 'cp-crm-save' + (kind ? ' is-' + kind : '');
+    el.textContent = text || '';
+  }
+
+  function profInput(key){
+    var f = PROF_FIELDS[key], p = profRow || {}, v = p[key];
+    var attrs = ' data-prof="' + key + '" aria-label="' + esc(f.label) + '"' + (f.max ? ' maxlength="' + f.max + '"' : '') + (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '');
+    if (f.type === 'area') return '<textarea class="cp-crm-input" rows="2" style="resize:vertical;"' + attrs + '>' + esc(v || '') + '</textarea>';
+    if (f.type === 'date') return '<input class="cp-crm-input" type="date" max="' + todayKeyPf() + '"' + attrs + ' value="' + esc(v || '') + '">';
+    if (f.type === 'height') return '<input class="cp-crm-input" type="text" placeholder="e.g. 5\'10&quot; or 178 cm"' + attrs + ' value="' + esc(v ? window.CCProfile.heightText(+v) : '') + '">';
+    if (f.type === 'number') return '<input class="cp-crm-input" type="number" step="0.1" min="0" inputmode="decimal"' + attrs + ' value="' + esc(v == null ? '' : String(+v)) + '">';
+    return '<input class="cp-crm-input" type="' + f.type + '"' + attrs + ' value="' + esc(v || '') + '">';
+  }
+
+  function renderProfileCard(){
+    var el = $('cpProfileCard');
+    if (!profLoaded || !viewingClientId) { el.hidden = true; el.innerHTML = ''; syncDetailsTab(); return; }
+    var coachView = isCoachSession && !clientMode;
+    if (profMissing) {
+      el.innerHTML = coachView ? '<p class="cp-caption" style="margin:0;">Run scripts/client_profile_fields.sql in Supabase to turn on the Profile tab for you and your clients.</p>' : '';
+      el.hidden = !coachView; syncDetailsTab(); return;
+    }
+    var p = profRow || {}, P = window.CCProfile;
+    var age = P.ageFrom(p.birthday);
+    var who = coachView ? 'Their' : 'Your';
+    function section(title, body){ return '<div class="cp-crm-section"><h3>' + esc(title) + '</h3><div class="cp-crm-row">' + body + '</div></div>'; }
+    function field(key, cls, extra){ return crmField(PROF_FIELDS[key].label + (PROF_FIELDS[key].unit ? ' (' + PROF_FIELDS[key].unit + ')' : ''), profInput(key) + (extra || ''), cls); }
+
+    var tz = p.time_zone || '';
+    var tzHtml = coachView
+      ? field('time_zone', '', '<small class="cp-prof-note">Set from the address. Type to override.</small>')
+      : crmReadout('Time zone', tz ? P.tzLabel(tz) : 'Add your address');
+    var cw = p.current_weight != null ? +p.current_weight : null, gw = p.goal_weight != null ? +p.goal_weight : null;
+    var toGo = cw != null && gw != null ? Math.abs(cw - gw) : null;
+    var toGoText = toGo == null ? '—' : toGo < 0.5 ? 'At goal' : (Math.round(toGo * 10) / 10) + ' lbs to ' + (gw < cw ? 'lose' : 'gain');
+
+    el.innerHTML = '<div class="cp-crm-head"><p>' + who + ' profile</p><div class="cp-crm-meta"><span id="cpProfSaveState" class="cp-crm-save"></span>'
+      + (p.updated_at ? '<span>Updated ' + esc(shortDate(new Date(p.updated_at))) + '</span>' : '') + '</div></div>'
+      + section('About', field('full_name') + field('email', '', p.login_email && p.login_email !== p.email ? '<small class="cp-prof-note">Signs in with ' + esc(p.login_email) + '</small>' : '')
+          + field('birthday', '', '<small class="cp-prof-note">' + (age != null ? age + ' years old' : '&nbsp;') + '</small>')
+          + field('emergency_contact', 'cp-crm-wide'))
+      + section('Address', field('address', 'cp-crm-wide') + tzHtml)
+      + section('Body', field('height_in') + field('current_weight') + field('goal_weight') + crmReadout('To go', toGoText)
+          + '<p class="cp-crm-wide cp-prof-note" style="margin:0;">These feed ' + (coachView ? 'their' : 'your') + ' Body page and the macro calculator.</p>');
+    el.hidden = false;
+    syncDetailsTab();
+  }
+
+  // → { ok } or { error }
+  async function saveProfile(clientId, patch){
+    var r = await sb.rpc('save_client_profile', { target: clientId, patch: patch });
+    if (r.error) return { error: /save_client_profile|function/.test(r.error.message || '') ? 'Run scripts/client_profile_fields.sql in Supabase first.' : r.error.message };
+    if (viewingClientId === clientId && r.data) profRow = r.data;
+    // Keep the coach's copies (Client Database, Info) in step.
+    var row = crmByClient[clientId] || (viewingClientId === clientId ? crmRow : null);
+    if (row) Object.keys(patch).forEach(function(k){ if (k !== 'full_name') row[k] = r.data && k in r.data ? r.data[k] : patch[k]; });
+    if (patch.full_name && viewingClientId === clientId) viewingClientFullName = patch.full_name;
+    return { ok: true };
+  }
+
+  $('cpProfileCard').addEventListener('change', async function(e){
+    var t = e.target, key = t.getAttribute && t.getAttribute('data-prof');
+    var cid = viewingClientId; if (!key || !cid || !profRow) return;
+    var f = PROF_FIELDS[key], P = window.CCProfile, v = t.value.trim();
+    if (f.type === 'number') {
+      if (v !== '' && (!isFinite(+v) || +v <= 0)) { profSetStatus('error', 'Enter a weight in lbs'); return; }
+      v = v === '' ? null : +v;
+    } else if (f.type === 'height') {
+      if (v === '') v = null;
+      else { v = P.parseHeight(v); if (!v || v < 36 || v > 100) { profSetStatus('error', 'Enter a height like 5\'10" or 178 cm'); return; } }
+    } else if (f.type === 'date') {
+      v = v || null;
+    } else if (f.required && !v) {
+      t.value = profRow[key] || ''; profSetStatus('error', f.label + ' can’t be blank'); return;
+    }
+    var cur = profRow[key];
+    if (String(cur == null ? '' : cur) === String(v == null ? '' : v)) { if (f.type === 'height' && v) t.value = P.heightText(v); return; }
+    var patch = {}; patch[key] = v;
+    // Moving house moves the time zone with it.
+    if (key === 'address' && v) { var tz = P.tzFromAddress(v); if (tz && tz !== profRow.time_zone) patch.time_zone = tz; }
+    profSetStatus('saving', 'Saving…');
+    var out = await saveProfile(cid, patch);
+    if (viewingClientId !== cid) return;
+    if (out.error) { profSetStatus('error', 'Couldn’t save: ' + out.error); return; }
+    renderProfileCard();
+    if (state.view === 'coach') renderDatabase();
+    profSetStatus('ok', patch.time_zone && key === 'address' ? 'Saved · time zone set to ' + P.tzLabel(patch.time_zone) : 'Saved');
+  });
 
   // ─── Coach: onboarding checklist (Onboarding & Offboarding tab) ───────
   // Was the "Onboarding" page under each client in the Notion CRM. The
@@ -2288,14 +2475,11 @@
     if (!isCoachSession || clientMode || !cid || !crmLoaded || crmMissing || onbCrmSynced[cid]) return;
     var row = onbRow(); if (!row || !pfHasAnswers(row)) return;
     onbCrmSynced[cid] = true;
-    var a = row.answers || {}, c = crmRow || {}, patch = {};
-    if (!String(c.address || '').trim() && typeof a.ship_address === 'string' && a.ship_address.trim()) patch.address = a.ship_address.trim().slice(0, 500);
+    var a = row.answers || {}, c = crmRow || {}, patch = onbProfilePatch(a, c);
     if (!crmCoreKeys(c.cores).length) {
       var keys = crmCoreKeys([].concat(a.cores || []).join(','));
       if (keys.length) patch.cores = crmCoresText(keys);
     }
-    if (c.weight == null && onbNum(a.current_weight) != null) patch.weight = onbNum(a.current_weight);
-    if (c.goal_weight == null && onbNum(a.goal_weight) != null) patch.goal_weight = onbNum(a.goal_weight);
     if (!Object.keys(patch).length) return;
     var r = await sb.from('client_crm').upsert(Object.assign({ client_id: cid, updated_at: new Date().toISOString() }, patch), { onConflict: 'client_id' }).select('*').maybeSingle();
     if (r.error || !r.data || viewingClientId !== cid) return;
@@ -2472,12 +2656,16 @@
   // Switching to client mode while it's open drops back to Start Line.
   // The Onboarding & Offboarding tab follows the same rule, but doesn't wait
   // on the CRM row.
+  // The Profile tab (key 'details', #profile) shows to everyone once their
+  // profile has loaded: clients see and edit their own; the coach also gets
+  // the coach-only card under it (outside client mode).
   function syncDetailsTab(){
-    var coachHere = isCoachSession && !clientMode && state.view === 'client' && !!viewingClientId;
-    $('cpTabDetails').hidden = !(coachHere && crmLoaded);
+    var here = state.view === 'client' && !!viewingClientId;
+    var coachHere = isCoachSession && !clientMode && here;
+    var profShown = profLoaded && (!profMissing || coachHere);
+    $('cpTabDetails').hidden = !(here && (profShown || (coachHere && crmLoaded)));
     $('cpTabOnboarding').hidden = !coachHere;
-    // Don't bounce while the CRM row is still loading (e.g. a refresh on #details).
-    if ((state.portalTab === 'details' || state.portalTab === 'onboarding') && state.view === 'client' && (clientMode || !isCoachSession)) setPortalTab('portal');
+    if (state.portalTab === 'onboarding' && here && (clientMode || !isCoachSession)) setPortalTab('portal');
   }
 
   // ─── Coach: client mode ───────────────────────────────────────────────
@@ -2498,6 +2686,7 @@
     btn.hidden = !inClient;
     $('cpNotionImportBtn').hidden = !inClient || clientMode;
     $('cpCrmCard').hidden = !inClient || clientMode || !crmLoaded;
+    if (profLoaded) renderProfileCard(); // coach / client wording and time zone field
     syncDetailsTab();
     btn.textContent = clientMode ? 'Exit client mode' : '👁 Client mode';
     btn.classList.toggle('is-on', clientMode);
@@ -3025,16 +3214,17 @@
     checkins:'cpCheckinsView', uploads:'cpUploadsView', education:'cpEducationView', calendar:'cpCalendarView',
     details:'cpDetailsView', onboarding:'cpOnboardingView'
   };
-  var COACH_TABS = { details: true, onboarding: true }; // coach only, never in client mode
+  var COACH_TABS = { onboarding: true }; // coach only, never in client mode
 
   function tabFromHash(){
     var h = (window.location.hash || '').replace(/^#/, '');
+    if (h === 'profile') h = 'details';
     return PORTAL_TABS.hasOwnProperty(h) ? h : null;
   }
 
   // Mirror the open tab in the URL so a refresh lands back on it.
   function writeTabHash(tab){
-    var hash = tab && tab !== 'portal' ? '#' + tab : '';
+    var hash = tab && tab !== 'portal' ? '#' + (tab === 'details' ? 'profile' : tab) : '';
     if (window.location.hash === hash) return;
     writeUrl(window.location.pathname + window.location.search + hash);
   }
@@ -6588,10 +6778,17 @@
       if (!fieldAnswered(f, v)) return;
       var html = f.type === 'multi' && Array.isArray(v) ? esc(v.join(', '))
         : f.type === 'scale' ? '<span class="cp-pf-scale-val">' + esc(String(v)) + '</span> / 5'
+        : f.type === 'date' ? esc(pfDateText(v))
         : linkify(String(v));
       h += '<div class="cp-ci-row"><span class="cp-ci-key">' + esc(f.label) + '</span><div class="cp-ci-value">' + html + '</div></div>';
     });
     return h || '<p class="cp-cn-hint" style="margin-top:0;">No answers recorded.</p>';
+  }
+
+  function todayKeyPf(){ var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function pfDateText(v){
+    var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : String(v);
   }
 
   // The fill-in form. opts: { sent, editing, preview, idPrefix, noteId }.
@@ -6612,6 +6809,8 @@
         h += '<textarea class="cp-textarea" data-pf-field="' + f.key + '" aria-labelledby="' + lid + '">' + esc(v || '') + '</textarea>';
       } else if (f.type === 'text') {
         h += '<input type="text" class="cp-ci-input" data-pf-field="' + f.key + '" aria-labelledby="' + lid + '" value="' + esc(v || '') + '" />';
+      } else if (f.type === 'date') {
+        h += '<input type="date" class="cp-ci-input" style="max-width:240px;" data-pf-field="' + f.key + '" aria-labelledby="' + lid + '" value="' + esc(/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '') + '" max="' + todayKeyPf() + '" />';
       } else {
         var multi = f.type === 'multi';
         var options = f.type === 'scale' ? ['1','2','3','4','5'] : (f.options || []);
@@ -6672,7 +6871,7 @@
       delete answers[f.key];
       if (!fieldVisible(fields, f, vals)) return;
       var v;
-      if (f.type === 'text' || f.type === 'textarea') v = form.querySelector('[data-pf-field="' + f.key + '"]').value.trim();
+      if (f.type === 'text' || f.type === 'textarea' || f.type === 'date') v = form.querySelector('[data-pf-field="' + f.key + '"]').value.trim();
       else if (f.type === 'multi') v = vals[f.key];
       else v = vals[f.key][0] || '';
       if (fieldAnswered(f, v)) answers[f.key] = v;
@@ -7483,7 +7682,8 @@
     var qs = compQuestions(c, curBank).sort(function(a, b){ return a.position - b.position; });
     h += '<p class="cp-comp-edit-sub">Review questions' + (qs.length ? ' · ' + qs.length : '') + '</p>'
       + qs.map(function(q, i){ return curRowHtml(q, i, qs.length); }).join('')
-      + '<div class="cp-comp-qadd"><input type="text" class="cp-comp-qadd-input" data-comp-qadd maxlength="500" placeholder="+ Add a question — press Enter" aria-label="Add a review question to ' + esc(c.title) + '" /></div>';
+      + '<div class="cp-comp-qadd"><textarea class="cp-comp-qadd-input" data-comp-qadd rows="1" maxlength="5000" placeholder="+ Add questions — one per line, or paste a list" aria-label="Add review questions to ' + esc(c.title) + '"></textarea>'
+      + '<button type="button" class="cp-btn-sm" data-comp-qadd-btn>Add</button></div>';
     return h + '</div>';
   }
 
@@ -7715,24 +7915,45 @@
     curRender();
   });
 
-  // "+ Add a question" under a competency: Enter files it under that competency.
-  $('cpCompBody').addEventListener('keydown', async function(e){
-    var input = e.target.closest('[data-comp-qadd]');
-    if (!input || e.key !== 'Enter') return;
-    e.preventDefault();
+  // "+ Add questions" under a competency: one question per line, so a pasted
+  // list adds them all at once. Leading bullets / numbers ("- ", "•", "1.")
+  // are dropped: the questions are plain text, numbered by the editor.
+  // Enter (or Add) files them; Shift+Enter starts a new line.
+  function compQuestionLines(text){
+    return String(text || '').split(/\r?\n/).map(function(l){
+      return l.replace(/^\s*(?:[-–—*•·▪◦‣]+|\(?\d{1,3}[.)]|\(?[a-z][.)](?=\s))\s*/i, '').trim();
+    }).filter(Boolean).map(function(l){ return l.slice(0, 500); });
+  }
+  async function compAddQuestions(input){
     var c = compFind(input.closest('[data-comp-id]').getAttribute('data-comp-id')); if (!c) return;
-    var text = input.value.trim(); if (!text || input.disabled) return;
+    var lines = compQuestionLines(input.value); if (!lines.length || input.disabled) return;
     var pos = curBank.reduce(function(m, q){ return Math.max(m, q.position); }, -1) + 1;
     input.disabled = true;
     setNote('cpCompNote', 'Adding…');
-    var r = await sb.from('education_questions').insert({ core_key: c.coreKey, competency: c.title, question: text, position: pos }).select().single();
+    var r = await sb.from('education_questions').insert(lines.map(function(text, i){
+      return { core_key: c.coreKey, competency: c.title, question: text, position: pos + i };
+    })).select();
     input.disabled = false;
     if (r.error) { setNote('cpCompNote', 'Could not add: ' + r.error.message, true); return; }
-    curBank.push(curMap(r.data));
-    setNote('cpCompNote', 'Question added');
+    (r.data || []).forEach(function(row){ curBank.push(curMap(row)); });
+    setNote('cpCompNote', lines.length === 1 ? 'Question added' : lines.length + ' questions added');
     curRender();
     var again = document.querySelector('#cpCompBody [data-comp-id="' + c.id + '"] [data-comp-qadd]');
     if (again) again.focus();
+  }
+  $('cpCompBody').addEventListener('keydown', function(e){
+    var input = e.target.closest('[data-comp-qadd]');
+    if (!input || e.key !== 'Enter' || e.shiftKey) return;
+    e.preventDefault();
+    compAddQuestions(input);
+  });
+  $('cpCompBody').addEventListener('input', function(e){
+    if (e.target.matches('[data-comp-qadd]')) curFit(e.target);
+  });
+  $('cpCompBody').addEventListener('click', function(e){
+    var b = e.target.closest('[data-comp-qadd-btn]'); if (!b) return;
+    var input = b.parentNode.querySelector('[data-comp-qadd]');
+    if (input) compAddQuestions(input);
   });
 
 
