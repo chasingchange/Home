@@ -1074,6 +1074,11 @@
     document.querySelectorAll('.cn-row[data-client="' + id + '"] [data-review]').forEach(function(b){
       var tmp = document.createElement('div'); tmp.innerHTML = reviewBtn(id); b.replaceWith(tmp.firstChild);
     });
+    // Reviewed: fold the client down to their name line (click the name to reopen).
+    if (on) {
+      document.querySelectorAll('#cnList .cn-row[data-client="' + id + '"]:not(.is-archived)').forEach(function(r){ setRowFold(r, true); });
+      syncFoldAll();
+    }
     if ($('cnFilter').value === 'subunreviewed') renderList(); else renderStats();
   }
 

@@ -4311,7 +4311,8 @@
       var scode = libCode(sel.item);
       h += '<p class="cp-hw-track-detail">' + (scode ? '<b>' + esc(scode) + '</b> · ' : '') + esc(sel.item.title) + ' — '
         + esc(sel.st === 'waived' ? 'not needed for them' : sel.row ? (TRACK_LABELS[sel.row.status] || sel.row.status) : 'not assigned yet')
-        + (!sel.row && sel.st !== 'waived' ? ' · <a href="../checkin-notes/">Assign it in the Check-in Master Database →</a>' : '') + '</p>';
+        + '</p>'
+        + (!sel.row && sel.st !== 'waived' ? '<p class="cp-hw-track-detail"><button type="button" class="cp-btn-sm" data-track-assign="' + esc(sel.item.id) + '">Assign ' + esc(scode || 'it') + ' to them…</button></p>' : '');
     } else {
       h += '<p class="cp-hw-track-note">✓ done · <i class="is-open"></i> assigned · <i class="is-review"></i> sent in · <i class="is-none"></i> not assigned · <s>struck</s> not needed · ★ expected · ring = their week now</p>';
     }
@@ -4329,6 +4330,8 @@
       } catch (err) { /* storage off: the pick just won't stick */ }
       hwTrack.sel = null; renderHwTrack(); return;
     }
+    var asg = e.target.closest('[data-track-assign]');
+    if (asg) { openHwFormFromLibrary(asg.getAttribute('data-track-assign')); return; }
     var p = e.target.closest('[data-track-item]');
     if (p) { var id = p.getAttribute('data-track-item'); hwTrack.sel = hwTrack.sel === id ? null : id; renderHwTrack(); }
   });
@@ -5266,6 +5269,20 @@
   }
 
   $('cpHwAddBtn').addEventListener('click', function(){ openHwForm(null); });
+
+  // Assignment track pill → the New assignment form, already filled in from
+  // that library item with a due date (its default, else a week out), so the
+  // coach can tweak the date or text and save, or just close it.
+  async function openHwFormFromLibrary(libId){
+    openHwForm(null);
+    await loadHwLibrary();
+    var t = (hwLibrary || []).filter(function(x){ return x.id === libId; })[0];
+    if (!t || $('cpHwFormOverlay').hidden) return;
+    $('cpHwLibPick').value = t.id;
+    $('cpHwLibPick').dispatchEvent(new Event('change'));
+    if (!$('cpHwDue').value) $('cpHwDue').value = dayKey(addDays(new Date(), t.default_due_days != null ? t.default_due_days : 7));
+    $('cpHwDue').focus();
+  }
 
   // Write / Preview toggle: the preview uses the same renderer the client sees.
   function setHwFormView(view){
