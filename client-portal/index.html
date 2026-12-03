@@ -2415,16 +2415,9 @@
             <div class="cp-roster-list" id="cpRosterList"></div>
           </div>
           <aside class="cp-coach-aside" id="cpCoachAside">
-            <div class="cp-card cp-roster-card cp-tz-card">
-              <p class="cp-kicker">Training</p>
-              <h3 class="cp-card-title">Trainerize</h3>
-              <p class="cp-body-text">Trainerize won’t load inside another page, so it opens in its own window on the right half of your screen.</p>
-              <div class="cp-tz-actions">
-                <button type="button" class="cp-btn-sm cp-btn-sm--primary" data-trainerize="pop" title="Trainerize in its own window on the right half of the screen">Open Trainerize beside</button>
-              </div>
-              <button type="button" class="cp-tz-addr" data-trainerize="address">Change Trainerize address</button>
-            </div>
-            <div class="cp-card cp-roster-card">
+            <!-- Check-ins this week: hidden from the dashboard (only To do shows);
+                 portal.js still fills it because it also feeds the roster stats. -->
+            <div class="cp-card cp-roster-card" hidden style="display:none">
               <p class="cp-kicker">Pre-call form</p>
               <h3 class="cp-card-title">Check-ins this week</h3>
               <p class="cp-body-text" id="cpCiQueueSummary"></p>
@@ -2702,6 +2695,6 @@
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-file-viewer.js?v=20261201a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
-    <script src="portal.js?v=20261203a"></script>
+    <script src="portal.js?v=20261203b"></script>
   </body>
 </html>

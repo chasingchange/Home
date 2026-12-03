@@ -202,7 +202,9 @@
   function busy(btn, on, label){ btn.disabled = on; if (label) btn.textContent = label; }
 
   function openModal(id){ $(id).hidden = false; document.body.style.overflow = 'hidden'; }
-  function closeModal(id){ $(id).hidden = true; if (!document.querySelector('.al-modal:not([hidden])')) document.body.style.overflow = ''; }
+  function closeModal(id){
+    if (id === 'alEditor' && !$(id).hidden) flushAutosave();
+    $(id).hidden = true; if (!document.querySelector('.al-modal:not([hidden])')) document.body.style.overflow = ''; }
   document.addEventListener('click', function(e){
     var c = e.target.closest('[data-close]'); if (c) closeModal(c.getAttribute('data-close'));
   });
@@ -222,6 +224,7 @@
     var coach = (profile && profile.role === 'coach') || user.email === COACH_EMAIL;
     if (!coach) return gate('Coach only', 'This page is where your coach manages assignments. Your homework lives in your client portal.');
     await loadAll();
+    subscribeLibrary();
     $('alLoading').hidden = true;
     $('alApp').hidden = false;
     if (presetClientId) {
@@ -279,6 +282,33 @@
     for (var n = 0; n < fixes.length; n++) {
       await sb.from('assignment_library').update(fixes[n].patch).eq('id', fixes[n].id);
     }
+  }
+
+  // Another tab or device saved a change: pull it in. The editor keeps what
+  // you're typing; if it's open on that assignment with nothing unsaved and
+  // no box focused, it shows the new version.
+  var libTimer = null, usesTimer = null;
+  function subscribeLibrary(){
+    sb.channel('assignment-library')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assignment_library' }, function(){
+        clearTimeout(libTimer);
+        libTimer = setTimeout(async function(){
+          if (autoRunning) return;
+          await reloadItems();
+          var open = !$('alEditor').hidden && editingId;
+          if (!open || edDirty() || $('alEditor').contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+          var item = byId(editingId);
+          if (item) openEditor(item, null, true);
+        }, 500);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'client_assignments' }, function(){
+        clearTimeout(usesTimer);
+        usesTimer = setTimeout(async function(){
+          var u = await sb.from('client_assignments').select('library_id, client_id, status').not('library_id', 'is', null);
+          if (!u.error) { uses = u.data || []; renderAll(); }
+        }, 800);
+      })
+      .subscribe();
   }
 
   async function reloadItems(){
@@ -685,6 +715,7 @@
     edCover = sb.storage.from(FILE_BUCKET).getPublicUrl(path).data.publicUrl;
     note('alEdNote', '');
     renderEdCover();
+    scheduleAutosave();
   });
   // Pasting a whole "RELEVANCE | … TO DO | …" block into any section
   // spreads it across the right boxes.
@@ -748,6 +779,7 @@
     }
     insertLines(ta, lines);
     note('alEdNote', '');
+    scheduleAutosave();
     toast('Embedded ' + plural(lines.length, 'file') + '. Check Preview to see it.');
   }
 
@@ -777,7 +809,7 @@
     uploadAttachments(ta, e.dataTransfer.files);
   });
 
-  function openEditor(item, draft){
+  function openEditor(item, draft, refresh){
     editingId = item ? item.id : null;
     var src = item || draft || {};
     $('alEdHeading').textContent = item ? 'Edit assignment' : 'New assignment';
@@ -806,10 +838,11 @@
     }
     $('alEdMeta').innerHTML = meta.join(' · ');
     $('alEdMeta').hidden = !meta.length;
-    note('alEdNote', '');
-    setEdView('write');
-    openModal('alEditor');
-    $('alEdTitle').focus();
+    if (refresh) { if (!$('alEdPreview').hidden) renderEdPreview(); }
+    else { note('alEdNote', ''); setEdView('write'); openModal('alEditor'); }
+    // A new one saves once it has a title; an existing one once it changes.
+    edSnapshot = item ? JSON.stringify(editorFields()) : JSON.stringify(Object.assign(editorFields(), { title: '' }));
+    if (!refresh) $('alEdTitle').focus();
   }
 
   function editorFields(){
@@ -845,9 +878,13 @@
   }
   $('alEdCore').addEventListener('change', renderEdComponents);
 
-  async function saveEditor(){
+  async function saveEditor(quiet){
     var f = editorFields();
-    if (!f.title) { $('alEdTitle').focus(); note('alEdNote', 'Give it a title.', true); return null; }
+    if (!f.title) {
+      if (!quiet) $('alEdTitle').focus();
+      note('alEdNote', editingId || !quiet ? 'Give it a title.' : 'Add a title and it saves itself.', !!(editingId || !quiet));
+      return null;
+    }
     // Before the section columns exist (SQL not re-run), keep the old shape.
     if (!items.some(function(i){ return 'relevance' in i; }) && hasSections(f)) {
       note('alEdNote', 'Run the latest scripts/assignment_library.sql to save sections — or leave only To Do filled.', true); return null;
@@ -866,8 +903,76 @@
     var row = res.data;
     items = items.filter(function(i){ return i.id !== row.id; }).concat([row]);
     editingId = row.id;
+    edSnapshot = JSON.stringify(editorFields());
     renderAll();
+    var n = await pushToClients(row);
+    note('alEdNote', n ? 'Saved · updated ' + plural(n, 'client') + '’s copy' : 'Saved');
     return row;
+  }
+
+  // ─── Autosave ───────────────────────────────────────────────────────────
+  // Leaving a field (or closing the editor) saves on its own, and the change
+  // goes out to every client who has this assignment open.
+  var edSnapshot = '', autoTimer = null, autoRunning = null, autoAgain = false;
+  function edDirty(){ return !$('alEditor').hidden && JSON.stringify(editorFields()) !== edSnapshot; }
+  function scheduleAutosave(ms){
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(runAutosave, ms == null ? 250 : ms);
+  }
+  async function runAutosave(){
+    clearTimeout(autoTimer);
+    if (autoRunning) { autoAgain = true; return autoRunning; }
+    if (!edDirty()) return;
+    autoRunning = saveEditor(true);
+    try { await autoRunning; } finally { autoRunning = null; }
+    if (autoAgain) { autoAgain = false; return runAutosave(); }
+  }
+  function flushAutosave(){ if (edDirty() || autoRunning) runAutosave(); }
+  $('alEditor').addEventListener('focusout', function(){ scheduleAutosave(); });
+  $('alEditor').addEventListener('change', function(){ scheduleAutosave(); });
+  // Toggles (Assignment / Article, Required / Extra Credit) and cover moves.
+  $('alEditor').addEventListener('click', function(){ scheduleAutosave(400); });
+  $('alEditor').addEventListener('pointerup', function(){ scheduleAutosave(400); });
+  $('alEditor').addEventListener('wheel', function(){ scheduleAutosave(1200); }, { passive: true });
+  window.addEventListener('beforeunload', function(e){
+    if (edDirty()) { runAutosave(); e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // Copy the saved template onto each client's open (not complete) copy,
+  // keeping the steps they've already ticked.
+  var STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
+  function stepKey(t){ return String(t).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function keepTicks(oldText, newText){
+    var done = {};
+    String(oldText || '').split('\n').forEach(function(l){
+      var m = l.match(STEP_RE); if (m && /x/i.test(m[2] || '')) done[stepKey(m[3])] = true;
+    });
+    return String(newText).split('\n').map(function(l){
+      var m = l.match(STEP_RE);
+      return m && done[stepKey(m[3])] ? m[1] + '[x] ' + m[3] : l;
+    }).join('\n');
+  }
+  async function pushToClients(t){
+    var r = await sb.from('client_assignments').select('id, title, instructions, core_key' + (hasCover ? ', cover_url' : ''))
+      .eq('library_id', t.id).neq('status', 'complete');
+    if (r.error || !(r.data || []).length) return 0;
+    var title = (itemCode(t) ? itemCode(t) + ' · ' : '') + t.title, text = clientText(t);
+    var groups = {};
+    r.data.forEach(function(a){
+      var patch = { title: title, instructions: keepTicks(a.instructions, text), core_key: t.core_key || '' };
+      if (hasCover) patch.cover_url = t.cover_url || null;
+      var same = Object.keys(patch).every(function(k){ return (a[k] || '') === (patch[k] || ''); });
+      if (same) return;
+      var key = JSON.stringify(patch);
+      (groups[key] = groups[key] || { patch: patch, ids: [] }).ids.push(a.id);
+    });
+    var n = 0;
+    for (var k in groups) {
+      var u = await sb.from('client_assignments').update(groups[k].patch).in('id', groups[k].ids);
+      if (u.error) { toast('Saved, but could not update clients’ copies: ' + u.error.message, true); return n; }
+      n += groups[k].ids.length;
+    }
+    return n;
   }
 
   // ─── Write / Preview ────────────────────────────────────────────────────
@@ -1002,11 +1107,15 @@
     openEditor(null, weekFilter && weekFilter !== 'none' ? { week: Number(weekFilter) } : null);
   });
   $('alEdSave').addEventListener('click', async function(){
-    var row = await saveEditor(); if (!row) return;
-    closeModal('alEditor'); toast('Saved “' + row.title + '”.');
+    clearTimeout(autoTimer);
+    if (autoRunning) await autoRunning;
+    if (edDirty() || !editingId) { var row = await saveEditor(); if (!row) return; }
+    closeModal('alEditor');
   });
   $('alEdSaveAssign').addEventListener('click', async function(){
-    var row = await saveEditor(); if (!row) return;
+    clearTimeout(autoTimer);
+    if (autoRunning) await autoRunning;
+    var row = edDirty() || !editingId ? await saveEditor() : byId(editingId); if (!row) return;
     closeModal('alEditor'); openAssign([row.id]);
   });
   $('alEdDuplicate').addEventListener('click', function(){

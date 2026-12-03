@@ -10975,7 +10975,24 @@
       var id = p.old && p.old.id;
       if (portalData && portalData.tasks.some(function(t){ return t.id === id; })) onChange();
     });
+    // Assignments: the coach edits a library template and every client's
+    // open copy updates (assignment-library/library.js → pushToClients).
+    rtChannel.on('postgres_changes', { event:'*', schema:'public', table:'client_assignments', filter:filter }, function(p){
+      if (viewingClientId !== clientId || !portalData || !p.new || !p.new.id) return;
+      onAssignmentRealtime(mapAssignment(p.new));
+    });
     rtChannel.subscribe();
+  }
+
+  function onAssignmentRealtime(m){
+    var exists = portalData.assignments.some(function(x){ return x.id === m.id; });
+    portalData.assignments = exists
+      ? portalData.assignments.map(function(x){ return x.id === m.id ? m : x; })
+      : [m].concat(portalData.assignments);
+    renderHomeworkTab();
+    // Don't redraw the open sheet under someone who's typing in it.
+    var sheet = $('cpHwSheet'), el = document.activeElement;
+    if (hwOpenId === m.id && !(sheet && el && sheet.contains(el) && el.matches('input, textarea, select'))) renderHwSheet();
   }
 
   async function refreshFromRealtime(clientId){
