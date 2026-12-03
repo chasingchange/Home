@@ -36,6 +36,12 @@
 // coach can archive a client's row for the week; it folds down to one line
 // and "Reopen" brings it back. Saved as archived_at on the notes row; until
 // that script is run it's kept in this browser only.
+//
+// Meeting time (scripts/client_checkin_meeting_time.sql): click a client's
+// time chip (or "Set time") to change the date and time of their check-in
+// when they move. Saved as meeting_at; it wins over the calendar and Notion,
+// and "Use calendar" clears it. Until that script is run it's kept in this
+// browser only.
 (function () {
   var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
   var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
@@ -85,6 +91,15 @@
     try { localStorage.setItem(ARCH_KEY, JSON.stringify(localArch)); } catch (e) { /* storage off */ }
   }
   var archCols = true;  // false until client_checkin_archive.sql has been run
+  var TIME_KEY = 'cn-meeting-at-v1';  // fallback before client_checkin_meeting_time.sql: 'week|client' -> ISO time
+  var localTime = (function(){ try { var o = JSON.parse(localStorage.getItem(TIME_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })();
+  function saveLocalTime(){
+    var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
+    Object.keys(localTime).forEach(function(k){ if (k.split('|')[0] < cutoff) delete localTime[k]; });
+    try { localStorage.setItem(TIME_KEY, JSON.stringify(localTime)); } catch (e) { /* storage off */ }
+  }
+  var timeCols = true;  // false until client_checkin_meeting_time.sql has been run
+  var timeEditing = null; // client_id whose time editor is open
   var ROW_FOLD_KEY = 'cn-row-fold-v1';
   var rowFold = (function(){ try { var o = JSON.parse(localStorage.getItem(ROW_FOLD_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })(); // 'week|client' -> true while folded
   function rowIsFolded(id){ return !String($('cnSearch').value || '').trim() && !!rowFold[week + '|' + id]; }
@@ -130,7 +145,7 @@
   function shiftWeek(k, n){ var d = parseKey(k); d.setDate(d.getDate() + 7 * n); return dayKey(d); }
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
-  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, updated_at:null, notion_pushed_at:null, archived_at:null }; }
+  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, meeting_at:null, updated_at:null, notion_pushed_at:null, archived_at:null }; }
   // Their pre-call form for the week, marked reviewed (here or on their
   // Check-ins tab in the portal; Notion "Done" also counts).
   function isSubReviewed(id){ return !!(subs[id] && /^(reviewed|done)$/i.test(subs[id].status || '')); }
@@ -227,10 +242,10 @@
   }
 
   // ─── data ───────────────────────────────────────────────────────────────
-  function notesQuery(wk, withSched, withBridge, withArch){
+  function notesQuery(wk, withSched, withBridge, withArch, withTime){
     return sb.from('client_checkin_coach_notes')
       .select('client_id, week_start, wins, coach_objectives' + (withSched ? ', calendar_reviewed, next_scheduled' : '')
-        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : '') + (withArch ? ', archived_at' : ''))
+        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : '') + (withArch ? ', archived_at' : '') + (withTime ? ', meeting_at' : ''))
       .in('week_start', [wk, shiftWeek(wk, -1)]);
   }
 
@@ -242,24 +257,28 @@
     $('cnList').innerHTML = '<p class="cn-empty">Loading…</p>';
     var from = parseKey(wk), to = parseKey(shiftWeek(wk, 1));
     var res = await Promise.all([
-      notesQuery(wk, schedCols, bridgeCols, archCols),
+      notesQuery(wk, schedCols, bridgeCols, archCols, timeCols),
       sb.from('client_pre_call_submissions').select('*')
         .gte('submitted_at', from.toISOString()).lt('submitted_at', to.toISOString()).order('submitted_at', { ascending:false }),
       sb.from('client_checkin_prep').select('client_id, talking_points, source_title, source_url').eq('week_start', wk)
     ]);
     // These columns come from separate scripts; work without them.
+    if (res[0].error && timeCols && /meeting_at/.test(res[0].error.message || '')) {
+      timeCols = false;
+      res[0] = await notesQuery(wk, schedCols, bridgeCols, archCols, false);
+    }
     if (res[0].error && archCols && /archived_at/.test(res[0].error.message || '')) {
       archCols = false;
-      res[0] = await notesQuery(wk, schedCols, bridgeCols, false);
+      res[0] = await notesQuery(wk, schedCols, bridgeCols, false, timeCols);
     }
     if (res[0].error && bridgeCols && /checkin_at|notion_pushed_at/.test(res[0].error.message || '')) {
       bridgeCols = false;
-      res[0] = await notesQuery(wk, schedCols, false, archCols);
+      res[0] = await notesQuery(wk, schedCols, false, archCols, timeCols);
     }
     if (res[0].error && schedCols && /calendar_reviewed|next_scheduled/.test(res[0].error.message || '')) {
       schedCols = false;
       $('cnBanner').hidden = false;
-      res[0] = await notesQuery(wk, false, bridgeCols, archCols);
+      res[0] = await notesQuery(wk, false, bridgeCols, archCols, timeCols);
     }
     if (seq !== loadSeq) return;
     if (res[0].error) {
@@ -267,13 +286,13 @@
       gate('Notes not set up yet', 'Run scripts/client_checkin_coach_notes.sql in the Supabase SQL editor, then reload. (' + res[0].error.message + ')', true);
       return;
     }
-    notes = {}; prevNotes = {}; subs = {}; prep = {};
+    notes = {}; prevNotes = {}; subs = {}; prep = {}; timeEditing = null;
     (res[0].data || []).forEach(function(r){
       var n = {
         wins: r.wins || '', coach_objectives: r.coach_objectives || '',
         calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled,
         checkin_at: r.checkin_at || null, updated_at: r.updated_at || null, notion_pushed_at: r.notion_pushed_at || null,
-        archived_at: r.archived_at || null
+        archived_at: r.archived_at || null, meeting_at: r.meeting_at || null
       };
       if (r.week_start === wk) notes[r.client_id] = n; else prevNotes[r.client_id] = n;
     });
@@ -290,6 +309,7 @@
     var row = { client_id: clientId, week_start: wk, wins: n.wins, coach_objectives: n.coach_objectives, updated_at: new Date().toISOString() };
     if (schedCols) { row.calendar_reviewed = !!n.calendar_reviewed; row.next_scheduled = n.next_scheduled; }
     if (archCols) row.archived_at = n.archived_at || null;
+    if (timeCols) row.meeting_at = n.meeting_at || null;
     var { error } = await sb.from('client_checkin_coach_notes').upsert(row, { onConflict: 'client_id,week_start' });
     if (!error) delete pending[clientId];
     if (wk !== week) return !error;
@@ -686,8 +706,14 @@
       + reviewed + ' routines reviewed · ' + scheduled + ' next booked · ' + archived + ' archived';
   }
 
-  // When this week's meeting is: Google Calendar first, then the Notion Check In time.
-  function meetingTime(id){
+  // When this week's meeting is: the time you set by hand first, then Google
+  // Calendar, then the Notion Check In time.
+  function manualTime(id){
+    var v = timeCols ? (notes[id] && notes[id].meeting_at) : localTime[week + '|' + id];
+    var d = v ? new Date(v) : null;
+    return d && !isNaN(d) ? d : null;
+  }
+  function autoTime(id){
     var m = calFresh() && cal.byClient[id];
     if (m && m.thisWeek) return { at: m.thisWeek.start, from: 'calendar' };
     var n = notes[id];
@@ -696,6 +722,44 @@
       if (!isNaN(d)) return { at: d, from: 'notion' };
     }
     return null;
+  }
+  function meetingTime(id){
+    var d = manualTime(id);
+    return d ? { at: d, from: 'manual' } : autoTime(id);
+  }
+
+  // The time chip: click to change the meeting's date and time.
+  function pad2(n){ return String(n).padStart(2, '0'); }
+  function localInputValue(d){ return dayKey(d) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function timeChipHtml(id){
+    var mt = meetingTime(id);
+    var src = mt ? { manual:'Set by you', calendar:'From your Google Calendar', notion:'From the Notion Check In row' }[mt.from] : '';
+    var h = mt
+      ? '<button type="button" class="cn-chip cn-chip--time' + (mt.from === 'manual' ? ' is-manual' : '') + '" data-time-edit title="' + esc(src) + ' · click to change">'
+        + esc(mt.at.toLocaleDateString(undefined, { weekday:'short' }) + ' ' + mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }))
+        + (mt.from === 'manual' ? ' ✎' : '') + '</button>'
+      : '<button type="button" class="cn-chip cn-chip--settime" data-time-edit title="Set this week’s meeting date and time">+ Set time</button>';
+    if (timeEditing === id) {
+      var start = mt ? mt.at : (function(){ var d = parseKey(week); d.setHours(9, 0, 0, 0); return d; })();
+      var auto = autoTime(id);
+      h += '<span class="cn-time-edit">'
+        + '<input type="datetime-local" class="cn-time-input" data-time-input value="' + esc(localInputValue(start)) + '" />'
+        + '<button type="button" class="cn-btn cn-btn--sm" data-time-save>Save</button>'
+        + (manualTime(id) ? '<button type="button" class="cn-linkbtn" data-time-reset title="' + esc(auto ? 'Go back to ' + fmtWhen(auto.at) + ' (' + (auto.from === 'calendar' ? 'calendar' : 'Notion') + ')' : 'Clear the time you set') + '">'
+          + (auto ? 'Use ' + (auto.from === 'calendar' ? 'calendar' : 'Notion') : 'Clear') + '</button>' : '')
+        + '<button type="button" class="cn-linkbtn" data-time-cancel>Cancel</button></span>';
+    }
+    return h;
+  }
+  function setManualTime(id, iso){
+    if (timeCols) noteFor(id).meeting_at = iso;
+    else { if (iso) localTime[week + '|' + id] = iso; else delete localTime[week + '|' + id]; saveLocalTime(); }
+    timeEditing = null;
+    renderList();
+    if (timeCols) queueSave(id, 0);
+    else setStatus(id, 'Time saved in this browser only — run scripts/client_checkin_meeting_time.sql to keep it');
+    var row = document.querySelector('.cn-row[data-client="' + id + '"]');
+    if (row) row.scrollIntoView({ block: 'nearest' });
   }
 
   function groupKey(id){ var t = meetingTime(id); return t ? dayKey(t.at) : ''; }
@@ -902,9 +966,7 @@
     var subChip = sub
       ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(slashDateTime(new Date(sub.submitted_at))) + '</span>'
       : '<span class="cn-chip cn-chip--out">No check-in yet</span>';
-    var mt = meetingTime(c.id);
-    var timeChip = mt ? '<span class="cn-chip cn-chip--time" title="' + (mt.from === 'calendar' ? 'From your Google Calendar' : 'From the Notion Check In row') + '">'
-      + esc(mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) + '</span>' : '';
+    var timeChip = '<span class="cn-time" data-time>' + timeChipHtml(c.id) + '</span>';
     if (isArchived(c.id)) {
       var at = n.archived_at ? new Date(n.archived_at) : null;
       return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
@@ -1020,7 +1082,41 @@
     queueSave(id, 0);
   });
 
+  function refreshTime(id){
+    var el = document.querySelector('.cn-row[data-client="' + id + '"] [data-time]');
+    if (el) el.innerHTML = timeChipHtml(id);
+    var inp = el && el.querySelector('[data-time-input]');
+    if (inp) inp.focus();
+  }
+  function saveTimeFrom(el){
+    var id = el.closest('[data-client]').getAttribute('data-client');
+    var v = (el.closest('[data-time]').querySelector('[data-time-input]') || {}).value || '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v);
+    if (!m) { setStatus(id, 'Pick a date and time first', true); return; }
+    setManualTime(id, new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toISOString());
+  }
+  $('cnList').addEventListener('keydown', function(e){
+    if (!e.target.closest('[data-time-input]')) return;
+    if (e.key === 'Enter') { e.preventDefault(); saveTimeFrom(e.target); }
+    else if (e.key === 'Escape') { var id = e.target.closest('[data-client]').getAttribute('data-client'); timeEditing = null; refreshTime(id); }
+  });
+
   $('cnList').addEventListener('click', function(e){
+    var te = e.target.closest('[data-time-edit]');
+    if (te) {
+      var tid = te.closest('[data-client]').getAttribute('data-client');
+      var prevEdit = timeEditing;
+      timeEditing = timeEditing === tid ? null : tid;
+      if (prevEdit && prevEdit !== tid) refreshTime(prevEdit);
+      refreshTime(tid);
+      return;
+    }
+    if (e.target.closest('[data-time-save]')) { saveTimeFrom(e.target); return; }
+    if (e.target.closest('[data-time-reset]')) { setManualTime(e.target.closest('[data-client]').getAttribute('data-client'), null); return; }
+    if (e.target.closest('[data-time-cancel]')) {
+      var cid = e.target.closest('[data-client]').getAttribute('data-client');
+      timeEditing = null; refreshTime(cid); return;
+    }
     var dt = e.target.closest('[data-day-toggle]');
     if (dt) { toggleDay(dt.closest('.cn-day')); return; }
     var rt = e.target.closest('[data-row-toggle]');
