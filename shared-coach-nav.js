@@ -12,7 +12,7 @@
     { key: 'checkins',   label: 'Check-in Master Database', href: '../checkin-notes/' },
     { key: 'forms',      label: 'Forms',                href: '../client-portal/?open=forms',       local: true },
     { key: 'curriculum', label: 'Education Curriculum', href: '../client-portal/?open=curriculum',  local: true },
-    { key: 'database',   label: 'Master Database',      href: '../client-portal/?open=database',    local: true },
+    { key: 'database',   label: 'Client Database',      href: '../client-portal/?open=database',    local: true },
     { key: 'workspace',  label: 'Workspace',            href: '../coach-workspace/',                workspace: true }
   ];
 

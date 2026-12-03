@@ -17,7 +17,7 @@
     { label: 'Assignment Library',   url: '../assignment-library/' },
     { label: 'Forms',                url: '../client-portal/?open=forms' },
     { label: 'Education Curriculum', url: '../client-portal/?open=curriculum' },
-    { label: 'Master Database',      url: '../client-portal/?open=database' },
+    { label: 'Client Database',      url: '../client-portal/?open=database' },
     { label: 'Trainerize',           trainerize: true },
     { label: 'Web page…',            ask: true }
   ];

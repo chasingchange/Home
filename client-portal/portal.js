@@ -6732,7 +6732,6 @@
     try { history.replaceState(history.state, '', window.location.pathname + search + window.location.hash); } catch (e) {}
     if (!(isCoachUser && state.view === 'coach')) return;
     if (open === 'checkin-form') openFormEditor('pre_call');
-    else if (open === 'curriculum') openCurriculum();
     else setCoachSection(open);
   }
   $('cpFormOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-form]')) closeFormEditor(); });
@@ -6966,11 +6965,16 @@
   function curMap(r){ return { id:r.id, coreKey:r.core_key, competency:r.competency || '', question:r.question, position:r.position || 0 }; }
   function curFind(id){ return curBank.filter(function(q){ return q.id === id; })[0] || null; }
 
-  async function openCurriculum(){
+  // The coach nav's Education Curriculum tab. From a client's Education tab
+  // ("Edit curriculum") it leaves the client and opens that tab.
+  function openCurriculum(){
     if (!isCoachUser) return;
     if (eduCore) curCore = eduCore;
-    $('cpCurOverlay').hidden = false;
-    document.body.style.overflow = 'hidden';
+    if (state.view !== 'coach') exitClientPortalView();
+    setCoachSection('curriculum');
+  }
+
+  async function loadCurriculum(){
     $('cpCurBody').innerHTML = '<p class="cp-caption">Loading…</p>';
     setNote('cpCurNote', '');
     var { data, error } = await sb.from('education_questions').select('*').order('position');
@@ -6979,11 +6983,6 @@
     curRender();
   }
 
-  function closeCurriculum(){
-    $('cpCurOverlay').hidden = true;
-    document.body.style.overflow = '';
-    if (viewingClientId && portalData) reloadEducation(viewingClientId);
-  }
 
   function curRender(){
     var counts = {};
@@ -7007,7 +7006,6 @@
   }
 
   $('cpEduAddBtn').addEventListener('click', openCurriculum);
-  $('cpCurOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-cur]')) closeCurriculum(); });
 
   $('cpCurCoreChips').addEventListener('click', function(e){
     var b = e.target.closest('[data-cur-core]'); if (!b) return;
@@ -9457,16 +9455,19 @@
     $('cpQueueSummary').textContent = remQueue.length + ' queued';
   }
 
-  // Coach nav (shared-coach-nav.js): Dashboard and Master Database are two
-  // sections of the coach view; Education Curriculum opens its sheet.
+  // Coach nav (shared-coach-nav.js): Dashboard, Forms, Education Curriculum
+  // and Client Database are sections of the coach view.
   var coachSection = 'dashboard';
   function setCoachSection(key){
-    coachSection = key === 'database' || key === 'forms' ? key : 'dashboard';
+    coachSection = key === 'database' || key === 'forms' || key === 'curriculum' ? key : 'dashboard';
     $('cpCoachView').classList.toggle('is-database', coachSection === 'database');
     $('cpCoachView').classList.toggle('is-forms', coachSection === 'forms');
+    $('cpCoachView').classList.toggle('is-curriculum', coachSection === 'curriculum');
     $('cpDbCard').hidden = coachSection !== 'database';
     $('cpFormsCard').hidden = coachSection !== 'forms';
+    $('cpCurCard').hidden = coachSection !== 'curriculum';
     if (coachSection === 'forms') renderFormsList(true);
+    if (coachSection === 'curriculum') loadCurriculum();
     if (window.ccCoachNav) window.ccCoachNav.setActive(coachSection);
   }
 
@@ -9511,7 +9512,6 @@
   }
   $('cpCoachNav').addEventListener('coachnav', function(e){
     var key = e.detail && e.detail.key;
-    if (key === 'curriculum') { openCurriculum(); return; }
     setCoachSection(key);
   });
 
@@ -9674,7 +9674,6 @@
     if(!$('cpInviteOverlay').hidden) { closeModal('cpInviteOverlay'); return; }
     if(!$('cpQeOverlay').hidden) { closeQuickEdit(); return; }
     if(!$('cpHwFormOverlay').hidden) { closeModal('cpHwFormOverlay'); return; }
-    if(!$('cpCurOverlay').hidden) { closeCurriculum(); return; }
     if(!$('cpGoalFormOverlay').hidden) { closeGoalForm(); return; }
     if(!$('cpHwSheetOverlay').hidden) closeHwSheet();
   });
