@@ -24,7 +24,9 @@
   var CORES = [
     { key:'body', label:'Body', letter:'B' }, { key:'mind', label:'Mind', letter:'M' },
     { key:'art', label:'Art', letter:'A' }, { key:'soul', label:'Soul', letter:'S' },
-    { key:'career', label:'Career', letter:'C' }, { key:'life', label:'Life', letter:'L' }
+    { key:'career', label:'Career', letter:'C' }, { key:'life', label:'Life', letter:'L' },
+    // Library items with no core (G.1, G.2 …).
+    { key:'general', label:'General', letter:'G' }
   ];
   var CORE_BY_KEY = {}; CORES.forEach(function(c){ CORE_BY_KEY[c.key] = c; });
   var LABELS = { assigned:'Assigned', in_progress:'In progress', submitted:'Submitted', review:'In review',
@@ -83,7 +85,7 @@
   }
 
   function track(core){
-    return lib.filter(function(i){ return i.core_key === core && ((i.week != null && !isOffTrack(i)) || isExpected(i)); })
+    return lib.filter(function(i){ return (i.core_key || 'general') === core &&((i.week != null && !isOffTrack(i)) || isExpected(i)); })
       .sort(function(a, b){
         var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
         return wa - wb || String(a.title).localeCompare(String(b.title));
