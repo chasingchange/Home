@@ -205,7 +205,6 @@
       .cn-as-coreone{font-size:12px;font-weight:700;color:rgba(7,31,53,.6);}
       .cn-as-sum{margin-left:auto;font-size:12.5px;color:rgba(7,31,53,.6);}
       .cn-as-sum b{color:#071f35;}
-      .cn-as-behind{color:#a5560a;font-weight:700;}
       .cn-as-pills{display:flex;flex-wrap:wrap;gap:6px;}
       .cn-as-pill{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;border:1px solid transparent;}
       .cn-as-pill:focus-visible{outline:2px solid #1a6fa8;outline-offset:2px;}
@@ -215,7 +214,6 @@
       .cn-as-pill.is-review{background:rgba(170,112,215,.14);border-color:rgba(170,112,215,.35);color:#7a45a3;}
       .cn-as-pill.is-done{background:rgba(119,215,112,.2);border-color:rgba(119,215,112,.45);color:#2f7a2b;}
       .cn-as-pill.is-waived{background:#f2f3f5;border-color:rgba(7,31,53,.12);color:rgba(7,31,53,.4);text-decoration:line-through;}
-      .cn-as-pill.is-behind{background:rgba(245,139,28,.14);border-color:rgba(245,139,28,.55);color:#a5560a;}
       .cn-as-pill.is-now{box-shadow:0 0 0 2px #071f35;}
       .cn-as-pill.is-sel{outline:2px solid #1a6fa8;outline-offset:2px;}
       .cn-as-star{font-size:10px;line-height:1;margin-left:1px;}
@@ -326,8 +324,10 @@
             <button type="button" class="cn-btn" id="cnToday">This week</button>
             <button type="button" class="cn-btn" id="cnImportBtn">Import from Notion</button>
             <button type="button" class="cn-btn" id="cnBcBtn" aria-expanded="false" aria-controls="cnBc">Message everyone</button>
+            <button type="button" class="cn-btn" id="cnAuditBtn" aria-expanded="false" aria-controls="cnAudit" title="Go through every current client's open assignments up to their week, one at a time">Audit assignments</button>
             <span class="cn-stats" id="cnStats"></span>
           </div>
+          <div class="cn-import" id="cnAudit" hidden aria-live="polite"></div>
           <div class="cn-import" id="cnBc" hidden>
             <label class="cn-label" for="cnBcText" style="margin:0;">Add to every client's Coach's Objectives</label>
             <p class="cn-hint" style="margin:0;">For something you're telling everyone this week. It's added as a new line at the end of each current client's Coach's Objectives for the week shown above (graduated and terminated clients are skipped, and anyone who already has it isn't given it twice). You can still edit or remove it per client afterwards.</p>
