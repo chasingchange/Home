@@ -9733,9 +9733,8 @@
       btn.href = meeting.joinUrl;
       btn.classList.remove('cp-cta-schedule');
     } else {
-      btn.textContent = 'Schedule a call';
-      btn.href = calScheduleCallUrl();
-      btn.classList.add('cp-cta-schedule');
+      // "Schedule a call" is switched off for now: no button without a call to join.
+      $('cpSessionCard').querySelector('.cp-cta-row').hidden = true;
     }
   }
 
