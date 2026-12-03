@@ -1056,7 +1056,10 @@
         ? sb.from('client_checkin_prep').select('*').eq('client_id', clientId).order('week_start', { ascending:false }).limit(104)
         : Promise.resolve({ data: [] }),
       // Documents (scripts/client_todo_goals_documents.sql); a missing table just leaves them empty.
-      sb.from('client_documents').select('*').eq('client_id', clientId).order('created_at', { ascending:false })
+      sb.from('client_documents').select('*').eq('client_id', clientId).order('created_at', { ascending:false }),
+      // Competencies (scripts/education_competencies.sql); missing table / function just leaves them empty.
+      sb.from('education_competencies').select('*').order('position'),
+      sb.rpc('competency_assignments')
     ]);
 
     var d = results[0].data || {};
@@ -1105,7 +1108,9 @@
       habitLogs: mapHabitLogs(results[15].data || []),
       coachNotes: mapCoachNotes(results[16].data || []),
       callPrep: mapCallPrep(results[17].data || []),
-      documents: (results[18].data || []).map(mapDocument)
+      documents: (results[18].data || []).map(mapDocument),
+      competencies: (results[19].data || []).map(compMap),
+      compLib: compLibMap(results[20].data || [])
     };
   }
 
@@ -6894,15 +6899,63 @@
     if (formKey !== 'pre_call' && state.view === 'coach') loadRoster();
   });
 
-  // ─── Education tab: shared curriculum ─────────────────────────────────
-  // One curriculum (core -> competency -> question) shared by every client.
-  // Clients review the questions here and answer them verbally on calls, so
-  // nothing is answered or stored per client.
+  // ─── Education tab: competencies + review questions ──────────────────
+  // One shared list for every client (scripts/education_competencies.sql):
+  // core -> competency, each built by master assignments from the Assignment
+  // Library — like TEKS for students. A competency's timeline is the span of
+  // its assignments' weeks (B.9 … B.11 -> "Weeks 9–11") and competencies are
+  // ranked by it. The coach edits them in Competencies and every client's
+  // portal shows the change on its next load.
+  // Review questions (education_questions) show under the competency whose
+  // title matches their `competency` text; clients answer them out loud on
+  // calls, so nothing is answered or stored per client.
   var eduCore = null;   // core shown on the Education tab
 
   function coreLabel(key){
     var d = CORE_DEFS.filter(function(c){ return c.key === key; })[0];
     return d ? d.label : key;
+  }
+
+  function compMap(r){
+    return { id:r.id, coreKey:r.core_key || 'body', title:r.title || '', description:r.description || '',
+      libraryIds:(r.library_ids || []).filter(Boolean), position:r.position || 0 };
+  }
+  function compLibMap(rows){
+    var m = {};
+    (rows || []).forEach(function(r){ m[r.id] = r; });
+    return m;
+  }
+  function compByWeek(a, b){
+    var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
+    return wa - wb || String(a.title).localeCompare(String(b.title));
+  }
+  // The competency's linked assignments that still exist, earliest week first.
+  function compItems(c, lib){
+    return c.libraryIds.map(function(id){ return lib[id]; }).filter(Boolean).sort(compByWeek);
+  }
+  // { start, end, first, last } from the linked assignments' weeks, or null.
+  function compSpan(c, lib){
+    var dated = compItems(c, lib).filter(function(i){ return i.week != null; });
+    if (!dated.length) return null;
+    return { start: dated[0].week, end: dated[dated.length - 1].week, first: dated[0], last: dated[dated.length - 1] };
+  }
+  function compSpanText(span){
+    if (!span) return 'No weeks yet';
+    var weeks = span.start === span.end ? 'Week ' + span.start : 'Weeks ' + span.start + '–' + span.end;
+    var a = libCode(span.first), b = libCode(span.last);
+    return weeks + (a ? ' · ' + (a === b ? a : a + ' → ' + b) : '');
+  }
+  // Timeline rank: by the last assignment's week, then the first; no weeks last.
+  function compSort(list, lib){
+    return list.map(function(c){ return { c: c, s: compSpan(c, lib) }; }).sort(function(x, y){
+      var ex = x.s ? x.s.end : 999, ey = y.s ? y.s.end : 999;
+      var sx = x.s ? x.s.start : 999, sy = y.s ? y.s.start : 999;
+      return ex - ey || sx - sy || x.c.position - y.c.position || x.c.title.localeCompare(y.c.title);
+    }).map(function(x){ return x.c; });
+  }
+  function compQuestions(c, qs){
+    var t = c.title.trim().toLowerCase();
+    return qs.filter(function(q){ return q.coreKey === c.coreKey && q.competency.trim().toLowerCase() === t; });
   }
 
   // Questions grouped by competency, in curriculum order.
@@ -6916,34 +6969,101 @@
     return order.map(function(k){ return { name:k, items:groups[k] }; });
   }
 
+  // counts: core -> { c: competencies, q: questions }
   function coreChipsHtml(counts, active, attr, disableEmpty){
     return CORE_DEFS.map(function(c){
-      var n = counts[c.key] || 0;
-      var sub = n ? n + ' question' + (n === 1 ? '' : 's') : 'Coming soon';
-      return '<button type="button" role="tab" class="cp-core-chip'+(c.key === active ? ' is-active' : '')+'" aria-selected="'+(c.key === active)+'" '+attr+'="'+c.key+'"'+(disableEmpty && !n ? ' disabled' : '')+'>'
+      var n = counts[c.key] || { c:0, q:0 };
+      var sub = n.c ? n.c + (n.c === 1 ? ' competency' : ' competencies')
+        : n.q ? n.q + ' question' + (n.q === 1 ? '' : 's') : 'Coming soon';
+      var empty = !n.c && !n.q;
+      return '<button type="button" role="tab" class="cp-core-chip'+(c.key === active ? ' is-active' : '')+'" aria-selected="'+(c.key === active)+'" '+attr+'="'+c.key+'"'+(disableEmpty && empty ? ' disabled' : '')+'>'
         + '<span class="cp-dot" style="background:'+c.color+'"></span>'+esc(c.label)+'<small>'+esc(sub)+'</small></button>';
     }).join('');
+  }
+  function eduCounts(comps, qs){
+    var counts = {};
+    function bump(k, f){ if (!counts[k]) counts[k] = { c:0, q:0 }; counts[k][f]++; }
+    comps.forEach(function(c){ bump(c.coreKey, 'c'); });
+    qs.forEach(function(q){ bump(q.coreKey, 'q'); });
+    return counts;
+  }
+
+  // Where this client is with a competency, from their own homework.
+  var COMP_STATE_LABELS = { achieved:'Achieved', progress:'In progress', now:'Up now', upcoming:'Upcoming' };
+  function compState(c, lib, wk){
+    var items = compItems(c, lib);
+    var rows = items.map(function(i){ return trackRow(i); });
+    var done = rows.filter(function(r){ return r && r.status === 'complete'; }).length;
+    var span = compSpan(c, lib);
+    var st = items.length && done === items.length ? 'achieved'
+      : rows.some(Boolean) ? 'progress'
+      : span && wk && wk >= span.start && wk <= span.end ? 'now' : 'upcoming';
+    return { items: items, rows: rows, done: done, span: span, st: st };
+  }
+
+  function compCardHtml(c, lib, qs, wk, maxWeek){
+    var s = compState(c, lib, wk);
+    var h = '<div class="cp-comp-card is-' + s.st + '">'
+      + '<div class="cp-comp-top"><div><p class="cp-comp-span">' + esc(compSpanText(s.span)) + '</p>'
+      + '<h3 class="cp-comp-title">' + esc(c.title) + '</h3></div>'
+      + '<span class="cp-comp-state is-' + s.st + '">' + (s.st === 'achieved' ? '✓ ' : '') + esc(COMP_STATE_LABELS[s.st])
+      + (s.items.length && s.st !== 'achieved' ? ' · ' + s.done + '/' + s.items.length : '') + '</span></div>';
+    if (s.span && maxWeek) {
+      var left = (s.span.start - 1) / maxWeek * 100, width = (s.span.end - s.span.start + 1) / maxWeek * 100;
+      h += '<div class="cp-comp-bar" aria-hidden="true"><span class="cp-comp-bar-fill" style="left:' + left.toFixed(2) + '%;width:' + width.toFixed(2) + '%"></span>'
+        + (wk && wk <= maxWeek ? '<span class="cp-comp-bar-now" style="left:' + ((wk - 0.5) / maxWeek * 100).toFixed(2) + '%" title="Week ' + wk + '"></span>' : '')
+        + '</div>';
+    }
+    if (c.description) h += '<p class="cp-comp-desc">' + esc(c.description) + '</p>';
+    if (s.items.length) {
+      h += '<div class="cp-comp-chips">' + s.items.map(function(i, n){
+        var r = s.rows[n], code = libCode(i);
+        var cls = !r ? 'is-none' : r.status === 'complete' ? 'is-done' : 'is-open';
+        return '<span class="cp-comp-chip ' + cls + '" title="' + esc(!r ? 'Not assigned yet' : (TRACK_LABELS[r.status] || r.status)) + '">'
+          + (cls === 'is-done' ? '✓ ' : '') + (code ? '<b>' + esc(code) + '</b> ' : '') + esc(i.title) + '</span>';
+      }).join('') + '</div>';
+    }
+    var cq = compQuestions(c, qs);
+    if (cq.length) {
+      h += '<p class="cp-comp-qlabel">Be ready to answer</p><ul class="cp-comp-qs">'
+        + cq.sort(function(a, b){ return a.position - b.position; }).map(function(q){ return '<li>' + esc(q.question) + '</li>'; }).join('') + '</ul>';
+    }
+    return h + '</div>';
   }
 
   function renderEducationTab(){
     if (!portalData) return;
     var qs = portalData.eduQuestions || [];
+    var comps = portalData.competencies || [];
+    var lib = portalData.compLib || {};
     $('cpEduAddBtn').hidden = !isCoachUser;
-    $('cpEduSummary').textContent = qs.length ? 'Be ready to answer these out loud on our calls.' : '';
+    $('cpEduSummary').textContent = comps.length
+      ? 'The skills you\'ll own by the end of your program, in the order you\'ll build them.'
+      : qs.length ? 'Be ready to answer these out loud on our calls.' : '';
 
-    var counts = {};
-    qs.forEach(function(q){ counts[q.coreKey] = (counts[q.coreKey] || 0) + 1; });
+    var counts = eduCounts(comps, qs);
     if (!eduCore || !counts[eduCore]) {
       eduCore = (CORE_DEFS.filter(function(c){ return counts[c.key]; })[0] || CORE_DEFS[0]).key;
     }
-    $('cpEduCoreChips').hidden = !qs.length;
+    var any = comps.length || qs.length;
+    $('cpEduCoreChips').hidden = !any;
     $('cpEduCoreChips').innerHTML = coreChipsHtml(counts, eduCore, 'data-edu-core', true);
 
     var h = '';
-    if (!qs.length) {
-      h = '<div class="cp-goal-empty">' + (isCoachUser ? 'No curriculum yet — use “Edit curriculum” to add questions.' : 'Your coach is building these — check back soon.') + '</div>';
+    if (!any) {
+      h = '<div class="cp-goal-empty">' + (isCoachUser ? 'No competencies yet — use “Edit competencies” to add them.' : 'Your coach is building these — check back soon.') + '</div>';
     }
-    groupByCompetency(qs.filter(function(q){ return q.coreKey === eduCore; })).forEach(function(g){
+    var wk = portalData.startsOn ? 0 : (portalData.weekNow || 0);
+    var coreComps = compSort(comps.filter(function(c){ return c.coreKey === eduCore; }), lib);
+    var maxWeek = Math.max(portalData.weekTotal || 0, coreComps.reduce(function(m, c){ var s = compSpan(c, lib); return s ? Math.max(m, s.end) : m; }, 0));
+    if (coreComps.length) {
+      h += '<div class="cp-comp-list">' + coreComps.map(function(c){ return compCardHtml(c, lib, qs, wk, maxWeek); }).join('') + '</div>';
+    }
+    // Questions not under a competency keep their own groups.
+    var titles = {};
+    coreComps.forEach(function(c){ titles[c.title.trim().toLowerCase()] = true; });
+    var loose = qs.filter(function(q){ return q.coreKey === eduCore && !titles[q.competency.trim().toLowerCase()]; });
+    groupByCompetency(loose).forEach(function(g){
       h += '<div class="cp-edu-group"><p class="cp-goals-section-label">'+esc(g.name)+'</p><div class="cp-edu-list">'
         + g.items.map(function(q){ return '<div class="cp-edu-card"><p class="cp-edu-q">'+esc(q.question)+'</p></div>'; }).join('')
         + '</div></div>';
@@ -6960,30 +7080,52 @@
 
   function renderEduCard(){
     var qs = portalData.eduQuestions || [];
-    $('cpEduCard').hidden = qs.length === 0;
-    if (!qs.length) return;
-    var cores = CORE_DEFS.filter(function(c){ return qs.some(function(q){ return q.coreKey === c.key; }); });
-    $('cpEduCardTitle').textContent = qs.length + ' competency question' + (qs.length === 1 ? '' : 's');
+    var comps = portalData.competencies || [];
+    var lib = portalData.compLib || {};
+    $('cpEduCard').hidden = !comps.length && !qs.length;
+    if (!comps.length && !qs.length) return;
+    var counts = eduCounts(comps, qs);
+    var cores = CORE_DEFS.filter(function(c){ return counts[c.key]; });
     $('cpEduCardMeta').textContent = cores.map(function(c){ return c.label; }).join(' · ');
-    $('cpEduCardBody').textContent = 'Review these before your calls — you\'ll answer them out loud.';
+    if (!comps.length) {
+      $('cpEduCardTitle').textContent = qs.length + ' competency question' + (qs.length === 1 ? '' : 's');
+      $('cpEduCardBody').textContent = 'Review these before your calls — you\'ll answer them out loud.';
+      return;
+    }
+    var wk = portalData.startsOn ? 0 : (portalData.weekNow || 0);
+    var states = compSort(comps, lib).map(function(c){ return { c: c, s: compState(c, lib, wk) }; });
+    var won = states.filter(function(x){ return x.s.st === 'achieved'; }).length;
+    $('cpEduCardTitle').textContent = won + ' of ' + comps.length + (comps.length === 1 ? ' competency' : ' competencies') + ' achieved';
+    var next = states.filter(function(x){ return x.s.st !== 'achieved'; })[0];
+    $('cpEduCardBody').textContent = next ? 'Next up: ' + next.c.title + ' (' + compSpanText(next.s.span) + ')' : 'Every competency achieved — nice work.';
   }
 
   async function reloadEducation(clientId){
-    var { data } = await sb.from('education_questions').select('*').order('position');
+    var res = await Promise.all([
+      sb.from('education_questions').select('*').order('position'),
+      sb.from('education_competencies').select('*').order('position'),
+      sb.rpc('competency_assignments')
+    ]);
     if (viewingClientId !== clientId || !portalData) return;
-    portalData.eduQuestions = (data || []).map(curMap);
+    portalData.eduQuestions = (res[0].data || []).map(curMap);
+    portalData.competencies = (res[1].data || []).map(compMap);
+    portalData.compLib = compLibMap(res[2].data || []);
     renderEducationTab();
   }
 
-  // ─── Coach: curriculum editor ─────────────────────────────────────────
+  // ─── Coach: competencies + question editor ───────────────────────────
   var curBank = [];       // [{ id, coreKey, competency, question, position }]
+  var compBank = [];      // [{ id, coreKey, title, description, libraryIds, position }]
+  var compReady = true;   // false until scripts/education_competencies.sql is run
   var curCore = 'body';
 
   function curMap(r){ return { id:r.id, coreKey:r.core_key, competency:r.competency || '', question:r.question, position:r.position || 0 }; }
   function curFind(id){ return curBank.filter(function(q){ return q.id === id; })[0] || null; }
+  function compFind(id){ return compBank.filter(function(c){ return c.id === id; })[0] || null; }
+  function curLib(){ return compLibMap(hwLibrary || []); }
 
-  // The coach nav's Education Curriculum tab. From a client's Education tab
-  // ("Edit curriculum") it leaves the client and opens that tab.
+  // The coach nav's Competencies tab. From a client's Education tab
+  // ("Edit competencies") it leaves the client and opens that tab.
   function openCurriculum(){
     if (!isCoachUser) return;
     if (eduCore) curCore = eduCore;
@@ -6993,19 +7135,71 @@
 
   async function loadCurriculum(){
     $('cpCurBody').innerHTML = '<p class="cp-caption">Loading…</p>';
+    $('cpCompBody').innerHTML = '';
     setNote('cpCurNote', '');
-    var { data, error } = await sb.from('education_questions').select('*').order('position');
-    if (error) { $('cpCurBody').innerHTML = '<p class="cp-save-note is-error">Could not load the curriculum: '+esc(error.message)+'</p>'; return; }
-    curBank = (data || []).map(curMap);
+    setNote('cpCompNote', '');
+    var res = await Promise.all([
+      sb.from('education_questions').select('*').order('position'),
+      sb.from('education_competencies').select('*').order('position'),
+      hwLibrary === null ? sb.from('assignment_library').select('*').is('archived_at', null).order('title') : Promise.resolve(null)
+    ]);
+    if (res[0].error) { $('cpCurBody').innerHTML = '<p class="cp-save-note is-error">Could not load the curriculum: '+esc(res[0].error.message)+'</p>'; return; }
+    curBank = (res[0].data || []).map(curMap);
+    compReady = !res[1].error;
+    compBank = (res[1].data || []).map(compMap);
+    if (res[2]) hwLibrary = res[2].error ? [] : (res[2].data || []);
     curRender();
   }
 
+  function compEditHtml(c, lib){
+    var items = compItems(c, lib);
+    var linked = {};
+    c.libraryIds.forEach(function(id){ linked[id] = true; });
+    var h = '<div class="cp-comp-edit" data-comp-id="' + esc(c.id) + '">'
+      + '<div class="cp-comp-edit-head">'
+      + '<input type="text" class="cp-ci-input" data-comp-title value="' + esc(c.title) + '" maxlength="120" aria-label="Competency" />'
+      + '<select class="cp-comp-core" data-comp-core aria-label="Core">' + CORE_DEFS.map(function(d){
+          return '<option value="' + d.key + '"' + (d.key === c.coreKey ? ' selected' : '') + '>' + esc(d.label) + '</option>';
+        }).join('') + '</select>'
+      + '<button type="button" class="cp-comp-del" data-comp-del aria-label="Delete competency" title="Delete competency">✕</button></div>'
+      + '<p class="cp-comp-span">Timeline: ' + esc(compSpanText(compSpan(c, lib))) + '</p>'
+      + '<textarea class="cp-textarea cp-comp-desc-input" data-comp-desc placeholder="What can a client do once they have this competency?" aria-label="Description">' + esc(c.description) + '</textarea>'
+      + '<div class="cp-comp-chips">';
+    h += items.map(function(i){
+      var code = libCode(i);
+      return '<span class="cp-comp-chip is-link">' + (code ? '<b>' + esc(code) + '</b> ' : '') + esc(i.title)
+        + '<button type="button" data-comp-unlink="' + esc(i.id) + '" aria-label="Unlink ' + esc(i.title) + '">✕</button></span>';
+    }).join('');
+    var gone = c.libraryIds.length - items.length;
+    if (gone > 0) h += '<span class="cp-comp-chip is-none">' + gone + ' archived / deleted assignment' + (gone === 1 ? '' : 's') + '</span>';
+    h += '</div><select class="cp-comp-link" data-comp-link aria-label="Link a master assignment"><option value="">+ Link a master assignment…</option>';
+    CORE_DEFS.concat([{ key:'', label:'No core' }]).forEach(function(d){
+      var opts = (hwLibrary || []).filter(function(i){ return (i.core_key || '') === d.key && !linked[i.id]; }).sort(compByWeek);
+      if (!opts.length) return;
+      h += '<optgroup label="' + esc(d.label) + '">' + opts.map(function(i){
+        var code = libCode(i);
+        return '<option value="' + esc(i.id) + '">' + esc((code ? code + ' · ' : '') + i.title) + '</option>';
+      }).join('') + '</optgroup>';
+    });
+    return h + '</select></div>';
+  }
 
   function curRender(){
-    var counts = {};
-    curBank.forEach(function(q){ counts[q.coreKey] = (counts[q.coreKey] || 0) + 1; });
-    $('cpCurCoreChips').innerHTML = coreChipsHtml(counts, curCore, 'data-cur-core', false);
+    $('cpCurCoreChips').innerHTML = coreChipsHtml(eduCounts(compBank, curBank), curCore, 'data-cur-core', false);
     $('cpCurCoreName').textContent = coreLabel(curCore);
+    $('cpCompCoreName').textContent = coreLabel(curCore);
+
+    // Competencies for this core, in timeline order.
+    var lib = curLib();
+    $('cpCompAdd').hidden = !compReady;
+    if (!compReady) {
+      $('cpCompBody').innerHTML = '<p class="cp-save-note is-error">Competencies aren’t switched on yet — run scripts/education_competencies.sql in Supabase.</p>';
+    } else {
+      var comps = compSort(compBank.filter(function(c){ return c.coreKey === curCore; }), lib);
+      $('cpCompBody').innerHTML = comps.length
+        ? comps.map(function(c, n){ return '<div class="cp-comp-rank"><span class="cp-comp-rank-n">' + (n + 1) + '</span>' + compEditHtml(c, lib) + '</div>'; }).join('')
+        : '<div class="cp-goal-empty" style="margin:0;">No ' + esc(coreLabel(curCore)) + ' competencies yet — add one below.</div>';
+    }
 
     var groups = groupByCompetency(curBank.filter(function(q){ return q.coreKey === curCore; }));
     var h = '';
@@ -7019,7 +7213,12 @@
       h += '</div>';
     });
     $('cpCurBody').innerHTML = h;
-    $('cpCurCompetencyList').innerHTML = groups.map(function(g){ return '<option value="'+esc(g.name)+'"></option>'; }).join('');
+    // Suggest this core's competency titles first, then existing question groups.
+    var names = [];
+    compBank.filter(function(c){ return c.coreKey === curCore; }).map(function(c){ return c.title; })
+      .concat(groups.map(function(g){ return g.name; }))
+      .forEach(function(n){ if (names.indexOf(n) === -1) names.push(n); });
+    $('cpCurCompetencyList').innerHTML = names.map(function(n){ return '<option value="'+esc(n)+'"></option>'; }).join('');
   }
 
   $('cpEduAddBtn').addEventListener('click', openCurriculum);
@@ -7029,6 +7228,104 @@
     curCore = b.getAttribute('data-cur-core');
     curRender();
   });
+
+  async function compSave(c, patch, okMsg){
+    setNote('cpCompNote', 'Saving…');
+    var r = await sb.from('education_competencies').update(patch).eq('id', c.id);
+    if (r.error) { setNote('cpCompNote', 'Could not save: ' + r.error.message, true); curRender(); return false; }
+    setNote('cpCompNote', okMsg || 'Saved — every client sees this now');
+    return true;
+  }
+
+  // Questions filed under a competency follow it when it's renamed or moved.
+  async function compMoveQuestions(oldCore, oldTitle, patch){
+    var key = oldTitle.trim().toLowerCase();
+    var qs = curBank.filter(function(q){ return q.coreKey === oldCore && q.competency.trim().toLowerCase() === key; });
+    if (!qs.length) return;
+    var r = await sb.from('education_questions').update(patch).in('id', qs.map(function(q){ return q.id; }));
+    if (r.error) { setNote('cpCompNote', 'Saved, but its questions didn’t follow: ' + r.error.message, true); return; }
+    qs.forEach(function(q){
+      if (patch.competency != null) q.competency = patch.competency;
+      if (patch.core_key != null) q.coreKey = patch.core_key;
+    });
+  }
+
+  $('cpCompBody').addEventListener('change', async function(e){
+    var box = e.target.closest('[data-comp-id]'); if (!box) return;
+    var c = compFind(box.getAttribute('data-comp-id')); if (!c) return;
+
+    if (e.target.matches('[data-comp-title]')) {
+      var title = e.target.value.trim();
+      if (!title || title === c.title) { e.target.value = c.title; return; }
+      var oldTitle = c.title;
+      if (!(await compSave(c, { title: title }))) return;
+      c.title = title;
+      await compMoveQuestions(c.coreKey, oldTitle, { competency: title });
+      curRender();
+      return;
+    }
+    if (e.target.matches('[data-comp-desc]')) {
+      var desc = e.target.value.trim();
+      if (desc === c.description) return;
+      if (await compSave(c, { description: desc })) c.description = desc;
+      return;
+    }
+    if (e.target.matches('[data-comp-core]')) {
+      var core = e.target.value, oldCore = c.coreKey;
+      if (core === oldCore) return;
+      if (!(await compSave(c, { core_key: core }, 'Moved to ' + coreLabel(core)))) return;
+      c.coreKey = core;
+      await compMoveQuestions(oldCore, c.title, { core_key: core });
+      curRender();
+      return;
+    }
+    if (e.target.matches('[data-comp-link]')) {
+      var id = e.target.value;
+      if (!id || c.libraryIds.indexOf(id) !== -1) { e.target.value = ''; return; }
+      var ids = c.libraryIds.concat([id]);
+      if (await compSave(c, { library_ids: ids })) c.libraryIds = ids;
+      curRender();
+    }
+  });
+
+  $('cpCompBody').addEventListener('click', async function(e){
+    var box = e.target.closest('[data-comp-id]'); if (!box) return;
+    var c = compFind(box.getAttribute('data-comp-id')); if (!c) return;
+
+    var un = e.target.closest('[data-comp-unlink]');
+    if (un) {
+      var lib = curLib();
+      // Unlinking also drops links to assignments that were archived / deleted.
+      var ids = c.libraryIds.filter(function(x){ return x !== un.getAttribute('data-comp-unlink') && lib[x]; });
+      if (await compSave(c, { library_ids: ids })) c.libraryIds = ids;
+      curRender();
+      return;
+    }
+    if (e.target.closest('[data-comp-del]')) {
+      if (!confirm('Delete the competency “' + c.title + '” for every client? Its assignments and review questions stay.\n\nThis can’t be undone.')) return;
+      var del = await sb.from('education_competencies').delete().eq('id', c.id);
+      if (del.error) { setNote('cpCompNote', 'Could not delete: ' + del.error.message, true); return; }
+      compBank = compBank.filter(function(x){ return x.id !== c.id; });
+      setNote('cpCompNote', 'Deleted');
+      curRender();
+    }
+  });
+
+  async function compAdd(){
+    var title = $('cpCompTitle').value.trim();
+    if (!title) { $('cpCompTitle').focus(); return; }
+    var pos = compBank.reduce(function(m, c){ return Math.max(m, c.position); }, 0) + 1;
+    setLoading($('cpCompAddBtn'), true, 'Adding…');
+    var r = await sb.from('education_competencies').insert({ core_key: curCore, title: title, position: pos }).select().single();
+    setLoading($('cpCompAddBtn'), false, 'Add competency');
+    if (r.error) { setNote('cpCompNote', 'Could not add: ' + r.error.message, true); return; }
+    compBank.push(compMap(r.data));
+    $('cpCompTitle').value = '';
+    setNote('cpCompNote', 'Added — now link the master assignments that build it');
+    curRender();
+  }
+  $('cpCompAddBtn').addEventListener('click', compAdd);
+  $('cpCompTitle').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); compAdd(); } });
 
   $('cpCurBody').addEventListener('change', async function(e){
     var qEl = e.target.closest('[data-cur-q]');
@@ -9509,15 +9806,25 @@
         + '<p class="cp-forms-desc">' + esc(FORMS_TAB_DESC[k] || '') + '</p>'
         + '<p class="cp-forms-meta">' + qs + ' question' + (qs === 1 ? '' : 's') + ' · ' + esc(when) + '</p></div>'
         + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="' + k + '">Edit</button></div>';
-    }).join('') + formsTabChecklistRow();
+    }).join('') + formsTabChecklistRow() + formsTabCompetenciesRow();
     // Pick up the coach's saved versions (question counts, due weeks).
     if (reload) Promise.all([loadPreCallForm(), loadProgramForms(), loadOclTemplate()]).then(function(){ if (coachSection === 'forms') renderFormsList(false); }).catch(function(){});
   }
   $('cpFormsList').addEventListener('click', function(e){
     var b = e.target.closest('[data-forms-edit]'); if (!b) return;
     var k = b.getAttribute('data-forms-edit');
-    if (k === 'onboarding_checklist') openOclEditor(); else openFormEditor(k);
+    if (k === 'onboarding_checklist') openOclEditor();
+    else if (k === 'competencies') setCoachSection('curriculum');
+    else openFormEditor(k);
   });
+  // Competencies live on their own coach tab; this row is a shortcut to it.
+  function formsTabCompetenciesRow(){
+    return '<div class="cp-forms-row"><span class="cp-pf-dot" style="--pf:#3d9b37"></span>'
+      + '<div class="cp-forms-main"><p class="cp-forms-name">Competencies</p>'
+      + '<p class="cp-forms-desc">The skills clients build, each linked to master assignments and ranked by their weeks. Clients see them on their Education tab; edits show on every portal.</p>'
+      + '<p class="cp-forms-meta">Shared by every client</p></div>'
+      + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-forms-edit="competencies">Edit</button></div>';
+  }
   // The coach's onboarding checklist (a to-do list, not a client form).
   function formsTabChecklistRow(){
     var n = oclCount(oclTemplate).total;
