@@ -10,8 +10,9 @@
 //
 // "Expected" assignments are library items tagged "Expected" (set the tag in
 // the Assignment Library editor). They're starred. Nothing is flagged as
-// behind on its own: the coach runs "Audit assignments" whenever they like
-// and goes through each open item one by one (see the audit section below).
+// behind on its own: the coach runs "Audit assignments" (a button on the
+// Assignment Library page, which loads this file too) whenever they like and
+// goes through each open item one by one (see the audit section below).
 //
 // "Not needed": the coach can waive a required item for one client (they
 // already have it, e.g. their Ideal Gem). Waived items are greyed out, drop
@@ -338,7 +339,7 @@
           + (s.row.created_at ? '<span class="cn-hint">assigned ' + esc(shortDate(s.row.created_at)) + '</span>' : '');
       } else h += '<span class="cn-hint">Not assigned</span>';
       h += '<a class="cn-minilink" href="../client-portal/?client=' + encodeURIComponent(cid) + '#homework" target="_blank" rel="noopener">Open in portal →</a>'
-        + '<button type="button" class="cn-linkbtn" data-au-show>Show their row</button></div>';
+        + (document.querySelector('.cn-row[data-client="' + cid + '"]') ? '<button type="button" class="cn-linkbtn" data-au-show>Show their row</button>' : '') + '</div>';
       h += '<div class="cn-imp-row">';
       if (!s.row && !s.waived) h += '<button type="button" class="cn-btn" data-au-assign' + (busy[cid] ? ' disabled' : '') + '>' + (busy[cid] ? 'Assigning…' : 'Assign') + '</button>';
       if (waiversOn && !s.waived && s.st !== 'done') h += '<button type="button" class="cn-btn" data-au-waive' + (busy[cid] ? ' disabled' : '') + '>Mark not needed</button>';
