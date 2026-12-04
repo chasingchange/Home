@@ -1276,11 +1276,11 @@
     renderViewToggle();
     renderVisionBand();
     if (hwOpenFromDash && hwOpenFromDash.clientId === clientId) {
-      var hwId = hwOpenFromDash.id;
+      var hwId = hwOpenFromDash.id, stay = !!hwOpenFromDash.stay;
       hwOpenFromDash = null;
       if ((data.assignments || []).some(function(a){ return a.id === hwId; })) {
         openHwSheet(hwId);
-        hwSheetFromDash = true;
+        hwSheetFromDash = !stay;
       }
     }
     loadCrmCard(clientId);
@@ -1460,32 +1460,54 @@
   function renderHwQueue(){
     var onb = roster.filter(function(c){ return c.onboarding && c.onboarding.status === 'submitted'; })
       .sort(function(a, b){ return String(a.onboarding.submittedAt || '').localeCompare(String(b.onboarding.submittedAt || '')); });
+    // Check-ins to close out: their form is in this week but not marked
+    // Completed yet. Either your write-up still needs doing, or it's done and
+    // the check-in just needs ticking off.
+    var cis = roster.filter(function(c){ return !isInactiveStatus(c.status) && ciWeekByClient[c.id] && !ciClosedByClient[c.id]; })
+      .sort(function(a, b){ return String(ciWeekByClient[a.id]).localeCompare(String(ciWeekByClient[b.id])); });
     var bits = [];
     if (onb.length) bits.push(onb.length + ' onboarding form' + (onb.length === 1 ? '' : 's'));
     if (hwReviewQueue.length) bits.push(hwReviewQueue.length + ' assignment' + (hwReviewQueue.length === 1 ? '' : 's') + ' to review');
+    if (cis.length) bits.push(cis.length + ' check-in' + (cis.length === 1 ? '' : 's') + ' to finish');
     $('cpHwQueueSummary').textContent = bits.length ? bits.join(' · ') + ' waiting on you.' : 'You’re all caught up.';
-    function head(t){ return '<p class="cp-todo-head">' + t + '</p>'; }
+    // Each section collapses and keeps whatever you had open/closed across re-renders.
+    function group(key, label, n, rows){
+      if (!n) return '';
+      var el = document.querySelector('#cpHwQueueList .cp-ci-group[data-group="' + key + '"]');
+      return '<details class="cp-ci-group cp-todo-group" data-group="' + key + '"' + (!el || el.open ? ' open' : '') + '>'
+        + '<summary>' + label + ' · ' + n + '</summary>' + rows + '</details>';
+    }
     var h = '';
     if (onb.length) {
-      h += head('Onboarding forms');
-      h += onb.map(function(c){
+      h += group('onb', 'Onboarding forms', onb.length, onb.map(function(c){
         var when = c.onboarding.submittedAt ? 'Sent ' + shortDate(new Date(c.onboarding.submittedAt)) + ' · ' : '';
         // Same checklist as assignments: tick marks the form reviewed.
         return '<div class="cp-flag-row cp-queue-click cp-todo-onb cp-hwq-row" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="onboarding">'
           + '<button type="button" class="cp-hw-rev" data-onbq-done="'+esc(c.onboarding.id)+'" aria-pressed="false" title="Mark reviewed" aria-label="Mark '+esc(c.name)+'’s onboarding form reviewed">✓</button>'
           + '<div class="cp-hwq-text"><p class="cp-flag-name">'+esc(c.name)+'</p><p class="cp-flag-why">'+esc(when)+'Review their form and set goals</p></div></div>';
-      }).join('');
+      }).join(''));
     }
     if (hwReviewQueue.length) {
-      if (onb.length) h += head('Assignments to review');
       // A checklist: tick to mark the assignment complete (reviewed), or click
-      // the row to open the assignment itself.
-      h += hwReviewQueue.map(function(r){
+      // the row to open the assignment itself (a quick view over the dashboard).
+      h += group('hw', 'Review assignments', hwReviewQueue.length, hwReviewQueue.map(function(r){
         var when = r.submittedAt ? ' · Submitted ' + shortDate(new Date(r.submittedAt)) : '';
         return '<div class="cp-flag-row cp-queue-click cp-hwq-row" role="button" tabindex="0" data-queue-client="'+esc(r.clientId)+'" data-queue-tab="homework" data-queue-hw="'+esc(r.id)+'">'
           + '<button type="button" class="cp-hw-rev" data-hwq-done="'+esc(r.id)+'" aria-pressed="false" title="Mark complete" aria-label="Mark '+esc(r.title)+' complete">✓</button>'
           + '<div class="cp-hwq-text"><p class="cp-flag-name">'+esc(r.title)+'</p><p class="cp-flag-why">'+esc(r.clientName)+esc(when)+'</p></div></div>';
-      }).join('');
+      }).join(''));
+    }
+    if (cis.length) {
+      // Tick = this week's check-in Completed (same as "Mark reviewed" on the
+      // Check-ins card); click the row for their Check-ins tab to write it up.
+      h += group('ci', 'Check-ins', cis.length, cis.map(function(c){
+        var wrote = !!(ciCoachByClient[c.id] && ciCoachByClient[c.id].notes);
+        var why = 'Form in ' + shortDate(new Date(ciWeekByClient[c.id])) + ' · '
+          + (wrote ? 'Write-up done, just mark it finished' : 'Needs your write-up');
+        return '<div class="cp-flag-row cp-queue-click cp-hwq-row" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="checkins">'
+          + '<button type="button" class="cp-hw-rev" data-ci-quick="1" aria-pressed="false" title="Mark this week’s check-in finished" aria-label="Mark '+esc(c.name)+'’s check-in finished">✓</button>'
+          + '<div class="cp-hwq-text"><p class="cp-flag-name">'+esc(c.name)+'</p><p class="cp-flag-why'+(wrote ? '' : ' cp-todo-due')+'">'+esc(why)+'</p></div></div>';
+      }).join(''));
     }
     $('cpHwQueueList').innerHTML = h;
   }
@@ -1614,16 +1636,23 @@
     var cid = btn.closest('[data-queue-client]').getAttribute('data-queue-client');
     var subIds = ciSubIdsByClient[cid] || []; if (!subIds.length) return;
     var on = btn.getAttribute('data-ci-quick') === '1', status = on ? 'Reviewed' : 'Submitted';
+    // The To Do List's tick bubble: check it and fade the row while it saves.
+    var tick = btn.classList.contains('cp-hw-rev') ? btn.closest('.cp-hwq-row') : null;
     btn.disabled = true;
+    if (tick) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); tick.classList.add('is-done'); }
     var res = await sb.from('client_pre_call_submissions').update({ status: status }).in('id', subIds);
     btn.disabled = false;
-    if (res.error) { alert('Could not update: ' + res.error.message); return; }
+    if (res.error) {
+      if (tick) { btn.classList.remove('is-on'); btn.setAttribute('aria-pressed', 'false'); tick.classList.remove('is-done'); }
+      alert('Could not update: ' + res.error.message); return;
+    }
     ciClosedByClient[cid] = on;
     // Keep the open portal's Check-ins tab in step if it's this client.
     if (viewingClientId === cid && portalData && portalData.preCallSubmissions) {
       portalData.preCallSubmissions.forEach(function(s){ if (subIds.indexOf(s.id) !== -1) s.status = status; });
     }
     renderCiQueue();
+    if (tick) setTimeout(renderHwQueue, 350); else renderHwQueue();
   }
 
   // To Do List tick: the assignment is marked complete (and reviewed) without
@@ -1700,8 +1729,10 @@
     e.preventDefault();
     var cid = row.getAttribute('data-queue-client');
     var c = findRosterClient(cid);
+    // An assignment opens as a quick view over the dashboard.
     var hwId = row.getAttribute('data-queue-hw');
-    hwOpenFromDash = hwId ? { clientId: cid, id: hwId } : null;
+    if (hwId) { openHwQuick(cid, hwId); return; }
+    hwOpenFromDash = null;
     enterClientPortalView(cid, c ? c.name : '', row.getAttribute('data-queue-tab'));
   }
   ['cpHwQueueList','cpCiQueueList'].forEach(function(id){
@@ -5335,9 +5366,34 @@
     renderHomeworkTab();
   });
 
+  // Quick view: an assignment opened straight from the coach dashboard's To
+  // Do List slides in over the dashboard (no trip to the client's portal).
+  // While it's open the sheet reads and saves this instead of portalData.
+  var hwDash = null; // { clientId, clientName, list: [assignment] }
+  function hwClientId(){ return hwDash ? hwDash.clientId : viewingClientId; }
+  function hwPut(updated){
+    if (hwDash) { hwDash.list = hwDash.list.map(function(x){ return x.id === updated.id ? updated : x; }); return; }
+    if (portalData) portalData.assignments = portalData.assignments.map(function(x){ return x.id === updated.id ? updated : x; });
+  }
+  // Reviewed (or sent back) from the quick view: off the To Do List.
+  function hwDashSync(a, removed){
+    if (!removed && (a.status === 'submitted' || a.status === 'review')) return;
+    hwReviewQueue = hwReviewQueue.filter(function(r){ return r.id !== a.id; });
+    renderHwQueue(); renderRosterStats(); renderRoster();
+  }
+  async function openHwQuick(clientId, id){
+    var c = findRosterClient(clientId);
+    var r = await sb.from('client_assignments').select('*').eq('id', id).single();
+    if (r.error || !r.data) { alert('Could not open it: ' + (r.error ? r.error.message : 'not found')); return; }
+    if (state.view !== 'coach') return;
+    hwDash = { clientId: clientId, clientName: c ? c.name : '', list: [mapAssignment(r.data)] };
+    openHwSheet(id);
+  }
+
   function currentHw(){
-    if (!portalData || !hwOpenId) return null;
-    return (portalData.assignments || []).filter(function(a){ return a.id === hwOpenId; })[0] || null;
+    if (!hwOpenId) return null;
+    var list = hwDash ? hwDash.list : (portalData && portalData.assignments);
+    return (list || []).filter(function(a){ return a.id === hwOpenId; })[0] || null;
   }
 
   // Open/close animate like the mobile nav: the overlay stays mounted while
@@ -5375,6 +5431,7 @@
   function closeHwSheet(){
     var ov = $('cpHwSheetOverlay');
     hwSheetFromDash = false;
+    hwDash = null;
     hwOpenId = null;
     document.body.style.overflow = '';
     clearTimeout(hwSheetTimer);
@@ -5414,7 +5471,7 @@
     var prevFeedback = $('cpHwFeedback') && $('cpHwSheet').getAttribute('data-for') === a.id ? $('cpHwFeedback').value : null;
 
     var h = hwCoverHtml(a.coverUrl)
-      + '<div class="cp-sheet-head"><div><p class="cp-kicker">To Do\'s</p><h2 class="cp-sheet-title" id="cpHwSheetTitle">'+esc(a.title)+'</h2></div>'
+      + '<div class="cp-sheet-head"><div><p class="cp-kicker">'+(hwDash && hwDash.clientName ? esc(hwDash.clientName) + ' · To Do\'s' : 'To Do\'s')+'</p><h2 class="cp-sheet-title" id="cpHwSheetTitle">'+esc(a.title)+'</h2></div>'
       + '<button type="button" class="cp-sheet-close" data-close-hw-sheet aria-label="Close">×</button></div>';
     h += '<div class="cp-hw-meta">'+hwStatusPills(a)+hwCoreChip(a.coreKey)+hwDatesChip(a)+'</div>';
 
@@ -5430,6 +5487,11 @@
       return isCoachUser || HW_CLIENT_STATUSES.indexOf(s.key) !== -1 || s.key === a.status;
     });
     var lockStatus = !isCoachUser && !article && HW_COACH_LOCKED.indexOf(a.status) !== -1;
+    // Quick view over the dashboard: editing the details lives in their
+    // portal, so this jumps there (with the assignment still open).
+    var hwEditBtn = hwDash
+      ? '<button type="button" class="cp-btn-sm" data-hw-action="portal">Open in their portal</button>'
+      : '<button type="button" class="cp-btn-sm" data-hw-action="edit">Edit details</button>';
     // Status sits in the action row: for the client it's last, right of
     // Withdraw submission; for the coach, right of Mark complete.
     var statusSelHtml = '<select class="cp-hw-status-sel" id="cpHwStatusSel" aria-label="Status"'+(lockStatus?' disabled':'')+'>'
@@ -5440,7 +5502,7 @@
       h += '<div class="cp-btn-row" style="margin-top:28px;">';
       if (a.status !== 'complete' && (own || isCoachUser)) h += '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-hw-action="complete">Mark complete</button>';
       if (own || isCoachUser) h += statusSelHtml;
-      if (isCoachUser) h += '<button type="button" class="cp-btn-sm" data-hw-action="edit">Edit details</button>'
+      if (isCoachUser) h += hwEditBtn
         + '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-hw-action="delete">Delete</button>';
       h += '<span class="cp-save-note" id="cpHwSaveNote"></span></div>';
       $('cpHwSheet').innerHTML = h;
@@ -5478,7 +5540,7 @@
         + '<button type="button" class="cp-btn-sm cp-btn-sm--primary" data-hw-action="complete">Mark complete</button>'
         + statusSelHtml
         + '<button type="button" class="cp-btn-sm" data-hw-action="revise">Request revision</button>'
-        + '<button type="button" class="cp-btn-sm" data-hw-action="edit">Edit details</button>'
+        + hwEditBtn
         + '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-hw-action="delete">Delete</button>';
     }
     h += '<span class="cp-save-note" id="cpHwSaveNote"></span></div>';
@@ -5662,7 +5724,7 @@
   }
 
   async function saveHw(a, patch){
-    var clientId = viewingClientId;
+    var clientId = hwClientId();
     var row = Object.assign({}, patch);
     if (row.status && row.status !== a.status) {
       if (row.status === 'submitted') row.submitted_at = new Date().toISOString();
@@ -5671,9 +5733,10 @@
     setNote('cpHwSaveNote', 'Saving…');
     var { data, error } = await sb.from('client_assignments').update(row).eq('id', a.id).select().single();
     if (error) { setNote('cpHwSaveNote', 'Could not save: ' + error.message, true); return false; }
-    if (viewingClientId !== clientId) return false;
+    if (hwClientId() !== clientId) return false;
     var updated = mapAssignment(data);
-    portalData.assignments = portalData.assignments.map(function(x){ return x.id === updated.id ? updated : x; });
+    hwPut(updated);
+    if (hwDash) hwDashSync(updated);
     // Saved values are now the source of truth, so drop the draft carry-over.
     $('cpHwSheet').removeAttribute('data-for');
     renderHomeworkTab();
@@ -5698,10 +5761,18 @@
     var action = btn.getAttribute('data-hw-action');
     if (action === 'upload') { $('cpHwFileInput').click(); return; }
     if (action === 'edit') { openHwForm(a); return; }
+    if (action === 'portal') {
+      var pc = hwDash.clientId, pcName = hwDash.clientName;
+      closeHwSheet();
+      hwOpenFromDash = { clientId: pc, id: a.id, stay: true };
+      enterClientPortalView(pc, pcName, 'homework');
+      return;
+    }
     if (action === 'delete') {
       var { error } = await sb.from('client_assignments').delete().eq('id', a.id);
       if (error) { setNote('cpHwSaveNote', 'Could not delete: ' + error.message, true); return; }
       removeStoredFiles(a.files);
+      if (hwDash) { closeHwSheet(); hwDashSync(a, true); return; }
       portalData.assignments = portalData.assignments.filter(function(x){ return x.id !== a.id; });
       closeHwSheet();
       renderHomeworkTab();
@@ -5713,16 +5784,18 @@
     if (action === 'complete') patch.status = 'complete';
     if (action === 'revise') patch.status = 'needs_revision';
     btn.disabled = true;
-    await saveHw(a, patch);
+    var saved = await saveHw(a, patch);
     btn.disabled = false;
+    // Quick view: reviewed or sent back → done with it, back to the dashboard.
+    if (saved && hwDash && (action === 'complete' || action === 'revise')) setTimeout(function(){ if (hwDash) closeHwSheet(); }, 450);
   });
 
   $('cpHwFileInput').addEventListener('change', async function(){
     var files = Array.prototype.slice.call(this.files || []);
     this.value = '';
     var a = currentHw();
-    if (!a || !files.length || !viewingClientId) return;
-    var clientId = viewingClientId;
+    if (!a || !files.length || !hwClientId()) return;
+    var clientId = hwClientId();
     var uploaded = [], failure = null;
     setNote('cpHwSaveNote', 'Uploading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…');
     for (var i = 0; i < files.length; i++) {
@@ -10193,7 +10266,7 @@
   }
 
   // Portal column: not invited, invited, opened the invite, active
-  // (joined + last active). Dates come from coach_client_logins().
+  // (last active). Dates come from coach_client_logins().
   function agoText(iso){
     var d = new Date(iso), days = Math.floor((Date.now() - d.getTime()) / 86400000);
     if (days <= 0) return 'today';
@@ -10210,7 +10283,6 @@
   function portalState(c){
     if (!c.invitePending) {
       var sub = c.lastActiveAt ? 'Last active ' + activeText(c.lastActiveAt) : 'Has signed in';
-      if (c.firstSignInAt) sub += ' \u00b7 joined ' + shortDate(new Date(c.firstSignInAt));
       return { key: 'active', label: 'Active', sub: sub };
     }
     if (!c.email) return { key: 'none', label: 'No email', sub: 'Add one to invite them' };
