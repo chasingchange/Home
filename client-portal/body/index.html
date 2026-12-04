@@ -1413,13 +1413,20 @@
       document.getElementById('rcTitle').textContent = (RACE_NAME[plan.raceLabel] || plan.raceLabel) + ' race plan';
       document.getElementById('rcSub').hidden = true;
 
+      // Plans saved by older versions of the planner carry coaching asides; show just the run.
+      var ASIDES = [' Walk breaks are fine — time on feet is the point.', ' Your second-longest run of the week.', ' Stay fresh.', ' Nothing that leaves your legs sore.', ' conversational'];
+      function cleanDesc(t){
+        var out = String(t || '');
+        ASIDES.forEach(function(a){ out = out.split(a).join(''); });
+        return out.replace(/ race day\. Start a touch slower than ([^,]+), settle in, finish strong\./, function(m, g){ return ' race day' + (g === 'goal effort' ? '' : ' · goal pace ' + g); });
+      }
       function dayRows(w, wi, withDates){
         return '<div class="rc-days">' + w.days.map(function(d){
           var date = addDays(start, wi * 7 + d.day);
           var cls = 'rc-day' + (d.type === 'rest' ? ' is-rest' : '') + (withDates && +date === +today ? ' is-today' : '') + (withDates && date < today ? ' is-done' : '');
           return '<div class="' + cls + '"><span class="rc-day-dow">' + DOW[d.day] + (withDates ? '<small>' + short(date) + '</small>' : '') + '</span>' +
             '<span class="rc-day-type"><i style="background:' + esc(d.color) + '"></i>' + esc(d.type === 'rest' ? 'No run' : d.label) + '</span>' +
-            '<span class="rc-day-desc">' + esc(d.desc === 'Rest, walk, or mobility.' || /^No run today\./.test(d.desc || '') ? 'No run today.' : d.desc) + '</span></div>';
+            '<span class="rc-day-desc">' + esc(d.desc === 'Rest, walk, or mobility.' || /^No run today\./.test(d.desc || '') ? 'No run today.' : cleanDesc(d.desc)) + '</span></div>';
         }).join('') + '</div>';
       }
 

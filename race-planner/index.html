@@ -688,7 +688,7 @@
                 taper: "Easy 20 min plus 6 × 20s strides.",
               }[phase];
             case "race":
-              return `${DIST[d].label} race day. Start a touch slower than ${p.goal ? fmtPace(p.goal) + "/" + unitShort() : "goal effort"}, settle in, finish strong.`;
+              return `${DIST[d].label} race day${p.goal ? ` · goal pace ${fmtPace(p.goal)}/${unitShort()}` : ""}`;
             default:
               return "";
           }
@@ -754,7 +754,7 @@
               days.forEach((x) => {
                 if (x.type === "speed") {
                   if (seen) { x.type = "easy"; x.desc = describe("easy", "taper", { p, longMi, isCut, weekIdx: i }); }
-                  else { x.desc = "Easy 20 min with 4 × 1 min at race pace, 2 min jog. Stay fresh."; }
+                  else { x.desc = "Easy 20 min with 4 × 1 min at race pace, 2 min jog."; }
                   seen = true;
                 }
               });
@@ -769,7 +769,7 @@
               const next = days[(idx + 1) % 7];
               const hardNext = idx < 6 && HARD.includes(next.type);
               if (isRace && (raceAt < 0 || idx >= raceAt - 2)) {
-                if (x.type === "rest") { x.type = "strength"; x.desc = idx > raceAt && raceAt >= 0 ? "Recovery: easy mobility or a light session only." : "Race week: light strength or mobility only. Nothing that leaves your legs sore."; }
+                if (x.type === "rest") { x.type = "strength"; x.desc = idx > raceAt && raceAt >= 0 ? "Recovery: easy mobility or a light session only." : "Race week: light strength or mobility only."; }
                 else x.desc += " Skip lifting today — race this week.";
                 return;
               }
@@ -935,7 +935,7 @@
 
           const weekKey = (w) => {
             const keys = w.days.filter((d) => ["tempo", "speed", "hills", "medium"].includes(d.type)).map((d) => TYPE_LABEL[d.type]);
-            return w.isRace ? "Race week — stay fresh" : w.isCut ? "Easier week to recover" : keys.length ? keys.join(" + ") + " + long run" : "Easy running + long run";
+            return w.isRace ? "Race week" : w.isCut ? "Easier week to recover" : keys.length ? keys.join(" + ") + " + long run" : "Easy running + long run";
           };
           lastBuilt = {
             unit: state.unit,
