@@ -586,6 +586,12 @@
       .cp-hw-rev:hover{border-color:#77d770;color:rgba(119,215,112,.6);}
       .cp-hw-rev.is-on{background:#77d770;border-color:#77d770;color:#fff;}
       .cp-hw-rev:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}
+      /* Coach dashboard To Do List: assignments to review as a checklist */
+      .cp-hwq-row{display:flex;align-items:flex-start;gap:12px;transition:opacity .3s;}
+      .cp-hwq-row .cp-hw-rev{margin-top:1px;width:22px;height:22px;font-size:11px;}
+      .cp-hwq-text{min-width:0;flex:1;}
+      .cp-hwq-row.is-done{opacity:.45;}
+      .cp-hwq-row.is-done .cp-flag-name{text-decoration:line-through;}
       .cp-hw-card-title{margin:0;font-family:"Raleway",sans-serif;font-weight:800;font-size:16px;line-height:1.3;}
       .cp-hw-card-snippet{margin:0;font-size:14px;line-height:1.55;color:rgba(7,31,53,.6);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
       .cp-hw-card-foot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
@@ -2437,8 +2443,8 @@
               <div class="cp-flag-list" id="cpCiQueueList"></div>
             </div>
             <div class="cp-card cp-roster-card">
-              <p class="cp-kicker">To Do List</p>
-              <h3 class="cp-card-title">To do</h3>
+              <p class="cp-kicker">Coach</p>
+              <h3 class="cp-card-title">To Do List</h3>
               <p class="cp-body-text" id="cpHwQueueSummary"></p>
               <div class="cp-flag-list" id="cpHwQueueList"></div>
             </div>
@@ -2709,6 +2715,6 @@
     <script src="../shared-todo-box.js?v=20261203a"></script>
     <script src="../shared-file-viewer.js?v=20261203a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
-    <script src="portal.js?v=20261203g"></script>
+    <script src="portal.js?v=20261203h"></script>
   </body>
 </html>
