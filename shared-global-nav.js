@@ -72,6 +72,7 @@
     { title: "Split Sculptor", core: "Body", section: "Fitness", url: `${root}split-sculptor/` },
     { title: "Exercise Matrix", core: "Body", section: "Fitness", url: `${root}exercise-matrix/` },
     { title: "Gym Locator", core: "Body", section: "Fitness", url: `${root}gym-locator/` },
+    { title: "Race Planner", core: "Body", section: "Fitness", url: `${root}race-planner/` },
     { title: "Macro Calculator", core: "Body", section: "Nutrition", url: `${root}macro/` },
     { title: "Scriptor System", core: "Art", url: `${root}art/scriptor-system/` },
     { title: "Gagging the Critic", core: "Mind", url: `${root}gagging-the-critic/` },

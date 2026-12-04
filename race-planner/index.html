@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chasing Change — Race Planner</title>
+    <meta
+      name="description"
+      content="Chasing Change race planner: build a weekly running plan for your 5K, 10K, half marathon, or marathon from your schedule, current times, and goal."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared.css" />
+    <script src="../shared-global-nav.js" defer></script>
+    <script src="../shared-global-footer.js" defer></script>
+
+    <style>
+      body.cc-page {
+        margin: 0;
+        background: #eaeaee;
+        color: #071f35;
+        font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .rp-page * { box-sizing: border-box; }
+      .rp-page button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+      .rp-page button:focus { outline: none; }
+      .rp-page button:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+      [hidden] { display: none !important; }
+
+      .rp-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
+      .rp-h1 {
+        font-family: "Raleway", sans-serif;
+        font-weight: 800;
+        font-size: 56px;
+        line-height: 1.03;
+        letter-spacing: -0.03em;
+        margin: 0;
+      }
+      .rp-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
+      .rp-dots span { width: 8px; height: 8px; border-radius: 999px; }
+      .rp-kicker {
+        display: flex; align-items: center; gap: 9px;
+        font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800;
+        letter-spacing: 0.16em; text-transform: uppercase;
+        color: rgba(7, 31, 53, 0.45); margin: 0;
+      }
+      .rp-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
+
+      .rp-shell {
+        max-width: 1240px; margin: 0 auto; padding: 12px 44px 28px;
+        display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 28px; align-items: start;
+      }
+      .rp-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+      .rp-card {
+        background: #fff;
+        border: 1px solid rgba(7, 31, 53, 0.08);
+        border-radius: 24px;
+        box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07);
+        padding: 28px 30px;
+      }
+      .rp-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+      .rp-card-title { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em; margin: 0; }
+      .rp-card-sub { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: rgba(7, 31, 53, 0.55); }
+
+      .rp-seg {
+        display: inline-flex; align-items: center; gap: 4px; padding: 4px;
+        border-radius: 999px; background: rgba(7, 31, 53, 0.05); flex-wrap: wrap;
+      }
+      .rp-seg-btn {
+        cursor: pointer; border: none; appearance: none; border-radius: 999px; padding: 9px 15px;
+        font-family: "Raleway", sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.06em;
+        text-transform: uppercase; background: transparent; color: rgba(7, 31, 53, 0.55);
+        transition: background 160ms ease, color 160ms ease; white-space: nowrap;
+      }
+      .rp-seg-btn.is-active { background: #071f35; color: #fff; }
+
+      .rp-grid4 { margin-top: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+      .rp-choice {
+        cursor: pointer; appearance: none; border-radius: 16px; padding: 16px 12px;
+        border: 1px solid rgba(7, 31, 53, 0.12); background: #fff; color: #071f35;
+        font-family: "Raleway", sans-serif; font-weight: 800; font-size: 16px; letter-spacing: -0.01em;
+        transition: all 160ms ease; text-align: center;
+      }
+      .rp-choice small { display: block; margin-top: 4px; font-family: "Muli", sans-serif; font-size: 12px; font-weight: 600; opacity: 0.55; }
+      .rp-choice.is-active { border-color: #071f35; background: #071f35; color: #fff; }
+
+      .rp-field-title { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: rgba(7, 31, 53, 0.6); }
+      .rp-field-title b { font-weight: 400; }
+      .rp-row { margin-top: 22px; }
+      .rp-split { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+
+      .rp-input {
+        width: 100%; height: 54px; border-radius: 15px; border: 1px solid rgba(7, 31, 53, 0.14);
+        background: #fff; padding: 0 14px;
+        font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif;
+        font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; color: #071f35; outline: none;
+      }
+      .rp-input:focus { border-color: rgba(7, 31, 53, 0.4); }
+      .rp-input.is-bad { border-color: #f02348; }
+      select.rp-input { padding: 0 12px; font-family: "Muli", "Mulish", system-ui, sans-serif; font-size: 15px; }
+      .rp-hint { margin: 8px 0 0; font-size: 13px; color: rgba(7, 31, 53, 0.5); }
+
+      .rp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+      .rp-day {
+        cursor: pointer; appearance: none; height: 50px; border-radius: 14px; min-width: 0; padding: 0;
+        border: 1px solid rgba(7, 31, 53, 0.12); background: #fff; color: rgba(7, 31, 53, 0.6);
+        font-family: "Raleway", sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 0.04em;
+        text-transform: uppercase; transition: all 160ms ease;
+      }
+      .rp-day.is-active { background: #071f35; border-color: #071f35; color: #fff; }
+
+      .rp-times { margin-top: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+      /* Aside */
+      .rp-aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      .rp-hero {
+        background: #071f35; color: #fff; border-radius: 24px;
+        box-shadow: 0 24px 60px rgba(7, 31, 53, 0.24); padding: 28px 30px 26px;
+      }
+      .rp-hero-dots { display: flex; gap: 7px; }
+      .rp-hero-dots span { width: 7px; height: 7px; border-radius: 999px; }
+      .rp-hero-kicker {
+        margin: 20px 0 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800;
+        letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5);
+      }
+      .rp-hero-focus {
+        margin: 10px 0 0; font-family: "Raleway", sans-serif; font-weight: 800;
+        font-size: 40px; line-height: 1.02; letter-spacing: -0.02em;
+      }
+      .rp-hero-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, 0.7); }
+      .rp-hero-stats { margin-top: 24px; display: flex; gap: 30px; flex-wrap: wrap; }
+      .rp-hero-stat-label {
+        margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
+        text-transform: uppercase; color: rgba(255, 255, 255, 0.45);
+      }
+      .rp-hero-stat-value {
+        margin: 6px 0 0; font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif;
+        font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 600; letter-spacing: -0.01em;
+      }
+
+      .rp-side-card {
+        background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 24px;
+        box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07); padding: 24px 26px;
+      }
+      .rp-side-kicker {
+        margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800;
+        letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45);
+      }
+      .rp-mix { margin-top: 16px; display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(7, 31, 53, 0.08); }
+      .rp-mix span { height: 100%; transition: width 260ms ease; }
+      .rp-mix-legend { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+      .rp-mix-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+      .rp-mix-row b { font-weight: 700; display: flex; align-items: center; gap: 9px; }
+      .rp-mix-row b i { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+      .rp-mix-row span { color: rgba(7, 31, 53, 0.55); font-variant-numeric: tabular-nums; }
+
+      .rp-pace-list { margin-top: 14px; display: flex; flex-direction: column; }
+      .rp-pace-row {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+        padding: 12px 0; border-top: 1px solid rgba(7, 31, 53, 0.08);
+      }
+      .rp-pace-row:first-child { border-top: none; }
+      .rp-pace-name { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; }
+      .rp-pace-name i { width: 9px; height: 9px; border-radius: 999px; display: inline-block; flex: none; }
+      .rp-pace-name small { display: block; font-weight: 400; font-size: 12px; color: rgba(7, 31, 53, 0.5); }
+      .rp-pace-value {
+        font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif;
+        font-variant-numeric: tabular-nums; font-weight: 600; font-size: 18px; white-space: nowrap; text-align: right;
+      }
+      .rp-pace-value small { font-size: 12px; opacity: 0.55; }
+      .rp-side-note { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: rgba(7, 31, 53, 0.55); }
+
+      .rp-warning { border-color: rgba(240, 35, 72, 0.25); }
+      .rp-warning .rp-side-kicker { color: #f02348; display: flex; align-items: center; gap: 9px; }
+      .rp-warning .rp-side-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #f02348; }
+
+      .rp-btn {
+        all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+        height: 48px; border-radius: 24px; background: #071f35; color: #fff; font-size: 15px; font-weight: 700; text-align: center;
+      }
+      .rp-btn--ghost { background: #fff; color: #071f35; border: 1px solid rgba(7, 31, 53, 0.14); }
+      .rp-actions { margin-top: 14px; display: grid; gap: 10px; }
+
+      /* Plan */
+      .rp-plan-wrap { max-width: 1240px; margin: 0 auto; padding: 0 44px 100px; display: flex; flex-direction: column; gap: 20px; }
+
+      .rp-week-template { margin-top: 20px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+      .rp-tday {
+        border-radius: 16px; border: 1px solid rgba(7, 31, 53, 0.1); padding: 14px 12px;
+        min-height: 118px; display: flex; flex-direction: column; gap: 8px; background: #fff;
+      }
+      .rp-tday.is-rest { background: rgba(7, 31, 53, 0.03); border-style: dashed; }
+      .rp-tday-name { font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .rp-tday-type { display: flex; align-items: center; gap: 7px; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
+      .rp-tday-type i { width: 8px; height: 8px; border-radius: 999px; flex: none; }
+      .rp-tday-desc { font-size: 13px; line-height: 1.45; color: rgba(7, 31, 53, 0.6); }
+
+      .rp-weeks { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+      .rp-week {
+        border: 1px solid rgba(7, 31, 53, 0.1); border-radius: 18px; overflow: hidden; background: #fff;
+      }
+      .rp-week > summary {
+        list-style: none; cursor: pointer; display: grid; grid-template-columns: 90px 110px 1fr auto; gap: 14px; align-items: center;
+        padding: 14px 18px;
+      }
+      .rp-week > summary::-webkit-details-marker { display: none; }
+      .rp-week[open] > summary { border-bottom: 1px solid rgba(7, 31, 53, 0.08); background: rgba(7, 31, 53, 0.025); }
+      .rp-week-num { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 16px; }
+      .rp-phase {
+        justify-self: start; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+        letter-spacing: 0.1em; text-transform: uppercase; color: #071f35;
+      }
+      .rp-week-key { font-size: 14px; color: rgba(7, 31, 53, 0.65); line-height: 1.45; }
+      .rp-week-long {
+        font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif; font-variant-numeric: tabular-nums;
+        font-weight: 600; font-size: 15px; white-space: nowrap;
+      }
+      .rp-week-days { padding: 6px 18px 12px; }
+      .rp-wd { display: grid; grid-template-columns: 54px 150px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(7, 31, 53, 0.06); font-size: 14px; line-height: 1.5; }
+      .rp-wd:first-child { border-top: none; }
+      .rp-wd-day { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); padding-top: 2px; }
+      .rp-wd-type { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      .rp-wd-type i { width: 8px; height: 8px; border-radius: 999px; flex: none; }
+      .rp-wd-desc { color: rgba(7, 31, 53, 0.65); }
+
+      .rp-build-list { margin-top: 16px; display: flex; flex-direction: column; }
+      .rp-build-row { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(7, 31, 53, 0.08); }
+      .rp-build-dot { flex: none; margin-top: 7px; width: 8px; height: 8px; border-radius: 999px; }
+      .rp-build-text { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(7, 31, 53, 0.7); }
+      .rp-build-text strong { font-weight: 700; color: #071f35; }
+
+      @media (max-width: 980px) {
+        .rp-shell { grid-template-columns: 1fr; padding: 12px 20px 20px; }
+        .rp-aside { position: static; }
+        .rp-header { padding: 40px 20px 8px; }
+        .rp-plan-wrap { padding: 0 20px 80px; }
+        .rp-h1 { font-size: 40px; }
+        .rp-week-template { grid-template-columns: repeat(4, 1fr); }
+      }
+
+      @media (max-width: 640px) {
+        .rp-card { padding: 22px 18px; }
+        .rp-grid4, .rp-times { grid-template-columns: repeat(2, 1fr); }
+        .rp-split { grid-template-columns: 1fr; }
+        .rp-days { gap: 5px; }
+        .rp-day { font-size: 11px; letter-spacing: 0; }
+        .rp-week-template { grid-template-columns: repeat(2, 1fr); }
+        .rp-week > summary { grid-template-columns: auto 1fr auto; }
+        .rp-week-key { grid-column: 1 / -1; }
+        .rp-wd { grid-template-columns: 44px 1fr; }
+        .rp-wd-desc { grid-column: 2; }
+      }
+
+      @media print {
+        .cc-global-nav-wrap, #ccGlobalFooter, .rp-col, .rp-actions, footer { display: none !important; }
+        body.cc-page { background: #fff; }
+        .rp-shell { grid-template-columns: 1fr; }
+        .rp-week { break-inside: avoid; }
+        .rp-week-days { display: block !important; }
+      }
+    </style>
+  </head>
+
+  <body class="cc-page">
+    <div class="rp-page">
+      <header class="rp-header">
+        <h1 class="rp-h1">Race Planner</h1>
+        <div class="rp-dots">
+          <span style="background:#77d770"></span>
+          <span style="background:#ffbd59"></span>
+          <span style="background:#2a9df0"></span>
+          <span style="background:#aa70d7"></span>
+          <span style="background:#f02348"></span>
+          <span style="background:#f58b1c"></span>
+        </div>
+        <p class="rp-kicker"><span></span>Body</p>
+      </header>
+
+      <div class="rp-shell">
+        <div class="rp-col">
+          <!-- Race -->
+          <section class="rp-card">
+            <div class="rp-card-head">
+              <h2 class="rp-card-title">Your race</h2>
+              <div class="rp-seg" role="group" aria-label="Units">
+                <button type="button" class="rp-seg-btn is-active" data-unit="mi">Miles</button>
+                <button type="button" class="rp-seg-btn" data-unit="km">Km</button>
+              </div>
+            </div>
+            <p class="rp-card-sub">What you're training for and how long you have.</p>
+
+            <div class="rp-grid4" id="distanceGroup">
+              <button type="button" class="rp-choice is-active" data-dist="5k">5K<small>3.1 mi</small></button>
+              <button type="button" class="rp-choice" data-dist="10k">10K<small>6.2 mi</small></button>
+              <button type="button" class="rp-choice" data-dist="half">Half<small>13.1 mi</small></button>
+              <button type="button" class="rp-choice" data-dist="full">Marathon<small>26.2 mi</small></button>
+            </div>
+
+            <div class="rp-split">
+              <label>
+                <p class="rp-field-title">Race date <b>(optional)</b></p>
+                <input type="date" id="raceDate" class="rp-input" />
+              </label>
+              <label>
+                <p class="rp-field-title">Weeks to train</p>
+                <select id="weeksSelect" class="rp-input"></select>
+              </label>
+            </div>
+            <p class="rp-hint" id="weeksHint">Set a race date and we'll count the weeks for you.</p>
+          </section>
+
+          <!-- Goal -->
+          <section class="rp-card">
+            <h2 class="rp-card-title">Your goal</h2>
+            <p class="rp-card-sub">Finishing and racing for time train differently. Pick the one you mean.</p>
+
+            <div class="rp-seg rp-row" role="group" aria-label="Goal type" id="goalGroup">
+              <button type="button" class="rp-seg-btn is-active" data-goal="finish">Finish strong</button>
+              <button type="button" class="rp-seg-btn" data-goal="time">Hit a time</button>
+            </div>
+
+            <div class="rp-row" id="goalTimeWrap" hidden>
+              <p class="rp-field-title">Goal time <b>(h:mm:ss or mm:ss)</b></p>
+              <input type="text" id="goalTime" class="rp-input" inputmode="numeric" placeholder="e.g. 24:30" autocomplete="off" />
+              <p class="rp-hint" id="goalPaceHint"></p>
+            </div>
+          </section>
+
+          <!-- Current -->
+          <section class="rp-card">
+            <h2 class="rp-card-title">Current times</h2>
+            <p class="rp-card-sub">Your most recent race or hard time trial at any of these. One is enough — we use it to predict your race and set your training paces.</p>
+            <div class="rp-times">
+              <label><p class="rp-field-title">5K</p><input type="text" class="rp-input" data-pr="5k" placeholder="mm:ss" autocomplete="off" /></label>
+              <label><p class="rp-field-title">10K</p><input type="text" class="rp-input" data-pr="10k" placeholder="mm:ss" autocomplete="off" /></label>
+              <label><p class="rp-field-title">Half</p><input type="text" class="rp-input" data-pr="half" placeholder="h:mm:ss" autocomplete="off" /></label>
+              <label><p class="rp-field-title">Marathon</p><input type="text" class="rp-input" data-pr="full" placeholder="h:mm:ss" autocomplete="off" /></label>
+            </div>
+            <p class="rp-hint">Leave blank if you haven't raced recently — the plan will use effort cues instead of paces.</p>
+          </section>
+
+          <!-- Schedule -->
+          <section class="rp-card">
+            <h2 class="rp-card-title">Your week</h2>
+            <p class="rp-card-sub">How many days you can run, and which ones. Be honest — a plan you can repeat beats one you can't.</p>
+
+            <div class="rp-row">
+              <p class="rp-field-title">Days per week</p>
+              <div class="rp-seg" role="group" aria-label="Days per week" id="countGroup">
+                <button type="button" class="rp-seg-btn" data-count="2">2</button>
+                <button type="button" class="rp-seg-btn" data-count="3">3</button>
+                <button type="button" class="rp-seg-btn is-active" data-count="4">4</button>
+                <button type="button" class="rp-seg-btn" data-count="5">5</button>
+                <button type="button" class="rp-seg-btn" data-count="6">6</button>
+              </div>
+            </div>
+
+            <div class="rp-row">
+              <p class="rp-field-title">Which days</p>
+              <div class="rp-days" id="dayGroup"></div>
+              <p class="rp-hint" id="dayHint"></p>
+            </div>
+          </section>
+        </div>
+
+        <aside class="rp-aside">
+          <section class="rp-hero">
+            <div class="rp-hero-dots">
+              <span style="background:#77d770"></span>
+              <span style="background:#2a9df0"></span>
+              <span style="background:#f02348"></span>
+            </div>
+            <p class="rp-hero-kicker">Training focus</p>
+            <p class="rp-hero-focus" id="focusOut">Long runs</p>
+            <p class="rp-hero-note" id="focusNote"></p>
+            <div class="rp-hero-stats">
+              <div><p class="rp-hero-stat-label">Weeks</p><p class="rp-hero-stat-value" id="weeksOut">—</p></div>
+              <div><p class="rp-hero-stat-label">Predicted</p><p class="rp-hero-stat-value" id="predictOut">—</p></div>
+              <div><p class="rp-hero-stat-label">Goal</p><p class="rp-hero-stat-value" id="goalOut">Finish</p></div>
+            </div>
+          </section>
+
+          <section class="rp-side-card">
+            <p class="rp-side-kicker">Weekly mix</p>
+            <div class="rp-mix" id="mixBar"></div>
+            <div class="rp-mix-legend" id="mixLegend"></div>
+          </section>
+
+          <section class="rp-side-card">
+            <p class="rp-side-kicker">Your paces</p>
+            <div class="rp-pace-list" id="paceList"></div>
+            <p class="rp-side-note" id="paceNote"></p>
+          </section>
+
+          <section class="rp-side-card rp-warning" id="warnCard" hidden>
+            <p class="rp-side-kicker"><span></span>Heads up</p>
+            <p class="rp-side-note" id="warnOut" style="color:rgba(7,31,53,0.7)"></p>
+          </section>
+
+          <section class="rp-side-card">
+            <p class="rp-side-kicker">Keep it</p>
+            <p class="rp-side-note">Your answers save on this device. Print the plan or save it as a PDF to keep it handy.</p>
+            <div class="rp-actions">
+              <button type="button" class="rp-btn" id="printBtn">Print / save as PDF</button>
+              <button type="button" class="rp-btn rp-btn--ghost" id="resetBtn">Start over</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="rp-plan-wrap">
+        <section class="rp-card">
+          <h2 class="rp-card-title">Your typical week</h2>
+          <p class="rp-card-sub" id="templateSub"></p>
+          <div class="rp-week-template" id="weekTemplate"></div>
+        </section>
+
+        <section class="rp-card">
+          <div class="rp-card-head">
+            <h2 class="rp-card-title">Week by week</h2>
+            <button type="button" class="rp-seg-btn" id="toggleAllBtn" style="background:rgba(7,31,53,0.05)">Expand all</button>
+          </div>
+          <p class="rp-card-sub">Tap a week to see each day. Every fourth week eases off so you absorb the work; the last weeks taper so you arrive fresh.</p>
+          <div class="rp-weeks" id="weeksList"></div>
+        </section>
+
+        <section class="rp-card">
+          <h2 class="rp-card-title" style="font-size:18px">How this plan is built</h2>
+          <div class="rp-build-list">
+            <div class="rp-build-row">
+              <span class="rp-build-dot" style="background:#77d770"></span>
+              <p class="rp-build-text"><strong>Finishing</strong> plans put the long run first. It grows every week, and a second, medium-long run joins it when you have the days.</p>
+            </div>
+            <div class="rp-build-row">
+              <span class="rp-build-dot" style="background:#f02348"></span>
+              <p class="rp-build-text"><strong>5K time goals</strong> lean on speed: intervals and short fast reps that raise the top end a 5K runs on.</p>
+            </div>
+            <div class="rp-build-row">
+              <span class="rp-build-dot" style="background:#ffbd59"></span>
+              <p class="rp-build-text"><strong>10K, half, and marathon time goals</strong> mix tempo and speed — tempo holds a hard pace for longer, intervals lift the ceiling.</p>
+            </div>
+            <div class="rp-build-row">
+              <span class="rp-build-dot" style="background:#2a9df0"></span>
+              <p class="rp-build-text"><strong>Easy runs stay easy.</strong> Most of your running should feel conversational. Hard days are spread apart so you recover between them.</p>
+            </div>
+            <div class="rp-build-row">
+              <span class="rp-build-dot" style="background:rgba(7,31,53,0.25)"></span>
+              <p class="rp-build-text">Predictions use the Riegel formula from your closest recent race. It's a starting point — if a week feels too hard, repeat it instead of pushing on.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="w-full px-5 pb-5 sm:px-8">
+      <p class="text-center text-xs text-cc-text/70 sm:text-sm">© 2026 Chasing Change — 1% better every day.</p>
+    </footer>
+
+    <script>
+      (function () {
+        const STORE_KEY = "ccRacePlanner";
+        const KM_PER_MI = 1.609344;
+        const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        const DIST = {
+          "5k":   { label: "5K",       km: 5,       weeks: 8,  taper: 1, longStart: 3, longPeakFinish: 5,  longPeakTime: 7 },
+          "10k":  { label: "10K",      km: 10,      weeks: 10, taper: 1, longStart: 4, longPeakFinish: 8,  longPeakTime: 9 },
+          "half": { label: "Half",     km: 21.0975, weeks: 12, taper: 2, longStart: 5, longPeakFinish: 12, longPeakTime: 12 },
+          "full": { label: "Marathon", km: 42.195,  weeks: 16, taper: 3, longStart: 8, longPeakFinish: 20, longPeakTime: 20 },
+        };
+        const COLORS = {
+          long: "#77d770", medium: "#aa70d7", easy: "#2a9df0", tempo: "#ffbd59",
+          speed: "#f02348", hills: "#f58b1c", race: "#071f35", rest: "rgba(7,31,53,0.2)",
+        };
+        const TYPE_LABEL = {
+          long: "Long run", medium: "Medium-long", easy: "Easy run", tempo: "Tempo",
+          speed: "Intervals", hills: "Fast reps", race: "Race day", rest: "Rest",
+        };
+        const DEFAULT_DAYS = { 2: [2, 6], 3: [1, 3, 6], 4: [1, 3, 5, 6], 5: [0, 1, 3, 4, 6], 6: [0, 1, 2, 3, 5, 6] };
+
+        const defaults = () => ({
+          unit: "mi", dist: "5k", weeks: 8, raceDate: "", goal: "finish", goalTime: "",
+          prs: { "5k": "", "10k": "", half: "", full: "" }, days: DEFAULT_DAYS[4].slice(),
+        });
+
+        let state = load();
+
+        function load() {
+          try {
+            const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+            if (saved && typeof saved === "object") {
+              const d = defaults();
+              return { ...d, ...saved, prs: { ...d.prs, ...(saved.prs || {}) } };
+            }
+          } catch (e) {}
+          return defaults();
+        }
+        function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+
+        const $ = (s, r = document) => r.querySelector(s);
+        const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+        // ---------- time helpers ----------
+        function parseTime(str) {
+          if (!str) return null;
+          const parts = String(str).trim().split(":").map((p) => p.trim());
+          if (!parts.length || parts.some((p) => p === "" || !/^\d+(\.\d+)?$/.test(p))) return null;
+          let secs = 0;
+          if (parts.length === 1) secs = parseFloat(parts[0]) * 60;            // minutes only
+          else if (parts.length === 2) secs = +parts[0] * 60 + +parts[1];
+          else if (parts.length === 3) secs = +parts[0] * 3600 + +parts[1] * 60 + +parts[2];
+          else return null;
+          return secs > 0 ? secs : null;
+        }
+        function fmtTime(sec) {
+          sec = Math.round(sec);
+          const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+          return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+        }
+        // pace in sec per km -> display string in current unit
+        function fmtPace(secPerKm) {
+          const v = state.unit === "mi" ? secPerKm * KM_PER_MI : secPerKm;
+          return fmtTime(v);
+        }
+        const unitShort = () => (state.unit === "mi" ? "mi" : "km");
+        function fmtDist(mi) {
+          if (state.unit === "km") return `${Math.round(mi * KM_PER_MI)} km`;
+          return `${Math.round(mi * 2) / 2} mi`;
+        }
+        const riegel = (t1, d1, d2) => t1 * Math.pow(d2 / d1, 1.06);
+
+        // ---------- model ----------
+        function currentFitness() {
+          const target = DIST[state.dist].km;
+          let best = null;
+          Object.keys(state.prs).forEach((k) => {
+            const t = parseTime(state.prs[k]);
+            if (!t) return;
+            const d = DIST[k].km;
+            const closeness = Math.abs(Math.log(d / target));
+            if (!best || closeness < best.closeness) best = { key: k, t, d, closeness };
+          });
+          return best;
+        }
+
+        function focusFor() {
+          if (state.goal === "finish") return "long";
+          return state.dist === "5k" ? "speed" : "mixed";
+        }
+
+        function phaseOf(i, n, taper) {
+          // i: 0-based week index, n total weeks
+          if (i >= n - taper) return "taper";
+          const m = n - taper;
+          const base = Math.max(1, Math.round(m * 0.35));
+          const build = Math.max(1, Math.round(m * 0.4));
+          if (i < base) return "base";
+          if (i < base + build) return "build";
+          return "peak";
+        }
+        const PHASE_COLOR = { base: "rgba(42,157,240,0.15)", build: "rgba(255,189,89,0.3)", peak: "rgba(240,35,72,0.15)", taper: "rgba(119,215,112,0.25)" };
+
+        // Pick which selected days get which session.
+        function assignDays(days, focus) {
+          const sel = days.slice().sort((a, b) => a - b);
+          const slots = {};
+          if (!sel.length) return slots;
+          const longDay = sel.includes(6) ? 6 : sel.includes(5) ? 5 : sel[sel.length - 1];
+          slots[longDay] = "long";
+          const hard = [longDay];
+          const dist = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 7 - d); };
+          const pickSpread = () => {
+            let best = null, bestScore = -1;
+            sel.forEach((d) => {
+              if (slots[d]) return;
+              const score = Math.min(...hard.map((h) => dist(d, h)));
+              if (score > bestScore) { bestScore = score; best = d; }
+            });
+            return best;
+          };
+          const n = sel.length;
+          let extras = [];
+          if (focus === "long") extras = n >= 4 ? ["medium"] : [];
+          else if (focus === "speed") extras = n >= 5 ? ["speed", "hills"] : n >= 3 ? ["speed"] : [];
+          else extras = n >= 4 ? ["tempo", "speed"] : n >= 3 ? ["tempo"] : [];
+          extras.forEach((type) => {
+            const d = pickSpread();
+            if (d == null) return;
+            slots[d] = type;
+            hard.push(d);
+          });
+          sel.forEach((d) => { if (!slots[d]) slots[d] = "easy"; });
+          return slots;
+        }
+
+        function paces() {
+          const fit = currentFitness();
+          const raceKm = DIST[state.dist].km;
+          const goalSec = state.goal === "time" ? parseTime(state.goalTime) : null;
+          let fiveK = null, source = null;
+          if (fit) { fiveK = riegel(fit.t, fit.d, 5); source = "current"; }
+          else if (goalSec) { fiveK = riegel(goalSec, raceKm, 5); source = "goal"; }
+          if (!fiveK) return { source: null };
+          const p5 = fiveK / 5; // sec per km
+          return {
+            source,
+            easy: [p5 * 1.22, p5 * 1.32],
+            tempo: [p5 * 1.07, p5 * 1.1],
+            speed: [p5 * 0.97, p5 * 1.01],
+            hills: [p5 * 0.9, p5 * 0.95],
+            goal: goalSec ? goalSec / raceKm : null,
+          };
+        }
+
+        const range = (r) => `${fmtPace(r[0])}–${fmtPace(r[1])}`;
+
+        function describe(type, phase, ctx) {
+          const { p, longMi, isCut, weekIdx } = ctx;
+          const pc = (r) => (p.source ? ` (${range(r)}/${unitShort()})` : "");
+          const goalPc = p.goal ? ` at goal pace (${fmtPace(p.goal)}/${unitShort()})` : " at goal race effort";
+          const d = state.dist;
+          const long = DIST[d].km > 15;
+          switch (type) {
+            case "long": {
+              let txt = `${fmtDist(longMi)} easy${pc(p.easy || [0, 0])}.`;
+              if (state.goal === "time" && long && phase === "peak" && !isCut) {
+                const gp = Math.max(2, Math.round(longMi * 0.25));
+                txt = `${fmtDist(longMi)}, last ${fmtDist(gp)}${goalPc}.`;
+              } else if (state.goal === "finish") {
+                txt += " Walk breaks are fine — time on feet is the point.";
+              }
+              return txt;
+            }
+            case "medium":
+              return `${fmtDist(Math.max(2, longMi * 0.6))} easy${pc(p.easy || [0, 0])}. Your second-longest run of the week.`;
+            case "easy": {
+              const mins = { "5k": [25, 35], "10k": [30, 40], half: [35, 45], full: [40, 55] }[d];
+              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? " Finish with 4–6 × 20s relaxed strides." : "";
+              return `${mins[0]}–${mins[1]} min conversational${pc(p.easy || [0, 0])}.${strides}`;
+            }
+            case "tempo": {
+              const t = { base: "2 × 8 min at tempo, 3 min jog between", build: "20–25 min continuous tempo", peak: "3 × 10 min at tempo, 2 min jog", taper: "15 min tempo, then easy" }[phase];
+              const gp = long && phase === "peak" && !isCut ? `. Alternate weeks: 4–6 ${unitShort()} at goal pace${p.goal ? ` (${fmtPace(p.goal)})` : ""}` : "";
+              return `Warm up 10–15 min. ${t}${pc(p.tempo || [0, 0])}${gp}. Cool down 10 min.`;
+            }
+            case "speed": {
+              let t;
+              if (d === "5k") t = { base: "8 × 400m, 90s jog", build: "5 × 800m, 2 min jog", peak: `4 × 1K at goal 5K pace${p.goal ? ` (${fmtPace(p.goal)}/${unitShort()})` : ""}, 2 min jog`, taper: "4 × 400m sharp, full recovery" }[phase];
+              else t = { base: "6 × 400m, 90s jog", build: "5 × 1K, 2 min jog", peak: d === "10k" ? "3 × 2K, 3 min jog" : "6 × 1K, 90s jog", taper: "4 × 400m relaxed-fast" }[phase];
+              return `Warm up 15 min. ${t}${pc(p.speed || [0, 0])}. Cool down 10 min.`;
+            }
+            case "hills":
+              return {
+                base: "Warm up 15 min. 8 × 30s hill sprints, walk down. Cool down.",
+                build: `Warm up 15 min. 10 × 200m fast${pc(p.hills || [0, 0])}, 200m jog. Cool down.`,
+                peak: `Warm up 15 min. 3 × 1 mile between 5K and 10K pace, 3 min jog. Cool down.`,
+                taper: "Easy 20 min plus 6 × 20s strides.",
+              }[phase];
+            case "race":
+              return `${DIST[d].label} race day. Start a touch slower than ${p.goal ? fmtPace(p.goal) + "/" + unitShort() : "goal effort"}, settle in, finish strong.`;
+            default:
+              return "";
+          }
+        }
+
+        function buildPlan() {
+          const n = state.weeks;
+          const info = DIST[state.dist];
+          const focus = focusFor();
+          const slots = assignDays(state.days, focus);
+          const p = paces();
+          const peak = state.goal === "finish" ? info.longPeakFinish : info.longPeakTime;
+          const taper = Math.min(info.taper, Math.max(1, n - 3));
+          const buildWeeks = n - taper;
+          const weeks = [];
+          for (let i = 0; i < n; i++) {
+            const phase = phaseOf(i, n, taper);
+            let longMi;
+            let isCut = false;
+            if (phase !== "taper") {
+              const prog = buildWeeks > 1 ? i / (buildWeeks - 1) : 1;
+              longMi = info.longStart + (peak - info.longStart) * prog;
+              if ((i + 1) % 4 === 0 && i < buildWeeks - 1) { longMi *= 0.75; isCut = true; }
+            } else {
+              const k = i - buildWeeks; // 0..taper-1
+              const factors = taper === 1 ? [0.5] : taper === 2 ? [0.7, 0.4] : [0.75, 0.6, 0.4];
+              longMi = peak * factors[k];
+            }
+            const isRace = i === n - 1;
+            const days = [];
+            for (let d = 0; d < 7; d++) {
+              let type = slots[d] || "rest";
+              if (isRace) {
+                // race week: keep it light, race in the long-run slot
+                if (type === "long") type = "race";
+                else if (type === "speed" || type === "hills" || type === "tempo") type = "speed";
+                else if (type === "medium") type = "easy";
+              }
+              if (isCut && (type === "hills")) type = "easy";
+              days.push({ day: d, type, desc: type === "rest" ? "Rest, walk, or mobility." : describe(type, isRace ? "taper" : phase, { p, longMi, isCut, weekIdx: i }) });
+            }
+            // in race week only keep one sharpener
+            if (isRace) {
+              let seen = false;
+              days.forEach((x) => {
+                if (x.type === "speed") {
+                  if (seen) { x.type = "easy"; x.desc = describe("easy", "taper", { p, longMi, isCut, weekIdx: i }); }
+                  else { x.desc = "Easy 20 min with 4 × 1 min at race pace, 2 min jog. Stay fresh."; }
+                  seen = true;
+                }
+              });
+              const raceIdx = days.findIndex((x) => x.type === "race");
+              days.forEach((x, idx) => { if (idx > raceIdx && x.type !== "rest") { x.type = "easy"; x.desc = "Optional 20 min recovery shuffle, or rest."; } });
+            }
+            weeks.push({ i, phase, longMi, isCut, isRace, days });
+          }
+          return { weeks, slots, focus, p };
+        }
+
+        // ---------- render ----------
+        function renderControls() {
+          $$("[data-unit]").forEach((b) => b.classList.toggle("is-active", b.dataset.unit === state.unit));
+          $$("[data-dist]").forEach((b) => b.classList.toggle("is-active", b.dataset.dist === state.dist));
+          $$("[data-goal]").forEach((b) => b.classList.toggle("is-active", b.dataset.goal === state.goal));
+          $$("[data-count]").forEach((b) => b.classList.toggle("is-active", +b.dataset.count === state.days.length));
+          $$(".rp-day").forEach((b) => b.classList.toggle("is-active", state.days.includes(+b.dataset.day)));
+          $("#goalTimeWrap").hidden = state.goal !== "time";
+
+          const sel = $("#weeksSelect");
+          sel.innerHTML = "";
+          for (let w = 4; w <= 24; w++) {
+            const o = document.createElement("option");
+            o.value = w; o.textContent = `${w} weeks${w === DIST[state.dist].weeks ? " (recommended)" : ""}`;
+            sel.appendChild(o);
+          }
+          sel.value = String(state.weeks);
+          sel.disabled = !!state.raceDate;
+
+          const placeholders = { "5k": "e.g. 24:30", "10k": "e.g. 52:00", half: "e.g. 1:55:00", full: "e.g. 4:10:00" };
+          $("#goalTime").placeholder = placeholders[state.dist];
+        }
+
+        function weeksFromDate() {
+          if (!state.raceDate) return null;
+          const race = new Date(state.raceDate + "T00:00:00");
+          const today = new Date(); today.setHours(0, 0, 0, 0);
+          const days = Math.round((race - today) / 86400000);
+          return days;
+        }
+
+        function render() {
+          // race date drives weeks
+          const daysOut = weeksFromDate();
+          const hint = $("#weeksHint");
+          if (daysOut != null) {
+            if (daysOut < 0) { hint.textContent = "That date has passed — pick an upcoming race."; }
+            else {
+              const w = Math.ceil((daysOut + 1) / 7);
+              state.weeks = Math.min(24, Math.max(4, w));
+              hint.textContent = `${daysOut} days out — that's ${w} week${w === 1 ? "" : "s"}${w > 24 ? " (plan covers the last 24)" : w < 4 ? " (plan uses a 4-week minimum)" : ""}.`;
+            }
+          } else {
+            hint.textContent = "Set a race date and we'll count the weeks for you.";
+          }
+
+          renderControls();
+
+          const info = DIST[state.dist];
+          const plan = buildPlan();
+          const { p, focus } = plan;
+
+          // input validation markers
+          $$("[data-pr]").forEach((inp) => inp.classList.toggle("is-bad", !!inp.value.trim() && !parseTime(inp.value)));
+          const goalSec = parseTime(state.goalTime);
+          $("#goalTime").classList.toggle("is-bad", !!state.goalTime.trim() && !goalSec);
+          $("#goalPaceHint").textContent = goalSec ? `That's ${fmtPace(goalSec / info.km)} per ${unitShort()}.` : "";
+
+          // hero
+          const focusText = { long: "Long runs", speed: "Speed work", mixed: "Tempo + speed" }[focus];
+          const focusNotes = {
+            long: `Getting you to the ${info.label} finish line. The long run grows each week and everything else stays easy so you can recover for it.`,
+            speed: "Racing a faster 5K means raising your top end. Intervals lead the week; easy runs and a modest long run support them.",
+            mixed: `A faster ${info.label} needs both: tempo runs to hold pace longer, intervals to make that pace feel easier.`,
+          };
+          $("#focusOut").textContent = focusText;
+          $("#focusNote").textContent = focusNotes[focus];
+          $("#weeksOut").textContent = state.weeks;
+          const fit = currentFitness();
+          const predicted = fit ? riegel(fit.t, fit.d, info.km) : null;
+          $("#predictOut").textContent = predicted ? fmtTime(predicted) : "—";
+          $("#goalOut").textContent = state.goal === "finish" ? "Finish" : goalSec ? fmtTime(goalSec) : "—";
+
+          // warnings
+          const warns = [];
+          if (state.days.length === 0) warns.push("Pick at least two run days.");
+          if (state.goal === "time" && !goalSec) warns.push("Add a goal time to see goal pace in your workouts.");
+          if (predicted && goalSec) {
+            const gain = (predicted - goalSec) / predicted;
+            if (gain > 0.08) warns.push(`Your goal is ${Math.round(gain * 100)}% faster than your predicted ${fmtTime(predicted)}. That's a big jump for ${state.weeks} weeks — consider a stepping-stone goal around ${fmtTime(predicted * 0.96)}.`);
+            else if (gain < -0.02) warns.push(`You're already predicted to run ${fmtTime(predicted)}. You could aim a bit higher — around ${fmtTime(predicted * 0.98)}.`);
+          }
+          if (state.dist === "full" && state.days.length <= 2) warns.push("Two days a week is thin for a marathon. Three or more makes the long runs much safer.");
+          if (daysOut != null && daysOut >= 0 && daysOut < 28) warns.push("Under four weeks out, the best plan is to stay consistent and arrive rested — don't cram mileage.");
+          $("#warnCard").hidden = !warns.length;
+          $("#warnOut").innerHTML = warns.map((w) => `<span style="display:block;margin-top:6px">${w}</span>`).join("");
+
+          // mix
+          const counts = {};
+          Object.values(plan.slots).forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
+          const order = ["long", "medium", "tempo", "speed", "hills", "easy"];
+          const total = state.days.length || 1;
+          $("#mixBar").innerHTML = order.filter((t) => counts[t]).map((t) => `<span style="width:${(counts[t] / total) * 100}%;background:${COLORS[t]}"></span>`).join("");
+          $("#mixLegend").innerHTML = order.filter((t) => counts[t]).map((t) => `<div class="rp-mix-row"><b><i style="background:${COLORS[t]}"></i>${TYPE_LABEL[t]}</b><span>${counts[t]}× / week</span></div>`).join("")
+            + `<div class="rp-mix-row"><b><i style="background:${COLORS.rest}"></i>Rest</b><span>${7 - state.days.length}× / week</span></div>`;
+
+          // paces
+          const paceRows = [];
+          if (p.source) {
+            if (p.goal) paceRows.push(["race", "Goal pace", "Race day target", fmtPace(p.goal)]);
+            if (focus !== "long") {
+              paceRows.push(["speed", "Interval", "Hard, controlled", range(p.speed)]);
+              if (focus === "mixed") paceRows.push(["tempo", "Tempo", "Comfortably hard", range(p.tempo)]);
+              if (focus === "speed") paceRows.push(["hills", "Fast reps", "Quick, relaxed form", range(p.hills)]);
+            }
+            paceRows.push(["easy", "Easy & long", "You can talk in sentences", range(p.easy)]);
+            $("#paceNote").textContent = p.source === "current"
+              ? "Built from your current fitness, so the work fits where you are today. Re-enter a new race result to update."
+              : "No current time entered, so these come from your goal. Add a recent result for paces that match where you are now.";
+          } else {
+            paceRows.push(["easy", "Easy & long", "3–4/10 effort · full sentences", ""]);
+            if (focus === "mixed") paceRows.push(["tempo", "Tempo", "6–7/10 · a few words at a time", ""]);
+            if (focus !== "long") paceRows.push(["speed", "Interval", "8/10 · can't talk, still in control", ""]);
+            $("#paceNote").textContent = "Add a recent race time to turn these effort cues into exact paces.";
+          }
+          $("#paceList").innerHTML = paceRows.map(([t, name, sub, val]) => `
+            <div class="rp-pace-row">
+              <span class="rp-pace-name"><i style="background:${COLORS[t]}"></i><span>${name}<small>${sub}</small></span></span>
+              ${val ? `<span class="rp-pace-value">${val}<small> /${unitShort()}</small></span>` : ""}
+            </div>`).join("");
+
+          // template week (use first "build" week)
+          const sample = plan.weeks.find((w) => w.phase === "build") || plan.weeks[0];
+          $("#templateSub").textContent = `A ${sample.phase} week (week ${sample.i + 1}). Distances and workouts change week to week below.`;
+          $("#weekTemplate").innerHTML = sample.days.map((d) => `
+            <div class="rp-tday ${d.type === "rest" ? "is-rest" : ""}">
+              <span class="rp-tday-name">${DAYS[d.day]}</span>
+              <span class="rp-tday-type"><i style="background:${COLORS[d.type]}"></i>${TYPE_LABEL[d.type]}</span>
+              <span class="rp-tday-desc">${d.type === "rest" ? "Rest or mobility" : shortDesc(d, sample)}</span>
+            </div>`).join("");
+
+          // weeks list (preserve open state)
+          const openSet = new Set($$("#weeksList details[open]").map((x) => x.dataset.i));
+          $("#weeksList").innerHTML = plan.weeks.map((w) => {
+            const keys = w.days.filter((d) => ["tempo", "speed", "hills", "medium"].includes(d.type)).map((d) => TYPE_LABEL[d.type]);
+            const key = w.isRace ? "Race week — stay fresh" : w.isCut ? "Easier week to recover" : keys.length ? keys.join(" + ") + " + long run" : "Easy running + long run";
+            const right = w.isRace ? info.label : fmtDist(w.longMi);
+            return `<details class="rp-week" data-i="${w.i}" ${openSet.has(String(w.i)) ? "open" : ""}>
+              <summary>
+                <span class="rp-week-num">Week ${w.i + 1}</span>
+                <span class="rp-phase" style="background:${PHASE_COLOR[w.phase]}">${w.isRace ? "Race" : w.phase}</span>
+                <span class="rp-week-key">${key}</span>
+                <span class="rp-week-long">${right}</span>
+              </summary>
+              <div class="rp-week-days">${w.days.map((d) => `
+                <div class="rp-wd">
+                  <span class="rp-wd-day">${DAYS[d.day]}</span>
+                  <span class="rp-wd-type"><i style="background:${COLORS[d.type]}"></i>${TYPE_LABEL[d.type]}</span>
+                  <span class="rp-wd-desc">${d.desc}</span>
+                </div>`).join("")}
+              </div>
+            </details>`;
+          }).join("");
+          updateToggleLabel();
+
+          // day hint
+          $("#dayHint").textContent = state.days.length
+            ? `${state.days.length} day${state.days.length === 1 ? "" : "s"} a week. Your long run lands on ${DAYS[Object.keys(plan.slots).find((k) => plan.slots[k] === "long")]}.`
+            : "Tap the days you can run.";
+
+          save();
+        }
+
+        function shortDesc(d, w) {
+          switch (d.type) {
+            case "long": return `${fmtDist(w.longMi)} easy`;
+            case "medium": return `${fmtDist(Math.max(2, w.longMi * 0.6))} easy`;
+            case "easy": return "Conversational pace";
+            case "tempo": return "Sustained, comfortably hard";
+            case "speed": return "Short hard reps with jogs";
+            case "hills": return "Hill sprints or fast 200s";
+            default: return "";
+          }
+        }
+
+        function updateToggleLabel() {
+          const all = $$("#weeksList details");
+          $("#toggleAllBtn").textContent = all.length && all.every((d) => d.open) ? "Collapse all" : "Expand all";
+        }
+
+        // ---------- wire up ----------
+        $("#dayGroup").innerHTML = DAYS.map((d, i) => `<button type="button" class="rp-day" data-day="${i}" aria-label="${d}">${d}</button>`).join("");
+
+        $$("[data-unit]").forEach((b) => b.addEventListener("click", () => { state.unit = b.dataset.unit; render(); }));
+        $$("[data-dist]").forEach((b) => b.addEventListener("click", () => {
+          state.dist = b.dataset.dist;
+          if (!state.raceDate) state.weeks = DIST[state.dist].weeks;
+          render();
+        }));
+        $$("[data-goal]").forEach((b) => b.addEventListener("click", () => { state.goal = b.dataset.goal; render(); }));
+        $$("[data-count]").forEach((b) => b.addEventListener("click", () => { state.days = DEFAULT_DAYS[+b.dataset.count].slice(); render(); }));
+        $$(".rp-day").forEach((b) => b.addEventListener("click", () => {
+          const d = +b.dataset.day;
+          if (state.days.includes(d)) {
+            if (state.days.length <= 2) return; // keep at least two
+            state.days = state.days.filter((x) => x !== d);
+          } else {
+            if (state.days.length >= 6) return; // keep one rest day
+            state.days = [...state.days, d].sort((a, b) => a - b);
+          }
+          render();
+        }));
+        $("#weeksSelect").addEventListener("change", (e) => { state.weeks = +e.target.value; render(); });
+        $("#raceDate").addEventListener("change", (e) => { state.raceDate = e.target.value; if (!e.target.value) state.weeks = DIST[state.dist].weeks; render(); });
+        $("#goalTime").addEventListener("input", (e) => { state.goalTime = e.target.value; render(); });
+        $$("[data-pr]").forEach((inp) => inp.addEventListener("input", () => { state.prs[inp.dataset.pr] = inp.value; render(); }));
+        $("#toggleAllBtn").addEventListener("click", () => {
+          const all = $$("#weeksList details");
+          const open = !all.every((d) => d.open);
+          all.forEach((d) => (d.open = open));
+          updateToggleLabel();
+        });
+        $("#weeksList").addEventListener("toggle", updateToggleLabel, true);
+        $("#printBtn").addEventListener("click", () => {
+          $$("#weeksList details").forEach((d) => (d.open = true));
+          window.print();
+        });
+        $("#resetBtn").addEventListener("click", () => {
+          state = defaults();
+          syncInputs();
+          render();
+        });
+
+        function syncInputs() {
+          $("#raceDate").value = state.raceDate || "";
+          $("#goalTime").value = state.goalTime || "";
+          $$("[data-pr]").forEach((inp) => (inp.value = state.prs[inp.dataset.pr] || ""));
+        }
+
+        // Don't allow past dates
+        const t = new Date();
+        $("#raceDate").min = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+
+        syncInputs();
+        render();
+      })();
+    </script>
+  </body>
+</html>
