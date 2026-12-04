@@ -99,6 +99,49 @@
 
       .rt-gate{margin:0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.68);}
 
+      /* ─── Cardio: race plan (client_race_plans, saved from the race planner) ─── */
+      .rc-actions{display:flex;gap:8px;flex-wrap:wrap;}
+      .rc-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin-top:20px;}
+      .rc-hero{background:#071f35;color:#fff;border-radius:16px;padding:20px 22px;}
+      .rc-hero-kicker{margin:0;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);}
+      .rc-hero-focus{margin:8px 0 0;font-family:"Raleway",sans-serif;font-weight:800;font-size:28px;letter-spacing:-.01em;line-height:1.1;}
+      .rc-hero-note{margin:8px 0 0;font-size:14px;line-height:1.55;color:rgba(255,255,255,.7);}
+      .rc-hero-stats{display:flex;gap:26px;flex-wrap:wrap;margin-top:18px;}
+      .rc-hero-stats dt{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.45);}
+      .rc-hero-stats dd{margin:4px 0 0;font-family:"Raleway",sans-serif;font-size:19px;font-weight:800;}
+      .rc-paces{border:1px solid rgba(7,31,53,.08);border-radius:16px;padding:16px 18px;}
+      .rc-pace{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(7,31,53,.07);}
+      .rc-pace:first-of-type{border-top:0;}
+      .rc-pace b{display:flex;align-items:center;gap:8px;font-size:14px;}
+      .rc-pace b i,.rc-day-type i{width:8px;height:8px;border-radius:999px;flex:none;display:inline-block;}
+      .rc-pace b small{display:block;font-weight:400;font-size:12px;color:rgba(7,31,53,.5);}
+      .rc-pace span{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+      .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
+      .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
+      .rc-days{display:flex;flex-direction:column;}
+      .rc-day{display:grid;grid-template-columns:70px 140px minmax(0,1fr);gap:14px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day + .rc-day{border-top:1px solid rgba(7,31,53,.06);}
+      .rc-day.is-today{background:rgba(7,31,53,.05);box-shadow:inset 0 0 0 1px rgba(7,31,53,.15);border-top-color:transparent;}
+      .rc-day.is-done{opacity:.55;}
+      .rc-day-dow{font-family:"Raleway",sans-serif;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.5);}
+      .rc-day-dow small{display:block;font-family:"Muli",sans-serif;letter-spacing:0;text-transform:none;font-weight:600;color:rgba(7,31,53,.45);}
+      .rc-day-type{display:flex;align-items:center;gap:8px;font-weight:700;}
+      .rc-day-desc{color:rgba(7,31,53,.65);}
+      .rc-day.is-rest .rc-day-type{color:rgba(7,31,53,.45);}
+      .rc-weeks{display:flex;flex-direction:column;gap:8px;}
+      .rc-week{border:1px solid rgba(7,31,53,.1);border-radius:14px;overflow:hidden;}
+      .rc-week > summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:76px 74px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;font-size:14px;}
+      .rc-week > summary::-webkit-details-marker{display:none;}
+      .rc-week.is-now{border-color:#071f35;}
+      .rc-week[open] > summary{border-bottom:1px solid rgba(7,31,53,.08);background:rgba(7,31,53,.025);}
+      .rc-week-num{font-family:"Raleway",sans-serif;font-weight:800;}
+      .rc-phase{justify-self:start;padding:4px 9px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;}
+      .rc-week-key{color:rgba(7,31,53,.6);}
+      .rc-week-long{font-weight:700;white-space:nowrap;}
+      .rc-week .rc-days{padding:4px 2px 8px;}
+      @media(max-width:800px){.rc-top{grid-template-columns:1fr;}}
+      @media(max-width:600px){.rc-day{grid-template-columns:52px minmax(0,1fr);gap:4px 12px;}.rc-day-desc{grid-column:2;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
+
       /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
       .cb-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
       .cb-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;}
@@ -407,6 +450,7 @@
       <div class="bd-panel" data-body-panel="fitness">
       <nav class="bd-sub" role="tablist" aria-label="Fitness">
         <button type="button" class="bd-subtab is-active" data-body-sub="training" role="tab" aria-selected="true">Training Week</button>
+        <button type="button" class="bd-subtab" data-body-sub="cardio" role="tab" aria-selected="false">Cardio</button>
         <a class="bd-subtab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
       </nav>
       <div class="bd-subpanel" data-sub-panel="training">
@@ -443,6 +487,21 @@
             <p class="rt-status" id="rtStatus" role="status"></p>
           </div>
         </div>
+      </section>
+      </div>
+      <div class="bd-subpanel" data-sub-panel="cardio" hidden>
+      <!-- CARDIO: race plan (client_race_plans: scripts/client_race_plans.sql),
+           saved from the race planner (/race-planner/). -->
+      <section class="rt-section" id="rcSection">
+        <div class="rt-head">
+          <div>
+            <p class="cp-kicker">Fitness · Cardio</p>
+            <h2 class="cp-card-title" style="margin-top:6px;" id="rcTitle">Race plan</h2>
+            <p class="rt-sub" id="rcSub">Your running plan, week by week.</p>
+          </div>
+          <div class="rc-actions"><a class="rt-btn" id="rcEdit" href="../../race-planner/" hidden>Edit in Race Planner</a></div>
+        </div>
+        <div id="rcBody"><p class="rt-gate" style="margin-top:16px;">Loading…</p></div>
       </section>
       </div>
       </div>
@@ -543,7 +602,7 @@
       // the URL hash (#nutrition/cookbook) so a refresh or a shared link lands
       // on the same place. Old single-tab hashes (#mealplans, #grocery,
       // #cookbook) still work.
-      var SUBS = { fitness:['training'], nutrition:['mealplans','cookbook','grocery'] };
+      var SUBS = { fitness:['training','cardio'], nutrition:['mealplans','cookbook','grocery'] };
       var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
       var last = { fitness:'training', nutrition:'mealplans' };
       function parse(h){
@@ -1311,6 +1370,101 @@
     <script src="../../shared-profile.js?v=20261203a"></script>
     <script src="meal-plans.js?v=20261203a"></script>
     <script src="../core-lists.js"></script>
+    <script>
+    (async function(){
+      // Cardio → the client's race plan (client_race_plans), saved from the
+      // race planner. The plan arrives already built (plan.weeks), so this only
+      // draws it: the current week day by day, then every week. start_date is
+      // the Monday of week 1.
+      var DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      var PHASE = { base:'rgba(42,157,240,.15)', build:'rgba(255,189,89,.3)', peak:'rgba(240,35,72,.15)', taper:'rgba(119,215,112,.25)', race:'rgba(7,31,53,.12)' };
+      var body = document.getElementById('rcBody');
+      var esc = CoreLists.esc;
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        body.innerHTML = '<p class="rt-gate" style="margin-top:16px;">' + (ctx.gate === 'signin'
+          ? '<a href="../" style="color:#071f35;font-weight:800;">Sign in to the client portal</a> to see your race plan.'
+          : 'Open a client’s Body page from their portal to see their race plan.') + '</p>';
+        return;
+      }
+      var plannerUrl = '../../race-planner/' + (ctx.isCoach ? '?client=' + encodeURIComponent(ctx.clientId) : '');
+      var edit = document.getElementById('rcEdit');
+      edit.href = plannerUrl;
+      var res = await ctx.sb.from('client_race_plans').select('*').eq('client_id', ctx.clientId).maybeSingle();
+      if (res.error) {
+        body.innerHTML = '<p class="rt-gate" style="margin-top:16px;">' + (ctx.isCoach
+          ? 'Run scripts/client_race_plans.sql in Supabase to turn on race plans.'
+          : 'Couldn’t load your race plan. Try again in a bit.') + '</p>';
+        return;
+      }
+      var row = res.data;
+      if (!row || !row.plan || !row.plan.weeks) {
+        document.getElementById('rcSub').textContent = ctx.isCoach ? 'No race plan saved for ' + (ctx.name || 'this client') + ' yet.' : 'Training for a 5K, 10K, half or marathon? Build a plan around your week and it shows up here.';
+        body.innerHTML = '<p style="margin-top:18px;"><a class="rt-btn rt-btn--primary" href="' + esc(plannerUrl) + '">' + (ctx.isCoach ? 'Build their race plan' : 'Build a race plan') + '</a></p>';
+        return;
+      }
+      edit.hidden = false;
+      var plan = row.plan;
+      function day0(iso){ var d = new Date(iso + 'T00:00:00'); d.setHours(0,0,0,0); return d; }
+      function addDays(d, n){ var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+      function short(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
+      var today = new Date(); today.setHours(0,0,0,0);
+      var start = day0(row.start_date);
+      var n = plan.weeks.length;
+      var idx = Math.floor((today - start) / 86400000 / 7);
+      var cur = Math.max(0, Math.min(n - 1, idx));
+
+      var subBits = [];
+      if (row.race_date) {
+        var rd = day0(row.race_date), left = Math.round((rd - today) / 86400000);
+        subBits.push('Race day ' + rd.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }) + (left > 0 ? ' · ' + left + ' days to go' : left === 0 ? ' · today!' : ''));
+      }
+      subBits.push(n + ' weeks');
+      document.getElementById('rcTitle').textContent = plan.raceLabel + ' race plan';
+      document.getElementById('rcSub').textContent = subBits.join(' · ');
+
+      function dayRows(w, wi, withDates){
+        return '<div class="rc-days">' + w.days.map(function(d){
+          var date = addDays(start, wi * 7 + d.day);
+          var cls = 'rc-day' + (d.type === 'rest' ? ' is-rest' : '') + (withDates && +date === +today ? ' is-today' : '') + (withDates && date < today ? ' is-done' : '');
+          return '<div class="' + cls + '"><span class="rc-day-dow">' + DOW[d.day] + (withDates ? '<small>' + short(date) + '</small>' : '') + '</span>' +
+            '<span class="rc-day-type"><i style="background:' + esc(d.color) + '"></i>' + esc(d.label) + '</span>' +
+            '<span class="rc-day-desc">' + esc(d.desc) + '</span></div>';
+        }).join('') + '</div>';
+      }
+
+      var status = idx < 0 ? 'Starts ' + short(start)
+        : idx >= n ? 'Done'
+        : 'Week ' + (cur + 1) + ' of ' + n;
+      var html = '<div class="rc-top"><div class="rc-hero">' +
+        '<p class="rc-hero-kicker">Training focus</p>' +
+        '<p class="rc-hero-focus">' + esc(plan.focusText) + '</p>' +
+        '<p class="rc-hero-note">' + esc(plan.focusNote) + '</p>' +
+        '<dl class="rc-hero-stats"><div><dt>Now</dt><dd>' + esc(status) + '</dd></div>' +
+        (plan.predicted ? '<div><dt>Predicted</dt><dd>' + esc(plan.predicted) + '</dd></div>' : '') +
+        '<div><dt>Goal</dt><dd>' + esc(plan.goalLabel || 'Finish') + '</dd></div></dl></div>' +
+        '<div class="rc-paces"><p class="cp-kicker">Paces</p>' + (plan.paces || []).map(function(p){
+          return '<div class="rc-pace"><b><i style="background:' + esc(p.color) + '"></i><span>' + esc(p.name) + '<small>' + esc(p.sub) + '</small></span></b>' + (p.value ? '<span>' + esc(p.value) + '</span>' : '') + '</div>';
+        }).join('') + '</div></div>';
+
+      if (idx >= n) {
+        html += '<h3 class="rc-h3">Race done</h3><p class="rc-h3-sub">Nice work. When you’re ready for the next one, <a href="' + esc(plannerUrl) + '" style="color:#071f35;font-weight:800;">build a new plan</a>.</p>';
+      } else {
+        var w = plan.weeks[cur];
+        html += '<h3 class="rc-h3">' + (idx < 0 ? 'First week' : 'This week') + ' · Week ' + (cur + 1) + '</h3>' +
+          '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(w.long)) + '</p>' + dayRows(w, cur, true);
+      }
+
+      html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
+        return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '"><summary>' +
+          '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
+          '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
+          '<span class="rc-week-key">' + esc(short(addDays(start, i * 7))) + ' · ' + esc(w.key) + '</span>' +
+          '<span class="rc-week-long">' + esc(w.long) + '</span></summary>' + dayRows(w, i, true) + '</details>';
+      }).join('') + '</div>';
+      body.innerHTML = html;
+    })();
+    </script>
     <script>
     (async function(){
       // Master Grocery List — the client's go-to foods, grouped by category.

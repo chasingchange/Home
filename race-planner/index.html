@@ -20,6 +20,9 @@
     <link rel="stylesheet" href="../shared.css" />
     <script src="../shared-global-nav.js" defer></script>
     <script src="../shared-global-footer.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../shared-supabase-config.js"></script>
+    <script src="../shared-tool-sync.js"></script>
 
     <style>
       body.cc-page {
@@ -190,6 +193,12 @@
       }
       .rp-btn--ghost { background: #fff; color: #071f35; border: 1px solid rgba(7, 31, 53, 0.14); }
       .rp-actions { margin-top: 14px; display: grid; gap: 10px; }
+      .rp-btn[disabled] { opacity: 0.55; cursor: default; }
+      .rp-side-note a { color: #071f35; font-weight: 700; }
+      .rp-side-note.is-ok { color: #2b8a3e; font-weight: 700; }
+      .rp-side-note.is-error { color: #c92a2a; font-weight: 700; }
+      .rp-for { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
+      .rp-for small { display: block; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
 
       /* Plan */
       .rp-plan-wrap { max-width: 1240px; margin: 0 auto; padding: 0 44px 100px; display: flex; flex-direction: column; gap: 20px; }
@@ -257,7 +266,7 @@
       }
 
       @media print {
-        .cc-global-nav-wrap, #ccGlobalFooter, .rp-col, .rp-actions, footer { display: none !important; }
+        .cc-global-nav-wrap, #ccGlobalFooter, .rp-col, .rp-actions, .rp-for, #saveStatus, footer { display: none !important; }
         body.cc-page { background: #fff; }
         .rp-shell { grid-template-columns: 1fr; }
         .rp-week { break-inside: avoid; }
@@ -409,10 +418,13 @@
           </section>
 
           <section class="rp-side-card">
-            <p class="rp-side-kicker">Keep it</p>
-            <p class="rp-side-note">Your answers save on this device. Print the plan or save it as a PDF to keep it handy.</p>
+            <p class="rp-for" id="rpForClient" hidden></p>
+            <p class="rp-side-kicker">Save this plan</p>
+            <p class="rp-side-note" id="saveStatus">Saves the plan to your Body page, under Fitness → Cardio, so you can check each week's runs from the client portal.</p>
             <div class="rp-actions">
-              <button type="button" class="rp-btn" id="printBtn">Print / save as PDF</button>
+              <button type="button" class="rp-btn" id="saveBtn">Save to my Body page</button>
+              <a class="rp-btn rp-btn--ghost" id="openBodyLink" href="../client-portal/body/#fitness/cardio" hidden>Open my Body page</a>
+              <button type="button" class="rp-btn rp-btn--ghost" id="printBtn">Print / save as PDF</button>
               <button type="button" class="rp-btn rp-btn--ghost" id="resetBtn">Start over</button>
             </div>
           </section>
@@ -468,6 +480,8 @@
           prs: { "5k": "", "10k": "", half: "", full: "" }, longRunMi: null, days: DEFAULT_DAYS[4].slice(),
         });
 
+        // Whether this device had answers before this visit (checked before the first render saves).
+        const HAD_LOCAL = (() => { try { return !!localStorage.getItem(STORE_KEY); } catch (e) { return false; } })();
         let state = load();
 
         function load() {
@@ -480,7 +494,10 @@
           } catch (e) {}
           return defaults();
         }
-        function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+        let lastBuilt = null;
+        const forClientId = new URLSearchParams(location.search).get("client");
+        let localOff = false; // a coach working on a client's plan doesn't touch their own copy
+        function save() { if (localOff) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
 
         const $ = (s, r = document) => r.querySelector(s);
         const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -692,6 +709,16 @@
               if (isCut && (type === "hills")) type = "easy";
               days.push({ day: d, type, desc: type === "rest" ? "Rest, walk, or mobility." : describe(type, isRace ? "taper" : phase, { p, longMi, isCut, weekIdx: i }) });
             }
+            // race on the actual race date's weekday, when there is one
+            if (isRace && state.raceDate) {
+              const rd = (new Date(state.raceDate + "T00:00:00").getDay() + 6) % 7;
+              const cur = days.findIndex((x) => x.type === "race");
+              if (cur !== rd) {
+                if (cur >= 0) { days[cur].type = "easy"; days[cur].desc = describe("easy", "taper", { p, longMi, isCut, weekIdx: i }); }
+                days[rd].type = "race";
+                days[rd].desc = describe("race", "taper", { p, longMi, isCut, weekIdx: i });
+              }
+            }
             // in race week only keep one sharpener
             if (isRace) {
               let seen = false;
@@ -855,11 +882,34 @@
               <span class="rp-tday-desc">${d.type === "rest" ? "Rest or mobility" : shortDesc(d, sample)}</span>
             </div>`).join("");
 
+          const weekKey = (w) => {
+            const keys = w.days.filter((d) => ["tempo", "speed", "hills", "medium"].includes(d.type)).map((d) => TYPE_LABEL[d.type]);
+            return w.isRace ? "Race week — stay fresh" : w.isCut ? "Easier week to recover" : keys.length ? keys.join(" + ") + " + long run" : "Easy running + long run";
+          };
+          lastBuilt = {
+            unit: state.unit,
+            raceLabel: info.label,
+            focus,
+            focusText,
+            focusNote: focusNotes[focus],
+            predicted: predicted ? fmtTime(predicted) : null,
+            goalLabel: state.goal === "finish" ? "Finish" : goalSec ? fmtTime(goalSec) : null,
+            goalSec: state.goal === "time" ? goalSec : null,
+            paces: paceRows.map(([t, name, sub, val]) => ({ name, sub, value: val ? `${val} /${unitShort()}` : "", color: COLORS[t] })),
+            weeks: plan.weeks.map((w) => ({
+              phase: w.isRace ? "race" : w.phase,
+              isCut: w.isCut,
+              isRace: w.isRace,
+              long: w.isRace ? info.label : fmtDist(w.longMi),
+              key: weekKey(w),
+              days: w.days.map((d) => ({ day: d.day, type: d.type, label: TYPE_LABEL[d.type], color: COLORS[d.type], desc: d.desc })),
+            })),
+          };
+
           // weeks list (preserve open state)
           const openSet = new Set($$("#weeksList details[open]").map((x) => x.dataset.i));
           $("#weeksList").innerHTML = plan.weeks.map((w) => {
-            const keys = w.days.filter((d) => ["tempo", "speed", "hills", "medium"].includes(d.type)).map((d) => TYPE_LABEL[d.type]);
-            const key = w.isRace ? "Race week — stay fresh" : w.isCut ? "Easier week to recover" : keys.length ? keys.join(" + ") + " + long run" : "Easy running + long run";
+            const key = weekKey(w);
             const right = w.isRace ? info.label : fmtDist(w.longMi);
             return `<details class="rp-week" data-i="${w.i}" ${openSet.has(String(w.i)) ? "open" : ""}>
               <summary>
@@ -970,6 +1020,113 @@
 
         syncInputs();
         render();
+
+        // ─── Save to the Body page: client_race_plans (scripts/client_race_plans.sql),
+        // shown under Fitness → Cardio. A coach saves for a client by opening
+        // /race-planner/?client=<id> (the Cardio tab links here that way).
+        const sb = window.ToolSync && window.ToolSync.getClient ? window.ToolSync.getClient() : null;
+        const who = { user: null, isCoach: false, clientId: null, name: "" };
+        const saveBtn = $("#saveBtn");
+        const forThem = () => who.isCoach && forClientId;
+
+        function setStatus(html, kind) {
+          const el = $("#saveStatus");
+          el.innerHTML = html;
+          el.classList.toggle("is-ok", kind === "ok");
+          el.classList.toggle("is-error", kind === "error");
+        }
+        const bodyUrl = () => "../client-portal/body/" + (forThem() ? "?client=" + encodeURIComponent(who.clientId) : "") + "#fitness/cardio";
+        const savedOn = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } };
+        const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+        function startDate() {
+          if (state.raceDate) {
+            const m = mondayOf(new Date(state.raceDate + "T00:00:00"));
+            m.setDate(m.getDate() - (state.weeks - 1) * 7);
+            return ymd(m);
+          }
+          return ymd(mondayOf(new Date()));
+        }
+
+        function applySaved(row) {
+          const d = defaults();
+          const inp = row.inputs || {};
+          state = { ...d, ...inp, prs: { ...d.prs, ...(inp.prs || {}) } };
+          syncInputs();
+          render();
+        }
+
+        async function initSave() {
+          if (!sb) { saveBtn.hidden = true; setStatus("Your answers save on this device. Print the plan or save it as a PDF to keep it handy."); return; }
+          const { data } = await sb.auth.getSession();
+          const user = data && data.session && data.session.user;
+          who.user = user || null;
+          if (!user) {
+            saveBtn.hidden = true;
+            setStatus('Your answers save on this device. <a href="../client-portal/">Sign in to the client portal</a> to save this plan to your Body page.');
+            return;
+          }
+          const { data: prof } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+          who.isCoach = !!(prof && prof.role === "coach");
+          who.clientId = forThem() ? forClientId : user.id;
+          if (forThem()) {
+            localOff = true;
+            const { data: c } = await sb.from("profiles").select("full_name, preferred_name, email").eq("id", forClientId).maybeSingle();
+            who.name = (c && (c.preferred_name || c.full_name || c.email)) || "this client";
+            const box = $("#rpForClient");
+            box.hidden = false;
+            box.innerHTML = "Planning a race for " + who.name.replace(/[<>&]/g, "") + "<small>Saving puts it on their Body page, under Fitness → Cardio.</small>";
+            saveBtn.textContent = "Save to " + who.name.split(" ")[0] + "’s Body page";
+            $("#openBodyLink").textContent = "Open their Body page";
+            setStatus("Saves this plan to their Body page, under Fitness → Cardio.");
+          } else if (who.isCoach) {
+            setStatus("Saves to your own Body page. To plan for a client, open the Race Planner from the Cardio tab of their Body page.");
+          }
+          $("#openBodyLink").href = bodyUrl();
+          $("#openBodyLink").hidden = false;
+
+          const { data: saved, error } = await sb.from("client_race_plans").select("*").eq("client_id", who.clientId).maybeSingle();
+          if (error || !saved) {
+            if (forThem()) { state = defaults(); syncInputs(); render(); }
+            return;
+          }
+          // A client's own unsaved edits on this device win; otherwise fill in the saved plan.
+          if (forThem() || !HAD_LOCAL) applySaved(saved);
+          const label = (saved.plan && saved.plan.raceLabel) || saved.race;
+          setStatus(`On ${forThem() ? "their" : "your"} Body page: <b>${label}</b> plan, ${saved.weeks} weeks, saved ${savedOn(saved.updated_at)}. Change anything and save again to replace it.`);
+        }
+
+        saveBtn.addEventListener("click", async () => {
+          if (!sb || !who.user || !lastBuilt) return;
+          if (state.goal === "time" && !parseTime(state.goalTime)) { setStatus("Add a goal time, or switch to Finish strong, before saving.", "error"); return; }
+          saveBtn.disabled = true;
+          setStatus("Saving…");
+          const row = {
+            client_id: who.clientId,
+            race: state.dist,
+            goal: state.goal,
+            goal_time_sec: lastBuilt.goalSec ? Math.round(lastBuilt.goalSec) : null,
+            race_date: state.raceDate || null,
+            start_date: startDate(),
+            weeks: state.weeks,
+            inputs: JSON.parse(JSON.stringify(state)),
+            plan: lastBuilt,
+            source: "Race Planner",
+            updated_by: who.user.id,
+          };
+          const { error } = await sb.from("client_race_plans").upsert(row, { onConflict: "client_id" });
+          saveBtn.disabled = false;
+          if (error) {
+            setStatus(/relation|does not exist|schema cache/i.test(error.message)
+              ? "Saving to the Body page isn’t switched on yet (run scripts/client_race_plans.sql in Supabase). Your answers are still saved on this device."
+              : "Couldn’t save the plan: " + error.message.replace(/[<>&]/g, ""), "error");
+            return;
+          }
+          const whose = forThem() ? who.name.split(" ")[0] + "’s" : "your";
+          setStatus(`Saved to ${whose} Body page. <a href="${bodyUrl()}">Open Fitness → Cardio</a>`, "ok");
+        });
+
+        initSave();
       })();
     </script>
   </body>
