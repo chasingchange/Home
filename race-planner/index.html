@@ -233,11 +233,6 @@
       .rp-wd-type i { width: 8px; height: 8px; border-radius: 999px; flex: none; }
       .rp-wd-desc { color: rgba(7, 31, 53, 0.65); }
 
-      .rp-build-list { margin-top: 16px; display: flex; flex-direction: column; }
-      .rp-build-row { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(7, 31, 53, 0.08); }
-      .rp-build-dot { flex: none; margin-top: 7px; width: 8px; height: 8px; border-radius: 999px; }
-      .rp-build-text { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(7, 31, 53, 0.7); }
-      .rp-build-text strong { font-weight: 700; color: #071f35; }
 
       @media (max-width: 980px) {
         .rp-shell { grid-template-columns: 1fr; padding: 12px 20px 20px; }
@@ -347,6 +342,12 @@
               <label><p class="rp-field-title">Marathon</p><input type="text" class="rp-input" data-pr="full" placeholder="h:mm:ss" autocomplete="off" /></label>
             </div>
             <p class="rp-hint">Leave blank if you haven't raced recently — the plan will use effort cues instead of paces.</p>
+
+            <div class="rp-row">
+              <p class="rp-field-title">Longest run in the last month <b id="longUnitLabel">(mi)</b></p>
+              <input type="number" id="longRunInput" class="rp-input" min="0" step="0.5" placeholder="e.g. 5" />
+              <p class="rp-hint">Your long runs start here and build toward race-ready, so the first weeks match what your legs can already do.</p>
+            </div>
           </section>
 
           <!-- Schedule -->
@@ -434,31 +435,6 @@
           <div class="rp-weeks" id="weeksList"></div>
         </section>
 
-        <section class="rp-card">
-          <h2 class="rp-card-title" style="font-size:18px">How this plan is built</h2>
-          <div class="rp-build-list">
-            <div class="rp-build-row">
-              <span class="rp-build-dot" style="background:#77d770"></span>
-              <p class="rp-build-text"><strong>Finishing</strong> plans put the long run first. It grows every week, and a second, medium-long run joins it when you have the days.</p>
-            </div>
-            <div class="rp-build-row">
-              <span class="rp-build-dot" style="background:#f02348"></span>
-              <p class="rp-build-text"><strong>5K time goals</strong> lean on speed: intervals and short fast reps that raise the top end a 5K runs on.</p>
-            </div>
-            <div class="rp-build-row">
-              <span class="rp-build-dot" style="background:#ffbd59"></span>
-              <p class="rp-build-text"><strong>10K, half, and marathon time goals</strong> mix tempo and speed — tempo holds a hard pace for longer, intervals lift the ceiling.</p>
-            </div>
-            <div class="rp-build-row">
-              <span class="rp-build-dot" style="background:#2a9df0"></span>
-              <p class="rp-build-text"><strong>Easy runs stay easy.</strong> Most of your running should feel conversational. Hard days are spread apart so you recover between them.</p>
-            </div>
-            <div class="rp-build-row">
-              <span class="rp-build-dot" style="background:rgba(7,31,53,0.25)"></span>
-              <p class="rp-build-text">Predictions use the Riegel formula from your closest recent race. It's a starting point — if a week feels too hard, repeat it instead of pushing on.</p>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
 
@@ -489,7 +465,7 @@
 
         const defaults = () => ({
           unit: "mi", dist: "5k", weeks: 8, raceDate: "", goal: "finish", goalTime: "",
-          prs: { "5k": "", "10k": "", half: "", full: "" }, days: DEFAULT_DAYS[4].slice(),
+          prs: { "5k": "", "10k": "", half: "", full: "" }, longRunMi: null, days: DEFAULT_DAYS[4].slice(),
         });
 
         let state = load();
@@ -672,6 +648,13 @@
           }
         }
 
+        function longStartMi(peak) {
+          const lr = state.longRunMi;
+          if (!lr || lr <= 0) return DIST[state.dist].longStart;
+          // Start at what you already run (a touch under peak if you're already there).
+          return Math.max(1, Math.min(lr, peak * 0.85));
+        }
+
         function buildPlan() {
           const n = state.weeks;
           const info = DIST[state.dist];
@@ -681,6 +664,7 @@
           const peak = state.goal === "finish" ? info.longPeakFinish : info.longPeakTime;
           const taper = Math.min(info.taper, Math.max(1, n - 3));
           const buildWeeks = n - taper;
+          const start = longStartMi(peak);
           const weeks = [];
           for (let i = 0; i < n; i++) {
             const phase = phaseOf(i, n, taper);
@@ -688,7 +672,7 @@
             let isCut = false;
             if (phase !== "taper") {
               const prog = buildWeeks > 1 ? i / (buildWeeks - 1) : 1;
-              longMi = info.longStart + (peak - info.longStart) * prog;
+              longMi = start + (peak - start) * prog;
               if ((i + 1) % 4 === 0 && i < buildWeeks - 1) { longMi *= 0.75; isCut = true; }
             } else {
               const k = i - buildWeeks; // 0..taper-1
@@ -745,6 +729,7 @@
           sel.value = String(state.weeks);
           sel.disabled = !!state.raceDate;
 
+          $("#longUnitLabel").textContent = `(${unitShort()})`;
           const placeholders = { "5k": "e.g. 24:30", "10k": "e.g. 52:00", half: "e.g. 1:55:00", full: "e.g. 4:10:00" };
           $("#goalTime").placeholder = placeholders[state.dist];
         }
@@ -807,6 +792,19 @@
             const gain = (predicted - goalSec) / predicted;
             if (gain > 0.08) warns.push(`Your goal is ${Math.round(gain * 100)}% faster than your predicted ${fmtTime(predicted)}. That's a big jump for ${state.weeks} weeks — consider a stepping-stone goal around ${fmtTime(predicted * 0.96)}.`);
             else if (gain < -0.02) warns.push(`You're already predicted to run ${fmtTime(predicted)}. You could aim a bit higher — around ${fmtTime(predicted * 0.98)}.`);
+          }
+          {
+            const peak = state.goal === "finish" ? info.longPeakFinish : info.longPeakTime;
+            const taperW = Math.min(info.taper, Math.max(1, state.weeks - 3));
+            const buildW = state.weeks - taperW;
+            const start = longStartMi(peak);
+            const perWeek = buildW > 1 ? (peak - start) / (buildW - 1) : peak - start;
+            const safeStep = Math.max(1.25, start * 0.15);
+            if (perWeek > safeStep) {
+              const need = Math.ceil((peak - start) / safeStep) + 1 + taperW;
+              warns.push(`Your long run has to grow from ${fmtDist(start)} to ${fmtDist(peak)} — about ${fmtDist(perWeek)} more each week. That's a fast build; ${need} weeks would be safer.`);
+            }
+            if (!state.longRunMi && info.longStart >= 5) warns.push(`Add your longest recent run — the plan currently assumes you can already run ${fmtDist(info.longStart)}.`);
           }
           if (state.dist === "full" && state.days.length <= 2) warns.push("Two days a week is thin for a marathon. Three or more makes the long runs much safer.");
           if (daysOut != null && daysOut >= 0 && daysOut < 28) warns.push("Under four weeks out, the best plan is to stay consistent and arrive rested — don't cram mileage.");
@@ -909,7 +907,7 @@
         // ---------- wire up ----------
         $("#dayGroup").innerHTML = DAYS.map((d, i) => `<button type="button" class="rp-day" data-day="${i}" aria-label="${d}">${d}</button>`).join("");
 
-        $$("[data-unit]").forEach((b) => b.addEventListener("click", () => { state.unit = b.dataset.unit; render(); }));
+        $$("[data-unit]").forEach((b) => b.addEventListener("click", () => { state.unit = b.dataset.unit; syncLongRun(); render(); }));
         $$("[data-dist]").forEach((b) => b.addEventListener("click", () => {
           state.dist = b.dataset.dist;
           if (!state.raceDate) state.weeks = DIST[state.dist].weeks;
@@ -931,6 +929,11 @@
         $("#weeksSelect").addEventListener("change", (e) => { state.weeks = +e.target.value; render(); });
         $("#raceDate").addEventListener("change", (e) => { state.raceDate = e.target.value; if (!e.target.value) state.weeks = DIST[state.dist].weeks; render(); });
         $("#goalTime").addEventListener("input", (e) => { state.goalTime = e.target.value; render(); });
+        $("#longRunInput").addEventListener("input", (e) => {
+          const v = parseFloat(e.target.value);
+          state.longRunMi = isFinite(v) && v > 0 ? (state.unit === "km" ? v / KM_PER_MI : v) : null;
+          render();
+        });
         $$("[data-pr]").forEach((inp) => inp.addEventListener("input", () => { state.prs[inp.dataset.pr] = inp.value; render(); }));
         $("#toggleAllBtn").addEventListener("click", () => {
           const all = $$("#weeksList details");
@@ -949,7 +952,13 @@
           render();
         });
 
+        function syncLongRun() {
+          const mi = state.longRunMi;
+          $("#longRunInput").value = mi ? String(Math.round((state.unit === "km" ? mi * KM_PER_MI : mi) * 2) / 2) : "";
+        }
+
         function syncInputs() {
+          syncLongRun();
           $("#raceDate").value = state.raceDate || "";
           $("#goalTime").value = state.goalTime || "";
           $$("[data-pr]").forEach((inp) => (inp.value = state.prs[inp.dataset.pr] || ""));
