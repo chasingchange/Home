@@ -23,6 +23,7 @@
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
+    <script src="../shared-client-picker.js"></script>
     <script src="../shared-tool-sync.js"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
 
@@ -886,6 +887,7 @@
           </section>
 
           <section class="mc-save-card">
+            <div id="mcPicker" hidden></div>
             <p class="mc-for" id="mcForClient" hidden></p>
             <p class="mc-save-title" id="saveTitleOut">Save these targets</p>
             <p class="mc-save-status" id="saveStatusOut">Saves your calories and macros to your profile, so your meal plans and Body page use them. They go to Split Sculptor's training ledger too.</p>
@@ -1309,6 +1311,9 @@
       const sbClient = window.ToolSync && window.ToolSync.getClient ? window.ToolSync.getClient() : null;
       const forClientId = new URLSearchParams(location.search).get("client");
       const saveState = { user: null, isCoach: false, clientId: null, clientName: "" };
+      let target = forClientId || null; // the client a coach is working for (null = their own)
+      const forThem = () => saveState.isCoach && !!target;
+      const escHtml = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const saveStatusEl = el("saveStatusOut");
       const saveBtn = el("saveTargetsBtn");
 
@@ -1319,7 +1324,7 @@
       }
 
       function bodyUrl() {
-        return "../client-portal/body/" + (saveState.isCoach && saveState.clientId ? "?client=" + encodeURIComponent(saveState.clientId) : "") + "#mealplans";
+        return "../client-portal/body/" + (forThem() ? "?client=" + encodeURIComponent(saveState.clientId) : "") + "#mealplans";
       }
 
       // Load the stats someone saved last time back into the form.
@@ -1354,6 +1359,69 @@
         render();
       }
 
+      // Point the save at the coach's own profile or a client's. On first load
+      // (loadSaved) the saved targets and profile stats fill the form; when a
+      // coach switches client with the picker, the form is kept so the numbers
+      // they just worked out can be saved to that client.
+      let showSeq = 0;
+      async function showTarget(loadSaved) {
+        const seq = ++showSeq;
+        saveState.clientId = forThem() ? target : saveState.user.id;
+        const box = el("mcForClient");
+        const first = (saveState.clientName || "").split(" ")[0] || "their";
+        if (forThem()) {
+          box.hidden = false;
+          box.innerHTML = "Working out targets for " + escHtml(saveState.clientName) + "<small>Saving puts them on their profile and meal plans.</small>";
+          saveBtn.textContent = "Save to " + first + "’s profile";
+          el("openMealPlansLink").textContent = "Open their meal plans";
+          el("openSculptorLink").hidden = true;
+          setSaveStatus("Saves these calories and macros to their profile, so their Body page and meal plans use them.");
+        } else {
+          box.hidden = true;
+          saveBtn.textContent = "Save to my profile";
+          el("openMealPlansLink").textContent = "Open my meal plans";
+          el("openSculptorLink").hidden = false;
+          setSaveStatus(saveState.isCoach
+            ? "Saves to your own profile. Pick a client above to save these targets to theirs."
+            : "Saves your calories and macros to your profile, so your meal plans and Body page use them. They go to Split Sculptor's training ledger too.");
+        }
+        el("openMealPlansLink").href = bodyUrl();
+        const [{ data: saved, error }, profStats] = await Promise.all([
+          sbClient.from("client_nutrition_targets").select("*").eq("client_id", saveState.clientId).maybeSingle(),
+          window.CCProfile ? window.CCProfile.load(sbClient, saveState.clientId).catch(() => null) : null
+        ]);
+        if (seq !== showSeq) return;
+        const whose = forThem() ? "their" : "your";
+        const loadAll = () => {
+          if (!error && saved) applySavedStats(saved);
+          return applyProfileStats(profStats, !(saved && !error));
+        };
+        if (loadSaved) {
+          const used = loadAll();
+          if (!error && saved) {
+            const when = new Date(saved.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+            setSaveStatus(`On ${whose} profile: <b>${(saved.kcal || 0).toLocaleString()} kcal</b> · ${saved.protein}P / ${saved.carbs}C / ${saved.fat}F, saved ${when}. The form is filled in from it${used.length ? " and today’s " + used.join(", ") + " from the Profile tab" : ""}; change anything and save again.`);
+          } else if (used.length) {
+            setSaveStatus(`Filled in from ${whose} profile: ${used.join(", ")}. Pick ${whose} sex and activity level, check the numbers, then save.`);
+          }
+          return;
+        }
+        // Switched client: keep the form, say what's on file, offer to load it.
+        const hasStats = profStats && !profStats.missing && !profStats.error;
+        if (!error && saved) {
+          const when = new Date(saved.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+          setSaveStatus(`On ${whose} profile: <b>${(saved.kcal || 0).toLocaleString()} kcal</b> · ${saved.protein}P / ${saved.carbs}C / ${saved.fat}F, saved ${when}. Saving replaces it. <a href="#" id="mcLoadSaved">Load ${whose} numbers instead</a>`);
+        } else if (forThem()) {
+          setSaveStatus(`No targets saved for ${escHtml(first)} yet. Save to put these on their profile and meal plans.` + (hasStats ? ` <a href="#" id="mcLoadSaved">Fill in ${whose} stats from their profile</a>` : ""));
+        }
+        const ln = el("mcLoadSaved");
+        if (ln) ln.addEventListener("click", (e) => {
+          e.preventDefault();
+          const used = loadAll();
+          setSaveStatus(`Loaded ${whose} ${saved ? "saved targets" : "stats"}${used.length ? " (today’s " + used.join(", ") + " from the Profile tab)" : ""}. Check the numbers, then save.`);
+        });
+      }
+
       async function initSave() {
         if (!sbClient) { saveBtn.textContent = "Save targets"; return; }
         const { data } = await sbClient.auth.getSession();
@@ -1367,33 +1435,19 @@
         }
         const { data: prof } = await sbClient.from("profiles").select("role").eq("id", user.id).maybeSingle();
         saveState.isCoach = !!(prof && prof.role === "coach");
-        saveState.clientId = saveState.isCoach && forClientId ? forClientId : user.id;
-        if (saveState.isCoach && forClientId) {
-          const { data: c } = await sbClient.from("profiles").select("full_name, preferred_name, email").eq("id", forClientId).maybeSingle();
+        if (!saveState.isCoach) target = null;
+        if (forThem()) {
+          const { data: c } = await sbClient.from("profiles").select("full_name, preferred_name, email").eq("id", target).maybeSingle();
           saveState.clientName = (c && (c.preferred_name || c.full_name || c.email)) || "this client";
-          const box = el("mcForClient");
-          box.hidden = false;
-          box.innerHTML = "Working out targets for " + saveState.clientName.replace(/[<>&]/g, "") + "<small>Saving puts them on their profile and meal plans.</small>";
-          saveBtn.textContent = "Save to " + saveState.clientName.split(" ")[0] + "’s profile";
-          el("openMealPlansLink").textContent = "Open their meal plans";
-          el("openSculptorLink").hidden = true;
-          setSaveStatus("Saves these calories and macros to their profile, so their Body page and meal plans use them.");
-        } else if (saveState.isCoach) {
-          setSaveStatus("Saves to your own profile. To save for a client, open the macro calculator from their Body page.");
         }
-        el("openMealPlansLink").href = bodyUrl();
-        const [{ data: saved, error }, profStats] = await Promise.all([
-          sbClient.from("client_nutrition_targets").select("*").eq("client_id", saveState.clientId).maybeSingle(),
-          window.CCProfile ? window.CCProfile.load(sbClient, saveState.clientId).catch(() => null) : null
-        ]);
-        if (!error && saved) applySavedStats(saved);
-        const used = applyProfileStats(profStats, !(saved && !error));
-        if (!error && saved) {
-          const when = new Date(saved.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-          setSaveStatus(`On ${saveState.isCoach && forClientId ? "their" : "your"} profile: <b>${(saved.kcal || 0).toLocaleString()} kcal</b> · ${saved.protein}P / ${saved.carbs}C / ${saved.fat}F, saved ${when}. The form is filled in from it${used.length ? " and today’s " + used.join(", ") + " from the Profile tab" : ""}; change anything and save again.`);
-        } else if (used.length) {
-          setSaveStatus(`Filled in from ${saveState.isCoach && forClientId ? "their" : "your"} profile: ${used.join(", ")}. Pick ${saveState.isCoach && forClientId ? "their" : "your"} sex and activity level, check the numbers, then save.`);
+        if (saveState.isCoach && window.CCClientPicker) {
+          window.CCClientPicker.mount(sbClient, {
+            el: el("mcPicker"),
+            selected: target || "",
+            onChange: (id, name) => { target = id || null; saveState.clientName = name || ""; showTarget(false); },
+          });
         }
+        await showTarget(true);
       }
 
       // The client's stats from the portal's Profile tab (current weight,
@@ -1427,7 +1481,7 @@
           return;
         }
         // Split Sculptor's ledger (your own, on this device + tool_saves).
-        if (!(saveState.isCoach && forClientId)) {
+        if (!(forThem())) {
           const payload = { ...lastSavedOutputs, source: "Macro Calculator", savedAt: new Date().toISOString() };
           localStorage.setItem(LEDGER_TARGETS_KEY, JSON.stringify(payload));
           if (targetsSync) targetsSync.save();
@@ -1453,7 +1507,7 @@
             : "Couldn’t save to the profile: " + error.message, "error");
           return;
         }
-        const who = saveState.isCoach && forClientId ? saveState.clientName.split(" ")[0] + "’s" : "your";
+        const who = forThem() ? saveState.clientName.split(" ")[0] + "’s" : "your";
         setSaveStatus(`Saved to ${who} profile. Meal plans that follow the profile now aim for ${row.kcal.toLocaleString()} kcal · ${row.protein}P / ${row.carbs}C / ${row.fat}F. <a href="${bodyUrl()}">Open meal plans</a>`, "ok");
       });
 

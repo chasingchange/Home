@@ -1428,8 +1428,8 @@
           var date = addDays(start, wi * 7 + d.day);
           var cls = 'rc-day' + (d.type === 'rest' ? ' is-rest' : '') + (withDates && +date === +today ? ' is-today' : '') + (withDates && date < today ? ' is-done' : '');
           return '<div class="' + cls + '"><span class="rc-day-dow">' + DOW[d.day] + (withDates ? '<small>' + short(date) + '</small>' : '') + '</span>' +
-            '<span class="rc-day-type"><i style="background:' + esc(d.color) + '"></i>' + esc(d.label) + '</span>' +
-            '<span class="rc-day-desc">' + esc(d.desc) + '</span></div>';
+            '<span class="rc-day-type"><i style="background:' + esc(d.color) + '"></i>' + esc(d.type === 'rest' ? 'No run' : d.label) + '</span>' +
+            '<span class="rc-day-desc">' + esc(d.desc === 'Rest, walk, or mobility.' ? 'No run today. Strength, cross-training, mobility, or rest — whatever the rest of the program calls for.' : d.desc) + '</span></div>';
         }).join('') + '</div>';
       }
 
