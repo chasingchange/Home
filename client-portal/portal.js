@@ -8,6 +8,17 @@
     return m ? m[1] : null;
   })();
 
+  // A link that failed (expired, already used, or replaced by a newer one)
+  // comes back with #error=…&error_code=otp_expired instead of a session.
+  // Without this the client just lands on the sign-in screen with no idea
+  // why. Remember it so the sign-in screen can say what to do.
+  var urlAuthError = (function(){
+    var raw = (window.location.hash || '').replace(/^#/, '') + '&' + (window.location.search || '').replace(/^\?/, '');
+    var q = new URLSearchParams(raw);
+    if (!q.get('error') && !q.get('error_code')) return null;
+    return { code: q.get('error_code') || q.get('error'), description: q.get('error_description') || '' };
+  })();
+
   // The tab named in the hash at load (e.g. #goals). Kept so a coach's
   // refresh can reopen the client on that tab after the roster loads.
   var initialHashTab = (window.location.hash || '').replace(/^#/, '');
@@ -729,6 +740,12 @@
     var session = null;
     try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
     if (!session) $('cpAuth').hidden = false;
+    if (!session && urlAuthError) {
+      setEmailFormOpen(true);
+      showErr('cpEmailError', 'That link has expired or was already used. Enter your email and tap “Forgot password?” and we’ll send you a fresh link to set your password.');
+      $('cpEmailInput').focus();
+      try { history.replaceState(history.state, '', window.location.pathname + window.location.search.replace(/[?&](error|error_code|error_description)=[^&]*/g, '').replace(/^&/, '?')); } catch (e) {}
+    }
     if (session) {
       if (urlAuthType === 'recovery') { showSetPasswordStep(session.user); return; }
       if (biometricLockDue(session.user.email)) { showBiometricLock(session.user); return; }
