@@ -6112,13 +6112,21 @@
   }
   // True when a "Thu, Nov 27 · 3:00 PM"-style label names a day before today.
   var MEETING_MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
-  function meetingLabelIsPast(label){
-    var m = String(label || '').toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/);
-    if (!m) return false;
+  // The day a "Thu, Nov 27 · 3:00 PM" / "Wednesday, December 16th at 6"
+  // label names, or null when it names no month and day.
+  function meetingLabelDate(label){
+    var m = String(label || '').toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+    if (!m) return null;
     var today = new Date(); today.setHours(0, 0, 0, 0);
     var d = new Date(today.getFullYear(), MEETING_MONTHS.indexOf(m[1]), Number(m[2]));
     if (d - today > 183 * 864e5) d.setFullYear(d.getFullYear() - 1);  // "Dec 30" read in January
     else if (today - d > 183 * 864e5) d.setFullYear(d.getFullYear() + 1);  // "Jan 3" read in December
+    return d;
+  }
+  function meetingLabelIsPast(label){
+    var d = meetingLabelDate(label);
+    if (!d) return false;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
     return d < today;
   }
 
@@ -8189,12 +8197,20 @@
     $('cpSessionAgenda').innerHTML = h || esc('Your coach hasn\'t set an agenda yet.');
     renderSessionCTA();
   }
-  // The coach's Objectives for the next check-in: this week's list, or the
-  // nearest upcoming week's if this week has none yet.
+  // The coach's Objectives for the next check-in. When the "Next session"
+  // label names a date, only that week's list counts: for a client seen
+  // every other week, this week's list belongs to the check-in that already
+  // happened. Without a date, use this week's list or the nearest upcoming
+  // week's.
   function sessionObjectives(){
     var notes = (portalData && portalData.coachNotes) || {};
-    var thisWk = weekKeyOf(new Date());
-    var weeks = Object.keys(notes).filter(function(wk){ return wk >= thisWk; }).sort();
+    var next = meetingLabelDate(portalData && portalData.nextSessionLabel);
+    var weeks;
+    if (next) weeks = notes[weekKeyOf(next)] ? [weekKeyOf(next)] : [];
+    else {
+      var thisWk = weekKeyOf(new Date());
+      weeks = Object.keys(notes).filter(function(wk){ return wk >= thisWk; }).sort();
+    }
     for (var i = 0; i < weeks.length; i++) {
       var text = notes[weeks[i]].coach_objectives || '';
       var items = window.ccTodoBox ? window.ccTodoBox.parse(text)
