@@ -4572,11 +4572,12 @@
     });
   }
 
-  function fileRowsHtml(files, ctx, canRemove){
+  function fileRowsHtml(files, ctx, canRemove, visionBtn){
     return (files || []).map(function(f, i){
       return '<div class="cp-file-row"><span aria-hidden="true">📎</span>'
         + '<button type="button" class="cp-file-open" data-file-ctx="'+esc(ctx)+'" data-file-idx="'+i+'">'+esc(f.name || 'File')+'</button>'
         + (f.size ? '<span class="cp-file-size">'+fmtBytes(f.size)+'</span>' : '')
+        + (visionBtn && filePreviewKind(f) === 'img' ? '<button type="button" class="cp-btn-sm" data-hw-vision="'+i+'">Set as vision board</button>' : '')
         + (canRemove ? '<button type="button" class="cp-file-remove" data-file-remove-ctx="'+esc(ctx)+'" data-file-idx="'+i+'" aria-label="Remove '+esc(f.name || 'file')+'">×</button>' : '')
         + '</div>'
         + (ctx === 'hw' && filePreviewKind(f) ? '<div class="cp-file-preview cp-file-preview--'+filePreviewKind(f)+'" data-preview-ctx="'+esc(ctx)+'" data-file-idx="'+i+'"></div>' : '');
@@ -5376,6 +5377,44 @@
   // While it's open the sheet reads and saves this instead of portalData.
   var hwDash = null; // { clientId, clientName, list: [assignment] }
   function hwClientId(){ return hwDash ? hwDash.clientId : viewingClientId; }
+
+  // The Vision board assignment: each uploaded image gets a "Set as vision
+  // board" button that copies it into that client's dashboard banner
+  // (scripts/client_vision_board.sql), the same as uploading it there.
+  function hwIsVisionBoard(a){ return /vision\s*board/i.test((a && a.title) || ''); }
+
+  async function setVisionFromHwFile(f){
+    // Always the client this assignment belongs to, even in the coach's
+    // quick view over the dashboard, where viewingClientId isn't them.
+    var clientId = hwClientId();
+    if (!clientId) return;
+    setNote('cpHwSaveNote', 'Setting as vision board…');
+    try {
+      var src = await storedFileUrl(f);
+      if (!src) throw new Error('could not open the file');
+      var resp = await fetch(src);
+      if (!resp.ok) throw new Error('could not download the file (' + resp.status + ')');
+      var blob = await resp.blob();
+      var ext = String(f.name || '').split('.').pop().toLowerCase();
+      var type = /^image\//.test(blob.type) ? blob.type
+        : ({ png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[ext] || 'image/jpeg');
+      var dim = await imageFileSize(blob);
+      if (dim && dim.w < VISION_MIN_WIDTH && !confirm('This image is only ' + dim.w + 'px wide, so it will look soft across the full width of the screen (' + VISION_MIN_WIDTH + 'px or wider is best). Use it anyway?')) {
+        setNote('cpHwSaveNote', '');
+        return;
+      }
+      var path = clientId + '/vision-board';
+      var up = await sb.storage.from('vision-boards').upload(path, blob, { upsert: true, contentType: type });
+      if (up.error) throw new Error(up.error.message);
+      var url = sb.storage.from('vision-boards').getPublicUrl(path).data.publicUrl + '?t=' + Date.now();
+      var res = await sb.from('client_dashboard').upsert({ client_id: clientId, vision_board_url: url }, { onConflict: 'client_id' });
+      if (res.error) throw new Error('the image uploaded, but saving it to the dashboard failed: ' + res.error.message);
+      if (portalData && viewingClientId === clientId) { portalData.visionBoardUrl = url; renderVisionBand(); }
+      setNote('cpHwSaveNote', 'Vision board updated' + (hwDash && hwDash.clientName ? ' for ' + hwDash.clientName : '') + ' ✓');
+    } catch (err) {
+      setNote('cpHwSaveNote', 'Could not set vision board: ' + err.message, true);
+    }
+  }
   function hwPut(updated){
     if (hwDash) { hwDash.list = hwDash.list.map(function(x){ return x.id === updated.id ? updated : x; }); return; }
     if (portalData) portalData.assignments = portalData.assignments.map(function(x){ return x.id === updated.id ? updated : x; });
@@ -5521,7 +5560,7 @@
     } else {
       h += a.clientNote ? '<div class="cp-hw-instructions" style="font-size:15px;">'+linkify(a.clientNote)+'</div>' : '<p class="cp-caption" style="margin:0;">Nothing written yet.</p>';
     }
-    h += '<div class="cp-file-list">'+fileRowsHtml(a.files, 'hw', canUpload)+'</div>';
+    h += '<div class="cp-file-list">'+fileRowsHtml(a.files, 'hw', canUpload, canUpload && hwIsVisionBoard(a))+'</div>';
     if (canUpload) h += '<div class="cp-btn-row" style="margin-top:10px;"><button type="button" class="cp-btn-sm" data-hw-action="upload">+ Upload files</button><span class="cp-caption" style="margin:0;">Up to 50MB each</span></div>';
     h += '</div>';
 
@@ -5759,6 +5798,13 @@
       var f = a.files[parseInt(rm.getAttribute('data-file-idx'), 10)]; if (!f) return;
       var ok = await saveHw(a, { files: a.files.filter(function(x){ return x !== f; }) });
       if (ok) removeStoredFiles([f]);
+      return;
+    }
+
+    var vb = e.target.closest('[data-hw-vision]');
+    if (vb) {
+      var vf = a.files[parseInt(vb.getAttribute('data-hw-vision'), 10)];
+      if (vf) { vb.disabled = true; await setVisionFromHwFile(vf); vb.disabled = false; }
       return;
     }
 
