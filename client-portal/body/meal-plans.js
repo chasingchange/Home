@@ -171,9 +171,9 @@
     $('mpPlans').innerHTML = h;
   }
 
-  // ─── Body profile card (top of the Body page) ──────────────────────
-  // Their stats from the Profile tab (get_client_profile: filled in by the
-  // onboarding form, edited on the portal's Profile tab).
+  // ─── Body stats (from the portal's Profile tab) ────────────────────
+  // get_client_profile: filled in by the onboarding form, edited on the
+  // portal's Profile tab. The Nutrition card shows the ones behind the targets.
   function profileTabUrl(){ return '../' + (st.isCoach ? '?client=' + encodeURIComponent(st.clientId) : '') + '#profile'; }
   function bodyStats(){
     var b = st.body || {}, P = window.CCProfile;
@@ -181,44 +181,6 @@
     return { current: n(b.current_weight) != null ? n(b.current_weight) : n(b.weight), start: n(b.weight), goal: n(b.goal_weight),
       height: n(b.height_in), age: P ? P.ageFrom(b.birthday) : null };
   }
-  function renderBody(){
-    var box = $('bpCard'); if (!box) return;
-    if (!st.body || st.body.missing || st.body.error) { box.hidden = true; return; }
-    var s = bodyStats(), who = st.isCoach ? 'their' : 'your', P = window.CCProfile;
-    function stat(label, val, unit, sub){
-      return '<div class="nt-stat"><dt>' + label + '</dt><dd' + (val == null ? ' class="is-empty">—' : '>' + val + (unit ? ' <small>' + unit + '</small>' : '')) + '</dd>'
-        + (sub ? '<p class="bp-sub">' + sub + '</p>' : '') + '</div>';
-    }
-    var toGo = null, toGoSub = '';
-    if (s.current != null && s.goal != null) {
-      var d = s.goal - s.current;
-      if (Math.abs(d) < 0.5) toGo = 'At goal';
-      else {
-        toGo = fmt(Math.abs(d));
-        var wk = Math.ceil(Math.abs(d) / (d < 0 ? 2 : 1));   // safe pace: lose 2 lb or gain 1 lb a week
-        toGoSub = (d < 0 ? 'to lose' : 'to gain') + ' · about ' + wk + ' week' + (wk === 1 ? '' : 's') + ' at a safe pace';
-      }
-    }
-    var since = s.start != null && s.current != null && Math.abs(s.current - s.start) >= 0.5
-      ? (s.current < s.start ? '−' : '+') + round(Math.abs(s.current - s.start)) + ' lbs since you started' : '';
-    var missing = [];
-    if (s.height == null) missing.push('height');
-    if (s.age == null) missing.push('birthday');
-    if (s.current == null) missing.push('current weight');
-    if (s.goal == null) missing.push('goal weight');
-    box.innerHTML = '<div class="nt-head"><div><p class="cp-kicker">Body profile</p><h2 class="cp-card-title">' + (st.isCoach ? 'Their stats' : 'Your stats') + '</h2></div>'
-      + '<div class="nt-actions"><a class="rt-btn" href="' + profileTabUrl() + '">Edit in Profile</a></div></div>'
-      + '<dl class="nt-stats bp-stats">'
-      + stat('Current weight', s.current != null ? fmt(s.current) : null, 'lb', esc(since))
-      + stat('Goal weight', s.goal != null ? fmt(s.goal) : null, 'lb')
-      + stat('To go', toGo, toGo && toGo !== 'At goal' ? 'lb' : '', esc(toGoSub))
-      + stat('Height', s.height != null ? esc(P.heightText(s.height)) : null, '')
-      + stat('Age', s.age, '')
-      + '</dl>'
-      + (missing.length ? '<p class="nt-foot">Add ' + who + ' ' + missing.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' on the <a href="' + profileTabUrl() + '" style="color:#071f35;font-weight:700;">Profile tab</a> to complete ' + who + ' body profile.</p>' : '');
-    box.hidden = false;
-  }
-
   // ─── Nutrition profile card (top of the Nutrition tab) ─────────────
   function renderProfile(){
     var box = $('ntCard'); if (!box || !st.profileReady) return;
@@ -794,7 +756,6 @@
     ]);
     var r = got[0];
     st.body = got[1];
-    renderBody();
     st.profile = r.error ? null : r.data;
     st.profileReady = !r.error || st.isCoach;
     if (r.error && st.isCoach) {

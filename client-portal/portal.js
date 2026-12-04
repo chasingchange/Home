@@ -2108,6 +2108,14 @@
     var cw = p.current_weight != null ? +p.current_weight : null, gw = p.goal_weight != null ? +p.goal_weight : null;
     var toGo = cw != null && gw != null ? Math.abs(cw - gw) : null;
     var toGoText = toGo == null ? '—' : toGo < 0.5 ? 'At goal' : (Math.round(toGo * 10) / 10) + ' lbs to ' + (gw < cw ? 'lose' : 'gain');
+    var toGoNote = '';
+    if (toGo != null && toGo >= 0.5) {
+      var wk = Math.ceil(toGo / (gw < cw ? 2 : 1));   // safe pace: lose 2 lbs or gain 1 lb a week
+      toGoNote = 'About ' + wk + ' week' + (wk === 1 ? '' : 's') + ' at a safe pace';
+    }
+    var sw = p.weight != null && p.weight !== '' && isFinite(+p.weight) ? +p.weight : null;
+    var sinceNote = sw != null && cw != null && Math.abs(cw - sw) >= 0.5
+      ? (cw < sw ? '−' : '+') + (Math.round(Math.abs(cw - sw) * 10) / 10) + ' lbs since ' + (coachView ? 'they' : 'you') + ' started (' + (Math.round(sw * 10) / 10) + ' lbs)' : '';
 
     el.innerHTML = '<div class="cp-crm-head"><p>' + who + ' profile</p><div class="cp-crm-meta"><span id="cpProfSaveState" class="cp-crm-save"></span>'
       + (p.updated_at ? '<span>Updated ' + esc(shortDate(new Date(p.updated_at))) + '</span>' : '') + '</div></div>'
@@ -2115,8 +2123,11 @@
           + field('birthday', '', '<small class="cp-prof-note">' + (age != null ? age + ' years old' : '&nbsp;') + '</small>')
           + field('emergency_contact', 'cp-crm-wide'))
       + section('Address', field('address', 'cp-crm-wide') + tzHtml)
-      + section('Body', field('height_in') + field('current_weight') + field('goal_weight') + crmReadout('To go', toGoText)
-          + '<p class="cp-crm-wide cp-prof-note" style="margin:0;">These feed ' + (coachView ? 'their' : 'your') + ' Body page and the macro calculator.</p>');
+      + section('Body', field('height_in')
+          + field('current_weight', '', sinceNote ? '<small class="cp-prof-note">' + esc(sinceNote) + '</small>' : '')
+          + field('goal_weight')
+          + crmReadout('To go', toGoText)
+          + '<p class="cp-crm-wide cp-prof-note" style="margin:0;">' + (toGoNote ? esc(toGoNote) + '. ' : '') + 'These feed ' + (coachView ? 'their' : 'your') + ' Body page and the macro calculator.</p>');
     el.hidden = false;
     syncDetailsTab();
   }
