@@ -107,6 +107,8 @@
       .rc-hero-focus{margin:8px 0 0;font-family:"Raleway",sans-serif;font-weight:800;font-size:28px;letter-spacing:-.01em;line-height:1.1;}
       .rc-day-type i{width:8px;height:8px;border-radius:999px;flex:none;display:inline-block;}
       .rc-hero-stats{display:flex;gap:26px;flex-wrap:wrap;margin-top:18px;}
+      .rc-hero-paces{margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12);}
+      .rc-hero-paces .rc-hero-stats{margin-top:12px;}
       .rc-hero-stats dt{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.45);}
       .rc-hero-stats dd{margin:4px 0 0;font-family:"Raleway",sans-serif;font-size:19px;font-weight:800;}
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
@@ -1430,7 +1432,10 @@
       var html = '<div class="rc-top"><div class="rc-hero">' +
         '<p class="rc-hero-kicker">Training details</p>' +
         '<p class="rc-hero-focus">' + esc(plan.focusText) + '</p>' +
-        '<dl class="rc-hero-stats">' + stats.map(function(s){ return '<div><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + '</dd></div>'; }).join('') + '</dl></div></div>';
+        '<dl class="rc-hero-stats">' + stats.map(function(s){ return '<div><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + '</dd></div>'; }).join('') + '</dl>' +
+        ((plan.paces || []).length ? '<div class="rc-hero-paces"><p class="rc-hero-kicker">Estimated pace</p><dl class="rc-hero-stats">' + plan.paces.map(function(p){
+          return '<div><dt>' + esc(p.name) + '</dt><dd>' + esc(p.value || p.sub) + '</dd></div>';
+        }).join('') + '</dl></div>' : '') + '</div></div>';
 
       if (idx >= n) {
         html += '<h3 class="rc-h3">Race done</h3><p class="rc-h3-sub">Nice work. When you’re ready for the next one, <a href="' + esc(plannerUrl) + '" style="color:#071f35;font-weight:800;">build a new plan</a>.</p>';

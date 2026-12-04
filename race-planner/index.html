@@ -141,7 +141,12 @@
         margin: 10px 0 0; font-family: "Raleway", sans-serif; font-weight: 800;
         font-size: 40px; line-height: 1.02; letter-spacing: -0.02em;
       }
-      .rp-hero-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, 0.7); }
+      .rp-hero-note { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.55); }
+      .rp-hero-paces { margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+      .rp-hero-paces .rp-pace-list { margin-top: 6px; }
+      .rp-hero-paces .rp-pace-row { border-top-color: rgba(255, 255, 255, 0.1); }
+      .rp-hero-paces .rp-pace-name small { color: rgba(255, 255, 255, 0.5); }
+      .rp-hero-paces .rp-pace-name i { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
       .rp-hero-stats { margin-top: 24px; display: flex; gap: 30px; flex-wrap: wrap; }
       .rp-hero-stat-label {
         margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
@@ -411,13 +416,17 @@
               <span style="background:#2a9df0"></span>
               <span style="background:#f02348"></span>
             </div>
-            <p class="rp-hero-kicker">Training focus</p>
+            <p class="rp-hero-kicker">Training details</p>
             <p class="rp-hero-focus" id="focusOut">Long runs</p>
-            <p class="rp-hero-note" id="focusNote"></p>
             <div class="rp-hero-stats">
               <div><p class="rp-hero-stat-label">Weeks</p><p class="rp-hero-stat-value" id="weeksOut">—</p></div>
               <div><p class="rp-hero-stat-label">Predicted</p><p class="rp-hero-stat-value" id="predictOut">—</p></div>
               <div><p class="rp-hero-stat-label">Goal</p><p class="rp-hero-stat-value" id="goalOut">Finish</p></div>
+            </div>
+            <div class="rp-hero-paces">
+              <p class="rp-hero-stat-label">Estimated pace</p>
+              <div class="rp-pace-list" id="paceList"></div>
+              <p class="rp-hero-note" id="paceNote"></p>
             </div>
           </section>
 
@@ -425,12 +434,6 @@
             <p class="rp-side-kicker">Weekly mix</p>
             <div class="rp-mix" id="mixBar"></div>
             <div class="rp-mix-legend" id="mixLegend"></div>
-          </section>
-
-          <section class="rp-side-card">
-            <p class="rp-side-kicker">Your paces</p>
-            <div class="rp-pace-list" id="paceList"></div>
-            <p class="rp-side-note" id="paceNote"></p>
           </section>
 
           <section class="rp-side-card rp-warning" id="warnCard" hidden>
@@ -852,7 +855,6 @@
             mixed: `A faster ${info.label} needs both: tempo runs to hold pace longer, intervals to make that pace feel easier.`,
           };
           $("#focusOut").textContent = focusText;
-          $("#focusNote").textContent = focusNotes[focus];
           $("#weeksOut").textContent = state.weeks;
           const fit = currentFitness();
           const predicted = fit ? riegel(fit.t, fit.d, info.km) : null;
