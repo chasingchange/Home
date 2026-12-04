@@ -9,9 +9,13 @@
 -- to the "Set your password" step.
 --
 -- This confirms the address on every Notion-linked client account that has
--- never been confirmed and has no password. Nothing else changes: they are
--- still asked to set a password the first time they sign in, and any invite
--- email already sent still works.
+-- never been confirmed and where the client never set a password
+-- (profiles.has_password is not true). Some of these accounts still hold a
+-- password the client never chose (Supabase fills in a random one when a
+-- sign-in link is requested for an unconfirmed address); it is cleared, so
+-- the only way in is through the client's own inbox. They are still asked
+-- to set a password the first time they sign in, and any invite email
+-- already sent still works.
 --
 -- Run once in the Supabase SQL editor (Project → SQL Editor → New query),
 -- after deploying the updated function:
@@ -25,17 +29,18 @@ join public.client_dashboard d on d.client_id = u.id
 join public.profiles p on p.id = u.id
 where d.notion_page_id is not null
   and u.email_confirmed_at is null
-  and coalesce(u.encrypted_password, '') = ''
+  and p.has_password is not true
   and coalesce(p.role, '') <> 'coach'
 order by u.created_at desc;
 
 -- 2. Confirm them.
 update auth.users u
-set email_confirmed_at = now()
+set email_confirmed_at = now(),
+    encrypted_password = ''
 from public.client_dashboard d, public.profiles p
 where d.client_id = u.id
   and p.id = u.id
   and d.notion_page_id is not null
   and u.email_confirmed_at is null
-  and coalesce(u.encrypted_password, '') = ''
+  and p.has_password is not true
   and coalesce(p.role, '') <> 'coach';
