@@ -6,7 +6,7 @@ body.cc-page{margin:0;background:#eaeaee;color:#071f35;font-family:"Muli","Mulis
 .cp-back{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.5);text-decoration:none;}
 .cp-back:hover{color:rgba(7,31,53,.8);}
 .cp-kicker{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(7,31,53,.45);margin:0;}
-.cp-core-kicker{display:flex;align-items:center;gap:8px;margin-top:28px;}
+.cp-back + .cp-h1{margin-top:28px;}
 .cp-dot{width:8px;height:8px;border-radius:999px;background:#77d770;}
 .cp-h1{font-family:"Raleway",sans-serif;font-weight:800;letter-spacing:-.02em;margin:16px 0 0;line-height:1.06;font-size:clamp(34px,6vw,52px);}
 .cp-gate{margin:0 0 20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.68);}
@@ -23,5 +23,5 @@ body.cc-page{margin:0;background:#eaeaee;color:#071f35;font-family:"Muli","Mulis
 .cp-embed .cc-global-nav-wrap,.cp-embed .cc-global-footer,.cp-embed .cp-back{display:none !important;}
 .cp-embed .cp-dash{padding-bottom:32px;}
 .cp-embed .cp-dash-head{padding:22px 0 24px;}
-.cp-embed .cp-core-kicker{margin-top:0;}
+.cp-embed .cp-h1{margin-top:0;}
 @media(max-width:600px){.cp-dash{padding:0 16px 72px;}}

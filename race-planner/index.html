@@ -141,7 +141,12 @@
         margin: 10px 0 0; font-family: "Raleway", sans-serif; font-weight: 800;
         font-size: 40px; line-height: 1.02; letter-spacing: -0.02em;
       }
-      .rp-hero-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, 0.7); }
+      .rp-hero-note { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.55); }
+      .rp-hero-paces { margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+      .rp-hero-paces .rp-pace-list { margin-top: 6px; }
+      .rp-hero-paces .rp-pace-row { border-top-color: rgba(255, 255, 255, 0.1); }
+      .rp-hero-paces .rp-pace-name small { color: rgba(255, 255, 255, 0.5); }
+      .rp-hero-paces .rp-pace-name i { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
       .rp-hero-stats { margin-top: 24px; display: flex; gap: 30px; flex-wrap: wrap; }
       .rp-hero-stat-label {
         margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
@@ -411,13 +416,17 @@
               <span style="background:#2a9df0"></span>
               <span style="background:#f02348"></span>
             </div>
-            <p class="rp-hero-kicker">Training focus</p>
+            <p class="rp-hero-kicker">Training details</p>
             <p class="rp-hero-focus" id="focusOut">Long runs</p>
-            <p class="rp-hero-note" id="focusNote"></p>
             <div class="rp-hero-stats">
               <div><p class="rp-hero-stat-label">Weeks</p><p class="rp-hero-stat-value" id="weeksOut">—</p></div>
               <div><p class="rp-hero-stat-label">Predicted</p><p class="rp-hero-stat-value" id="predictOut">—</p></div>
               <div><p class="rp-hero-stat-label">Goal</p><p class="rp-hero-stat-value" id="goalOut">Finish</p></div>
+            </div>
+            <div class="rp-hero-paces">
+              <p class="rp-hero-stat-label">Estimated pace</p>
+              <div class="rp-pace-list" id="paceList"></div>
+              <p class="rp-hero-note" id="paceNote"></p>
             </div>
           </section>
 
@@ -425,12 +434,6 @@
             <p class="rp-side-kicker">Weekly mix</p>
             <div class="rp-mix" id="mixBar"></div>
             <div class="rp-mix-legend" id="mixLegend"></div>
-          </section>
-
-          <section class="rp-side-card">
-            <p class="rp-side-kicker">Your paces</p>
-            <div class="rp-pace-list" id="paceList"></div>
-            <p class="rp-side-note" id="paceNote"></p>
           </section>
 
           <section class="rp-side-card rp-warning" id="warnCard" hidden>
@@ -646,26 +649,25 @@
         function describe(type, phase, ctx) {
           const { p, longMi, isCut, weekIdx } = ctx;
           const pc = (r) => (p.source ? ` (${range(r)}/${unitShort()})` : "");
+          const est = (r) => (p.source ? ` · estimated pace ${range(r)}/${unitShort()}` : "");
           const goalPc = p.goal ? ` at goal pace (${fmtPace(p.goal)}/${unitShort()})` : " at goal race effort";
           const d = state.dist;
           const long = DIST[d].km > 15;
           switch (type) {
             case "long": {
-              let txt = `${fmtDist(longMi)} easy${pc(p.easy || [0, 0])}.`;
+              let txt = `${fmtDist(longMi)}${est(p.easy || [0, 0])}`;
               if (state.goal === "time" && long && phase === "peak" && !isCut) {
                 const gp = Math.max(2, Math.round(longMi * 0.25));
-                txt = `${fmtDist(longMi)}, last ${fmtDist(gp)}${goalPc}.`;
-              } else if (state.goal === "finish") {
-                txt += " Walk breaks are fine — time on feet is the point.";
+                txt = `${fmtDist(longMi)}, last ${fmtDist(gp)}${goalPc}`;
               }
               return txt;
             }
             case "medium":
-              return `${fmtDist(Math.max(2, longMi * 0.6))} easy${pc(p.easy || [0, 0])}. Your second-longest run of the week.`;
+              return `${fmtDist(Math.max(2, longMi * 0.6))}${est(p.easy || [0, 0])}`;
             case "easy": {
               const mins = { "5k": [25, 35], "10k": [30, 40], half: [35, 45], full: [40, 55] }[d];
-              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? " Finish with 4–6 × 20s relaxed strides." : "";
-              return `${mins[0]}–${mins[1]} min conversational${pc(p.easy || [0, 0])}.${strides}`;
+              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? " · then 4–6 × 20s strides" : "";
+              return `${mins[0]}–${mins[1]} min${est(p.easy || [0, 0])}${strides}`;
             }
             case "tempo": {
               const t = { base: "2 × 8 min at tempo, 3 min jog between", build: "20–25 min continuous tempo", peak: "3 × 10 min at tempo, 2 min jog", taper: "15 min tempo, then easy" }[phase];
@@ -853,7 +855,6 @@
             mixed: `A faster ${info.label} needs both: tempo runs to hold pace longer, intervals to make that pace feel easier.`,
           };
           $("#focusOut").textContent = focusText;
-          $("#focusNote").textContent = focusNotes[focus];
           $("#weeksOut").textContent = state.weeks;
           const fit = currentFitness();
           const predicted = fit ? riegel(fit.t, fit.d, info.km) : null;
@@ -989,9 +990,9 @@
 
         function shortDesc(d, w) {
           switch (d.type) {
-            case "long": return `${fmtDist(w.longMi)} easy`;
-            case "medium": return `${fmtDist(Math.max(2, w.longMi * 0.6))} easy`;
-            case "easy": return "Conversational pace";
+            case "long": return fmtDist(w.longMi);
+            case "medium": return fmtDist(Math.max(2, w.longMi * 0.6));
+            case "easy": return { "5k": "25–35 min", "10k": "30–40 min", half: "35–45 min", full: "40–55 min" }[state.dist];
             case "tempo": return "Sustained, comfortably hard";
             case "speed": return "Short hard reps with jogs";
             case "hills": return "Hill sprints or fast 200s";
@@ -1135,14 +1136,12 @@
           // and the reminders that repeat every week (said once in the notes instead)
           const notes = new Set();
           const SHORT = [
-            [" Your second-longest run of the week.", ""],
-            [" Walk breaks are fine — time on feet is the point.", "", "Long runs: walk breaks are fine — time on feet is the point."],
             [" Strength training too: lift after the run.", " Strength after."],
             [" Strength training too: run first, lift later or keep it upper body.", " Strength later, or upper body only."],
             [" Skip lifting today — race this week.", " No lifting."],
           ];
           const trim = (t) => {
-            let out = String(t).replace(/\s?\(\d[\d:]*–\d[\d:]*\/(mi|km)\)/g, "");
+            let out = String(t).replace(/\s?(· estimated pace |\()\d[\d:]*–\d[\d:]*\/(mi|km)\)?/g, "");
             SHORT.forEach(([from, to, note]) => { if (out.includes(from)) { out = out.replace(from, to); if (note) notes.add(note); } });
             return out;
           };
@@ -1165,7 +1164,7 @@
           })).filter((w) => w.runs.length);
           const noteLine = [...notes].join(" ");
 
-          const text = [title, meta.join(" · "), "Paces: " + paces.join(" · ")].concat(noteLine ? [noteLine] : [], [""])
+          const text = [title, meta.join(" · "), "Estimated pace: " + paces.join(" · ")].concat(noteLine ? [noteLine] : [], [""])
             .concat(...weeks.map((w) => [
               `WEEK ${w.n} (${md(w.start)}) · ${w.phase === "race" ? "Race week" : w.phase[0].toUpperCase() + w.phase.slice(1)}`,
               ...w.runs.map((r) => `${r.dow} ${md(r.date)} – ${r.label}: ${r.desc}`),
@@ -1174,7 +1173,7 @@
 
           const html = `<h1 class="ps-title">${escHtml(title)}</h1>
             <p class="ps-meta">${escHtml(meta.join(" · "))}</p>
-            <p class="ps-paces"><b>Paces</b> · ${escHtml(paces.join(" · "))}${noteLine ? `<br>${escHtml(noteLine)}` : ""}</p>
+            <p class="ps-paces"><b>Estimated pace</b> · ${escHtml(paces.join(" · "))}${noteLine ? `<br>${escHtml(noteLine)}` : ""}</p>
             <div class="ps-weeks">${weeks.map((w) => `<div class="ps-week">
               <p class="ps-wh">Week ${w.n} · ${md(w.start)} <small>· ${escHtml(w.phase === "race" ? "race week" : w.phase)}${w.cut && w.phase !== "race" ? " · " + escHtml(w.key) : ""}</small></p>
               ${w.runs.map((r) => `<div class="ps-run${r.type === "race" ? " is-race" : ""}"><b>${r.dow} ${md(r.date)}</b><span><i>${escHtml(r.label)}:</i> ${escHtml(r.desc)}</span></div>`).join("")}

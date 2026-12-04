@@ -26,7 +26,7 @@
       .cp-back{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.5);text-decoration:none;}
       .cp-back:hover{color:rgba(7,31,53,.8);}
       .cp-kicker{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(7,31,53,.45);margin:0;}
-      .cp-core-kicker{display:flex;align-items:center;gap:8px;margin-top:28px;}
+      .cp-back + .cp-h1{margin-top:28px;}
       .cp-dot{width:8px;height:8px;border-radius:999px;background:#77d770;}
       .cp-h1{font-family:"Raleway",sans-serif;font-weight:800;letter-spacing:-.02em;margin:16px 0 0;line-height:1.06;font-size:clamp(34px,6vw,52px);}
       .cp-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
@@ -101,21 +101,16 @@
 
       /* ─── Cardio: race plan (client_race_plans, saved from the race planner) ─── */
       .rc-actions{display:flex;gap:8px;flex-wrap:wrap;}
-      .rc-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin-top:20px;}
+      .rc-top{margin-top:20px;}
       .rc-hero{background:#071f35;color:#fff;border-radius:16px;padding:20px 22px;}
       .rc-hero-kicker{margin:0;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);}
       .rc-hero-focus{margin:8px 0 0;font-family:"Raleway",sans-serif;font-weight:800;font-size:28px;letter-spacing:-.01em;line-height:1.1;}
-      .rc-hero-note{margin:8px 0 0;font-size:14px;line-height:1.55;color:rgba(255,255,255,.7);}
+      .rc-day-type i{width:8px;height:8px;border-radius:999px;flex:none;display:inline-block;}
       .rc-hero-stats{display:flex;gap:26px;flex-wrap:wrap;margin-top:18px;}
+      .rc-hero-paces{margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12);}
+      .rc-hero-paces .rc-hero-stats{margin-top:12px;}
       .rc-hero-stats dt{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.45);}
       .rc-hero-stats dd{margin:4px 0 0;font-family:"Raleway",sans-serif;font-size:19px;font-weight:800;}
-      .rc-paces{border:1px solid rgba(7,31,53,.08);border-radius:16px;padding:16px 18px;}
-      .rc-pace{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(7,31,53,.07);}
-      .rc-pace:first-of-type{border-top:0;}
-      .rc-pace b{display:flex;align-items:center;gap:8px;font-size:14px;}
-      .rc-pace b i,.rc-day-type i{width:8px;height:8px;border-radius:999px;flex:none;display:inline-block;}
-      .rc-pace b small{display:block;font-weight:400;font-size:12px;color:rgba(7,31,53,.5);}
-      .rc-pace span{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums;}
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
       .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
       .rc-days{display:flex;flex-direction:column;}
@@ -419,7 +414,7 @@
       .cp-embed body.cc-page{background:#eaeaee;}
       .cp-embed .cp-dash{padding-bottom:32px;}
       .cp-embed .cp-dash-head{padding:22px 0 24px;}
-      .cp-embed .cp-core-kicker{margin-top:0;}
+      .cp-embed .cp-h1{margin-top:0;}
       @media(max-width:900px){.cp-card-grid{grid-template-columns:1fr;}.rt-layout{grid-template-columns:1fr;}}
       @media(max-width:600px){.cp-dash{padding:0 16px 72px;}.rt-section{padding:18px;}.rt-share{padding:22px 14px 16px;}.rt-day{grid-template-columns:48px minmax(0,1fr);gap:12px;padding:13px 14px;}.rt-day-label{font-size:17px;}.rt-session{grid-template-columns:minmax(0,1fr);gap:2px;}.rt-day-time{font-size:13px;}}
     </style>
@@ -428,7 +423,6 @@
     <main class="cp-dash">
       <div class="cp-dash-head">
         <a class="cp-back" id="cpBackLink" href="../">← Client Portal</a>
-        <div class="cp-core-kicker"><span class="cp-dot"></span><p class="cp-kicker">The Six Cores</p></div>
         <h1 class="cp-h1">Body</h1>
       </div>
 
@@ -1408,14 +1402,16 @@
       var idx = Math.floor((today - start) / 86400000 / 7);
       var cur = Math.max(0, Math.min(n - 1, idx));
 
-      var subBits = [];
+      var stats = [];
       if (row.race_date) {
         var rd = day0(row.race_date), left = Math.round((rd - today) / 86400000);
-        subBits.push('Race day ' + rd.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }) + (left > 0 ? ' · ' + left + ' days to go' : left === 0 ? ' · today!' : ''));
+        stats.push(['Race day', rd.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })]);
+        if (left >= 0) stats.push(['Days to go', left === 0 ? 'Today!' : String(left)]);
       }
-      subBits.push(n + ' weeks');
-      document.getElementById('rcTitle').textContent = plan.raceLabel + ' race plan';
-      document.getElementById('rcSub').textContent = subBits.join(' · ');
+      stats.push(['Weeks', String(n)]);
+      var RACE_NAME = { Half:'Half Marathon' };
+      document.getElementById('rcTitle').textContent = (RACE_NAME[plan.raceLabel] || plan.raceLabel) + ' race plan';
+      document.getElementById('rcSub').hidden = true;
 
       function dayRows(w, wi, withDates){
         return '<div class="rc-days">' + w.days.map(function(d){
@@ -1430,16 +1426,16 @@
       var status = idx < 0 ? 'Starts ' + short(start)
         : idx >= n ? 'Done'
         : 'Week ' + (cur + 1) + ' of ' + n;
+      stats.push(['Now', status]);
+      if (plan.predicted) stats.push(['Predicted', plan.predicted]);
+      stats.push(['Goal', plan.goalLabel || 'Finish']);
       var html = '<div class="rc-top"><div class="rc-hero">' +
-        '<p class="rc-hero-kicker">Training focus</p>' +
+        '<p class="rc-hero-kicker">Training details</p>' +
         '<p class="rc-hero-focus">' + esc(plan.focusText) + '</p>' +
-        '<p class="rc-hero-note">' + esc(plan.focusNote) + '</p>' +
-        '<dl class="rc-hero-stats"><div><dt>Now</dt><dd>' + esc(status) + '</dd></div>' +
-        (plan.predicted ? '<div><dt>Predicted</dt><dd>' + esc(plan.predicted) + '</dd></div>' : '') +
-        '<div><dt>Goal</dt><dd>' + esc(plan.goalLabel || 'Finish') + '</dd></div></dl></div>' +
-        '<div class="rc-paces"><p class="cp-kicker">Paces</p>' + (plan.paces || []).map(function(p){
-          return '<div class="rc-pace"><b><i style="background:' + esc(p.color) + '"></i><span>' + esc(p.name) + '<small>' + esc(p.sub) + '</small></span></b>' + (p.value ? '<span>' + esc(p.value) + '</span>' : '') + '</div>';
-        }).join('') + '</div></div>';
+        '<dl class="rc-hero-stats">' + stats.map(function(s){ return '<div><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + '</dd></div>'; }).join('') + '</dl>' +
+        ((plan.paces || []).length ? '<div class="rc-hero-paces"><p class="rc-hero-kicker">Estimated pace</p><dl class="rc-hero-stats">' + plan.paces.map(function(p){
+          return '<div><dt>' + esc(p.name) + '</dt><dd>' + esc(p.value || p.sub) + '</dd></div>';
+        }).join('') + '</dl></div>' : '') + '</div></div>';
 
       if (idx >= n) {
         html += '<h3 class="rc-h3">Race done</h3><p class="rc-h3-sub">Nice work. When you’re ready for the next one, <a href="' + esc(plannerUrl) + '" style="color:#071f35;font-weight:800;">build a new plan</a>.</p>';
