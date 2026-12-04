@@ -1300,7 +1300,9 @@
       var results = await Promise.all([
         sb.from('client_dashboard').select('*').in('client_id', ids),
         sb.from('client_tasks').select('client_id, done').in('client_id', ids),
-        sb.from('client_assignments').select('id, client_id, title, submitted_at').in('client_id', ids).in('status',['submitted','review']).order('submitted_at'),
+        // Only what the client actually turned in: a plain to-do (or one
+        // imported from Notion as "In review") with nothing submitted stays off.
+        sb.from('client_assignments').select('id, client_id, title, submitted_at').in('client_id', ids).in('status',['submitted','review']).not('submitted_at', 'is', null).order('submitted_at'),
         sb.from('client_pre_call_submissions').select('id, client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
         // Missing table (client_status.sql not run yet) just leaves statuses blank.
         sb.from('client_status').select('client_id, status, updated_at').in('client_id', ids),
@@ -1378,6 +1380,9 @@
         invitedAt: lg.invited_at || p.invited_at || null,
         firstSignInAt: lg.first_sign_in_at || null,
         lastSignInAt: lg.last_sign_in_at || null,
+        // Last time they opened or used the portal (client_last_active.sql);
+        // falls back to last sign-in until that script is run.
+        lastActiveAt: lg.last_active_at || lg.last_sign_in_at || null,
         onboarding: (pfByClient[p.id] || []).filter(function(r){ return r.formKey === 'onboarding'; })[0] || null,
         milestones: pfStates({ onboardDate: d.onboard_date || '', weekNow: t.weekNow, weekTotal: t.weekTotal, startsOn: t.startsOn }, pfByClient[p.id] || [])
       };
@@ -1465,8 +1470,10 @@
       h += head('Onboarding forms');
       h += onb.map(function(c){
         var when = c.onboarding.submittedAt ? 'Sent ' + shortDate(new Date(c.onboarding.submittedAt)) + ' · ' : '';
-        return '<div class="cp-flag-row cp-queue-click cp-todo-onb" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="onboarding">'
-          + '<p class="cp-flag-name">'+esc(c.name)+'</p><p class="cp-flag-why">'+esc(when)+'Review their form and set goals</p></div>';
+        // Same checklist as assignments: tick marks the form reviewed.
+        return '<div class="cp-flag-row cp-queue-click cp-todo-onb cp-hwq-row" role="button" tabindex="0" data-queue-client="'+esc(c.id)+'" data-queue-tab="onboarding">'
+          + '<button type="button" class="cp-hw-rev" data-onbq-done="'+esc(c.onboarding.id)+'" aria-pressed="false" title="Mark reviewed" aria-label="Mark '+esc(c.name)+'’s onboarding form reviewed">✓</button>'
+          + '<div class="cp-hwq-text"><p class="cp-flag-name">'+esc(c.name)+'</p><p class="cp-flag-why">'+esc(when)+'Review their form and set goals</p></div></div>';
       }).join('');
     }
     if (hwReviewQueue.length) {
@@ -1513,7 +1520,7 @@
     var pending = roster.filter(function(c){ return !isDone(c); }).sort(byMeeting);
     var completed = roster.filter(isDone).sort(byMeeting);
     var due = roster.filter(function(c){ return !isInactiveStatus(c.status) && pfAttention(c.milestones).length; }).length;
-    var currentCi = roster.filter(function(c){ return !isInactiveStatus(c.status); });
+    var currentCi = roster.filter(isCurrentClient);
     rosterCiDone = { done: currentCi.filter(isDone).length, total: currentCi.length };
     renderRosterStats();
     $('cpCiQueueSummary').textContent = roster.length
@@ -1528,7 +1535,7 @@
       if (!ciReviewed(c)) left.push('go over routine');
       if (!ciBooked(c)) left.push('book next meeting');
       var todo = left.length && !ciClosedByClient[c.id] && !isInactiveStatus(c.status) ?'To do: ' + left.join(' · ') : '';
-      var signedIn = c.lastSignInAt && !isNaN(new Date(c.lastSignInAt)) ? 'Signed in ' + slashDateTime(new Date(c.lastSignInAt)) : '';
+      var signedIn = c.lastActiveAt && !isNaN(new Date(c.lastActiveAt)) ? 'Active ' + slashDateTime(new Date(c.lastActiveAt)) : '';
       var mt = meetingAt(c);
       var meet = mt ? 'Meeting ' + mt.toLocaleDateString(undefined, { weekday:'short' }) + ' ' + slashDateTime(mt) : '';
       var why = [meet, wk, signedIn, todo].filter(Boolean).join(' · ');
@@ -1647,7 +1654,33 @@
   var hwOpenFromDash = null; // { clientId, id } until the portal has loaded and opened it
   var hwSheetFromDash = false;
 
+  // To Do List tick on an onboarding form: marked reviewed without opening it.
+  async function onOnbQueueDone(btn){
+    var id = btn.getAttribute('data-onbq-done');
+    var row = btn.closest('.cp-hwq-row');
+    btn.disabled = true;
+    btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true');
+    if (row) row.classList.add('is-done');
+    var res = await sb.from('client_program_forms').update({ status: 'reviewed', updated_at: new Date().toISOString() }).eq('id', id);
+    if (res.error) {
+      btn.disabled = false;
+      btn.classList.remove('is-on'); btn.setAttribute('aria-pressed', 'false');
+      if (row) row.classList.remove('is-done');
+      alert('Could not mark it reviewed: ' + res.error.message);
+      return;
+    }
+    roster.forEach(function(c){ if (c.onboarding && c.onboarding.id === id) c.onboarding.status = 'reviewed'; });
+    setTimeout(function(){ renderHwQueue(); renderRoster(); }, 350);
+  }
+
   function onQueueActivate(e){
+    var onbDone = e.target.closest('[data-onbq-done]');
+    if (onbDone) {
+      if (e.type === 'keydown') return;  // the button handles its own Enter / Space as a click
+      e.preventDefault(); e.stopPropagation();
+      if (!onbDone.disabled) onOnbQueueDone(onbDone);
+      return;
+    }
     var done = e.target.closest('[data-hwq-done]');
     if (done) {
       if (e.type === 'keydown') return;  // the button handles its own Enter / Space as a click
@@ -10141,6 +10174,9 @@
   // keeps the two in sync (see scripts/client_status.sql).
   var CLIENT_STATUSES = ['Onboarding', 'Core Client', 'College Client', 'Paused', 'Graduated', 'Terminated'];
   function isInactiveStatus(s){ return s === 'Graduated' || s === 'Terminated' ? 1 : 0; }
+  // Current = not Paused, Graduated or Terminated. Paused clients aren't
+  // current: on the roster they only show under the Paused chip.
+  function isCurrentClient(c){ return !isInactiveStatus(c.status) && c.status !== 'Paused'; }
   function statusSelect(c){
     var opts = '<option value="">No status</option>';
     CLIENT_STATUSES.forEach(function(s){ opts += '<option'+(s===c.status?' selected':'')+'>'+s+'</option>'; });
@@ -10157,7 +10193,7 @@
   }
 
   // Portal column: not invited, invited, opened the invite, active
-  // (joined + last sign-in). Dates come from coach_client_logins().
+  // (joined + last active). Dates come from coach_client_logins().
   function agoText(iso){
     var d = new Date(iso), days = Math.floor((Date.now() - d.getTime()) / 86400000);
     if (days <= 0) return 'today';
@@ -10165,9 +10201,15 @@
     if (days < 14) return days + ' days ago';
     return shortDate(d) + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '');
   }
+  // "today, 5:39 PM" / "yesterday, 9:02 AM" / "3 days ago" / "Nov 19".
+  function activeText(iso){
+    var t = agoText(iso);
+    if (t !== 'today' && t !== 'yesterday') return t;
+    return t + ', ' + new Date(iso).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+  }
   function portalState(c){
     if (!c.invitePending) {
-      var sub = c.lastSignInAt ? 'Last signed in ' + agoText(c.lastSignInAt) : 'Has signed in';
+      var sub = c.lastActiveAt ? 'Last active ' + activeText(c.lastActiveAt) : 'Has signed in';
       if (c.firstSignInAt) sub += ' \u00b7 joined ' + shortDate(new Date(c.firstSignInAt));
       return { key: 'active', label: 'Active', sub: sub };
     }
@@ -10303,8 +10345,9 @@
     if (!w.length) return '?';
     return ((w[0][0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
   }
-  // Roster filter chips: everyone current, or one status. Past clients
-  // (Graduated / Terminated) always sit folded at the bottom.
+  // Roster filter chips: everyone current, or one status. Paused clients
+  // only show under their own chip. Past clients (Graduated / Terminated)
+  // always sit folded at the bottom.
   var ROSTER_FILTERS = [
     { key:'all', label:'All current' },
     { key:'Onboarding', label:'Onboarding' },
@@ -10359,18 +10402,20 @@
       + '</div>';
   }
   function renderRoster(){
-    var current = roster.filter(function(c){ return !isInactiveStatus(c.status); });
+    var current = roster.filter(isCurrentClient);
+    var paused = roster.filter(function(c){ return c.status === 'Paused'; });
     var past = roster.filter(function(c){ return isInactiveStatus(c.status); });
     $('cpRosterCount').textContent = current.length ? String(current.length) : '';
     $('cpRosterFilters').innerHTML = ROSTER_FILTERS.map(function(f){
-      var n = f.key === 'all' ? current.length : current.filter(function(c){ return c.status === f.key; }).length;
+      var n = f.key === 'all' ? current.length : f.key === 'Paused' ? paused.length : current.filter(function(c){ return c.status === f.key; }).length;
       if (f.key !== 'all' && !n && rosterFilter !== f.key) return '';
       var on = rosterFilter === f.key;
       return '<button type="button" class="cp-rf-chip' + (on ? ' is-on' : '') + '" data-roster-filter="' + esc(f.key) + '" aria-pressed="' + on + '">' + esc(f.label) + ' <span>' + n + '</span></button>';
     }).join('');
     var q = rosterQuery.trim().toLowerCase();
     function matches(c){ return !q || (c.name + ' ' + c.route + ' ' + c.email + ' ' + portalState(c).label).toLowerCase().indexOf(q) >= 0; }
-    var shown = sortRoster(current.filter(function(c){ return (rosterFilter === 'all' || c.status === rosterFilter) && matches(c); }));
+    var pool = rosterFilter === 'Paused' ? paused : current;
+    var shown = sortRoster(pool.filter(function(c){ return (rosterFilter === 'all' || c.status === rosterFilter) && matches(c); }));
     var pastShown = sortRoster(past.filter(matches));
     var wasOpen = !!document.querySelector('#cpRosterList .cp-roster-past[open]');
     var h = shown.map(rosterRow).join('');
@@ -10388,7 +10433,7 @@
   var rosterCiDone = null;
   function renderRosterStats(){
     var el = $('cpRosterStats'); if (!el) return;
-    var current = roster.filter(function(c){ return !isInactiveStatus(c.status); });
+    var current = roster.filter(isCurrentClient);
     if (!roster.length) { el.innerHTML = ''; return; }
     var invites = current.filter(function(c){ return c.invitePending; }).length;
     var milestones = current.filter(function(c){ return pfAttention(c.milestones).length; }).length;
