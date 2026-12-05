@@ -3470,7 +3470,50 @@
   // status filter chips, then one section per core. Each goal row expands
   // to its milestones, the coach's note and quick status/edit controls.
   var GOAL_STATUS_COLORS = { not_started:'#5b6b7b', in_progress:'#1a6fa8', on_hold:'#a07820', achieved:'#3d8c39' };
-  var goalsUi = { view:'cores', status:'all', core:null, open:null };
+  var goalsUi = { view:'cores', status:'all', quest:'all', core:null, open:null, collapsed:glLoadCollapsed() };
+
+  // Quest filter chips: every goal, or only The Quest / Main / Side.
+  var GOAL_QUEST_FILTERS = [
+    { key:'all', label:'All quests' },
+    { key:'the_quest', label:'The Quest' },
+    { key:'main', label:'Main Quest' },
+    { key:'side', label:'Side Quest' }
+  ];
+
+  // Which core sections are folded shut, remembered on this device.
+  function glLoadCollapsed(){
+    try { return JSON.parse(localStorage.getItem('cpGoalsCollapsed') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function glSaveCollapsed(){
+    try { localStorage.setItem('cpGoalsCollapsed', JSON.stringify(goalsUi.collapsed)); } catch (e) {}
+  }
+  // Jumping to a goal (timeline, a to-do's 🎯) opens its core if folded.
+  function glUnfoldFor(g){
+    if (!g) return;
+    var sk = g.quest === 'the_quest' ? '__quest' : (CORE_DEFS.some(function(d){ return d.key === g.coreKey; }) ? g.coreKey : '__none');
+    if (goalsUi.collapsed[sk]) { delete goalsUi.collapsed[sk]; glSaveCollapsed(); }
+  }
+
+  // Smooth open/close: animates the real height (not a max-height guess),
+  // with a soft ease that opens like an exhale and settles like a breath in.
+  var GL_EASE_OPEN = 'cubic-bezier(.22,1,.36,1)';
+  var GL_EASE_SHUT = 'cubic-bezier(.65,0,.35,1)';
+  function glAnimateHeight(el, open, done){
+    if (!el) { if (done) done(); return; }
+    if (hwReducedMotion() || !el.animate) { if (done) done(); return; }
+    if (el._glAnim) el._glAnim.cancel();
+    var cs = getComputedStyle(el);
+    var pt = cs.paddingTop, pb = cs.paddingBottom;
+    var h = el.getBoundingClientRect().height || el.scrollHeight;
+    el.style.overflow = 'hidden';
+    var shown = { height:h + 'px', paddingTop:pt, paddingBottom:pb, opacity:1, transform:'none', boxSizing:'border-box' };
+    var gone = { height:'0px', paddingTop:'0px', paddingBottom:'0px', opacity:0, transform: open ? 'translateY(-6px)' : 'translateY(-4px)', boxSizing:'border-box' };
+    var frames = open ? [gone, shown] : [shown, gone];
+    var dur = open ? Math.min(620, 380 + h * 0.25) : Math.min(480, 300 + h * 0.18);
+    var a = el.animate(frames, { duration:dur, easing: open ? GL_EASE_OPEN : GL_EASE_SHUT, fill: open ? 'none' : 'forwards' });
+    el._glAnim = a;
+    a.onfinish = function(){ el._glAnim = null; el.style.overflow = ''; if (done) done(); };
+  }
 
   function goalDateLabel(iso, withYear){
     if (!iso) return '';
@@ -3512,8 +3555,17 @@
     return { total:list.length, done:d, pct: list.length ? Math.round(d / list.length * 100) : 0 };
   }
 
-  function goalMatches(g, useStatus){
-    return (!goalsUi.core || g.coreKey === goalsUi.core) && (!useStatus || goalsUi.status === 'all' || g.status === goalsUi.status);
+  function goalQuestKey(g){
+    return g.quest === 'the_quest' || g.quest === 'main' || g.quest === 'side' ? g.quest : '';
+  }
+
+  // useStatus / useQuest: whether that filter applies (chip counts leave
+  // their own filter out so each chip shows what clicking it would give).
+  function goalMatches(g, useStatus, useQuest){
+    if (useQuest === undefined) useQuest = useStatus;
+    return (!goalsUi.core || g.coreKey === goalsUi.core)
+      && (!useStatus || goalsUi.status === 'all' || g.status === goalsUi.status)
+      && (!useQuest || goalsUi.quest === 'all' || goalQuestKey(g) === goalsUi.quest);
   }
 
   function renderGoalsTab(){
@@ -3548,15 +3600,25 @@
 
     if (goalsUi.view === 'deadlines') renderGoalsTimeline(goals);
 
-    // Status chips (counts respect the core filter)
-    var inCore = goals.filter(function(g){ return goalMatches(g, false); });
+    // Status chips, then quest chips. Each row's counts respect the core
+    // filter and the other row's choice.
+    var forStatus = goals.filter(function(g){ return goalMatches(g, false, true); });
+    var forQuest = goals.filter(function(g){ return goalMatches(g, true, false); });
     var coreDef = goalsUi.core ? CORE_DEFS.filter(function(c){ return c.key === goalsUi.core; })[0] : null;
-    $('cpGoalsChips').innerHTML = [{ key:'all', label:'All' }].concat(GOAL_STATUSES).map(function(o){
-      var n = inCore.filter(function(g){ return o.key === 'all' || g.status === o.key; }).length;
-      return '<button type="button" class="cp-gl-chip'+(goalsUi.status === o.key ? ' is-active' : '')+'" data-goal-filter="'+o.key+'">'+esc(o.label)+'<span>'+n+'</span></button>';
-    }).join('') + (coreDef
-      ? '<button type="button" class="cp-gl-chip cp-gl-chip--core" data-goal-core="" title="Show every core"><i style="background:'+coreDef.color+'"></i>'+esc(coreDef.label)+' ✕</button>'
-      : '');
+    $('cpGoalsChips').innerHTML = '<div class="cp-gl-chip-group" role="group" aria-label="Filter by status">'
+      + [{ key:'all', label:'All' }].concat(GOAL_STATUSES).map(function(o){
+        var n = forStatus.filter(function(g){ return o.key === 'all' || g.status === o.key; }).length;
+        return '<button type="button" class="cp-gl-chip'+(goalsUi.status === o.key ? ' is-active' : '')+'" data-goal-filter="'+o.key+'" aria-pressed="'+(goalsUi.status === o.key)+'">'+esc(o.label)+'<span>'+n+'</span></button>';
+      }).join('')
+      + (coreDef
+        ? '<button type="button" class="cp-gl-chip cp-gl-chip--core" data-goal-core="" title="Show every core"><i style="background:'+coreDef.color+'"></i>'+esc(coreDef.label)+' ✕</button>'
+        : '')
+      + '</div><div class="cp-gl-chip-group" role="group" aria-label="Filter by quest">'
+      + GOAL_QUEST_FILTERS.map(function(o){
+        var n = forQuest.filter(function(g){ return o.key === 'all' || goalQuestKey(g) === o.key; }).length;
+        return '<button type="button" class="cp-gl-chip cp-gl-chip--quest'+(goalsUi.quest === o.key ? ' is-active' : '')+'" data-goal-quest="'+o.key+'" aria-pressed="'+(goalsUi.quest === o.key)+'">'+esc(o.label)+'<span>'+n+'</span></button>';
+      }).join('')
+      + '</div>';
 
     // The Quest (the client's overall goal) first, then one section per
     // core (plus "No core" for goals without one). Main quests lead each core.
@@ -3581,10 +3643,21 @@
         + '</div>';
       return;
     }
+    // Each core folds shut from its header; folded ones show a one-line
+    // summary so nothing is lost.
     $('cpGoalsSections').innerHTML = groups.map(function(s){
-      return '<div class="cp-gl-section">'
-        + '<div class="cp-gl-section-head"><i style="background:'+s.def.color+'"></i><b>'+esc(s.def.label)+'</b><span>'+s.goals.length+(s.goals.length === 1 ? ' goal' : ' goals')+'</span></div>'
-        + s.goals.map(function(g){ return goalRowHtml(g, s.def.color); }).join('')
+      var sk = s.def.key || '__none';
+      var shut = !!goalsUi.collapsed[sk];
+      var ach = s.goals.filter(function(g){ return g.status === 'achieved'; }).length;
+      return '<div class="cp-gl-section'+(shut ? ' is-collapsed' : '')+'" data-goal-section="'+esc(sk)+'">'
+        + '<button type="button" class="cp-gl-section-head" data-goal-section-toggle aria-expanded="'+!shut+'">'
+          + '<i style="background:'+s.def.color+'"></i><b>'+esc(s.def.label)+'</b>'
+          + '<span>'+s.goals.length+(s.goals.length === 1 ? ' goal' : ' goals')+(ach ? ' · ' + ach + ' achieved' : '')+'</span>'
+          + '<svg class="cp-gl-section-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+        + '</button>'
+        + '<div class="cp-gl-section-body"'+(shut ? ' hidden' : '')+'>'
+          + s.goals.map(function(g){ return goalRowHtml(g, s.def.color); }).join('')
+        + '</div>'
       + '</div>';
     }).join('');
   }
@@ -3621,7 +3694,7 @@
         + '</span>'
         + '<svg class="cp-gl-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(7,31,53,.4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
       + '</button>';
-    if (open) h += goalsUi.slideId === g.id ? goalDetailHtml(g).replace('<div class="cp-gl-detail">', '<div class="cp-gl-detail is-sliding">') : goalDetailHtml(g);
+    if (open) h += goalDetailHtml(g);
     return h + '</div>';
   }
 
@@ -3759,9 +3832,25 @@
     if (coreBtn) { goalsUi.core = coreBtn.getAttribute('data-goal-core') || null; renderGoalsTab(); return; }
     var filterBtn = e.target.closest('[data-goal-filter]');
     if (filterBtn) { goalsUi.status = filterBtn.getAttribute('data-goal-filter'); renderGoalsTab(); return; }
+    var questBtn = e.target.closest('[data-goal-quest]');
+    if (questBtn) { goalsUi.quest = questBtn.getAttribute('data-goal-quest'); renderGoalsTab(); return; }
+    var secBtn = e.target.closest('[data-goal-section-toggle]');
+    if (secBtn) {
+      var sec = secBtn.closest('[data-goal-section]'), sk = sec.getAttribute('data-goal-section');
+      var body = sec.querySelector('.cp-gl-section-body');
+      var shut = !goalsUi.collapsed[sk];
+      if (shut) goalsUi.collapsed[sk] = true; else delete goalsUi.collapsed[sk];
+      glSaveCollapsed();
+      sec.classList.toggle('is-collapsed', shut);
+      secBtn.setAttribute('aria-expanded', String(!shut));
+      if (shut) glAnimateHeight(body, false, function(){ if (goalsUi.collapsed[sk]) { body.hidden = true; if (body._glAnim) body._glAnim.cancel(); } });
+      else { body.hidden = false; glAnimateHeight(body, true); }
+      return;
+    }
     var jump = e.target.closest('[data-goal-jump]');
     if (jump) {
       goalsUi.open = jump.getAttribute('data-goal-jump');
+      glUnfoldFor(goalById(goalsUi.open));
       renderGoalsTab();
       var row = $('cpGoalsSections').querySelector('.cp-gl-goal.is-open');
       if (row) row.scrollIntoView({ behavior:'smooth', block:'center' });
@@ -3772,19 +3861,26 @@
     var goal = goalById(wrap.getAttribute('data-goal-id')); if (!goal) return;
 
     if (e.target.closest('[data-goal-toggle]')) {
-      // Slide shut, or slide the newly opened one down.
-      var closing = goalsUi.open && $('cpGoalsSections').querySelector('.cp-gl-goal.is-open .cp-gl-detail');
+      // Open and close in place, together: the old one settles shut while
+      // the new one opens, with no redraw of the list in between.
       var next = goalsUi.open === goal.id ? null : goal.id;
-      if (closing && !hwReducedMotion()) {
-        closing.classList.add('is-closing');
-        closing.closest('.cp-gl-goal').classList.remove('is-open');
-        if (goalsUi.closeTimer) clearTimeout(goalsUi.closeTimer);
-        goalsUi.closeTimer = setTimeout(function(){ goalsUi.closeTimer = null; goalsUi.open = next; goalsUi.slideId = next; renderGoalsTab(); goalsUi.slideId = null; }, 220);
-        return;
+      var oldRow = $('cpGoalsSections').querySelector('.cp-gl-goal.is-open');
+      if (oldRow) {
+        var oldDetail = oldRow.querySelector('.cp-gl-detail');
+        oldRow.classList.remove('is-open');
+        oldRow.querySelector('[data-goal-toggle]').setAttribute('aria-expanded', 'false');
+        if (oldDetail) glAnimateHeight(oldDetail, false, function(){ oldDetail.remove(); });
       }
-      goalsUi.open = next; goalsUi.slideId = next;
-      renderGoalsTab();
-      goalsUi.slideId = null;
+      goalsUi.open = next;
+      if (next) {
+        wrap.classList.add('is-open');
+        wrap.querySelector('[data-goal-toggle]').setAttribute('aria-expanded', 'true');
+        var holder = document.createElement('div');
+        holder.innerHTML = goalDetailHtml(goal);
+        var detail = holder.firstElementChild;
+        wrap.appendChild(detail);
+        glAnimateHeight(detail, true);
+      }
       return;
     }
     var gtd = e.target.closest('[data-goal-todo]');
@@ -3843,7 +3939,8 @@
   // "🎯 Goal" on a to-do: open that goal on the Goals tab.
   function openGoalFromTodo(id){
     if (!goalById(id)) return;
-    goalsUi.open = id; goalsUi.status = 'all'; goalsUi.core = null;
+    goalsUi.open = id; goalsUi.status = 'all'; goalsUi.quest = 'all'; goalsUi.core = null;
+    glUnfoldFor(goalById(id));
     setPortalTab('goals');
     renderGoalsTab();
     var row = document.querySelector('.cp-gl-goal[data-goal-id="'+id+'"]');

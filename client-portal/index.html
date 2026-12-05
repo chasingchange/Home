@@ -956,7 +956,18 @@
       .cp-gl-chip--core i{width:8px;height:8px;border-radius:999px;}
       .cp-gl-sections{display:flex;flex-direction:column;gap:20px;}
       .cp-gl-section{background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;overflow:hidden;}
-      .cp-gl-section-head{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid rgba(7,31,53,.08);}
+      .cp-gl-chips{flex-direction:column;align-items:flex-start;gap:10px;}
+      .cp-gl-chip-group{display:flex;gap:8px;flex-wrap:wrap;}
+      .cp-gl-chip--quest{height:32px;padding:0 14px;font-size:13px;background:transparent;box-shadow:inset 0 0 0 1px rgba(7,31,53,.14);}
+      .cp-gl-chip--quest:hover{background:rgba(7,31,53,.05);}
+      .cp-gl-chip--quest.is-active{background:#071f35;color:#fff;box-shadow:none;}
+      .cp-gl-section-head{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid rgba(7,31,53,.08);transition:background-color .2s,border-color .45s cubic-bezier(.65,0,.35,1);}
+      .cp-gl-section-head:hover{background:rgba(7,31,53,.025);}
+      .cp-gl-section-head:focus-visible{outline:2px solid #0071e3;outline-offset:-2px;}
+      .cp-gl-section.is-collapsed .cp-gl-section-head{border-bottom-color:transparent;}
+      .cp-gl-section-chev{margin-left:auto;color:rgba(7,31,53,.4);transition:transform .5s cubic-bezier(.22,1,.36,1);}
+      .cp-gl-section.is-collapsed .cp-gl-section-chev{transform:rotate(-90deg);}
+      .cp-gl-section-body[hidden]{display:none;}
       .cp-gl-section-head i{width:10px;height:10px;border-radius:999px;}
       .cp-gl-section-head b{font-family:"Raleway",sans-serif;font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase;}
       .cp-gl-section-head span{font-size:12px;font-weight:700;color:rgba(7,31,53,.4);}
@@ -975,7 +986,7 @@
       .cp-gl-due span{font-size:12px;color:rgba(7,31,53,.5);}
       .cp-gl-due span.is-soon{color:#a07820;}
       .cp-gl-due span.is-late{color:#c01a38;}
-      .cp-gl-chev{transition:transform .2s;}
+      .cp-gl-chev{transition:transform .5s cubic-bezier(.22,1,.36,1);}
       .cp-gl-goal.is-open .cp-gl-chev{transform:rotate(180deg);}
       .cp-gl-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;padding:0 22px 22px;}
       .cp-gl-kicker{margin:0 0 6px;font-family:"Raleway",sans-serif;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(7,31,53,.4);}
@@ -1021,12 +1032,7 @@
       .cp-gl-todo-add{display:flex;gap:8px;margin-top:8px;}
       .cp-gl-todo-add .cp-goal-form-input{height:38px;flex:1;min-width:0;font-size:14px;}
       .cp-gl-todo-add .cp-btn-sm{height:38px;}
-      /* Goals slide open and shut */
-      .cp-gl-detail.is-sliding{animation:cpGlSlideOpen .26s cubic-bezier(.2,.7,.2,1) both;overflow:hidden;}
-      .cp-gl-detail.is-closing{animation:cpGlSlideShut .22s ease-in both;overflow:hidden;}
-      @keyframes cpGlSlideOpen{from{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}to{max-height:900px;opacity:1;transform:none;}}
-      @keyframes cpGlSlideShut{from{max-height:900px;opacity:1;}to{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}}
-      .cp-gl-chev{transition:transform .22s ease;}
+      /* Goals and core sections open and shut by real height (glAnimateHeight in portal.js) */
       /* New / edit goal: a panel that slides in from the right (up from the bottom on phones) */
       #cpGoalFormOverlay .cp-goal-form-backdrop{animation:cpGlFade .24s ease both;}
       #cpGoalFormOverlay.is-closing .cp-goal-form-backdrop{animation:cpGlFade .24s ease reverse both;}
@@ -1043,7 +1049,8 @@
         #cpGoalFormOverlay.is-closing .cp-goal-form-sheet{animation-name:cpGlSheetOut;}
       }
       @media(prefers-reduced-motion:reduce){
-        .cp-gl-detail.is-sliding,.cp-gl-detail.is-closing,#cpGoalFormOverlay .cp-goal-form-sheet,#cpGoalFormOverlay .cp-goal-form-backdrop{animation:none !important;}
+        .cp-gl-chev,.cp-gl-section-chev{transition:none !important;}
+        #cpGoalFormOverlay .cp-goal-form-sheet,#cpGoalFormOverlay .cp-goal-form-backdrop{animation:none !important;}
       }
       @media(max-width:900px){ .cp-gl-rail{grid-template-columns:repeat(4,minmax(0,1fr));} }
       @media(max-width:720px){
@@ -2716,6 +2723,6 @@
     <script src="../shared-todo-box.js?v=20261203a"></script>
     <script src="../shared-file-viewer.js?v=20261203a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
-    <script src="portal.js?v=20261205a"></script>
+    <script src="portal.js?v=20261205b"></script>
   </body>
 </html>
