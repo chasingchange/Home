@@ -4258,10 +4258,17 @@
   });
 
   // ─── Reordering: drag the grip (mouse or touch), or arrow keys on it ──
-  // Rows move only within their own group (saved to-dos, waiting to-dos,
-  // older steps).
-  async function geMove(group, from, to){
-    if (from === to) return;
+  // Any row can move anywhere in the list. Older steps (saved on the goal
+  // itself) can't share an order with real to-dos, so the first time a list
+  // holds both, the steps become to-dos on the goal (geMoveMixed).
+  var geBusy = false;
+  async function geMove(from, to){
+    if (from === to || geBusy) return;
+    var items = geItems(), groups = {};
+    items.forEach(function(it){ groups[it.group] = 1; });
+    var kinds = Object.keys(groups);
+    if (kinds.length > 1) return geMoveMixed(items, from, to);
+    var group = kinds[0];
     if (group === 't') {
       var list = goalTodos({ id: goalEditingId });
       var moved = list.splice(from, 1)[0]; list.splice(to, 0, moved);
@@ -4280,45 +4287,102 @@
     if (group === 'm') geSaveMs();
   }
 
-  function geGroupEls(group){
-    return Array.prototype.slice.call($('cpGoalMsList').querySelectorAll('.cp-ge-item')).filter(function(el){ return el.getAttribute('data-ge-key').charAt(0) === group; });
+  async function geMoveMixed(items, from, to){
+    var order = items.slice(), moved = order.splice(from, 1)[0];
+    order.splice(to, 0, moved);
+    geOpen = {};
+
+    // A goal that isn't saved yet: everything waits in goalFormNew.
+    if (!goalEditingId) {
+      goalFormNew = order.map(function(it){
+        var src = (it.group === 'n' ? goalFormNew : goalFormMs)[+it.key.slice(2)];
+        return { label:src.label, done:!!src.done, date:src.date, subtasks: src.subtasks || src.subs || [] };
+      });
+      goalFormMs = [];
+      renderGoalFormMs();
+      return;
+    }
+
+    var goal = goalById(goalEditingId), owner = viewingClientId;
+    if (!goal || !owner) return;
+    geBusy = true;
+    try {
+      // Turn the older steps into to-dos, each at its new spot.
+      var rows = [];
+      order.forEach(function(it, i){
+        if (it.group !== 'm') return;
+        var m = goalFormMs[+it.key.slice(2)];
+        rows.push({ client_id: owner, kind:'todo', title: m.label, core_key: goal.coreKey || '', due_date: m.date || null,
+          status: m.done ? 'complete' : 'assigned', goal_id: goal.id, goal_position: i, subtasks: geSubsClean(m.subs) });
+      });
+      var ins = await sb.from('client_assignments').insert(rows).select();
+      if (ins.error) { renderGoalFormMs(); alert('Could not save the new order: ' + ins.error.message); return; }
+      if (viewingClientId !== owner) return;
+      ins.data.forEach(function(row){ portalData.assignments.unshift(mapAssignment(row)); });
+      var cleared = await sb.from('client_goals').update({ milestones: [] }).eq('id', goal.id);
+      if (cleared.error) alert('The steps became to-dos, but the old copies could not be removed: ' + cleared.error.message);
+      else { goal.milestones = []; goalFormMs = []; }
+
+      // Then put the existing to-dos in their new spots.
+      var changed = [];
+      order.forEach(function(it, i){
+        if (it.group !== 't') return;
+        var t = findTodo(it.todoId);
+        if (t && t.goalPosition !== i) { t.goalPosition = i; changed.push(t); }
+      });
+      renderGoalFormMs(); renderGoalsTab(); renderHomeworkTab();
+      var res = await Promise.all(changed.map(function(t){ return sb.from('client_assignments').update({ goal_position: t.goalPosition }).eq('id', t.id); }));
+      var bad = res.filter(function(r){ return r.error; })[0];
+      if (bad) alert('Could not save the new order: ' + bad.error.message);
+    } finally {
+      geBusy = false;
+    }
+  }
+
+  function geAllEls(){
+    return Array.prototype.slice.call($('cpGoalMsList').querySelectorAll('.cp-ge-item'));
   }
 
   $('cpGoalMsList').addEventListener('keydown', function(e){
     var grip = e.target.closest('[data-ge-grip]'); if (!grip) return;
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
-    var itemEl = grip.closest('[data-ge-key]'), group = itemEl.getAttribute('data-ge-key').charAt(0);
-    var els = geGroupEls(group), from = els.indexOf(itemEl), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+    var itemEl = grip.closest('[data-ge-key]');
+    var els = geAllEls(), from = els.indexOf(itemEl), to = from + (e.key === 'ArrowUp' ? -1 : 1);
     if (to < 0 || to >= els.length) return;
-    Promise.resolve(geMove(group, from, to)).then(function(){
-      var now = geGroupEls(group)[to];
+    Promise.resolve(geMove(from, to)).then(function(){
+      var now = geAllEls()[to];
       if (now) now.querySelector('[data-ge-grip]').focus();
     });
   });
 
   var geDrag = null;
   $('cpGoalMsList').addEventListener('pointerdown', function(e){
-    var grip = e.target.closest('[data-ge-grip]'); if (!grip || e.button > 0) return;
-    var itemEl = grip.closest('[data-ge-key]'), group = itemEl.getAttribute('data-ge-key').charAt(0);
-    var els = geGroupEls(group); if (els.length < 2) return;
+    var grip = e.target.closest('[data-ge-grip]'); if (!grip || e.button > 0 || geBusy) return;
+    var itemEl = grip.closest('[data-ge-key]');
+    var els = geAllEls(); if (els.length < 2) return;
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     var rects = els.map(function(el){ return el.getBoundingClientRect(); });
     var from = els.indexOf(itemEl);
-    geDrag = { grip:grip, item:itemEl, group:group, els:els, rects:rects, from:from, to:from, startY:e.clientY, h:rects[from].height, id:e.pointerId };
+    geDrag = { grip:grip, item:itemEl, els:els, rects:rects, from:from, to:from, startY:e.clientY, h:rects[from].height, id:e.pointerId };
     itemEl.classList.add('is-dragging');
     $('cpGoalMsList').classList.add('is-sorting');
   });
   $('cpGoalMsList').addEventListener('pointermove', function(e){
     if (!geDrag || e.pointerId !== geDrag.id) return;
     var d = geDrag, dy = e.clientY - d.startY;
-    // Keep the dragged row within its group.
+    // Keep the dragged row within the list.
     var top = d.rects[0].top - d.rects[d.from].top, bottom = d.rects[d.rects.length - 1].bottom - d.rects[d.from].bottom;
     dy = Math.max(top, Math.min(bottom, dy));
     d.item.style.transform = 'translateY(' + dy + 'px)';
-    var mid = d.rects[d.from].top + d.h / 2 + dy, to = 0;
-    d.rects.forEach(function(r, j){ if (j !== d.from && r.top + r.height / 2 < mid) to++; });
+    // A row above stays above while the dragged row's top is past its middle;
+    // a row below moves up once the dragged row's bottom passes its middle.
+    var dTop = d.rects[d.from].top + dy, dBottom = d.rects[d.from].bottom + dy, to = 0;
+    d.rects.forEach(function(r, j){
+      var c = r.top + r.height / 2;
+      if (j < d.from ? dTop > c : j > d.from && dBottom > c) to++;
+    });
     d.to = to;
     d.els.forEach(function(el, j){
       if (j === d.from) return;
@@ -4332,7 +4396,12 @@
     d.els.forEach(function(el){ el.style.transform = ''; });
     d.item.classList.remove('is-dragging');
     $('cpGoalMsList').classList.remove('is-sorting');
-    geMove(d.group, d.from, d.to);
+    // Show the new spot right away, before any save finishes.
+    if (d.to !== d.from) {
+      var rest = d.els.filter(function(el){ return el !== d.item; });
+      $('cpGoalMsList').insertBefore(d.item, rest[d.to] || null);
+    }
+    geMove(d.from, d.to);
   }
   $('cpGoalMsList').addEventListener('pointerup', geDragEnd);
   $('cpGoalMsList').addEventListener('pointercancel', geDragEnd);
