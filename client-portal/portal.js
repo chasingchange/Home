@@ -2453,11 +2453,10 @@
   }
 
   // ─── Coach: goals suggested from the onboarding form ─────────────────
-  // Claude reads their answers (supabase/functions/onboarding-goals) and
-  // suggests goals; each can be added as is, edited first, or dismissed.
-  // Until that function is deployed, simple suggestions come straight from
-  // the answers (goal weight, cardio goal, salary…).
-  var onbSug = null;   // { clientId, status: loading|ok, goals, source: ai|answers, note }
+  // Suggestions come straight from their answers (goal weight, cardio goal,
+  // salary…), worked out here with no AI; each can be added as is, edited
+  // first, or dismissed.
+  var onbSug = null;   // { clientId, status: ok, goals, note }
 
   // Per client, on this device: suggestions already added, edited or
   // dismissed (by title) so they aren't offered again, and whether the coach
@@ -2477,7 +2476,7 @@
   function onbClip(s, n){ s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; }
   function onbIsNa(s){ return !s || /^(n\/?a|none|no|nope|-)\.?$/i.test(s.trim()); }
 
-  // Fallback: goals straight from the answers, no AI.
+  // Goals straight from the answers, no AI.
   function onbRuleGoals(a){
     var out = [];
     function add(title, core, desc, ms){ out.push({ title: onbClip(title, 90), core_key: core, description: desc, milestones: ms || [] }); }
@@ -2504,32 +2503,16 @@
     return out.slice(0, 6);
   }
 
-  async function onbSuggest(){
+  function onbSuggest(){
     var cid = viewingClientId, row = onbRow();
     if (!cid || !row || !pfHasAnswers(row)) return;
-    if (onbSug && onbSug.clientId === cid && onbSug.status === 'loading') return;
-    onbSug = { clientId: cid, status: 'loading', goals: [] };
-    renderOnbCard();
     var a = row.answers || {};
-    var answers = (PF_FIELDS.onboarding || []).map(function(f){ return { question: f.label, answer: onbAnswerText(a[f.key]) }; })
-      .filter(function(x){ return x.answer; });
     var existing = ((portalData && portalData.goals) || []).map(function(g){ return g.title; });
-    var goals = null, note = '';
-    try {
-      var r = await sb.functions.invoke('onboarding-goals', { body: { client_name: viewingClientName || '', answers: answers, existing_goals: existing } });
-      var err = r.error ? (r.error.message || String(r.error)) : (r.data && !r.data.ok && r.data.error);
-      if (err) throw new Error(err);
-      goals = (r.data && r.data.goals) || [];
-    } catch (e) {
-      goals = null;
-      note = 'Quick suggestions from their answers. For Claude’s read of the whole form, deploy supabase/functions/onboarding-goals' + (/no_api_key/.test(String(e && e.message)) ? ' and set ANTHROPIC_API_KEY' : '') + '.';
-    }
-    if (viewingClientId !== cid) return;
     var have = {};
     existing.concat(onbSugSeen(cid).titles).forEach(function(t){ have[String(t).trim().toLowerCase()] = true; });
     onbSug = {
-      clientId: cid, status: 'ok', source: goals ? 'ai' : 'answers', note: note,
-      goals: (goals || onbRuleGoals(a)).filter(function(g){ return g.title && !have[g.title.trim().toLowerCase()]; })
+      clientId: cid, status: 'ok', note: 'Quick suggestions from their answers. Add what fits; nothing is set until you do.',
+      goals: onbRuleGoals(a).filter(function(g){ return g.title && !have[g.title.trim().toLowerCase()]; })
     };
     renderOnbCard();
   }
@@ -2542,7 +2525,7 @@
     }
     if (onbSug.status === 'loading') return h + '</div><p class="cp-onb-sug-note">Reading their onboarding form…</p></div>';
     h += '<button type="button" class="cp-onb-sug-again" data-onb-sug="run" title="Suggest again">↻ Again</button></div>';
-    h += '<p class="cp-onb-sug-note">' + esc(onbSug.source === 'ai' ? 'From Claude’s read of their form. Add what fits; nothing is set until you do.' : onbSug.note) + '</p>';
+    h += '<p class="cp-onb-sug-note">' + esc(onbSug.note) + '</p>';
     if (!onbSug.goals.length) return h + '<p class="cp-onb-sug-note">Nothing left to suggest.</p></div>';
     h += onbSug.goals.map(function(g, i){
       var core = g.core_key ? CORE_DEFS.filter(function(d){ return d.key === g.core_key; })[0] : null;
