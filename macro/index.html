@@ -1108,7 +1108,9 @@
         if (!weeklyLb) return { text: "", detail: "" };
         const weeks = deltaLb / weeklyLb;
         const text = weeks < 8 ? `${Math.round(weeks)} weeks` : `${Math.round(weeks)} weeks · about ${(weeks / 4.345).toFixed(1)} months`;
-        return { text, detail: label };
+        const eta = new Date(Date.now() + Math.round(weeks * 7) * 86400000);
+        const etaText = eta.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+        return { text, detail: `Target date: around ${etaText}. ${label}` };
       }
 
       function render() {
