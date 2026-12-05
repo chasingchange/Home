@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chasing Change — Meal Prep Matrix</title>
+    <meta
+      name="description"
+      content="Chasing Change Meal Prep Matrix: pick repeatable breakfasts, lunches, dinners, snacks and desserts with the macros already worked out, and see your day add up."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared.css" />
+    <script src="../shared-global-nav.js" defer></script>
+    <script src="../shared-global-footer.js" defer></script>
+    <script src="./recipes.js"></script>
+
+    <style>
+      body.cc-page {
+        margin: 0;
+        background: #eaeaee;
+        color: #071f35;
+        font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mx-page * { box-sizing: border-box; }
+      .mx-page button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+      .mx-page button:focus { outline: none; }
+      .mx-page button:focus-visible, .mx-page input:focus-visible, .mx-page select:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+      [hidden] { display: none !important; }
+
+      .mx-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
+      .mx-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
+      .mx-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
+      .mx-dots span { width: 8px; height: 8px; border-radius: 999px; }
+      .mx-kicker {
+        display: flex; align-items: center; gap: 9px; margin: 0;
+        font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800;
+        letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45);
+      }
+      .mx-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
+      .mx-intro { max-width: 620px; margin: 18px 0 0; font-size: 16px; line-height: 1.6; color: rgba(7, 31, 53, 0.6); }
+
+      .mx-shell {
+        max-width: 1240px; margin: 0 auto; padding: 20px 44px 80px;
+        display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start;
+      }
+      .mx-card {
+        background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 24px;
+        box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07); padding: 26px 28px;
+      }
+
+      /* Meal tabs */
+      .mx-meals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+      .mx-meal {
+        cursor: pointer; appearance: none; border-radius: 16px; padding: 14px 8px;
+        border: 1px solid rgba(7, 31, 53, 0.12); background: #fff; color: #071f35;
+        font-family: "Raleway", sans-serif; font-weight: 800; font-size: 15px; letter-spacing: -0.01em;
+        transition: all 160ms ease; text-align: center;
+      }
+      .mx-meal small { display: block; margin-top: 3px; font-family: "Muli", sans-serif; font-size: 12px; font-weight: 600; opacity: 0.55; }
+      .mx-meal.is-active { border-color: #071f35; background: #071f35; color: #fff; }
+
+      /* Filters */
+      .mx-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+      .mx-search {
+        flex: 1 1 220px; height: 46px; border-radius: 14px; border: 1px solid rgba(7, 31, 53, 0.14);
+        background: #fff; padding: 0 14px; font: inherit; font-size: 15px; color: #071f35; outline: none;
+      }
+      .mx-search:focus { border-color: rgba(7, 31, 53, 0.4); }
+      .mx-select {
+        height: 46px; border-radius: 14px; border: 1px solid rgba(7, 31, 53, 0.14); background: #fff;
+        padding: 0 12px; font: inherit; font-size: 14px; font-weight: 700; color: #071f35;
+      }
+      .mx-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+      .mx-chip {
+        cursor: pointer; appearance: none; border: 1px solid rgba(7, 31, 53, 0.12); background: #fff;
+        border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; color: rgba(7, 31, 53, 0.6);
+        transition: all 160ms ease;
+      }
+      .mx-chip.is-active { background: #071f35; border-color: #071f35; color: #fff; }
+
+      /* Recipe list */
+      .mx-list { margin-top: 18px; display: flex; flex-direction: column; }
+      .mx-row {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center;
+        padding: 14px 4px; border-top: 1px solid rgba(7, 31, 53, 0.07);
+      }
+      .mx-row:first-child { border-top: none; }
+      .mx-name { font-weight: 700; font-size: 15px; line-height: 1.35; }
+      .mx-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+      .mx-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .mx-tag--diet { color: #2b8a3e; }
+      .mx-macros { display: flex; gap: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+      .mx-m { min-width: 38px; }
+      .mx-m b { display: block; font-size: 15px; font-weight: 800; }
+      .mx-m span { font-size: 11px; font-weight: 700; color: rgba(7, 31, 53, 0.45); text-transform: uppercase; letter-spacing: 0.06em; }
+      .mx-m--kcal { min-width: 50px; }
+      .mx-add {
+        cursor: pointer; appearance: none; width: 38px; height: 38px; border-radius: 999px;
+        border: 1px solid rgba(7, 31, 53, 0.15); background: #fff; color: #071f35;
+        font-size: 20px; font-weight: 700; line-height: 1; transition: all 160ms ease;
+      }
+      .mx-add:hover { border-color: #071f35; }
+      .mx-add.is-on { background: #77d770; border-color: #77d770; color: #071f35; }
+      .mx-empty { padding: 28px 4px; color: rgba(7, 31, 53, 0.5); font-size: 15px; }
+
+      /* Day aside */
+      .mx-aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px; }
+      .mx-hero { background: #071f35; color: #fff; border-radius: 24px; box-shadow: 0 24px 60px rgba(7, 31, 53, 0.24); padding: 26px 28px; }
+      .mx-hero-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+      .mx-hero-kcal { margin: 10px 0 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 46px; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+      .mx-hero-kcal small { font-size: 16px; font-weight: 700; color: rgba(255, 255, 255, 0.55); letter-spacing: 0; }
+      .mx-bars { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+      .mx-bar-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.75); font-variant-numeric: tabular-nums; }
+      .mx-bar-top b { color: #fff; }
+      .mx-bar { margin-top: 6px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+      .mx-bar i { display: block; height: 100%; border-radius: 999px; transition: width 240ms ease; }
+      .mx-target-note { margin: 16px 0 0; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.5); }
+      .mx-target-note a { color: #fff; font-weight: 700; }
+
+      .mx-day-title { margin: 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 18px; }
+      .mx-day-group { margin-top: 14px; }
+      .mx-day-group h4 { margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .mx-day-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
+      .mx-day-item span:first-child { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mx-day-item em { font-style: normal; font-size: 13px; color: rgba(7, 31, 53, 0.5); font-variant-numeric: tabular-nums; }
+      .mx-x { cursor: pointer; appearance: none; border: none; background: none; color: rgba(7, 31, 53, 0.35); font-size: 15px; padding: 2px 4px; }
+      .mx-x:hover { color: #f02348; }
+      .mx-day-empty { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: rgba(7, 31, 53, 0.5); }
+      .mx-day-actions { display: flex; gap: 8px; margin-top: 18px; }
+      .mx-btn {
+        cursor: pointer; appearance: none; flex: 1; height: 42px; border-radius: 21px; font-size: 14px; font-weight: 700;
+        border: 1px solid rgba(7, 31, 53, 0.15); background: #fff; color: #071f35;
+      }
+      .mx-btn:hover { border-color: rgba(7, 31, 53, 0.35); }
+      .mx-btn--primary { background: #071f35; border-color: #071f35; color: #fff; }
+      .mx-status { margin: 10px 0 0; min-height: 18px; font-size: 13px; font-weight: 700; color: #2b8a3e; }
+
+      @media (max-width: 980px) {
+        .mx-shell { grid-template-columns: 1fr; padding: 16px 20px 64px; }
+        .mx-aside { position: static; }
+        .mx-header { padding: 40px 20px 8px; }
+        .mx-h1 { font-size: 40px; }
+      }
+      @media (max-width: 640px) {
+        .mx-card { padding: 20px 16px; }
+        .mx-meals { grid-template-columns: repeat(3, 1fr); }
+        .mx-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
+        .mx-macros { grid-column: 1; grid-row: 2; text-align: left; gap: 16px; }
+        .mx-add { grid-column: 2; grid-row: 1 / span 2; }
+      }
+    </style>
+  </head>
+
+  <body class="cc-page">
+    <div class="mx-page">
+      <header class="mx-header">
+        <h1 class="mx-h1">Meal Prep Matrix</h1>
+        <div class="mx-dots">
+          <span style="background:#77d770"></span>
+          <span style="background:#ffbd59"></span>
+          <span style="background:#2a9df0"></span>
+          <span style="background:#aa70d7"></span>
+          <span style="background:#f02348"></span>
+          <span style="background:#f58b1c"></span>
+        </div>
+        <p class="mx-kicker"><span></span>Body · Nutrition</p>
+        <p class="mx-intro">Repeatable meals with the macros already worked out. Pick a breakfast, lunch, dinner and a snack or two, and watch your day add up. No tracking every calorie, no guessing what to cook.</p>
+      </header>
+
+      <div class="mx-shell">
+        <section class="mx-card" aria-label="Recipes">
+          <div class="mx-meals" id="mxMeals" role="tablist" aria-label="Meal"></div>
+
+          <div class="mx-tools">
+            <input type="search" class="mx-search" id="mxSearch" placeholder="Search recipes…" autocomplete="off" aria-label="Search recipes" />
+            <select class="mx-select" id="mxSort" aria-label="Sort by">
+              <option value="kcal">Lowest calories</option>
+              <option value="protein">Most protein</option>
+              <option value="ratio">Best protein per calorie</option>
+              <option value="name">A–Z</option>
+            </select>
+          </div>
+          <div class="mx-chips" id="mxChips">
+            <button type="button" class="mx-chip" data-filter="hp">30g+ protein</button>
+            <button type="button" class="mx-chip" data-filter="v">Vegan</button>
+            <button type="button" class="mx-chip" data-filter="d">Dairy-free</button>
+          </div>
+
+          <div class="mx-list" id="mxList" aria-live="polite"></div>
+        </section>
+
+        <aside class="mx-aside">
+          <div class="mx-hero">
+            <p class="mx-hero-kicker">Your day</p>
+            <p class="mx-hero-kcal" id="mxKcal">0 <small>kcal</small></p>
+            <div class="mx-bars" id="mxBars"></div>
+            <p class="mx-target-note" id="mxTargetNote"></p>
+          </div>
+
+          <div class="mx-card">
+            <h3 class="mx-day-title">Your picks</h3>
+            <div id="mxDay"></div>
+            <div class="mx-day-actions" id="mxDayActions" hidden>
+              <button type="button" class="mx-btn" id="mxClear">Clear</button>
+              <button type="button" class="mx-btn mx-btn--primary" id="mxCopy">Copy list</button>
+            </div>
+            <p class="mx-status" id="mxStatus" role="status"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script>
+    (function(){
+      var MEALS = [
+        { key:'breakfast', label:'Breakfast' },
+        { key:'lunch',     label:'Lunch' },
+        { key:'dinner',    label:'Dinner' },
+        { key:'snack',     label:'Snacks' },
+        { key:'dessert',   label:'Dessert' },
+      ];
+      var DIET = { v:'Vegan', d:'Dairy-free' };
+      var DAY_KEY = 'mealPrepMatrixDay';
+      var TARGETS_KEY = 'physiqueLedgerTargets'; // saved by the Macro Calculator
+
+      // Recipes keyed by "meal:index" so picks survive reloads.
+      var all = {};
+      MEALS.forEach(function(m){
+        (window.MPM_RECIPES[m.key] || []).forEach(function(r, i){
+          var tags = (r[5] || '').split(' ');
+          all[m.key + ':' + i] = {
+            id: m.key + ':' + i, meal: m.key, name: r[0], kcal: r[1], p: r[2], c: r[3], f: r[4],
+            label: tags[0], vegan: tags.indexOf('v') > 0, df: tags.indexOf('d') > 0,
+          };
+        });
+      });
+
+      var state = { meal: 'breakfast', q: '', sort: 'kcal', filters: {} };
+      var day = [];
+      try { day = JSON.parse(localStorage.getItem(DAY_KEY) || '[]').filter(function(id){ return all[id]; }); } catch (e) { day = []; }
+
+      function $(id){ return document.getElementById(id); }
+      function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+      function num(v){ return v == null ? '—' : v; }
+      function saveDay(){ try { localStorage.setItem(DAY_KEY, JSON.stringify(day)); } catch (e) {} }
+
+      function renderMeals(){
+        $('mxMeals').innerHTML = MEALS.map(function(m){
+          var n = (window.MPM_RECIPES[m.key] || []).length;
+          var on = m.key === state.meal;
+          return '<button type="button" class="mx-meal' + (on ? ' is-active' : '') + '" role="tab" aria-selected="' + on + '" data-meal="' + m.key + '">' + m.label + '<small>' + n + ' recipes</small></button>';
+        }).join('');
+      }
+
+      function visible(){
+        var q = state.q.trim().toLowerCase(), f = state.filters;
+        var rows = Object.keys(all).map(function(k){ return all[k]; }).filter(function(r){
+          if (r.meal !== state.meal) return false;
+          if (q && (r.name + ' ' + r.label).toLowerCase().indexOf(q) < 0) return false;
+          if (f.hp && !(r.p >= 30)) return false;
+          if (f.v && !r.vegan) return false;
+          if (f.d && !(r.df || r.vegan)) return false;
+          return true;
+        });
+        var by = {
+          kcal: function(a, b){ return a.kcal - b.kcal; },
+          protein: function(a, b){ return b.p - a.p; },
+          ratio: function(a, b){ return (b.p / (b.kcal || 1)) - (a.p / (a.kcal || 1)); },
+          name: function(a, b){ return a.name.localeCompare(b.name); },
+        }[state.sort];
+        return rows.sort(by);
+      }
+
+      function renderList(){
+        var rows = visible();
+        if (!rows.length) { $('mxList').innerHTML = '<p class="mx-empty">Nothing matches. Try clearing a filter.</p>'; return; }
+        $('mxList').innerHTML = rows.map(function(r){
+          var on = day.indexOf(r.id) >= 0;
+          var tags = '<span class="mx-tag">' + esc(r.label) + '</span>'
+            + (r.vegan ? '<span class="mx-tag mx-tag--diet">Vegan</span>' : '')
+            + (r.df && !r.vegan ? '<span class="mx-tag mx-tag--diet">Dairy-free</span>' : '');
+          return '<div class="mx-row">'
+            + '<div><div class="mx-name">' + esc(r.name) + '</div><div class="mx-meta">' + tags + '</div></div>'
+            + '<div class="mx-macros">'
+            +   '<div class="mx-m mx-m--kcal"><b>' + r.kcal + '</b><span>kcal</span></div>'
+            +   '<div class="mx-m"><b>' + num(r.p) + '</b><span>P</span></div>'
+            +   '<div class="mx-m"><b>' + num(r.c) + '</b><span>C</span></div>'
+            +   '<div class="mx-m"><b>' + num(r.f) + '</b><span>F</span></div>'
+            + '</div>'
+            + '<button type="button" class="mx-add' + (on ? ' is-on' : '') + '" data-id="' + r.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(r.name) + (on ? ' from' : ' to') + ' your day">' + (on ? '✓' : '+') + '</button>'
+            + '</div>';
+        }).join('');
+      }
+
+      function targets(){
+        try {
+          var t = JSON.parse(localStorage.getItem(TARGETS_KEY) || 'null');
+          return t && t.calories ? t : null;
+        } catch (e) { return null; }
+      }
+
+      function renderDay(){
+        var tot = { kcal:0, p:0, c:0, f:0 };
+        day.forEach(function(id){ var r = all[id]; tot.kcal += r.kcal || 0; tot.p += r.p || 0; tot.c += r.c || 0; tot.f += r.f || 0; });
+        var t = targets();
+        $('mxKcal').innerHTML = tot.kcal.toLocaleString() + ' <small>' + (t ? '/ ' + Math.round(t.calories).toLocaleString() + ' kcal' : 'kcal') + '</small>';
+        var bars = [
+          { label:'Protein', v:tot.p, t:t && t.protein, color:'#77d770' },
+          { label:'Carbs',   v:tot.c, t:t && t.carbs,   color:'#ffbd59' },
+          { label:'Fat',     v:tot.f, t:t && t.fat,     color:'#2a9df0' },
+        ];
+        var max = Math.max(tot.p, tot.c, tot.f, 1);
+        $('mxBars').innerHTML = bars.map(function(b){
+          var pct = b.t ? Math.min(100, b.v / b.t * 100) : b.v / max * 100;
+          return '<div><div class="mx-bar-top"><span>' + b.label + '</span><span><b>' + b.v + 'g</b>' + (b.t ? ' / ' + Math.round(b.t) + 'g' : '') + '</span></div>'
+            + '<div class="mx-bar"><i style="width:' + pct + '%;background:' + b.color + '"></i></div></div>';
+        }).join('');
+        $('mxTargetNote').innerHTML = t
+          ? 'Targets from your Macro Calculator.'
+          : 'Want targets here? Save them in the <a href="../macro/">Macro Calculator</a>.';
+
+        if (!day.length) {
+          $('mxDay').innerHTML = '<p class="mx-day-empty">Tap <b>+</b> on a recipe to add it. Most days: one breakfast, one lunch, one dinner, and a snack.</p>';
+          $('mxDayActions').hidden = true;
+          return;
+        }
+        $('mxDayActions').hidden = false;
+        $('mxDay').innerHTML = MEALS.map(function(m){
+          var items = day.filter(function(id){ return all[id].meal === m.key; });
+          if (!items.length) return '';
+          return '<div class="mx-day-group"><h4>' + m.label + '</h4>' + items.map(function(id){
+            var r = all[id];
+            return '<div class="mx-day-item"><span>' + esc(r.name) + '</span><em>' + r.kcal + ' kcal</em><button type="button" class="mx-x" data-id="' + id + '" aria-label="Remove ' + esc(r.name) + '">✕</button></div>';
+          }).join('') + '</div>';
+        }).join('');
+      }
+
+      function toggle(id){
+        var i = day.indexOf(id);
+        if (i >= 0) day.splice(i, 1); else day.push(id);
+        saveDay(); renderList(); renderDay();
+      }
+
+      $('mxMeals').addEventListener('click', function(e){
+        var b = e.target.closest('[data-meal]'); if (!b) return;
+        state.meal = b.getAttribute('data-meal'); renderMeals(); renderList();
+      });
+      $('mxSearch').addEventListener('input', function(e){ state.q = e.target.value; renderList(); });
+      $('mxSort').addEventListener('change', function(e){ state.sort = e.target.value; renderList(); });
+      $('mxChips').addEventListener('click', function(e){
+        var b = e.target.closest('[data-filter]'); if (!b) return;
+        var k = b.getAttribute('data-filter');
+        state.filters[k] = !state.filters[k];
+        b.classList.toggle('is-active', state.filters[k]);
+        renderList();
+      });
+      $('mxList').addEventListener('click', function(e){ var b = e.target.closest('.mx-add'); if (b) toggle(b.getAttribute('data-id')); });
+      $('mxDay').addEventListener('click', function(e){ var b = e.target.closest('.mx-x'); if (b) toggle(b.getAttribute('data-id')); });
+      $('mxClear').addEventListener('click', function(){ day = []; saveDay(); renderList(); renderDay(); $('mxStatus').textContent = ''; });
+      $('mxCopy').addEventListener('click', function(){
+        var lines = [];
+        MEALS.forEach(function(m){
+          day.filter(function(id){ return all[id].meal === m.key; }).forEach(function(id){
+            var r = all[id];
+            lines.push(m.label + ': ' + r.name + ' | ' + r.kcal + ' kcal / ' + num(r.p) + 'P / ' + num(r.c) + 'C / ' + num(r.f) + 'F');
+          });
+        });
+        var text = lines.join('\n');
+        var done = function(){ $('mxStatus').textContent = 'Copied. Paste it in your notes or send it to your coach.'; };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function(){ $('mxStatus').textContent = 'Couldn’t copy on this browser.'; });
+      });
+      window.addEventListener('storage', function(e){ if (e.key === TARGETS_KEY) renderDay(); });
+
+      renderMeals(); renderList(); renderDay();
+    })();
+    </script>
+  </body>
+</html>
