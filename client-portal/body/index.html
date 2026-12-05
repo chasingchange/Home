@@ -359,6 +359,38 @@
       .mp-link--muted{color:rgba(7,31,53,.6);}
       .mp-add-meal{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:16px;padding:14px 16px;border-radius:14px;border:1.5px dashed rgba(7,31,53,.15);}
       .mp-add-meal > span{font-size:13px;font-weight:800;color:rgba(7,31,53,.7);margin-right:4px;}
+      a.rt-btn,a.mp-mini{text-decoration:none;}
+      .mp-opt-foot a.mp-link{margin-left:auto;}
+      /* Meal helper (meal-helper.js) */
+      .mh{margin-top:22px;padding:20px 22px;border-radius:20px;background:#f4f7fb;border:1px solid rgba(7,31,53,.08);}
+      .mh-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+      .mh-title{margin:6px 0 0;font-family:"Raleway",sans-serif;font-weight:800;font-size:19px;color:#071f35;text-transform:none;}
+      .mh-sub{margin:6px 0 0;font-size:14px;line-height:1.5;color:rgba(7,31,53,.65);}
+      .mh-log{margin-top:16px;max-height:440px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;}
+      .mh-empty{margin:0;font-size:14px;color:rgba(7,31,53,.55);}
+      .mh-msg{max-width:88%;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.55;}
+      .mh-msg p{margin:0;}
+      .mh-msg p + p{margin-top:8px;}
+      .mh-msg--me{align-self:flex-end;background:#071f35;color:#fff;border-bottom-right-radius:6px;}
+      .mh-msg--bot{align-self:flex-start;background:#fff;color:#071f35;border:1px solid rgba(7,31,53,.08);border-bottom-left-radius:6px;}
+      .mh-err{color:#c92a2a;}
+      .mh-dots{color:rgba(7,31,53,.55);font-style:italic;}
+      .mh-actions{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+      .mh-action{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#f4f7fb;}
+      .mh-action span{display:block;font-size:14px;}
+      .mh-action small{display:block;margin-top:2px;font-size:12px;color:rgba(7,31,53,.6);}
+      .mh-action em{font-style:normal;font-size:12px;font-weight:800;color:#2b8a3e;white-space:nowrap;}
+      .mh-action.is-done{background:#eef8ee;}
+      .mh-action-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+      .mh-action-foot:empty{display:none;}
+      .mh-note{font-size:12px;color:#c92a2a;}
+      .mh-prompts{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;}
+      .mh-chip{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:#071f35;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid rgba(7,31,53,.12);}
+      .mh-chip:hover{border-color:rgba(7,31,53,.35);}
+      .mh-chip[disabled]{opacity:.5;cursor:default;}
+      .mh-form{display:flex;gap:8px;margin-top:12px;align-items:flex-end;}
+      .mh-form textarea{flex:1;min-height:44px;box-sizing:border-box;border-radius:14px;border:1px solid rgba(7,31,53,.14);background:#fff;padding:11px 13px;font:inherit;font-size:14px;color:#071f35;resize:vertical;}
+      @media (max-width:640px){.mh{padding:16px;}.mh-msg{max-width:100%;}.mh-action{flex-direction:column;align-items:flex-start;}}
       .mp-notes{width:100%;box-sizing:border-box;min-height:90px;margin-top:8px;font:inherit;font-size:15px;line-height:1.55;color:#071f35;border:1px solid rgba(7,31,53,.14);border-radius:14px;padding:12px 14px;resize:vertical;}
       .mp-notes:focus{outline:none;border-color:#071f35;}
       .mp-label{display:block;margin-top:24px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.65);}
@@ -537,6 +569,7 @@
             <input class="cb-title-input" id="cbTitleInput" aria-label="Cook Book name" maxlength="120" hidden>
           </div>
           <div class="cb-actions">
+            <a class="rt-btn" data-matrix-link href="../../meal-prep-matrix/">Browse recipes</a>
             <button type="button" class="rt-btn" id="cbImport" hidden>Import from Notion</button>
             <button type="button" class="rt-btn" id="cbEdit" hidden>Edit</button>
             <button type="button" class="rt-btn" id="cbCancel" hidden>Cancel</button>
@@ -568,11 +601,13 @@
         <p class="cp-kicker">Nutrition</p>
         <h2 class="cp-card-title" style="margin-top:6px;">Meal plans</h2>
         <p class="rt-sub" id="mpSub">A day of eating, meal by meal. Make one for a cut, a bulk or maintenance. Totals add up as you go.</p>
-        </div></div>
+        </div><a class="mp-mini" data-matrix-link href="../../meal-prep-matrix/">Browse recipes</a></div>
         <p class="rt-gate" id="mpGate" hidden></p>
         <div class="mp-plans" id="mpPlans"></div>
         <div id="mpNew" hidden></div>
         <div class="mp-editor" id="mpEditor"></div>
+        <!-- Meal helper chat (meal-helper.js → supabase/functions/meal-helper) -->
+        <div class="mh" id="mpHelper" hidden></div>
       </section>
       <datalist id="mpFoods"></datalist>
       </div>
@@ -1378,7 +1413,18 @@
     })();
     </script>
     <script src="../../shared-profile.js?v=20261203a"></script>
-    <script src="meal-plans.js?v=20261204a"></script>
+    <script src="../../meal-prep-matrix/recipes.js?v=20261205a"></script>
+    <script src="../../meal-prep-matrix/mpm-store.js?v=20261205a"></script>
+    <script src="meal-plans.js?v=20261205a"></script>
+    <script src="meal-helper.js?v=20261205a"></script>
+    <script>
+    (function(){
+      // "Browse recipes" → the Meal Prep Matrix, for this client when the coach is looking.
+      var c = new URLSearchParams(location.search).get('client');
+      if (!c) return;
+      document.querySelectorAll('[data-matrix-link]').forEach(function(a){ a.href = '../../meal-prep-matrix/?client=' + encodeURIComponent(c); });
+    })();
+    </script>
     <script src="../core-lists.js"></script>
     <script>
     (async function(){
