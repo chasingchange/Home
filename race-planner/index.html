@@ -1288,6 +1288,9 @@
             source: "Race Planner",
             updated_by: who.user.id,
           };
+          // Keep runs already checked off, moved or skipped on the Body page while the plan starts the same week.
+          const { data: prev } = await sb.from("client_race_plans").select("start_date, plan").eq("client_id", who.clientId).maybeSingle();
+          if (prev && prev.start_date === row.start_date && prev.plan && prev.plan.log) row.plan = { ...lastBuilt, log: prev.plan.log };
           const { error } = await sb.from("client_race_plans").upsert(row, { onConflict: "client_id" });
           saveBtn.disabled = false;
           if (error) {
