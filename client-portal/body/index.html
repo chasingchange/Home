@@ -114,10 +114,24 @@
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
       .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
       .rc-days{display:flex;flex-direction:column;}
-      .rc-day{display:grid;grid-template-columns:70px 140px minmax(0,1fr);gap:14px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day{display:grid;grid-template-columns:70px 140px minmax(0,1fr) auto;gap:14px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
       .rc-day + .rc-day{border-top:1px solid rgba(7,31,53,.06);}
       .rc-day.is-today{background:rgba(7,31,53,.05);box-shadow:inset 0 0 0 1px rgba(7,31,53,.15);border-top-color:transparent;}
-      .rc-day.is-done{opacity:.55;}
+      .rc-day.is-past{opacity:.55;}
+      .rc-day.is-logged{background:rgba(119,215,112,.12);}
+      .rc-day.is-skipped .rc-day-type,.rc-day.is-skipped .rc-day-desc{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);opacity:.6;}
+      .rc-day.is-skipped .rc-day-note{text-decoration:none;}
+      .rc-day-note{display:block;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);margin-top:2px;}
+      .rc-day-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;}
+      .rc-act{all:unset;box-sizing:border-box;cursor:pointer;height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:800;border:1px solid rgba(7,31,53,.15);color:#071f35;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;}
+      .rc-act:hover{border-color:rgba(7,31,53,.4);}
+      .rc-act:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .rc-act--done.is-on{background:#2f8a3a;border-color:#2f8a3a;color:#fff;}
+      .rc-move{height:30px;border-radius:15px;border:1px solid rgba(7,31,53,.25);padding:0 10px;font:inherit;font-size:12px;font-weight:700;color:#071f35;background:#fff;max-width:220px;}
+      .rc-flash{margin:14px 0 0;font-size:14px;font-weight:700;color:#071f35;}
+      .rc-adjust{margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(255,189,89,.18);font-size:14px;line-height:1.5;}
+      .rc-adjust-title{margin:0 0 4px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.6);}
+      .rc-adjust ul{margin:0;padding-left:18px;}
       .rc-day-dow{font-family:"Raleway",sans-serif;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.5);}
       .rc-day-dow small{display:block;font-family:"Muli",sans-serif;letter-spacing:0;text-transform:none;font-weight:600;color:rgba(7,31,53,.45);}
       .rc-day-type{display:flex;align-items:center;gap:8px;font-weight:700;}
@@ -135,7 +149,7 @@
       .rc-week-long{font-weight:700;white-space:nowrap;}
       .rc-week .rc-days{padding:4px 2px 8px;}
       @media(max-width:800px){.rc-top{grid-template-columns:1fr;}}
-      @media(max-width:600px){.rc-day{grid-template-columns:52px minmax(0,1fr);gap:4px 12px;}.rc-day-desc{grid-column:2;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
+      @media(max-width:600px){.rc-day{grid-template-columns:52px minmax(0,1fr);gap:4px 12px;}.rc-day-desc{grid-column:2;}.rc-day-acts{grid-column:2;justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
 
       /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
       .cb-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
@@ -1401,58 +1415,317 @@
       var n = plan.weeks.length;
       var idx = Math.floor((today - start) / 86400000 / 7);
       var cur = Math.max(0, Math.min(n - 1, idx));
-
-      var stats = [];
-      if (row.race_date) {
-        var rd = day0(row.race_date), left = Math.round((rd - today) / 86400000);
-        stats.push(['Race day', rd.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })]);
-        if (left >= 0) stats.push(['Days to go', left === 0 ? 'Today!' : String(left)]);
-      }
-      stats.push(['Weeks', String(n)]);
+      var todayOff = Math.round((today - start) / 86400000);
+      var unit = plan.unit === 'km' ? 'km' : 'mi';
       var RACE_NAME = { Half:'Half Marathon' };
       document.getElementById('rcTitle').textContent = (RACE_NAME[plan.raceLabel] || plan.raceLabel) + ' race plan';
       document.getElementById('rcSub').hidden = true;
 
-      function dayRows(w, wi, withDates){
-        return '<div class="rc-days">' + w.days.map(function(d){
-          var date = addDays(start, wi * 7 + d.day);
-          var cls = 'rc-day' + (d.type === 'rest' ? ' is-rest' : '') + (withDates && +date === +today ? ' is-today' : '') + (withDates && date < today ? ' is-done' : '');
-          return '<div class="' + cls + '"><span class="rc-day-dow">' + DOW[d.day] + (withDates ? '<small>' + short(date) + '</small>' : '') + '</span>' +
-            '<span class="rc-day-type"><i style="background:' + esc(d.color) + '"></i>' + esc(d.type === 'rest' ? 'No run' : d.label) + '</span>' +
-            '<span class="rc-day-desc">' + esc(d.desc === 'Rest, walk, or mobility.' || /^No run today\./.test(d.desc || '') ? 'No run today.' : d.desc) + '</span></div>';
+      // Plans saved by older versions of the planner carry coaching asides; show just the run.
+      var ASIDES = [' Walk breaks are fine — time on feet is the point.', ' Your second-longest run of the week.', ' Stay fresh.', ' Nothing that leaves your legs sore.', ' conversational'];
+      function cleanDesc(t){
+        var out = String(t || '');
+        if (out === 'Rest, walk, or mobility.' || /^No run today\./.test(out)) return 'No run today.';
+        ASIDES.forEach(function(a){ out = out.split(a).join(''); });
+        return out.replace(/ race day\. Start a touch slower than ([^,]+), settle in, finish strong\./, function(m, g){ return ' race day' + (g === 'goal effort' ? '' : ' · goal pace ' + g); });
+      }
+
+      // ─── Logging runs: done, moved, skipped ───
+      // plan.log, keyed by a run's day in the plan as saved (days since start_date):
+      //   { done:true }            checked off
+      //   { to:<day> }             moved to another day of the same week (swaps with a run already there)
+      //   { skip:true, makeup:<day>|null }  skipped; a key run is made up on <day> that week when there's room
+      // and 'm<day>' → { done | skip } for the make-up run itself. A long run that's skipped and not made
+      // up eases the next long runs back up (no more than STEP longer than the last one run).
+      var RUN = { long:1, medium:1, easy:1, tempo:1, speed:1, hills:1, race:1 };
+      var HARD = { long:1, medium:1, tempo:1, speed:1, hills:1, race:1 };
+      var MAKEUP = { long:1, medium:1, tempo:1, speed:1, hills:1 };
+      var STEP = unit === 'km' ? 2.5 : 1.5;
+      var log = (plan.log && typeof plan.log === 'object' && !Array.isArray(plan.log)) ? JSON.parse(JSON.stringify(plan.log)) : {};
+      var canLog = true;
+      var moving = null, flashMsg = '';
+      function parseDist(s){ var m = /^(\d+(?:\.\d+)?)\s?(mi|km)\b/.exec(s || ''); return m ? parseFloat(m[1]) : null; }
+      function fmtD(x){ return (unit === 'km' ? Math.round(x) : Math.round(x * 2) / 2) + ' ' + unit; }
+      function dateOf(o){ return addDays(start, o); }
+      function longDate(o){ return dateOf(o).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }); }
+
+      function derive(){
+        var items = [], byKey = {};
+        plan.weeks.forEach(function(w, wi){ (w.days || []).forEach(function(d){
+          if (d.type === 'rest') return;
+          var o = wi * 7 + d.day;
+          var it = { key:String(o), o0:o, wi:wi, pos:o, type:d.type, label:d.label, color:d.color, desc:cleanDesc(d.desc), run:!!RUN[d.type] };
+          items.push(it); byKey[it.key] = it;
+        }); });
+        var raceIt = items.filter(function(x){ return x.type === 'race'; })[0];
+        var raceOff = raceIt ? raceIt.pos : n * 7;
+        // moves, in plan order; moving onto another run swaps the two
+        Object.keys(log).filter(function(k){ return /^\d+$/.test(k) && log[k] && log[k].to != null; })
+          .sort(function(a, b){ return a - b; }).forEach(function(k){
+            var it = byKey[k], t = +log[k].to;
+            if (!it || !it.run || it.type === 'race' || Math.floor(t / 7) !== it.wi || t === it.pos || t >= raceOff) return;
+            var other = items.filter(function(x){ return x.run && x !== it && x.pos === t; })[0];
+            if (other && other.type === 'race') return;
+            if (other) { other.pos = it.pos; other.swapped = true; }
+            it.pos = t; it.moved = true;
+          });
+        // statuses and make-ups
+        items.slice().forEach(function(it){
+          var e = log[it.key] || {};
+          if (!it.run) return;
+          if (e.skip) {
+            it.status = 'skip';
+            if (e.makeup != null) {
+              var m = log['m' + it.key] || {};
+              var mk = { key:'m' + it.key, o0:it.o0, wi:it.wi, pos:+e.makeup, type:it.type, label:it.label, color:it.color, desc:it.desc, run:true, makeup:true, of:it, status: m.skip ? 'skip' : m.done ? 'done' : '' };
+              it.madeUp = mk; items.push(mk);
+            }
+          } else if (e.done) it.status = 'done';
+        });
+        items.forEach(function(mk){
+          if (!mk.makeup) return;
+          items.forEach(function(x){ if (x.run && !x.makeup && x.type === 'easy' && x.pos === mk.pos && x.status !== 'skip') { x.replaced = mk; } });
+        });
+        // long runs after a missed one build back up gradually
+        var eased = [], prev = null, cap = false;
+        plan.weeks.forEach(function(w, wi){
+          var base = w.isRace ? null : parseDist(w.long);
+          if (base == null) return;
+          var lr = items.filter(function(x){ return x.wi === wi && x.type === 'long' && !x.makeup; })[0];
+          var eff = cap && prev != null ? Math.min(base, prev + STEP) : base;
+          if (eff < base - 0.01) {
+            eased[wi] = { from:base, to:eff };
+            [lr, lr && lr.madeUp].forEach(function(x){ if (x) x.desc = x.desc.replace(/^\d+(?:\.\d+)?\s?(mi|km)\b/, fmtD(eff)); });
+          } else cap = false;
+          var missed = lr && lr.status === 'skip' && (!lr.madeUp || lr.madeUp.status === 'skip');
+          if (missed) cap = true; else prev = eff;
+        });
+        return { items:items, byKey:byKey, eased:eased, raceOff:raceOff };
+      }
+
+      // The best day this week (from today on) to make up a skipped key run: never the day
+      // before or after another hard run; an empty day first, then in place of an easy run.
+      function findMakeup(d, it){
+        var w = plan.weeks[it.wi];
+        if (!MAKEUP[it.type] || !w || w.isRace) return null;
+        var live = d.items.filter(function(x){ return x.run && x !== it && x.status !== 'skip' && !x.replaced; });
+        var at = function(o){ return live.filter(function(x){ return x.pos === o; }); };
+        var hardAt = function(o){ return at(o).some(function(x){ return HARD[x.type]; }); };
+        var best = null;
+        for (var c = Math.max(it.wi * 7, todayOff); c <= it.wi * 7 + 6 && c < d.raceOff - 1; c++) {
+          if (c === it.pos) continue;
+          var here = at(c), score;
+          if (!here.length) score = 0;
+          else if (here.length === 1 && here[0].type === 'easy' && !here[0].makeup) score = 1;
+          else continue;
+          if (hardAt(c - 1) || hardAt(c + 1)) continue;
+          var dist = Math.abs(c - it.pos);
+          if (!best || score < best.score || (score === best.score && dist < best.dist)) best = { c:c, score:score, dist:dist };
+        }
+        return best ? best.c : null;
+      }
+
+      function rowHtml(it, o, first, ghost){
+        var date = dateOf(o);
+        var cls = 'rc-day' + (!it || it.type === 'rest' ? ' is-rest' : '') + (first && +date === +today ? ' is-today' : '') +
+          (date < today && !(it && it.status) ? ' is-past' : '') + (it && it.status === 'done' ? ' is-logged' : '') +
+          (it && (it.status === 'skip' || it.replaced) ? ' is-skipped' : '');
+        var dow = first ? DOW[o % 7] + '<small>' + short(date) + '</small>' : '';
+        var type, desc, acts = '';
+        if (!it) {
+          type = '<i style="background:rgba(7,31,53,.2)"></i>No run';
+          desc = ghost ? esc(ghost) : 'No run today.';
+        } else {
+          var lbl = it.type === 'rest' ? 'No run' : it.label + (it.makeup ? ' · make-up' : '');
+          type = '<i style="background:' + esc(it.color) + '"></i>' + esc(lbl);
+          var extra = [];
+          if (it.status === 'skip') extra.push(it.madeUp ? 'Skipped · made up ' + DOW[it.madeUp.pos % 7] : 'Skipped');
+          if (it.replaced) extra.push('Swapped out for the make-up ' + it.replaced.label.toLowerCase());
+          if (it.makeup) extra.push('For the ' + it.label.toLowerCase() + ' skipped ' + DOW[it.of.pos % 7]);
+          if (it.moved) extra.push('Moved from ' + DOW[it.o0 % 7]);
+          if (it.swapped) extra.push('Moved from ' + DOW[it.o0 % 7] + ' (swapped)');
+          desc = esc(it.desc) + (extra.length ? '<span class="rc-day-note">' + esc(extra.join(' · ')) + '</span>' : '');
+          if (canLog && it.run && !it.replaced) acts = actsHtml(it);
+        }
+        return '<div class="' + cls + '"><span class="rc-day-dow">' + dow + '</span><span class="rc-day-type">' + type + '</span>' +
+          '<span class="rc-day-desc">' + desc + '</span><span class="rc-day-acts">' + acts + '</span></div>';
+      }
+
+      function actsHtml(it){
+        var k = esc(it.key);
+        if (moving === it.key) {
+          var opts = '<option value="">Move to…</option>';
+          for (var c = it.wi * 7; c <= it.wi * 7 + 6; c++) {
+            if (c === it.pos || c >= D.raceOff) continue;
+            var there = D.items.filter(function(x){ return x.run && x.pos === c && x !== it && !x.makeup && x.status !== 'skip'; })[0];
+            opts += '<option value="' + c + '">' + esc(longDate(c)) + (c === it.o0 ? ' (planned day)' : there ? ' · swap with ' + esc(there.label.toLowerCase()) : '') + '</option>';
+          }
+          return '<select class="rc-move" data-key="' + k + '" aria-label="Move this run to">' + opts + '</select>' +
+            '<button type="button" class="rc-act" data-act="cancel">Cancel</button>';
+        }
+        if (it.status === 'skip') return '<button type="button" class="rc-act" data-act="unskip" data-key="' + k + '">Undo skip</button>';
+        var done = it.status === 'done';
+        return '<button type="button" class="rc-act rc-act--done' + (done ? ' is-on' : '') + '" data-act="done" data-key="' + k + '" aria-pressed="' + done + '">' + (done ? '✓ Done' : 'Done') + '</button>' +
+          (it.type !== 'race' && !it.makeup && !done ? '<button type="button" class="rc-act" data-act="move" data-key="' + k + '">Move</button>' : '') +
+          (it.type !== 'race' && !done ? '<button type="button" class="rc-act" data-act="skip" data-key="' + k + '">Skip</button>' : '');
+      }
+
+      var D;
+      function dayRows(wi){
+        var out = '';
+        for (var o = wi * 7; o <= wi * 7 + 6; o++) {
+          var here = D.items.filter(function(x){ return x.pos === o; })
+            .sort(function(a, b){ return (b.run ? 1 : 0) - (a.run ? 1 : 0); });
+          if (!here.length) {
+            var gone = D.items.filter(function(x){ return x.o0 === o && x.moved && !x.makeup; })[0];
+            out += rowHtml(null, o, true, gone ? gone.label + ' moved to ' + DOW[gone.pos % 7] : '');
+          } else here.forEach(function(it, i){ out += rowHtml(it, o, i === 0); });
+        }
+        return '<div class="rc-days">' + out + '</div>';
+      }
+      function weekLong(w, wi){ return D.eased[wi] ? fmtD(D.eased[wi].to) : w.long; }
+      function weekDone(wi){
+        var runs = D.items.filter(function(x){ return x.wi === wi && x.run && !x.replaced && !(x.status === 'skip' && x.madeUp); });
+        var done = runs.filter(function(x){ return x.status === 'done'; }).length;
+        return done ? ' · ' + done + ' of ' + runs.length + ' done' : '';
+      }
+
+      function adjustments(){
+        var out = [];
+        D.items.forEach(function(x){
+          if (x.makeup && x.pos >= todayOff && !x.status) out.push('Make-up ' + x.label.toLowerCase() + ' on ' + longDate(x.pos) + ', for the one skipped ' + longDate(x.of.pos) + '.');
+        });
+        D.eased.forEach(function(e, wi){
+          if (e && wi >= cur) out.push('Week ' + (wi + 1) + ' long run: ' + fmtD(e.to) + ' (was ' + fmtD(e.from) + '), building back up after a missed long run.');
+        });
+        return out;
+      }
+
+      function render(){
+        D = derive();
+        var openWeeks = Array.prototype.map.call(body.querySelectorAll('.rc-week[open]'), function(x){ return x.dataset.i; });
+        var stats = [];
+        if (row.race_date) {
+          var rd = day0(row.race_date), left = Math.round((rd - today) / 86400000);
+          stats.push(['Race day', rd.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })]);
+          if (left >= 0) stats.push(['Days to go', left === 0 ? 'Today!' : String(left)]);
+        }
+        stats.push(['Weeks', String(n)]);
+        var status = idx < 0 ? 'Starts ' + short(start)
+          : idx >= n ? 'Done'
+          : 'Week ' + (cur + 1) + ' of ' + n;
+        stats.push(['Now', status]);
+        if (plan.predicted) stats.push(['Predicted', plan.predicted]);
+        stats.push(['Goal', plan.goalLabel || 'Finish']);
+        var html = '<div class="rc-top"><div class="rc-hero">' +
+          '<p class="rc-hero-kicker">Training details</p>' +
+          '<p class="rc-hero-focus">' + esc(plan.focusText) + '</p>' +
+          '<dl class="rc-hero-stats">' + stats.map(function(s){ return '<div><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + '</dd></div>'; }).join('') + '</dl>' +
+          ((plan.paces || []).length ? '<div class="rc-hero-paces"><p class="rc-hero-kicker">Estimated pace</p><dl class="rc-hero-stats">' + plan.paces.map(function(p){
+            return '<div><dt>' + esc(p.name) + '</dt><dd>' + esc(p.value || p.sub) + '</dd></div>';
+          }).join('') + '</dl></div>' : '') + '</div></div>';
+
+        html += '<p class="rc-flash" role="status" aria-live="polite"' + (flashMsg ? '' : ' hidden') + '>' + esc(flashMsg) + '</p>';
+        var adj = adjustments();
+        if (adj.length) html += '<div class="rc-adjust"><p class="rc-adjust-title">Plan updated</p><ul>' + adj.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>';
+
+        if (idx >= n) {
+          html += '<h3 class="rc-h3">Race done</h3><p class="rc-h3-sub">Nice work. When you’re ready for the next one, <a href="' + esc(plannerUrl) + '" style="color:#071f35;font-weight:800;">build a new plan</a>.</p>';
+        } else {
+          var w = plan.weeks[cur];
+          html += '<h3 class="rc-h3">' + (idx < 0 ? 'First week' : 'This week') + ' · Week ' + (cur + 1) + '</h3>' +
+            '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(weekLong(w, cur))) + esc(weekDone(cur)) + '</p>' + dayRows(cur);
+        }
+
+        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or move or skip one.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
+          return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '" data-i="' + i + '"' + (openWeeks.indexOf(String(i)) >= 0 ? ' open' : '') + '><summary>' +
+            '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
+            '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
+            '<span class="rc-week-key">' + esc(short(addDays(start, i * 7))) + ' · ' + esc(w.key) + esc(weekDone(i)) + '</span>' +
+            '<span class="rc-week-long">' + esc(weekLong(w, i)) + '</span></summary>' + dayRows(i) + '</details>';
         }).join('') + '</div>';
+        body.innerHTML = html;
       }
 
-      var status = idx < 0 ? 'Starts ' + short(start)
-        : idx >= n ? 'Done'
-        : 'Week ' + (cur + 1) + ' of ' + n;
-      stats.push(['Now', status]);
-      if (plan.predicted) stats.push(['Predicted', plan.predicted]);
-      stats.push(['Goal', plan.goalLabel || 'Finish']);
-      var html = '<div class="rc-top"><div class="rc-hero">' +
-        '<p class="rc-hero-kicker">Training details</p>' +
-        '<p class="rc-hero-focus">' + esc(plan.focusText) + '</p>' +
-        '<dl class="rc-hero-stats">' + stats.map(function(s){ return '<div><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + '</dd></div>'; }).join('') + '</dl>' +
-        ((plan.paces || []).length ? '<div class="rc-hero-paces"><p class="rc-hero-kicker">Estimated pace</p><dl class="rc-hero-stats">' + plan.paces.map(function(p){
-          return '<div><dt>' + esc(p.name) + '</dt><dd>' + esc(p.value || p.sub) + '</dd></div>';
-        }).join('') + '</dl></div>' : '') + '</div></div>';
-
-      if (idx >= n) {
-        html += '<h3 class="rc-h3">Race done</h3><p class="rc-h3-sub">Nice work. When you’re ready for the next one, <a href="' + esc(plannerUrl) + '" style="color:#071f35;font-weight:800;">build a new plan</a>.</p>';
-      } else {
-        var w = plan.weeks[cur];
-        html += '<h3 class="rc-h3">' + (idx < 0 ? 'First week' : 'This week') + ' · Week ' + (cur + 1) + '</h3>' +
-          '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(w.long)) + '</p>' + dayRows(w, cur, true);
+      function tidy(k){
+        if (!log[k]) return;
+        Object.keys(log[k]).forEach(function(f){ if (log[k][f] == null || log[k][f] === false) delete log[k][f]; });
+        if (!Object.keys(log[k]).length) delete log[k];
+      }
+      var saveChain = Promise.resolve();
+      function commit(before, msg){
+        flashMsg = msg || '';
+        moving = null;
+        render();
+        var snapshot = JSON.parse(JSON.stringify(log));
+        saveChain = saveChain.then(function(){
+          var next = Object.assign({}, plan, { log:snapshot });
+          return ctx.sb.from('client_race_plans').update({ plan:next, updated_by:ctx.userId }).eq('client_id', ctx.clientId).then(function(r){
+            if (r.error) { log = before; flashMsg = 'Couldn’t save that change. Try again.'; render(); }
+            else plan = next;
+          });
+        });
       }
 
-      html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
-        return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '"><summary>' +
-          '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
-          '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
-          '<span class="rc-week-key">' + esc(short(addDays(start, i * 7))) + ' · ' + esc(w.key) + '</span>' +
-          '<span class="rc-week-long">' + esc(w.long) + '</span></summary>' + dayRows(w, i, true) + '</details>';
-      }).join('') + '</div>';
-      body.innerHTML = html;
+      function act(kind, key, value){
+        var before = JSON.parse(JSON.stringify(log));
+        var d = derive(), it = d.byKey[key] || d.items.filter(function(x){ return x.key === key; })[0];
+        if (!it) return;
+        var e = log[key] = log[key] || {}, msg = '';
+        var when = longDate(it.pos);
+        if (kind === 'done') {
+          e.done = !e.done || null;
+          msg = e.done ? it.label + ' on ' + when + ' checked off.' : '';
+        } else if (kind === 'move') {
+          var t = +value;
+          e.to = t === it.o0 ? null : t;
+          var other = d.items.filter(function(x){ return x.run && x !== it && x.pos === t && !x.makeup && x.status !== 'skip'; })[0];
+          msg = it.label + ' moved to ' + longDate(t) + (other ? '; the ' + other.label.toLowerCase() + ' moved to ' + DOW[it.pos % 7] : '') + '.';
+        } else if (kind === 'skip') {
+          if (it.makeup) {
+            e.skip = true; e.done = null;
+            msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.' + (it.type === 'long' ? ' Your next long runs build back up gradually.' : '');
+          } else {
+            e.done = null;
+            var mk = findMakeup(d, it);
+            e.skip = true; e.makeup = mk;
+            if (mk != null) {
+              var swap = d.items.filter(function(x){ return x.run && x.pos === mk && x.type === 'easy' && x.status !== 'skip'; })[0];
+              msg = it.label + ' skipped. Made up on ' + longDate(mk) + (swap ? ', in place of the easy run' : '') + '.';
+            } else if (it.type === 'long') {
+              msg = 'Long run skipped. No open day left this week, so your next long runs build back up gradually.';
+            } else if (MAKEUP[it.type]) {
+              msg = it.label + ' skipped. No open day left this week to make it up.';
+            } else {
+              msg = it.label + ' skipped.';
+            }
+          }
+        } else if (kind === 'unskip') {
+          e.skip = null; e.makeup = null;
+          delete log['m' + key.replace(/^m/, '')];
+          if (it.makeup) { delete log[key]; }
+          msg = 'Skip undone.';
+        }
+        tidy(key);
+        commit(before, msg);
+      }
+
+      body.addEventListener('click', function(ev){
+        var b = ev.target.closest('.rc-act');
+        if (!b || !body.contains(b)) return;
+        ev.preventDefault();
+        var kind = b.dataset.act;
+        if (kind === 'move') { moving = b.dataset.key; flashMsg = ''; render(); var s = body.querySelector('.rc-move'); if (s) s.focus(); return; }
+        if (kind === 'cancel') { moving = null; render(); return; }
+        act(kind, b.dataset.key);
+      });
+      body.addEventListener('change', function(ev){
+        var s = ev.target.closest('.rc-move');
+        if (!s || s.value === '') return;
+        act('move', s.dataset.key, s.value);
+      });
+
+      render();
     })();
     </script>
     <script>
