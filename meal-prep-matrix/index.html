@@ -8,7 +8,7 @@
     <title>Chasing Change — Meal Prep Matrix</title>
     <meta
       name="description"
-      content="Chasing Change Meal Prep Matrix: pick repeatable breakfasts, lunches, dinners, snacks and desserts with the macros already worked out, and see your day add up."
+      content="Chasing Change Meal Prep Matrix: a recipe book of repeatable breakfasts, lunches, dinners, snacks and desserts. Open a recipe to see how to make it and save it to your Cook Book or meal plan."
     />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,17 +68,23 @@
       .mx-meal small { display: block; margin-top: 3px; font-family: "Muli", sans-serif; font-size: 12px; font-weight: 600; opacity: 0.55; }
       .mx-meal.is-active { border-color: #071f35; background: #071f35; color: #fff; }
 
+      /* Cuisine (or savory / sweet) under the meal tabs */
+      .mx-subs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; padding: 4px; background: #f4f5f7; border-radius: 14px; }
+      .mx-sub {
+        cursor: pointer; appearance: none; border: none; background: transparent; border-radius: 10px;
+        padding: 8px 14px; font-size: 13px; font-weight: 800; color: rgba(7, 31, 53, 0.6);
+      }
+      .mx-sub small { font-weight: 700; opacity: 0.6; margin-left: 4px; }
+      .mx-sub:hover { color: #071f35; }
+      .mx-sub.is-active { background: #fff; color: #071f35; box-shadow: 0 2px 8px rgba(7, 31, 53, 0.1); }
+
       /* Filters */
-      .mx-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+      .mx-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
       .mx-search {
         flex: 1 1 220px; height: 46px; border-radius: 14px; border: 1px solid rgba(7, 31, 53, 0.14);
         background: #fff; padding: 0 14px; font: inherit; font-size: 15px; color: #071f35; outline: none;
       }
       .mx-search:focus { border-color: rgba(7, 31, 53, 0.4); }
-      .mx-select {
-        height: 46px; border-radius: 14px; border: 1px solid rgba(7, 31, 53, 0.14); background: #fff;
-        padding: 0 12px; font: inherit; font-size: 14px; font-weight: 700; color: #071f35;
-      }
       .mx-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
       .mx-chip {
         cursor: pointer; appearance: none; border: 1px solid rgba(7, 31, 53, 0.12); background: #fff;
@@ -88,21 +94,22 @@
       .mx-chip.is-active { background: #071f35; border-color: #071f35; color: #fff; }
 
       /* Recipe list */
-      .mx-list { margin-top: 18px; display: flex; flex-direction: column; }
-      .mx-row {
-        display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center;
-        padding: 14px 4px; border-top: 1px solid rgba(7, 31, 53, 0.07);
-      }
+      .mx-list { margin-top: 14px; display: flex; flex-direction: column; }
+      .mx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; border-top: 1px solid rgba(7, 31, 53, 0.07); }
       .mx-row:first-child { border-top: none; }
+      .mx-open {
+        cursor: pointer; appearance: none; border: none; background: none; text-align: left; color: inherit;
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
+        padding: 14px 8px; border-radius: 12px; width: 100%;
+      }
+      .mx-open:hover { background: #f7f8fa; }
+      .mx-open:hover .mx-go { color: #071f35; transform: translateX(2px); }
       .mx-name { font-weight: 700; font-size: 15px; line-height: 1.35; }
-      .mx-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+      .mx-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
       .mx-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
       .mx-tag--diet { color: #2b8a3e; }
-      .mx-macros { display: flex; gap: 14px; font-variant-numeric: tabular-nums; text-align: right; }
-      .mx-m { min-width: 38px; }
-      .mx-m b { display: block; font-size: 15px; font-weight: 800; }
-      .mx-m span { font-size: 11px; font-weight: 700; color: rgba(7, 31, 53, 0.45); text-transform: uppercase; letter-spacing: 0.06em; }
-      .mx-m--kcal { min-width: 50px; }
+      .mx-tag--quick { color: #b06a00; }
+      .mx-go { font-size: 13px; font-weight: 800; color: rgba(7, 31, 53, 0.35); white-space: nowrap; transition: all 160ms ease; }
       .mx-add {
         cursor: pointer; appearance: none; width: 38px; height: 38px; border-radius: 999px;
         border: 1px solid rgba(7, 31, 53, 0.15); background: #fff; color: #071f35;
@@ -112,37 +119,90 @@
       .mx-add.is-on { background: #77d770; border-color: #77d770; color: #071f35; }
       .mx-empty { padding: 28px 4px; color: rgba(7, 31, 53, 0.5); font-size: 15px; }
 
-      /* Day aside */
+      /* Aside */
       .mx-aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px; }
-      .mx-hero { background: #071f35; color: #fff; border-radius: 24px; box-shadow: 0 24px 60px rgba(7, 31, 53, 0.24); padding: 26px 28px; }
+      .mx-hero { background: #071f35; color: #fff; border-radius: 24px; box-shadow: 0 24px 60px rgba(7, 31, 53, 0.24); padding: 24px 26px; }
       .mx-hero-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
-      .mx-hero-kcal { margin: 10px 0 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 46px; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-      .mx-hero-kcal small { font-size: 16px; font-weight: 700; color: rgba(255, 255, 255, 0.55); letter-spacing: 0; }
-      .mx-bars { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
-      .mx-bar-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.75); font-variant-numeric: tabular-nums; }
-      .mx-bar-top b { color: #fff; }
-      .mx-bar { margin-top: 6px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-      .mx-bar i { display: block; height: 100%; border-radius: 999px; transition: width 240ms ease; }
-      .mx-target-note { margin: 16px 0 0; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.5); }
-      .mx-target-note a { color: #fff; font-weight: 700; }
+      .mx-hero h3 { margin: 10px 0 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em; }
+      .mx-hero p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: rgba(255, 255, 255, 0.7); }
+      .mx-hero a.mx-hero-link { display: inline-block; margin-top: 14px; color: #071f35; background: #fff; border-radius: 999px; padding: 9px 16px; font-size: 13px; font-weight: 800; text-decoration: none; }
+      .mx-hero-links { display: flex; gap: 8px; flex-wrap: wrap; }
+      .mx-hero-links a { margin-top: 14px; color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800; text-decoration: none; }
+      .mx-hero-links a:hover { border-color: #fff; }
 
       .mx-day-title { margin: 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 18px; }
       .mx-day-group { margin-top: 14px; }
       .mx-day-group h4 { margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
-      .mx-day-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
-      .mx-day-item span:first-child { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .mx-day-item em { font-style: normal; font-size: 13px; color: rgba(7, 31, 53, 0.5); font-variant-numeric: tabular-nums; }
+      .mx-day-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+      .mx-day-item button.mx-day-name { all: unset; cursor: pointer; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mx-day-item button.mx-day-name:hover { text-decoration: underline; }
       .mx-x { cursor: pointer; appearance: none; border: none; background: none; color: rgba(7, 31, 53, 0.35); font-size: 15px; padding: 2px 4px; }
       .mx-x:hover { color: #f02348; }
       .mx-day-empty { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: rgba(7, 31, 53, 0.5); }
       .mx-day-actions { display: flex; gap: 8px; margin-top: 18px; }
       .mx-btn {
         cursor: pointer; appearance: none; flex: 1; height: 42px; border-radius: 21px; font-size: 14px; font-weight: 700;
-        border: 1px solid rgba(7, 31, 53, 0.15); background: #fff; color: #071f35;
+        border: 1px solid rgba(7, 31, 53, 0.15); background: #fff; color: #071f35; padding: 0 16px;
       }
       .mx-btn:hover { border-color: rgba(7, 31, 53, 0.35); }
       .mx-btn--primary { background: #071f35; border-color: #071f35; color: #fff; }
+      .mx-btn--primary:hover { background: #0d2f4f; }
+      .mx-btn[disabled] { opacity: 0.5; cursor: default; }
       .mx-status { margin: 10px 0 0; min-height: 18px; font-size: 13px; font-weight: 700; color: #2b8a3e; }
+      .mx-status.is-error { color: #c92a2a; }
+      .mx-status a { color: #071f35; }
+
+      /* Recipe pop-up */
+      .mx-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; background: rgba(7, 31, 53, 0.45); }
+      .mx-sheet { position: relative; width: 100%; max-width: 720px; background: #fff; border-radius: 26px; box-shadow: 0 30px 80px rgba(7, 31, 53, 0.35); padding: 30px 32px 26px; }
+      .mx-close { position: absolute; top: 16px; right: 16px; cursor: pointer; appearance: none; width: 38px; height: 38px; border-radius: 999px; border: 1px solid rgba(7, 31, 53, 0.12); background: #fff; font-size: 18px; color: #071f35; }
+      .mx-close:hover { border-color: #071f35; }
+      .mx-sheet-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .mx-sheet h2, .mx-how h3, .mx-hero h3 { text-transform: none; }
+      .mx-sheet h2 { margin: 8px 48px 0 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; }
+      .mx-sheet .mx-meta { margin-top: 10px; }
+      .mx-serve { display: inline-flex; margin-top: 20px; background: #f4f5f7; border-radius: 999px; padding: 4px; }
+      .mx-serve button { cursor: pointer; appearance: none; border: none; background: none; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; color: rgba(7, 31, 53, 0.6); }
+      .mx-serve button.is-active { background: #fff; color: #071f35; box-shadow: 0 2px 8px rgba(7, 31, 53, 0.1); }
+      .mx-how { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 28px; margin-top: 18px; }
+      .mx-how h3 { margin: 0 0 10px; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 16px; }
+      .mx-how ul, .mx-how ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; color: rgba(7, 31, 53, 0.85); }
+      .mx-how li { margin-bottom: 6px; }
+      .mx-how ol li::marker { font-weight: 800; color: #071f35; }
+      .mx-nocook { margin: 18px 0 0; padding: 16px 18px; background: #f4f5f7; border-radius: 14px; font-size: 15px; line-height: 1.55; color: rgba(7, 31, 53, 0.75); }
+
+      .mx-save { margin-top: 26px; padding-top: 20px; border-top: 1px solid rgba(7, 31, 53, 0.08); }
+      .mx-save-row { display: flex; gap: 10px; flex-wrap: wrap; }
+      .mx-save-row .mx-btn { flex: 1 1 200px; }
+      .mx-plan-form { margin-top: 16px; padding: 18px; border-radius: 16px; background: #f4f5f7; }
+      .mx-plan-form label.mx-lbl { display: block; margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(7, 31, 53, 0.5); }
+      .mx-plan-form .mx-field + .mx-field { margin-top: 14px; }
+      .mx-plan-form select, .mx-plan-form input[type=text] { width: 100%; height: 44px; border-radius: 12px; border: 1px solid rgba(7, 31, 53, 0.14); background: #fff; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 700; color: #071f35; }
+      .mx-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+      .mx-pill { cursor: pointer; appearance: none; border: 1px solid rgba(7, 31, 53, 0.14); background: #fff; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800; color: rgba(7, 31, 53, 0.7); }
+      .mx-pill.is-active { background: #071f35; border-color: #071f35; color: #fff; }
+      .mx-plan-form .mx-btn { margin-top: 16px; width: 100%; }
+      .mx-tag--hidden { color: #c92a2a; }
+      .mx-coach-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+      .mx-coach-bar span { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #b06a00; }
+      .mx-hero-new { cursor: pointer; appearance: none; margin-top: 14px; border: none; background: #fff; color: #071f35; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 13px; font-weight: 800; }
+      .mx-editor textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(7, 31, 53, 0.14); background: #fff; padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.5; color: #071f35; resize: vertical; }
+      .mx-editor input[type=text], .mx-editor select { box-sizing: border-box; }
+      .mx-lbl small { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: 0.8; }
+      .mx-ed-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .mx-ed-row .mx-field + .mx-field { margin-top: 0; }
+      .mx-ed-macros { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .mx-ed-num span { display: block; font-size: 12px; font-weight: 700; color: rgba(7, 31, 53, 0.6); margin-bottom: 4px; }
+      .mx-ed-num input { width: 100%; box-sizing: border-box; height: 40px; border-radius: 10px; border: 1px solid rgba(7, 31, 53, 0.14); padding: 0 10px; font: inherit; font-size: 14px; font-weight: 700; color: #071f35; }
+      .mx-ed-checks { display: flex; gap: 18px; font-size: 14px; font-weight: 700; }
+      .mx-ed-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+      .mx-ed-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: rgba(7, 31, 53, 0.55); }
+      .mx-ed-more { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
+      .mx-link { all: unset; cursor: pointer; font-size: 13px; font-weight: 800; color: #071f35; text-decoration: underline; }
+      .mx-link--danger { color: #c92a2a; }
+      .mx-editor .mx-btn { margin-top: 0; width: auto; }
+      .mx-signin { margin: 0; font-size: 14px; line-height: 1.55; color: rgba(7, 31, 53, 0.7); }
+      .mx-signin a { color: #071f35; font-weight: 800; }
 
       @media (max-width: 980px) {
         .mx-shell { grid-template-columns: 1fr; padding: 16px 20px 64px; }
@@ -153,9 +213,10 @@
       @media (max-width: 640px) {
         .mx-card { padding: 20px 16px; }
         .mx-meals { grid-template-columns: repeat(3, 1fr); }
-        .mx-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
-        .mx-macros { grid-column: 1; grid-row: 2; text-align: left; gap: 16px; }
-        .mx-add { grid-column: 2; grid-row: 1 / span 2; }
+        .mx-how { grid-template-columns: 1fr; gap: 18px; }
+        .mx-sheet { padding: 24px 20px 20px; border-radius: 22px; }
+        .mx-sheet h2 { font-size: 24px; }
+        .mx-modal { padding: 16px 10px; }
       }
     </style>
   </head>
@@ -173,24 +234,19 @@
           <span style="background:#f58b1c"></span>
         </div>
         <p class="mx-kicker"><span></span>Body · Nutrition</p>
-        <p class="mx-intro">Repeatable meals with the macros already worked out. Pick a breakfast, lunch, dinner and a snack or two, and watch your day add up. No tracking every calorie, no guessing what to cook.</p>
+        <p class="mx-intro">A recipe book of repeatable meals. Open any recipe to see how to make it, then save it to your Cook Book or drop it straight into one of your meal plans.</p>
       </header>
 
       <div class="mx-shell">
         <section class="mx-card" aria-label="Recipes">
           <div class="mx-meals" id="mxMeals" role="tablist" aria-label="Meal"></div>
+          <div class="mx-subs" id="mxSubs" role="group" aria-label="Cuisine" hidden></div>
 
           <div class="mx-tools">
             <input type="search" class="mx-search" id="mxSearch" placeholder="Search recipes…" autocomplete="off" aria-label="Search recipes" />
-            <select class="mx-select" id="mxSort" aria-label="Sort by">
-              <option value="kcal">Lowest calories</option>
-              <option value="protein">Most protein</option>
-              <option value="ratio">Best protein per calorie</option>
-              <option value="name">A–Z</option>
-            </select>
           </div>
           <div class="mx-chips" id="mxChips">
-            <button type="button" class="mx-chip" data-filter="hp">30g+ protein</button>
+            <button type="button" class="mx-chip" data-filter="hp">High protein</button>
             <button type="button" class="mx-chip" data-filter="v">Vegan</button>
             <button type="button" class="mx-chip" data-filter="d">Dairy-free</button>
           </div>
@@ -199,11 +255,11 @@
         </section>
 
         <aside class="mx-aside">
-          <div class="mx-hero">
-            <p class="mx-hero-kicker">Your day</p>
-            <p class="mx-hero-kcal" id="mxKcal">0 <small>kcal</small></p>
-            <div class="mx-bars" id="mxBars"></div>
-            <p class="mx-target-note" id="mxTargetNote"></p>
+          <div class="mx-hero" id="mxHero">
+            <p class="mx-hero-kicker">Your portal</p>
+            <h3 id="mxHeroTitle">Save recipes you like</h3>
+            <p id="mxHeroText">Open a recipe to add it to your Cook Book or one of your meal plans.</p>
+            <div class="mx-hero-links" id="mxHeroLinks"></div>
           </div>
 
           <div class="mx-card">
@@ -219,6 +275,17 @@
       </div>
     </div>
 
+    <div class="mx-modal" id="mxModal" hidden>
+      <div class="mx-sheet" role="dialog" aria-modal="true" aria-labelledby="mxRecipeName">
+        <button type="button" class="mx-close" id="mxClose" aria-label="Close">✕</button>
+        <div id="mxRecipe"></div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../shared-supabase-config.js"></script>
+    <script src="./howto.js"></script>
+    <script src="./mpm-store.js"></script>
     <script>
     (function(){
       var MEALS = [
@@ -228,56 +295,93 @@
         { key:'snack',     label:'Snacks' },
         { key:'dessert',   label:'Dessert' },
       ];
-      var DIET = { v:'Vegan', d:'Dairy-free' };
       var DAY_KEY = 'mealPrepMatrixDay';
-      var TARGETS_KEY = 'physiqueLedgerTargets'; // saved by the Macro Calculator
+      var Store = window.MPMStore;
+      var params = new URLSearchParams(location.search);
 
-      // Recipes keyed by "meal:index" so picks survive reloads.
+      // Recipes by id ("meal:index", or the key of one the coach added) so picks
+      // survive reloads. Built-ins first; the coach's edits arrive with loadRecipes.
       var all = {};
-      MEALS.forEach(function(m){
-        (window.MPM_RECIPES[m.key] || []).forEach(function(r, i){
-          var tags = (r[5] || '').split(' ');
-          all[m.key + ':' + i] = {
-            id: m.key + ':' + i, meal: m.key, name: r[0], kcal: r[1], p: r[2], c: r[3], f: r[4],
-            label: tags[0], vegan: tags.indexOf('v') > 0, df: tags.indexOf('d') > 0,
-          };
-        });
-      });
+      function setRecipes(list){ all = {}; list.forEach(function(r){ all[r.id] = r; }); }
+      setRecipes(Store.builtins());
 
-      var state = { meal: 'breakfast', q: '', sort: 'kcal', filters: {} };
+      // ?meal=Pre-workout (from a meal plan) opens the closest tab and preselects that slot.
+      var wantSlot = Store.slotOf(params.get('meal'));
+      var startMeal = { Breakfast:'breakfast', Lunch:'lunch', Dinner:'dinner', Dessert:'dessert', Snacks:'snack', 'Pre-workout':'snack', 'Post-workout':'snack' }[wantSlot] || 'breakfast';
+      var state = { meal: startMeal, sub: '', q: '', filters: {} };
       var day = [];
-      try { day = JSON.parse(localStorage.getItem(DAY_KEY) || '[]').filter(function(id){ return all[id]; }); } catch (e) { day = []; }
+      try { day = JSON.parse(localStorage.getItem(DAY_KEY) || '[]').filter(function(id){ return typeof id === 'string'; }); } catch (e) { day = []; }
+      function picks(){ return day.filter(function(id){ return all[id]; }); }
+
+      // Signed-in portal context (null until known).
+      var sb = window.supabase && window.CC_SUPABASE_URL ? window.supabase.createClient(window.CC_SUPABASE_URL, window.CC_SUPABASE_KEY) : null;
+      var me = { ready: false, user: null, clientId: null, isCoach: false, plans: null };
+      var open = null; // the recipe in the pop-up
+      var form = { serve: 1, plan: params.get('plan') || '', slot: '', portion: 1, newTitle: '' };
 
       function $(id){ return document.getElementById(id); }
-      function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-      function num(v){ return v == null ? '—' : v; }
+      function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
       function saveDay(){ try { localStorage.setItem(DAY_KEY, JSON.stringify(day)); } catch (e) {} }
+      function mealLabel(key){ return MEALS.filter(function(m){ return m.key === key; })[0].label; }
+      // Body page links: the tab is in the hash (#nutrition/cookbook), the plan in ?plan=.
+      function portalLink(planId){
+        var q = [];
+        if (me.isCoach && me.clientId) q.push('client=' + encodeURIComponent(me.clientId));
+        var base = '../client-portal/body/' + (q.length ? '?' + q.join('&') : '');
+        var withPlan = planId && planId !== 'new' ? base + (q.length ? '&' : '?') + 'plan=' + encodeURIComponent(planId) : base;
+        return { plans: withPlan + '#nutrition/mealplans', book: base + '#nutrition/cookbook' };
+      }
 
+      function tagsHtml(r){
+        return '<span class="mx-tag">' + esc(r.label) + '</span>'
+          + (r.vegan ? '<span class="mx-tag mx-tag--diet">Vegan</span>' : '')
+          + (r.df && !r.vegan ? '<span class="mx-tag mx-tag--diet">Dairy-free</span>' : '')
+          + (!r.howto ? '<span class="mx-tag mx-tag--quick">Grab &amp; go</span>' : '')
+          + (me.isCoach && r.hidden ? '<span class="mx-tag mx-tag--hidden">Hidden</span>' : '')
+          + (me.isCoach && r.custom ? '<span class="mx-tag mx-tag--quick">Added by you</span>' : '')
+          + (me.isCoach && r.edited && !r.custom ? '<span class="mx-tag mx-tag--quick">Edited</span>' : '');
+      }
+
+      // ── List ──
       function renderMeals(){
         $('mxMeals').innerHTML = MEALS.map(function(m){
-          var n = (window.MPM_RECIPES[m.key] || []).length;
+          var n = Object.keys(all).filter(function(k){ return all[k].meal === m.key; }).length;
           var on = m.key === state.meal;
           return '<button type="button" class="mx-meal' + (on ? ' is-active' : '') + '" role="tab" aria-selected="' + on + '" data-meal="' + m.key + '">' + m.label + '<small>' + n + ' recipes</small></button>';
         }).join('');
       }
 
+      // Cuisines for the open meal (Savory / Sweet for snacks), between the tabs and search.
+      function renderSubs(){
+        var counts = {}, order = [];
+        Object.keys(all).forEach(function(k){
+          var r = all[k]; if (r.meal !== state.meal) return;
+          if (!counts[r.label]) { counts[r.label] = 0; order.push(r.label); }
+          counts[r.label]++;
+        });
+        if (state.sub && !counts[state.sub]) state.sub = '';
+        if (order.length < 2) { $('mxSubs').hidden = true; $('mxSubs').innerHTML = ''; return; }
+        order.sort();
+        var total = order.reduce(function(s, l){ return s + counts[l]; }, 0);
+        $('mxSubs').setAttribute('aria-label', state.meal === 'snack' ? 'Savory or sweet' : 'Cuisine');
+        $('mxSubs').hidden = false;
+        $('mxSubs').innerHTML = [''].concat(order).map(function(l){
+          var on = l === state.sub;
+          return '<button type="button" class="mx-sub' + (on ? ' is-active' : '') + '" aria-pressed="' + on + '" data-sub="' + esc(l) + '">' + (l ? esc(l) : 'All') + '<small>' + (l ? counts[l] : total) + '</small></button>';
+        }).join('');
+      }
+
       function visible(){
         var q = state.q.trim().toLowerCase(), f = state.filters;
-        var rows = Object.keys(all).map(function(k){ return all[k]; }).filter(function(r){
+        return Object.keys(all).map(function(k){ return all[k]; }).filter(function(r){
           if (r.meal !== state.meal) return false;
+          if (state.sub && r.label !== state.sub) return false;
           if (q && (r.name + ' ' + r.label).toLowerCase().indexOf(q) < 0) return false;
-          if (f.hp && !(r.p >= 30)) return false;
+          if (f.hp && !(r.p >= 30 || (r.meal === 'snack' || r.meal === 'dessert') && r.p >= 15)) return false;
           if (f.v && !r.vegan) return false;
           if (f.d && !(r.df || r.vegan)) return false;
           return true;
-        });
-        var by = {
-          kcal: function(a, b){ return a.kcal - b.kcal; },
-          protein: function(a, b){ return b.p - a.p; },
-          ratio: function(a, b){ return (b.p / (b.kcal || 1)) - (a.p / (a.kcal || 1)); },
-          name: function(a, b){ return a.name.localeCompare(b.name); },
-        }[state.sort];
-        return rows.sort(by);
+        }).sort(function(a, b){ return a.name.localeCompare(b.name); });
       }
 
       function renderList(){
@@ -285,61 +389,27 @@
         if (!rows.length) { $('mxList').innerHTML = '<p class="mx-empty">Nothing matches. Try clearing a filter.</p>'; return; }
         $('mxList').innerHTML = rows.map(function(r){
           var on = day.indexOf(r.id) >= 0;
-          var tags = '<span class="mx-tag">' + esc(r.label) + '</span>'
-            + (r.vegan ? '<span class="mx-tag mx-tag--diet">Vegan</span>' : '')
-            + (r.df && !r.vegan ? '<span class="mx-tag mx-tag--diet">Dairy-free</span>' : '');
           return '<div class="mx-row">'
-            + '<div><div class="mx-name">' + esc(r.name) + '</div><div class="mx-meta">' + tags + '</div></div>'
-            + '<div class="mx-macros">'
-            +   '<div class="mx-m mx-m--kcal"><b>' + r.kcal + '</b><span>kcal</span></div>'
-            +   '<div class="mx-m"><b>' + num(r.p) + '</b><span>P</span></div>'
-            +   '<div class="mx-m"><b>' + num(r.c) + '</b><span>C</span></div>'
-            +   '<div class="mx-m"><b>' + num(r.f) + '</b><span>F</span></div>'
-            + '</div>'
-            + '<button type="button" class="mx-add' + (on ? ' is-on' : '') + '" data-id="' + r.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(r.name) + (on ? ' from' : ' to') + ' your day">' + (on ? '✓' : '+') + '</button>'
+            + '<button type="button" class="mx-open" data-open="' + r.id + '"><span><span class="mx-name">' + esc(r.name) + '</span><span class="mx-meta">' + tagsHtml(r) + '</span></span><span class="mx-go">' + (r.howto ? 'Recipe →' : 'View →') + '</span></button>'
+            + '<button type="button" class="mx-add' + (on ? ' is-on' : '') + '" data-id="' + r.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(r.name) + (on ? ' from' : ' to') + ' your picks">' + (on ? '✓' : '+') + '</button>'
             + '</div>';
         }).join('');
       }
 
-      function targets(){
-        try {
-          var t = JSON.parse(localStorage.getItem(TARGETS_KEY) || 'null');
-          return t && t.calories ? t : null;
-        } catch (e) { return null; }
-      }
-
+      // ── Picks (no numbers: just a shortlist) ──
       function renderDay(){
-        var tot = { kcal:0, p:0, c:0, f:0 };
-        day.forEach(function(id){ var r = all[id]; tot.kcal += r.kcal || 0; tot.p += r.p || 0; tot.c += r.c || 0; tot.f += r.f || 0; });
-        var t = targets();
-        $('mxKcal').innerHTML = tot.kcal.toLocaleString() + ' <small>' + (t ? '/ ' + Math.round(t.calories).toLocaleString() + ' kcal' : 'kcal') + '</small>';
-        var bars = [
-          { label:'Protein', v:tot.p, t:t && t.protein, color:'#77d770' },
-          { label:'Carbs',   v:tot.c, t:t && t.carbs,   color:'#ffbd59' },
-          { label:'Fat',     v:tot.f, t:t && t.fat,     color:'#2a9df0' },
-        ];
-        var max = Math.max(tot.p, tot.c, tot.f, 1);
-        $('mxBars').innerHTML = bars.map(function(b){
-          var pct = b.t ? Math.min(100, b.v / b.t * 100) : b.v / max * 100;
-          return '<div><div class="mx-bar-top"><span>' + b.label + '</span><span><b>' + b.v + 'g</b>' + (b.t ? ' / ' + Math.round(b.t) + 'g' : '') + '</span></div>'
-            + '<div class="mx-bar"><i style="width:' + pct + '%;background:' + b.color + '"></i></div></div>';
-        }).join('');
-        $('mxTargetNote').innerHTML = t
-          ? 'Targets from your Macro Calculator.'
-          : 'Want targets here? Save them in the <a href="../macro/">Macro Calculator</a>.';
-
-        if (!day.length) {
-          $('mxDay').innerHTML = '<p class="mx-day-empty">Tap <b>+</b> on a recipe to add it. Most days: one breakfast, one lunch, one dinner, and a snack.</p>';
+        if (!picks().length) {
+          $('mxDay').innerHTML = '<p class="mx-day-empty">Tap <b>+</b> on a recipe to shortlist it. Most days: one breakfast, one lunch, one dinner, and a snack.</p>';
           $('mxDayActions').hidden = true;
           return;
         }
         $('mxDayActions').hidden = false;
         $('mxDay').innerHTML = MEALS.map(function(m){
-          var items = day.filter(function(id){ return all[id].meal === m.key; });
+          var items = picks().filter(function(id){ return all[id].meal === m.key; });
           if (!items.length) return '';
           return '<div class="mx-day-group"><h4>' + m.label + '</h4>' + items.map(function(id){
             var r = all[id];
-            return '<div class="mx-day-item"><span>' + esc(r.name) + '</span><em>' + r.kcal + ' kcal</em><button type="button" class="mx-x" data-id="' + id + '" aria-label="Remove ' + esc(r.name) + '">✕</button></div>';
+            return '<div class="mx-day-item"><button type="button" class="mx-day-name" data-open="' + id + '">' + esc(r.name) + '</button><button type="button" class="mx-x" data-id="' + id + '" aria-label="Remove ' + esc(r.name) + '">✕</button></div>';
           }).join('') + '</div>';
         }).join('');
       }
@@ -350,12 +420,282 @@
         saveDay(); renderList(); renderDay();
       }
 
+      function renderHero(){
+        var links = portalLink();
+        if (!me.ready) return;
+        if (!me.user) {
+          $('mxHeroTitle').textContent = 'Save recipes to your portal';
+          $('mxHeroText').innerHTML = 'Clients can add any recipe to their Cook Book or a meal plan.';
+          $('mxHeroLinks').innerHTML = '<a href="../client-portal/">Log in</a>';
+          return;
+        }
+        if (me.isCoach) {
+          $('mxHeroTitle').textContent = 'Coach view';
+          $('mxHeroText').textContent = 'Open any recipe to edit it, or add a new one. Changes show for every client. '
+            + (me.clientId ? 'Saving to the Cook Book or a meal plan goes to this client.' : 'Open the Matrix from a client’s Body page to save recipes for them.');
+          $('mxHeroLinks').innerHTML = '<button type="button" class="mx-hero-new" id="mxNewRecipe">+ New recipe</button>'
+            + (me.clientId ? '<a href="' + links.plans + '">Their meal plans</a><a href="' + links.book + '">Their Cook Book</a>' : '');
+          return;
+        }
+        $('mxHeroTitle').textContent = me.isCoach ? 'Saving for your client' : 'Save recipes you like';
+        $('mxHeroText').textContent = 'Open a recipe to add it to ' + (me.isCoach ? 'their' : 'your') + ' Cook Book or one of ' + (me.isCoach ? 'their' : 'your') + ' meal plans.';
+        $('mxHeroLinks').innerHTML = '<a href="' + links.plans + '">Meal plans</a><a href="' + links.book + '">Cook Book</a>';
+      }
+
+      // ── Recipe pop-up ──
+      function scaledHowto(r){
+        var h = r.howto;
+        if (!h) return null;
+        var want = form.serve === 7 ? /7\s*serving/i : /1\s*serving/i;
+        var ing = h.filter(function(s){ return s.ul && want.test(s.h); })[0] || h.filter(function(s){ return s.ul; })[0];
+        return { ing: ing, steps: h.filter(function(s){ return s.ol; }), other: h.filter(function(s){ return s.ul && !/serving/i.test(s.h) && s !== ing; }), hasBatch: h.some(function(s){ return /7\s*serving/i.test(s.h); }) };
+      }
+
+      function canSave(){ return me.user && me.clientId; }
+
+      function renderRecipe(){
+        var r = open; if (!r) return;
+        if (edit) { $('mxRecipe').innerHTML = editorHtml(); return; }
+        var how = scaledHowto(r);
+        var h = '<p class="mx-sheet-kicker">' + esc(mealLabel(r.meal)) + '</p>'
+          + '<h2 id="mxRecipeName">' + esc(r.name) + '</h2>'
+          + '<div class="mx-meta">' + tagsHtml(r) + '</div>'
+          + (me.isCoach ? '<div class="mx-coach-bar"><span>Coach</span><button type="button" class="mx-pill" id="mxEdit">Edit recipe</button></div>' : '');
+        if (how) {
+          if (how.hasBatch) h += '<div class="mx-serve" role="group" aria-label="Servings">'
+            + '<button type="button" data-serve="1" class="' + (form.serve === 1 ? 'is-active' : '') + '">1 serving</button>'
+            + '<button type="button" data-serve="7" class="' + (form.serve === 7 ? 'is-active' : '') + '">Meal prep · 7 servings</button></div>';
+          h += '<div class="mx-how"><div><h3>Ingredients</h3>' + (how.ing ? '<ul>' + how.ing.ul.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+            + how.other.map(function(s){ return '<h3 style="margin-top:16px">' + esc(s.h) + '</h3><ul>' + s.ul.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; }).join('')
+            + '</div><div>' + (how.steps.length ? '<h3>How to make it</h3>' : '')
+            + how.steps.map(function(s){ return '<ol>' + s.ol.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>'; }).join('')
+            + '</div></div>';
+        } else {
+          h += '<p class="mx-nocook">Grab-and-go: nothing to cook. Keep it stocked and portion it out when you need it.</p>';
+        }
+
+        h += '<div class="mx-save">';
+        if (!me.ready) {
+          h += '<p class="mx-signin">Checking your portal…</p>';
+        } else if (!me.user) {
+          h += '<p class="mx-signin"><a href="../client-portal/">Log in to your client portal</a> to add this to your Cook Book or a meal plan.</p>';
+        } else if (!me.clientId) {
+          h += '<p class="mx-signin">Open the Matrix from a client’s Body page to save this for them.</p>';
+        } else {
+          h += '<div class="mx-save-row">'
+            + '<button type="button" class="mx-btn" id="mxToBook">Add to Cook Book</button>'
+            + '<button type="button" class="mx-btn mx-btn--primary" id="mxToPlanOpen">Add to meal plan</button>'
+            + '</div>'
+            + (form.planOpen ? planFormHtml() : '');
+        }
+        h += '<p class="mx-status" id="mxSaveStatus" role="status"></p></div>';
+        $('mxRecipe').innerHTML = h;
+      }
+
+      function planFormHtml(){
+        var plans = me.plans || [];
+        var h = '<div class="mx-plan-form">';
+        if (me.plans == null) return h + '<p class="mx-signin">Loading meal plans…</p></div>';
+        if (!form.plan || (form.plan !== 'new' && !plans.some(function(p){ return p.id === form.plan; }))) form.plan = plans.length ? plans[0].id : 'new';
+        h += '<div class="mx-field"><label class="mx-lbl" for="mxPlan">Meal plan</label><select id="mxPlan">'
+          + plans.map(function(p){ return '<option value="' + esc(p.id) + '"' + (p.id === form.plan ? ' selected' : '') + '>' + esc(p.title || 'Meal plan') + '</option>'; }).join('')
+          + '<option value="new"' + (form.plan === 'new' ? ' selected' : '') + '>+ New meal plan</option></select></div>';
+        if (form.plan === 'new') h += '<div class="mx-field"><label class="mx-lbl" for="mxNewTitle">Name the new plan</label><input type="text" id="mxNewTitle" value="' + esc(form.newTitle) + '" placeholder="My meal plan" maxlength="80" /></div>';
+        h += '<div class="mx-field"><span class="mx-lbl">Meal</span><div class="mx-pills" role="group" aria-label="Meal">'
+          + Store.SLOTS.map(function(s){ return '<button type="button" class="mx-pill' + (s === form.slot ? ' is-active' : '') + '" data-slot="' + s + '" aria-pressed="' + (s === form.slot) + '">' + s + '</button>'; }).join('')
+          + '</div></div>';
+        h += '<div class="mx-field"><span class="mx-lbl">Portion</span><div class="mx-pills" role="group" aria-label="Portion">'
+          + [[0.5,'Half'],[1,'Full'],[1.5,'1½'],[2,'Double']].map(function(p){ return '<button type="button" class="mx-pill' + (p[0] === form.portion ? ' is-active' : '') + '" data-portion="' + p[0] + '" aria-pressed="' + (p[0] === form.portion) + '">' + p[1] + '</button>'; }).join('')
+          + '</div></div>';
+        return h + '<button type="button" class="mx-btn mx-btn--primary" id="mxToPlan">Add to ' + esc(form.slot) + '</button></div>';
+      }
+
+      function openRecipe(id){
+        open = all[id]; if (!open) return;
+        edit = null;
+        form.serve = 1; form.planOpen = false; form.portion = 1;
+        form.slot = wantSlot || Store.FROM_MEAL[open.meal];
+        renderRecipe();
+        $('mxModal').hidden = false;
+        document.body.style.overflow = 'hidden';
+        $('mxClose').focus();
+      }
+      function closeRecipe(){ $('mxModal').hidden = true; document.body.style.overflow = ''; open = null; edit = null; }
+
+      function status(msg, err){ var el = $('mxSaveStatus'); if (!el) return; el.innerHTML = msg; el.classList.toggle('is-error', !!err); }
+
+      async function toBook(){
+        var r = open, btn = $('mxToBook');
+        btn.disabled = true; status('Saving…');
+        try {
+          var res = await Store.addToCookbook(sb, me.clientId, r, r.howto, Store.FROM_MEAL[r.meal]);
+          status(res.already ? 'Already in the Cook Book. <a href="' + portalLink().book + '">Open it →</a>' : 'Added to the Cook Book under ' + esc(res.section) + '. <a href="' + portalLink().book + '">Open it →</a>');
+        } catch (e) { status('Couldn’t save: ' + esc(e.message || e), true); }
+        btn.disabled = false;
+      }
+
+      async function loadPlans(){
+        try { me.plans = await Store.listPlans(sb, me.clientId); }
+        catch (e) { me.plans = []; }
+        if (open) renderRecipe();
+      }
+
+      async function toPlan(){
+        var r = open, btn = $('mxToPlan');
+        var item = Store.portionItem(r, form.portion);
+        btn.disabled = true; status('Saving…');
+        try {
+          var title;
+          if (form.plan === 'new') {
+            var p = await Store.newPlan(sb, me.clientId, me.user.id, form.newTitle.trim() || 'My meal plan', form.slot, item);
+            me.plans.push({ id: p.id, title: p.title });
+            form.plan = p.id; title = p.title;
+          } else {
+            await Store.addToPlan(sb, form.plan, form.slot, item);
+            title = (me.plans.filter(function(x){ return x.id === form.plan; })[0] || {}).title || 'your plan';
+          }
+          form.planOpen = false; renderRecipe();
+          status('Added ' + esc(item.name) + ' to ' + esc(form.slot) + ' in “' + esc(title) + '”. <a href="' + portalLink(form.plan).plans + '">See the plan →</a>');
+        } catch (e) { btn.disabled = false; status('Couldn’t save: ' + esc(e.message || e), true); }
+      }
+
+      // ── Coach: edit, add, hide recipes (mpm_recipes; RLS lets only the coach write) ──
+      var edit = null; // a working copy while the editor is open
+      function lines(v){ return String(v || '').split('\n').map(function(x){ return x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim(); }).filter(Boolean); }
+      function splitHowto(h){
+        h = h || [];
+        var one = h.filter(function(x){ return x.ul && /1\s*serving/i.test(x.h); })[0];
+        var seven = h.filter(function(x){ return x.ul && /7\s*serving/i.test(x.h); })[0];
+        if (!one) one = h.filter(function(x){ return x.ul && x !== seven; })[0];
+        return {
+          one: one ? one.ul : [], seven: seven ? seven.ul : [],
+          steps: [].concat.apply([], h.filter(function(x){ return x.ol; }).map(function(x){ return x.ol; })),
+          other: h.filter(function(x){ return x.ul && x !== one && x !== seven; })
+        };
+      }
+      function startEdit(r){
+        var sp = splitHowto(r && r.howto);
+        edit = r ? { key: r.key, id: r.id, custom: r.custom, edited: r.edited, hidden: r.hidden, meal: r.meal, name: r.name, label: r.label, vegan: r.vegan, df: r.df,
+            kcal: r.kcal, p: r.p, c: r.c, f: r.f, one: sp.one.join('\n'), seven: sp.seven.join('\n'), steps: sp.steps.join('\n'), other: sp.other }
+          : { key: null, custom: true, hidden: false, meal: state.meal, name: '', label: state.sub || '', vegan: false, df: false,
+            kcal: null, p: null, c: null, f: null, one: '', seven: '', steps: '', other: [] };
+      }
+      function labelsFor(meal){
+        var seen = {};
+        Object.keys(all).forEach(function(k){ if (all[k].meal === meal && all[k].label) seen[all[k].label] = 1; });
+        return Object.keys(seen).sort();
+      }
+      function editorHtml(){
+        var e = edit;
+        function num(k, lbl){ return '<label class="mx-ed-num"><span>' + lbl + '</span><input type="number" min="0" step="any" data-ed="' + k + '" value="' + (e[k] == null ? '' : esc(e[k])) + '"></label>'; }
+        var h = '<p class="mx-sheet-kicker">' + (e.key ? 'Edit recipe' : 'New recipe') + '</p>'
+          + '<h2 id="mxRecipeName">' + esc(e.name || 'New recipe') + '</h2>'
+          + '<div class="mx-plan-form mx-editor">'
+          + '<div class="mx-field"><label class="mx-lbl" for="mxEdName">Name</label><input type="text" id="mxEdName" data-ed="name" value="' + esc(e.name) + '" maxlength="120"></div>'
+          + '<div class="mx-ed-row"><div class="mx-field"><label class="mx-lbl" for="mxEdMeal">Meal</label><select id="mxEdMeal" data-ed="meal">'
+          + MEALS.map(function(m){ return '<option value="' + m.key + '"' + (m.key === e.meal ? ' selected' : '') + '>' + m.label + '</option>'; }).join('')
+          + '</select></div><div class="mx-field"><label class="mx-lbl" for="mxEdLabel">' + (e.meal === 'snack' || e.meal === 'dessert' ? 'Savory or sweet' : 'Cuisine') + '</label>'
+          + '<input type="text" id="mxEdLabel" data-ed="label" list="mxEdLabels" value="' + esc(e.label) + '" maxlength="40"><datalist id="mxEdLabels">'
+          + labelsFor(e.meal).map(function(l){ return '<option value="' + esc(l) + '">'; }).join('') + '</datalist></div></div>'
+          + '<div class="mx-field mx-ed-checks"><label><input type="checkbox" data-ed="vegan"' + (e.vegan ? ' checked' : '') + '> Vegan</label>'
+          + '<label><input type="checkbox" data-ed="df"' + (e.df ? ' checked' : '') + '> Dairy-free</label></div>'
+          + '<div class="mx-field"><span class="mx-lbl">Macros per serving</span><div class="mx-ed-row mx-ed-macros">' + num('kcal', 'kcal') + num('p', 'Protein g') + num('c', 'Carbs g') + num('f', 'Fat g') + '</div>'
+          + '<p class="mx-ed-note">Clients don’t see these on the Matrix. They fill in the numbers when the recipe goes into a meal plan.</p></div>'
+          + '<div class="mx-field"><label class="mx-lbl" for="mxEdOne">Ingredients · 1 serving <small>(one per line)</small></label><textarea id="mxEdOne" data-ed="one" rows="6">' + esc(e.one) + '</textarea></div>'
+          + '<div class="mx-field"><label class="mx-lbl" for="mxEdSeven">Ingredients · 7 servings <small>(optional, for meal prep)</small></label><textarea id="mxEdSeven" data-ed="seven" rows="4">' + esc(e.seven) + '</textarea></div>'
+          + '<div class="mx-field"><label class="mx-lbl" for="mxEdSteps">How to make it <small>(one step per line)</small></label><textarea id="mxEdSteps" data-ed="steps" rows="6">' + esc(e.steps) + '</textarea>'
+          + '<p class="mx-ed-note">Leave ingredients and steps empty for a grab-and-go item.</p></div>'
+          + '<div class="mx-save-row" style="margin-top:16px"><button type="button" class="mx-btn" id="mxEdCancel">Cancel</button><button type="button" class="mx-btn mx-btn--primary" id="mxEdSave">Save recipe</button></div>';
+        if (e.key) {
+          h += '<div class="mx-ed-more">'
+            + '<button type="button" class="mx-link" id="mxEdHide">' + (e.hidden ? 'Show on the Matrix again' : 'Hide from the Matrix') + '</button>'
+            + (e.custom ? '<button type="button" class="mx-link mx-link--danger" id="mxEdDelete">Delete recipe</button>'
+              : e.edited ? '<button type="button" class="mx-link" id="mxEdReset">Reset to the original</button>' : '')
+            + '</div>';
+        }
+        return h + '</div><p class="mx-status" id="mxSaveStatus" role="status"></p>';
+      }
+      function editToRecipe(){
+        var e = edit, howto = [];
+        var one = lines(e.one), seven = lines(e.seven), steps = lines(e.steps);
+        if (one.length) howto.push({ h: 'Ingredients | 1 Serving', ul: one });
+        if (seven.length) howto.push({ h: 'Ingredients | 7 Servings', ul: seven });
+        (e.other || []).forEach(function(x){ howto.push(x); });
+        if (steps.length) howto.push({ h: 'Instructions', ol: steps });
+        return { key: e.key, meal: e.meal, name: e.name.trim(), label: e.label.trim(), vegan: !!e.vegan, df: !!e.df,
+          kcal: e.kcal, p: e.p, c: e.c, f: e.f, howto: howto.length ? howto : null, hidden: !!e.hidden };
+      }
+      async function reloadRecipes(keepKey){
+        setRecipes(await Store.loadRecipes(sb, { includeHidden: me.isCoach }));
+        renderMeals(); renderSubs(); renderList(); renderDay();
+        if (keepKey) {
+          var r = Object.keys(all).map(function(k){ return all[k]; }).filter(function(x){ return x.key === keepKey; })[0];
+          open = r || null;
+        }
+      }
+      async function coachDo(btn, work, done){
+        btn.disabled = true; status('Saving…');
+        try { var key = await work(); if (!key) open = null; await reloadRecipes(key); edit = null; if (open) { renderRecipe(); status(done); } else closeRecipe(); }
+        catch (err) {
+          btn.disabled = false;
+          var msg = err && (err.code === '42P01' || /mpm_recipes/.test(err.message || '')) ? 'Recipe editing isn’t switched on yet: run scripts/mpm_recipes.sql in Supabase.' : 'Couldn’t save: ' + esc(err.message || err);
+          status(msg, true);
+        }
+      }
+      function onEditorClick(t){
+        if (t.closest('#mxEdCancel')) { var wasNew = !edit.key; edit = null; if (wasNew) closeRecipe(); else renderRecipe(); return true; }
+        var b;
+        if ((b = t.closest('#mxEdSave'))) {
+          var r = editToRecipe();
+          if (!r.name) { status('Give the recipe a name.', true); return true; }
+          coachDo(b, function(){ return Store.saveRecipe(sb, me.user.id, r); }, 'Saved. Every client sees the change.');
+          return true;
+        }
+        if ((b = t.closest('#mxEdHide'))) {
+          var hide = !edit.hidden, cur = all[edit.id] || editToRecipe();
+          coachDo(b, function(){ return Store.setHidden(sb, me.user.id, cur, hide); }, hide ? 'Hidden from clients. You still see it, marked Hidden.' : 'Back on the Matrix.');
+          return true;
+        }
+        if ((b = t.closest('#mxEdReset'))) {
+          if (!confirm('Put “' + edit.name + '” back to the original recipe?')) return true;
+          var key = edit.key;
+          coachDo(b, function(){ return Store.resetRecipe(sb, key).then(function(){ return key; }); }, 'Back to the original.');
+          return true;
+        }
+        if ((b = t.closest('#mxEdDelete'))) {
+          if (!confirm('Delete “' + edit.name + '”? This can’t be undone.')) return true;
+          var dk = edit.key;
+          coachDo(b, function(){ return Store.resetRecipe(sb, dk).then(function(){ return null; }); }, '');
+          return true;
+        }
+        return false;
+      }
+      function onEditorInput(t){
+        var k = t.getAttribute && t.getAttribute('data-ed'); if (!k || !edit) return;
+        if (t.type === 'checkbox') edit[k] = t.checked;
+        else if (t.type === 'number') edit[k] = t.value === '' ? null : +t.value;
+        else edit[k] = t.value;
+        if (k === 'meal') renderRecipe();
+      }
+      function newRecipe(){
+        startEdit(null);
+        open = { id: null, meal: edit.meal, name: '' };
+        renderRecipe();
+        $('mxModal').hidden = false; document.body.style.overflow = 'hidden';
+        var n = $('mxEdName'); if (n) n.focus();
+      }
+
+      // ── Events ──
       $('mxMeals').addEventListener('click', function(e){
         var b = e.target.closest('[data-meal]'); if (!b) return;
-        state.meal = b.getAttribute('data-meal'); renderMeals(); renderList();
+        state.meal = b.getAttribute('data-meal'); state.sub = '';
+        renderMeals(); renderSubs(); renderList();
+      });
+      $('mxSubs').addEventListener('click', function(e){
+        var b = e.target.closest('[data-sub]'); if (!b) return;
+        state.sub = b.getAttribute('data-sub'); renderSubs(); renderList();
       });
       $('mxSearch').addEventListener('input', function(e){ state.q = e.target.value; renderList(); });
-      $('mxSort').addEventListener('change', function(e){ state.sort = e.target.value; renderList(); });
       $('mxChips').addEventListener('click', function(e){
         var b = e.target.closest('[data-filter]'); if (!b) return;
         var k = b.getAttribute('data-filter');
@@ -363,24 +703,71 @@
         b.classList.toggle('is-active', state.filters[k]);
         renderList();
       });
-      $('mxList').addEventListener('click', function(e){ var b = e.target.closest('.mx-add'); if (b) toggle(b.getAttribute('data-id')); });
-      $('mxDay').addEventListener('click', function(e){ var b = e.target.closest('.mx-x'); if (b) toggle(b.getAttribute('data-id')); });
+      $('mxList').addEventListener('click', function(e){
+        var a = e.target.closest('.mx-add'); if (a) return toggle(a.getAttribute('data-id'));
+        var o = e.target.closest('[data-open]'); if (o) openRecipe(o.getAttribute('data-open'));
+      });
+      $('mxDay').addEventListener('click', function(e){
+        var x = e.target.closest('.mx-x'); if (x) return toggle(x.getAttribute('data-id'));
+        var o = e.target.closest('[data-open]'); if (o) openRecipe(o.getAttribute('data-open'));
+      });
       $('mxClear').addEventListener('click', function(){ day = []; saveDay(); renderList(); renderDay(); $('mxStatus').textContent = ''; });
       $('mxCopy').addEventListener('click', function(){
         var lines = [];
         MEALS.forEach(function(m){
-          day.filter(function(id){ return all[id].meal === m.key; }).forEach(function(id){
-            var r = all[id];
-            lines.push(m.label + ': ' + r.name + ' | ' + r.kcal + ' kcal / ' + num(r.p) + 'P / ' + num(r.c) + 'C / ' + num(r.f) + 'F');
-          });
+          picks().filter(function(id){ return all[id].meal === m.key; }).forEach(function(id){ lines.push(m.label + ': ' + all[id].name); });
         });
-        var text = lines.join('\n');
         var done = function(){ $('mxStatus').textContent = 'Copied. Paste it in your notes or send it to your coach.'; };
-        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function(){ $('mxStatus').textContent = 'Couldn’t copy on this browser.'; });
+        if (navigator.clipboard) navigator.clipboard.writeText(lines.join('\n')).then(done, function(){ $('mxStatus').textContent = 'Couldn’t copy on this browser.'; });
       });
-      window.addEventListener('storage', function(e){ if (e.key === TARGETS_KEY) renderDay(); });
 
-      renderMeals(); renderList(); renderDay();
+      $('mxClose').addEventListener('click', function(){ if (!edit || confirm('Close without saving?')) closeRecipe(); });
+      $('mxModal').addEventListener('click', function(e){ if (e.target === $('mxModal') && (!edit || confirm('Close without saving?'))) closeRecipe(); });
+      document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('mxModal').hidden && (!edit || confirm('Close without saving?'))) closeRecipe(); });
+      $('mxRecipe').addEventListener('click', function(e){
+        var t = e.target;
+        if (edit) { onEditorClick(t); return; }
+        if (t.closest('#mxEdit')) { startEdit(open); renderRecipe(); var nm = $('mxEdName'); if (nm) nm.focus(); return; }
+        var s = t.closest('[data-serve]'); if (s) { form.serve = +s.getAttribute('data-serve'); return renderRecipe(); }
+        if (t.closest('#mxToBook')) return toBook();
+        if (t.closest('#mxToPlanOpen')) { form.planOpen = !form.planOpen; renderRecipe(); if (form.planOpen && me.plans == null) loadPlans(); return; }
+        var sl = t.closest('[data-slot]'); if (sl) { form.slot = sl.getAttribute('data-slot'); return renderRecipe(); }
+        var po = t.closest('[data-portion]'); if (po) { form.portion = +po.getAttribute('data-portion'); return renderRecipe(); }
+        if (t.closest('#mxToPlan')) return toPlan();
+      });
+      $('mxRecipe').addEventListener('change', function(e){
+        if (edit) { if (e.target.type === 'checkbox' || e.target.tagName === 'SELECT') onEditorInput(e.target); return; }
+        if (e.target.id === 'mxPlan') { form.plan = e.target.value; renderRecipe(); }
+      });
+      $('mxRecipe').addEventListener('input', function(e){
+        if (edit) { if (e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') onEditorInput(e.target); return; }
+        if (e.target.id === 'mxNewTitle') form.newTitle = e.target.value;
+      });
+      $('mxHeroLinks').addEventListener('click', function(e){ if (e.target.closest('#mxNewRecipe')) newRecipe(); });
+
+      // ── Who's signed in ──
+      async function initAuth(){
+        try {
+          if (!sb) throw new Error('no supabase');
+          var s = await sb.auth.getSession();
+          var user = s.data && s.data.session && s.data.session.user;
+          me.user = user || null;
+          if (user) {
+            var pr = await sb.from('profiles').select('role').eq('id', user.id).maybeSingle();
+            me.isCoach = !!(pr.data && pr.data.role === 'coach');
+            if (!me.isCoach) { var ic = await sb.rpc('is_coach', { uid: user.id }); me.isCoach = !ic.error && ic.data === true; }
+            me.clientId = me.isCoach ? (params.get('client') || null) : user.id;
+          }
+        } catch (e) { me.user = null; }
+        me.ready = true;
+        renderHero();
+        await reloadRecipes(open && open.key);
+        if (open) renderRecipe();
+        if (canSave() && params.get('plan')) loadPlans();
+      }
+
+      renderMeals(); renderSubs(); renderList(); renderDay();
+      initAuth();
     })();
     </script>
   </body>

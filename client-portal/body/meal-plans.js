@@ -26,7 +26,10 @@
     bulk:     { label:'Bulk',        hint:'Eat over maintenance to build muscle. Most of the extra comes from carbs around training.' },
     maintain: { label:'Maintenance', hint:'Eat at maintenance: hold your weight while you build habits or recover.' }
   };
-  var MEAL_NAMES = ['Breakfast','Lunch','Dinner','Snacks','Sweets','Pre-workout','Post-workout'];
+  var MEAL_NAMES = ['Breakfast','Lunch','Dinner','Snacks','Dessert','Pre-workout','Post-workout'];
+  var MATRIX = '../../meal-prep-matrix/';
+  // slotOf('Sweets') → 'Dessert' etc. (meal-prep-matrix/mpm-store.js, loaded before this file).
+  function slotOf(n){ return window.MPMStore ? window.MPMStore.slotOf(n) : null; }
 
   function F(name, kcal, p, c, f){ return { name:name, kcal:kcal, p:p, c:c, f:f }; }
   function M(name){ return { name:name, options:[].slice.call(arguments, 1).map(function(items){ return { items:items }; }) }; }
@@ -57,7 +60,7 @@
         M('Breakfast', [F('Protein Shake',160,30,5,3), F('Banana',105,1,27,0)], [F('Fast',0,0,0,0)]),
         M('Lunch', [F('Mediterranean Pasta Bowl',540,42,60,15)]),
         M('Dinner', [F('Boy Kibble',520,40,45,15)]),
-        M('Sweets', [F('Greek Yogurt Bowl',380,24,42,10)], [F('Halo Top (pint)',490,19,92,14)])
+        M('Dessert', [F('Greek Yogurt Bowl',380,24,42,10)], [F('Halo Top (pint)',490,19,92,14)])
       ] },
     { goal:'cut', title:'Cut · oats & taco bowl', blurb:'Overnight oats, chicken taco bowl, beef & potatoes, protein snacks. About 1,850 kcal.',
       meals:[
@@ -65,22 +68,24 @@
         M('Lunch', [F('Chicken Taco Bowl',580,41,83,10)]),
         M('Dinner', [F('Ground Beef & Potatoes',566,44,48,21)]),
         M('Snacks', [F('David Protein Bar',150,28,13,2)], [F('Beef Jerky',90,14,9,1)]),
-        M('Sweets', [F('Protein Shake',150,30,4,3)], [F('Protein Ice Cream',140,10,6,8)])
+        M('Dessert', [F('Protein Shake',150,30,4,3)], [F('Protein Ice Cream',140,10,6,8)])
       ] },
     { goal:'maintain', title:'Maintenance · pancakes & rice bowls', blurb:'Protein pancakes, chicken & rice, beef & beans, a sweet. About 1,900 kcal.',
       meals:[
         M('Breakfast', [F('Protein pancakes + 1/2 banana + whey with almond milk',493,47,60,7)]),
         M('Lunch', [F('Puerto Rican rice + chicken with beans',677,53,44,17)]),
         M('Dinner', [F('Rice, ground beef and beans',580,58,61,9)]),
-        M('Sweets', [F('Keto Pint chocolate caramel bar',150,3,12,14)])
+        M('Dessert', [F('Keto Pint chocolate caramel bar',150,3,12,14)])
       ] },
     { goal:'bulk', title:'Bulk · 2,850', blurb:'Oats + sourdough, a bowl, Boy Kibble, pre/post-workout snacks, a sweet. About 2,850 kcal.',
       meals:[
         M('Breakfast', [F('Overnight Oats',435,34,57,10), F('Sourdough Slice',145,8,24,2), F('Sourdough Slice',145,8,24,2)]),
         M('Lunch', [F('Mother Earth Bowl',540,48,55,14)], [F('Glow Bowl',575,46,48,22)]),
         M('Dinner', [F('Boy Kibble',520,40,45,15)]),
-        M('Snacks', [F('Protein Shake',160,30,5,3), F('Peanut Butter + Rice Cakes (pre-workout)',200,6,22,8), F('Muscle Milk Mass Gainer, 2 scoops (post-workout)',325,16,54,4)]),
-        M('Sweets', [F('Greek Yogurt Bowl',380,24,42,10)], [F('Halo Top (pint)',490,19,92,14)])
+        M('Snacks', [F('Protein Shake',160,30,5,3)]),
+        M('Pre-workout', [F('Peanut Butter + Rice Cakes',200,6,22,8)]),
+        M('Post-workout', [F('Muscle Milk Mass Gainer, 2 scoops',325,16,54,4)]),
+        M('Dessert', [F('Greek Yogurt Bowl',380,24,42,10)], [F('Halo Top (pint)',490,19,92,14)])
       ] },
     { goal:'bulk', title:'Bulk · 2,400 itemized', blurb:'Every ingredient weighed out, with targets set. About 2,400 kcal.',
       targets:{ kcal:2400, p:144, c:276, f:80 },
@@ -93,7 +98,7 @@
   ];
 
   var st = { clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{},
-    profile:null, profileReady:false, clientName:'', exportOpen:false };
+    profile:null, profileReady:false, clientName:'', exportOpen:false, recipes:[], foods:null, chats:{}, helpBusy:false };
 
   var MACROS = [
     { k:'kcal', label:'Calories', unit:'kcal', color:'#77d770' },
@@ -138,6 +143,12 @@
   function num(v){ return typeof v === 'number' && isFinite(v) ? v : null; }
   function round(n){ return Math.round(n * 10) / 10; }
   function fmt(n){ return Math.round(n).toLocaleString(); }
+  function matrixUrl(plan, meal){
+    var q = ['plan=' + encodeURIComponent(plan.id)];
+    if (meal) q.push('meal=' + encodeURIComponent(meal));
+    if (st.isCoach) q.push('client=' + encodeURIComponent(st.clientId));
+    return MATRIX + '?' + q.join('&');
+  }
   function active(){ return st.plans.filter(function(p){ return p.id === st.activeId; })[0] || null; }
 
   // ─── Math ──────────────────────────────────────────────────────────
@@ -354,10 +365,12 @@
           + (oi > 0 ? ' &nbsp; <button type="button" class="mp-link mp-link--muted" data-del-opt="' + mi + '.' + oi + '">Remove this option</button>' : '')
           + '</span><span class="mp-opt-sum" data-opt-sum="' + mi + '.' + oi + '">' + (m.options.length > 1 ? 'This option: ' : '') + macroLine(os) + '</span></div>';
       });
-      h += '<div class="mp-opt-foot"><button type="button" class="mp-link mp-link--muted" data-add-opt="' + mi + '">+ Add an “OR” option</button></div></div>';
+      h += '<div class="mp-opt-foot"><button type="button" class="mp-link mp-link--muted" data-add-opt="' + mi + '">+ Add an “OR” option</button>'
+        + '<a class="mp-link" href="' + esc(matrixUrl(plan, m.name)) + '">Browse recipes for ' + esc(m.name || 'this meal') + ' →</a></div></div>';
     });
     h += '</div><div class="mp-add-meal"><span>Add a meal</span>';
-    MEAL_NAMES.forEach(function(n){ h += '<button type="button" class="mp-mini" data-add-meal="' + esc(n) + '">' + esc(n) + '</button>'; });
+    var have = (plan.meals || []).map(function(m){ return slotOf(m.name) || m.name; });
+    MEAL_NAMES.forEach(function(n){ if (have.indexOf(n) < 0) h += '<button type="button" class="mp-mini" data-add-meal="' + esc(n) + '">' + esc(n) + '</button>'; });
     h += '<button type="button" class="mp-mini" data-add-meal="">Other…</button></div>';
 
     h += '<label class="mp-label" for="mpNotes">Notes</label>'
@@ -369,7 +382,7 @@
 
   function mealSumHtml(s){ return '<b>' + fmt(s.kcal) + ' kcal</b><small>' + fmt(s.p) + 'P · ' + fmt(s.c) + 'C · ' + fmt(s.f) + 'F</small>'; }
 
-  function render(){ renderProfile(); renderChips(); renderNew(); renderEditor(); }
+  function render(){ renderProfile(); renderChips(); renderNew(); renderEditor(); renderHelper(); }
 
   // Totals only — leaves inputs (and the cursor) alone while typing.
   function refreshTotals(){
@@ -452,7 +465,7 @@
     // Picking a known food fills in its numbers (only the blank ones).
     var m = path.match(/^(meals\.\d+\.options\.\d+\.items\.\d+)\.name$/);
     if (m) {
-      var food = FOODS.filter(function(f){ return f.name.toLowerCase() === String(val).trim().toLowerCase(); })[0];
+      var food = (st.foods || FOODS).filter(function(f){ return f.name.toLowerCase() === String(val).trim().toLowerCase(); })[0];
       if (food) {
         var keys = m[1].split('.'), it = plan.meals[+keys[1]].options[+keys[3]].items[+keys[5]];
         if (['kcal','p','c','f'].every(function(k){ return num(it[k]) == null; })) {
@@ -517,8 +530,13 @@
     if (b.hasAttribute('data-add-meal')) {
       var name = b.getAttribute('data-add-meal');
       if (!name) { name = prompt('Name this meal', 'Meal'); if (name == null) return; name = name.trim() || 'Meal'; }
-      plan.meals.push({ name:name, options:[{ items:[F('', null, null, null, null)] }] });
-      focus = 'meals.' + (plan.meals.length - 1) + '.options.0.items.0.name';
+      // Usual order: before the first meal that comes later in the day.
+      var order = MEAL_NAMES.indexOf(name), at = plan.meals.length;
+      if (order >= 0) for (var oi2 = 0; oi2 < plan.meals.length; oi2++) {
+        if (MEAL_NAMES.indexOf(slotOf(plan.meals[oi2].name)) > order) { at = oi2; break; }
+      }
+      plan.meals.splice(at, 0, { name:name, options:[{ items:[F('', null, null, null, null)] }] });
+      focus = 'meals.' + at + '.options.0.items.0.name';
     } else if (b.hasAttribute('data-del-meal')) {
       var mi = +b.getAttribute('data-del-meal');
       var meal = plan.meals[mi];
@@ -586,7 +604,8 @@
     p.targets = p.targets && typeof p.targets === 'object' ? p.targets : {};
     p.meals = (Array.isArray(p.meals) ? p.meals : []).map(function(m){
       var opts = (Array.isArray(m.options) ? m.options : []).map(function(o){ return { items: Array.isArray(o.items) && o.items.length ? o.items : [F('', null, null, null, null)] }; });
-      return { name: m.name || '', options: opts.length ? opts : [{ items:[F('', null, null, null, null)] }] };
+      var name = /^sweets?$/i.test(String(m.name || '').trim()) ? 'Dessert' : (m.name || '');
+      return { name: name, options: opts.length ? opts : [{ items:[F('', null, null, null, null)] }] };
     });
     if (!GOALS[p.goal]) p.goal = 'cut';
     p.notes = p.notes || '';
@@ -772,7 +791,7 @@
   }
 
   async function init(){
-    $('mpFoods').innerHTML = FOODS.map(function(f){ return '<option value="' + esc(f.name) + '">' + esc(fmt(f.kcal) + ' kcal · ' + f.p + 'P / ' + f.c + 'C / ' + f.f + 'F') + '</option>'; }).join('');
+    fillFoods();
     var { data } = await sb.auth.getSession();
     var user = data && data.session && data.session.user;
     if (!user) { gate('<a href="../" style="color:#071f35;font-weight:800;">Sign in to the client portal</a> to see your meal plans.'); return; }
@@ -794,7 +813,8 @@
       return;
     }
     st.plans = (r.data || []).map(normalize);
-    st.activeId = st.plans.length ? st.plans[0].id : null;
+    var wantPlan = new URLSearchParams(location.search).get('plan');
+    st.activeId = st.plans.some(function(p){ return p.id === wantPlan; }) ? wantPlan : st.plans.length ? st.plans[0].id : null;
     st.newOpen = !st.plans.length;
     render();
 
@@ -809,6 +829,35 @@
       onInput(e);
     });
     section.addEventListener('click', onClick);
+    renderHelper();
+    loadRecipes();
   }
+
+  // ─── Meal Prep Matrix recipes (autocomplete + the helper's catalog) ──
+  // recipes.js + the coach's edits (mpm_recipes). Macros come along so a
+  // picked recipe fills its row, even though the Matrix page hides them.
+  function fillFoods(){
+    var seen = {}, list = [];
+    FOODS.concat(st.recipes.map(function(r){ return F(r.name, r.kcal, r.p, r.c, r.f); })).forEach(function(f){
+      var k = f.name.toLowerCase(); if (seen[k]) return; seen[k] = 1; list.push(f);
+    });
+    st.foods = list;
+    $('mpFoods').innerHTML = list.map(function(f){
+      return '<option value="' + esc(f.name) + '">' + esc(num(f.kcal) == null ? '' : fmt(f.kcal) + ' kcal · ' + (f.p || 0) + 'P / ' + (f.c || 0) + 'C / ' + (f.f || 0) + 'F') + '</option>';
+    }).join('');
+  }
+  async function loadRecipes(){
+    if (!window.MPMStore) return;
+    try { st.recipes = await window.MPMStore.loadRecipes(sb); } catch (e) { st.recipes = []; }
+    fillFoods();
+  }
+
+  // ─── Shared with meal-helper.js (the chat under the plan) ──────────
+  function renderHelper(){ var api = window.CCMealPlans; if (api && api.renderHelper) api.renderHelper(); }
+  window.CCMealPlans = {
+    st: st, sb: sb, F: F, esc: esc, num: num, fmt: fmt, clone: clone, idx: idx, slotOf: slotOf,
+    active: active, effTargets: effTargets, dayTotal: dayTotal, matrixUrl: matrixUrl,
+    renderEditor: renderEditor, queueSave: queueSave, renderHelper: null
+  };
   init();
 })();
