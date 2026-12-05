@@ -245,10 +245,15 @@
         font-weight: 600; font-size: 15px; white-space: nowrap;
       }
       .rp-week-days { padding: 6px 18px 12px; }
-      .rp-wd { display: grid; grid-template-columns: 54px 150px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(7, 31, 53, 0.06); font-size: 14px; line-height: 1.5; }
+      .rp-wd { display: grid; grid-template-columns: 54px minmax(0, 1fr) 90px 150px; grid-template-areas: "day type dist pace" ". note dist pace"; grid-template-rows: auto auto; gap: 0 12px; align-items: start; padding: 10px 0; border-top: 1px solid rgba(7, 31, 53, 0.06); font-size: 14px; line-height: 1.5; }
+      .rp-wd-head { padding: 8px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .rp-wd-day { grid-area: day; } .rp-wd-type { grid-area: type; } .rp-wd-dist { grid-area: dist; } .rp-wd-pace { grid-area: pace; }
+      .rp-wd-note { grid-area: note; font-size: 12.5px; font-weight: 600; color: rgba(7, 31, 53, 0.55); margin-top: 2px; }
+      .rp-wd-dist, .rp-wd-pace { font-weight: 700; white-space: nowrap; }
+      .rp-wd.is-off .rp-wd-dist, .rp-wd.is-off .rp-wd-pace { color: rgba(7, 31, 53, 0.3); font-weight: 600; }
       .rp-wd:first-child { border-top: none; }
       .rp-wd-day { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); padding-top: 2px; }
-      .rp-wd-type { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+      .rp-wd-type { font-weight: 700; min-width: 0; display: flex; align-items: center; gap: 8px; }
       .rp-wd-type i { width: 8px; height: 8px; border-radius: 999px; flex: none; }
       .rp-wd-desc { color: rgba(7, 31, 53, 0.65); }
 
@@ -271,8 +276,9 @@
         .rp-week-template { grid-template-columns: repeat(2, 1fr); }
         .rp-week > summary { grid-template-columns: auto 1fr auto; }
         .rp-week-key { grid-column: 1 / -1; }
-        .rp-wd { grid-template-columns: 44px 1fr; }
-        .rp-wd-desc { grid-column: 2; }
+        .rp-week-days { padding: 6px 12px 10px; }
+        .rp-wd { grid-template-columns: 34px minmax(0, 1fr) 54px 96px; grid-template-areas: "day type dist pace" ". note note note"; gap: 0 8px; font-size: 13px; }
+        .rp-wd-head { font-size: 10px; }
       }
 
       @media print {
@@ -645,53 +651,95 @@
         }
 
         const range = (r) => `${fmtPace(r[0])}–${fmtPace(r[1])}`;
+        const EASY_MI = { "5k": [2, 3.5], "10k": [3, 5], half: [3, 5], full: [4, 6] };
+        const EFFORT = { long: "Easy effort", medium: "Easy effort", easy: "Easy effort", tempo: "Comfortably hard", speed: "Hard, controlled", hills: "Fast, relaxed", race: "Race effort" };
+        const half = (x) => Math.round(x * 2) / 2;
+        function easyMi(longMi) {
+          const [lo, hi] = EASY_MI[state.dist];
+          return Math.max(lo, Math.min(hi, half(longMi * 0.4)));
+        }
 
-        function describe(type, phase, ctx) {
+        // One run's details, kept apart so the plan can show them in columns:
+        // dist (miles, null if none), approx (a rough total for a structured workout),
+        // pace ([lo, hi] sec/km, a single sec/km, or null → effort cue), note (the workout itself).
+        function workout(type, phase, ctx) {
           const { p, longMi, isCut, weekIdx } = ctx;
-          const pc = (r) => (p.source ? ` (${range(r)}/${unitShort()})` : "");
-          const est = (r) => (p.source ? ` · estimated pace ${range(r)}/${unitShort()}` : "");
-          const goalPc = p.goal ? ` at goal pace (${fmtPace(p.goal)}/${unitShort()})` : " at goal race effort";
           const d = state.dist;
           const long = DIST[d].km > 15;
+          const goalAt = p.goal ? ` (${fmtPace(p.goal)}/${unitShort()})` : "";
+          const ez = easyMi(longMi);
           switch (type) {
             case "long": {
-              let txt = `${fmtDist(longMi)}${est(p.easy || [0, 0])}`;
+              let note = "";
               if (state.goal === "time" && long && phase === "peak" && !isCut) {
                 const gp = Math.max(2, Math.round(longMi * 0.25));
-                txt = `${fmtDist(longMi)}, last ${fmtDist(gp)}${goalPc}`;
+                note = `Last ${fmtDist(gp)} at goal pace${goalAt}`;
               }
-              return txt;
+              return { dist: longMi, pace: p.easy, note };
             }
             case "medium":
-              return `${fmtDist(Math.max(2, longMi * 0.6))}${est(p.easy || [0, 0])}`;
+              return { dist: Math.max(2, longMi * 0.6), pace: p.easy, note: "" };
             case "easy": {
-              const mins = { "5k": [25, 35], "10k": [30, 40], half: [35, 45], full: [40, 55] }[d];
-              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? " · then 4–6 × 20s strides" : "";
-              return `${mins[0]}–${mins[1]} min${est(p.easy || [0, 0])}${strides}`;
+              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? "Then 4–6 × 20s strides" : "";
+              return { dist: ez, pace: p.easy, note: strides };
             }
             case "tempo": {
               const t = { base: "2 × 8 min at tempo, 3 min jog between", build: "20–25 min continuous tempo", peak: "3 × 10 min at tempo, 2 min jog", taper: "15 min tempo, then easy" }[phase];
-              const gp = long && phase === "peak" && !isCut ? `. Alternate weeks: 4–6 ${unitShort()} at goal pace${p.goal ? ` (${fmtPace(p.goal)})` : ""}` : "";
-              return `Warm up 10–15 min. ${t}${pc(p.tempo || [0, 0])}${gp}. Cool down 10 min.`;
+              const gp = long && phase === "peak" && !isCut ? `. Alternate weeks: 4–6 ${unitShort()} at goal pace${goalAt}` : "";
+              return { dist: ez + 1, approx: true, pace: p.tempo, note: `Warm up 10–15 min. ${t}${gp}. Cool down 10 min.` };
             }
             case "speed": {
               let t;
-              if (d === "5k") t = { base: "8 × 400m, 90s jog", build: "5 × 800m, 2 min jog", peak: `4 × 1K at goal 5K pace${p.goal ? ` (${fmtPace(p.goal)}/${unitShort()})` : ""}, 2 min jog`, taper: "4 × 400m sharp, full recovery" }[phase];
+              if (d === "5k") t = { base: "8 × 400m, 90s jog", build: "5 × 800m, 2 min jog", peak: `4 × 1K at goal 5K pace${goalAt}, 2 min jog`, taper: "4 × 400m sharp, full recovery" }[phase];
               else t = { base: "6 × 400m, 90s jog", build: "5 × 1K, 2 min jog", peak: d === "10k" ? "3 × 2K, 3 min jog" : "6 × 1K, 90s jog", taper: "4 × 400m relaxed-fast" }[phase];
-              return `Warm up 15 min. ${t}${pc(p.speed || [0, 0])}. Cool down 10 min.`;
+              return { dist: ez + 1, approx: true, pace: p.speed, note: `Warm up 15 min. ${t}. Cool down 10 min.` };
             }
             case "hills":
               return {
-                base: "Warm up 15 min. 8 × 30s hill sprints, walk down. Cool down.",
-                build: `Warm up 15 min. 10 × 200m fast${pc(p.hills || [0, 0])}, 200m jog. Cool down.`,
-                peak: `Warm up 15 min. 3 × 1 mile between 5K and 10K pace, 3 min jog. Cool down.`,
-                taper: "Easy 20 min plus 6 × 20s strides.",
+                base: { dist: ez, approx: true, pace: null, note: "Warm up 15 min. 8 × 30s hill sprints, walk down. Cool down." },
+                build: { dist: ez, approx: true, pace: p.hills, note: "Warm up 15 min. 10 × 200m fast, 200m jog. Cool down." },
+                peak: { dist: ez + 1, approx: true, pace: p.speed, note: "Warm up 15 min. 3 × 1 mile between 5K and 10K pace, 3 min jog. Cool down." },
+                taper: { dist: Math.max(2, half(ez * 0.7)), pace: p.easy, note: "Easy, then 6 × 20s strides" },
               }[phase];
             case "race":
-              return `${DIST[d].label} race day${p.goal ? ` · goal pace ${fmtPace(p.goal)}/${unitShort()}` : ""}`;
+              return { dist: DIST[d].km / KM_PER_MI, exact: true, pace: p.goal || null, note: `${DIST[d].label} race day` };
             default:
-              return "";
+              return { dist: null, pace: null, note: "" };
           }
+        }
+
+        // Fill a day's columns from workout() (or from fields given directly).
+        function setDay(x, type, fields) {
+          x.type = type;
+          x.dist = fields.dist == null ? null : fields.dist;
+          x.approx = !!fields.approx;
+          x.exact = !!fields.exact;
+          x.pace = fields.pace || null;
+          x.note = fields.note || "";
+          return x;
+        }
+        // Distance as a number in the plan's unit, rounded the way it's shown (the Body page eases these).
+        function distNum(x) {
+          if (x.dist == null) return null;
+          const v = state.unit === "km" ? x.dist * KM_PER_MI : x.dist;
+          return x.exact ? Math.round(v * 10) / 10 : state.unit === "km" ? Math.round(v) : half(v);
+        }
+        function addNote(x, t) { x.note = x.note ? x.note.replace(/\.?$/, ". ") + t : t; }
+        // Distance and pace as shown in the columns.
+        function distText(x) {
+          if (x.dist == null) return "";
+          if (x.exact) return state.unit === "km" ? `${Math.round(x.dist * KM_PER_MI * 10) / 10} km` : `${Math.round(x.dist * 10) / 10} mi`;
+          return (x.approx ? "~" : "") + fmtDist(x.dist);
+        }
+        function paceText(x) {
+          if (x.type === "rest" || x.type === "strength") return "";
+          if (!x.pace) return EFFORT[x.type] || "";
+          return (Array.isArray(x.pace) ? range(x.pace) : fmtPace(x.pace)) + `/${unitShort()}`;
+        }
+        // The one-line version (print sheet, copy as text, older Body pages).
+        function descOf(x) {
+          const pace = x.pace ? (x.type === "race" ? "goal pace " : "estimated pace ") + paceText(x) : "";
+          return [distText(x), pace, x.note].filter(Boolean).join(" · ");
         }
 
         function longStartMi(peak) {
@@ -736,16 +784,15 @@
                 else if (type === "medium") type = "easy";
               }
               if (isCut && (type === "hills")) type = "easy";
-              days.push({ day: d, type, desc: type === "rest" ? OFF_DESC : describe(type, isRace ? "taper" : phase, { p, longMi, isCut, weekIdx: i }) });
+              days.push(setDay({ day: d }, type, type === "rest" ? { note: OFF_DESC } : workout(type, isRace ? "taper" : phase, { p, longMi, isCut, weekIdx: i })));
             }
             // race on the actual race date's weekday, when there is one
             if (isRace && state.raceDate) {
               const rd = (new Date(state.raceDate + "T00:00:00").getDay() + 6) % 7;
               const cur = days.findIndex((x) => x.type === "race");
               if (cur !== rd) {
-                if (cur >= 0) { days[cur].type = "easy"; days[cur].desc = describe("easy", "taper", { p, longMi, isCut, weekIdx: i }); }
-                days[rd].type = "race";
-                days[rd].desc = describe("race", "taper", { p, longMi, isCut, weekIdx: i });
+                if (cur >= 0) setDay(days[cur], "easy", workout("easy", "taper", { p, longMi, isCut, weekIdx: i }));
+                setDay(days[rd], "race", workout("race", "taper", { p, longMi, isCut, weekIdx: i }));
               }
             }
             // in race week only keep one sharpener
@@ -753,13 +800,13 @@
               let seen = false;
               days.forEach((x) => {
                 if (x.type === "speed") {
-                  if (seen) { x.type = "easy"; x.desc = describe("easy", "taper", { p, longMi, isCut, weekIdx: i }); }
-                  else { x.desc = "Easy 20 min with 4 × 1 min at race pace, 2 min jog."; }
+                  if (seen) setDay(x, "easy", workout("easy", "taper", { p, longMi, isCut, weekIdx: i }));
+                  else setDay(x, "speed", { dist: Math.min(3, easyMi(longMi)), approx: true, pace: p.easy, note: "Easy, with 4 × 1 min at race pace, 2 min jog" });
                   seen = true;
                 }
               });
               const raceIdx = days.findIndex((x) => x.type === "race");
-              days.forEach((x, idx) => { if (idx > raceIdx && x.type !== "rest") { x.type = "easy"; x.desc = "Optional 20 min recovery shuffle, or rest."; } });
+              days.forEach((x, idx) => { if (idx > raceIdx && x.type !== "rest") { setDay(x, "easy", { dist: 2, pace: p.easy, note: "Optional recovery shuffle, or rest" }); } });
             }
             // strength / other training days: off-days become Strength; run days note it
             const lift = state.liftDays || [];
@@ -769,17 +816,18 @@
               const next = days[(idx + 1) % 7];
               const hardNext = idx < 6 && HARD.includes(next.type);
               if (isRace && (raceAt < 0 || idx >= raceAt - 2)) {
-                if (x.type === "rest") { x.type = "strength"; x.desc = idx > raceAt && raceAt >= 0 ? "Recovery: easy mobility or a light session only." : "Race week: light strength or mobility only."; }
-                else x.desc += " Skip lifting today — race this week.";
+                if (x.type === "rest") setDay(x, "strength", { note: idx > raceAt && raceAt >= 0 ? "Recovery: easy mobility or a light session only." : "Race week: light strength or mobility only." });
+                else addNote(x, "Skip lifting today — race this week.");
                 return;
               }
               if (x.type === "rest") {
-                x.type = "strength";
-                x.desc = "Strength training." + (hardNext ? ` Go lighter on legs — ${TYPE_LABEL[next.type].toLowerCase()} tomorrow.` : isRace ? " Keep it light — race week." : "");
+                setDay(x, "strength", {});
+                x.note = "Strength training." + (hardNext ? ` Go lighter on legs — ${TYPE_LABEL[next.type].toLowerCase()} tomorrow.` : isRace ? " Keep it light — race week." : "");
               } else {
-                x.desc += HARD.includes(x.type) ? " Strength training too: run first, lift later or keep it upper body." : " Strength training too: lift after the run.";
+                addNote(x, HARD.includes(x.type) ? "Strength training too: run first, lift later or keep it upper body." : "Strength training too: lift after the run.");
               }
             });
+            days.forEach((x) => { x.desc = descOf(x); });
             weeks.push({ i, phase, longMi, isCut, isRace, days });
           }
           return { weeks, slots, focus, p };
@@ -953,7 +1001,10 @@
               isRace: w.isRace,
               long: w.isRace ? info.label : fmtDist(w.longMi),
               key: weekKey(w),
-              days: w.days.map((d) => ({ day: d.day, type: d.type, label: TYPE_LABEL[d.type], color: COLORS[d.type], desc: d.desc })),
+              days: w.days.map((d) => ({
+                day: d.day, type: d.type, label: TYPE_LABEL[d.type], color: COLORS[d.type], desc: d.desc,
+                dist: distNum(d), distLabel: distText(d), approx: d.approx, pace: paceText(d), note: d.note,
+              })),
             })),
           };
 
@@ -969,11 +1020,14 @@
                 <span class="rp-week-key">${key}</span>
                 <span class="rp-week-long">${right}</span>
               </summary>
-              <div class="rp-week-days">${w.days.map((d) => `
-                <div class="rp-wd">
+              <div class="rp-week-days">
+                <div class="rp-wd rp-wd-head" aria-hidden="true"><span>Day</span><span>Type</span><span>Distance</span><span>Estimated pace</span></div>
+                ${w.days.map((d) => `
+                <div class="rp-wd${d.type === "rest" || d.type === "strength" ? " is-off" : ""}">
                   <span class="rp-wd-day">${DAYS[d.day]}</span>
-                  <span class="rp-wd-type"><i style="background:${COLORS[d.type]}"></i>${TYPE_LABEL[d.type]}</span>
-                  <span class="rp-wd-desc">${d.desc}</span>
+                  <span class="rp-wd-type"><i style="background:${COLORS[d.type]}"></i>${TYPE_LABEL[d.type]}</span>${d.note && d.type !== "rest" ? `<span class="rp-wd-note">${d.note}</span>` : ""}
+                  <span class="rp-wd-dist">${distText(d) || "—"}</span>
+                  <span class="rp-wd-pace">${paceText(d) || "—"}</span>
                 </div>`).join("")}
               </div>
             </details>`;
@@ -992,7 +1046,7 @@
           switch (d.type) {
             case "long": return fmtDist(w.longMi);
             case "medium": return fmtDist(Math.max(2, w.longMi * 0.6));
-            case "easy": return { "5k": "25–35 min", "10k": "30–40 min", half: "35–45 min", full: "40–55 min" }[state.dist];
+            case "easy": return fmtDist(easyMi(w.longMi));
             case "tempo": return "Sustained, comfortably hard";
             case "speed": return "Short hard reps with jogs";
             case "hills": return "Hill sprints or fast 200s";
