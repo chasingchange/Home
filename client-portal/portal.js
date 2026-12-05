@@ -71,12 +71,13 @@
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   // The six cores are a fixed set — every client has exactly these six,
-  // scored week to week. Everything else (tasks, notes, metrics, resources,
+  // scored week to week, and always listed in this order: Body, Art, Mind,
+  // Soul, Career, Life. Everything else (tasks, notes, metrics, resources,
   // wins) is a free-form list per client, loaded from Supabase.
   var CORE_DEFS = [
     { key:"body",   label:"Body",   color:"#77d770" },
-    { key:"mind",   label:"Mind",   color:"#2a9df0" },
     { key:"art",    label:"Art",    color:"#ffbd59" },
+    { key:"mind",   label:"Mind",   color:"#2a9df0" },
     { key:"soul",   label:"Soul",   color:"#aa70d7" },
     { key:"career", label:"Career", color:"#f02348" },
     { key:"life",   label:"Life",   color:"#f58b1c" }
@@ -217,7 +218,7 @@
   // answers. Like the Notion form, questions for a core only show when the
   // client picks that core. `legacy` = in the Notion database but no longer
   // asked; still shown when an imported audit has them.
-  var ONB_CORE_OPTIONS = ['Body', 'Mind', 'Art', 'Soul', 'Career', 'Life'];
+  var ONB_CORE_OPTIONS = ['Body', 'Art', 'Mind', 'Soul', 'Career', 'Life'];
   function onbIf(core){ return { key:'cores', values:[core] }; }
   var ONBOARDING_FORM = {
     key:"onboarding", label:"Onboarding form", short:"Onboarding", color:"#77d770",
@@ -3465,7 +3466,7 @@
   }
 
   // ─── Goals tab ─────────────────────────────────────────────────────────
-  // An overview card (Six Cores rail, or a six-month deadline timeline),
+  // An overview card (Six Cores rail, or a twelve-month deadline timeline),
   // status filter chips, then one section per core. Each goal row expands
   // to its milestones, the coach's note and quick status/edit controls.
   var GOAL_STATUS_COLORS = { not_started:'#5b6b7b', in_progress:'#1a6fa8', on_hold:'#a07820', achieved:'#3d8c39' };
@@ -3675,13 +3676,13 @@
     + '</div>';
   }
 
-  // Six months from the start of this month.
+  // Twelve months from the start of this month.
   function timelineRange(){
     var t = todayMidnight();
     var start = new Date(t.getFullYear(), t.getMonth(), 1);
-    var end = new Date(t.getFullYear(), t.getMonth() + 6, 1);
+    var end = new Date(t.getFullYear(), t.getMonth() + 12, 1);
     var months = [];
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 12; i++) {
       var m = new Date(t.getFullYear(), t.getMonth() + i, 1);
       months.push(m.toLocaleDateString(undefined, (i === 0 || m.getMonth() === 0) ? { month:'short', year:'numeric' } : { month:'short' }));
     }
@@ -3704,7 +3705,7 @@
 
     // Stack labels into lanes so they never overlap; labels near the right
     // edge flip to point left.
-    var width = Math.max(640, $('cpGoalsTimeline').clientWidth || $('cpGoalsTimelineWrap').clientWidth - 44 || 640);
+    var width = Math.max(960, $('cpGoalsTimeline').clientWidth || $('cpGoalsTimelineWrap').clientWidth - 44 || 960);
     var lanes = [];
     var markers = inRange.map(function(m){
       var left = pos(m.t), flip = left > 72, px = left / 100 * width;
@@ -3727,7 +3728,7 @@
     $('cpGoalsTimeline').innerHTML = '<div class="cp-gl-months">'+r.months.map(function(m){ return '<div>'+esc(m)+'</div>'; }).join('')+'</div>'
       + '<div class="cp-gl-today" style="left:'+today+'%"></div><div class="cp-gl-today-tag" style="left:'+today+'%">Today</div>'
       + markers.join('')
-      + (!markers.length ? '<div class="cp-gl-timeline-empty" style="position:absolute;left:10px;top:40px;">No deadlines in the next six months'+(goalsUi.core || goalsUi.status !== 'all' ? ' for this filter' : '')+'.</div>' : '')
+      + (!markers.length ? '<div class="cp-gl-timeline-empty" style="position:absolute;left:10px;top:40px;">No deadlines in the next twelve months'+(goalsUi.core || goalsUi.status !== 'all' ? ' for this filter' : '')+'.</div>' : '')
       + (extra.length ? '<div class="cp-gl-timeline-note" style="top:auto;bottom:0;">'+esc(extra.join(' · '))+'</div>' : '');
   }
 
