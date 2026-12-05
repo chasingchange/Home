@@ -114,12 +114,20 @@
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
       .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
       .rc-days{display:flex;flex-direction:column;}
-      .rc-day{display:grid;grid-template-columns:70px 140px minmax(0,1fr) auto;gap:14px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day{display:grid;grid-template-columns:70px minmax(0,1fr) 84px 132px 206px;grid-template-areas:"dow main dist pace acts" ". note dist pace acts";gap:0 14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day-head{padding:6px 14px 4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.45);}
+      .rc-day-head + .rc-day{border-top:none;}
+      .rc-day-dist,.rc-day-pace{font-weight:700;white-space:nowrap;}
+      .rc-day.is-rest .rc-day-dist,.rc-day.is-rest .rc-day-pace,.rc-day .is-none{color:rgba(7,31,53,.3);font-weight:600;}
+      .rc-day-main{min-width:0;grid-area:main;} .rc-day-dow{grid-area:dow;} .rc-day-dist{grid-area:dist;} .rc-day-pace{grid-area:pace;} .rc-day-acts{grid-area:acts;} .rc-day-sub{grid-area:note;min-width:0;}
+      .rc-day-what{display:block;font-size:13px;color:rgba(7,31,53,.6);margin-top:2px;}
+      .rc-day-was{display:block;font-size:12px;font-weight:700;color:#b26a00;margin-top:2px;white-space:normal;}
+      .rc-flash ul{margin:6px 0 0;padding-left:18px;font-weight:600;}
       .rc-day + .rc-day{border-top:1px solid rgba(7,31,53,.06);}
       .rc-day.is-today{background:rgba(7,31,53,.05);box-shadow:inset 0 0 0 1px rgba(7,31,53,.15);border-top-color:transparent;}
       .rc-day.is-past{opacity:.55;}
       .rc-day.is-logged{background:rgba(119,215,112,.12);}
-      .rc-day.is-skipped .rc-day-type,.rc-day.is-skipped .rc-day-desc{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);opacity:.6;}
+      .rc-day.is-skipped .rc-day-type,.rc-day.is-skipped .rc-day-what,.rc-day.is-skipped .rc-day-dist,.rc-day.is-skipped .rc-day-pace{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);opacity:.6;}
       .rc-day.is-skipped .rc-day-note{text-decoration:none;}
       .rc-day-note{display:block;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);margin-top:2px;}
       .rc-day-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;}
@@ -128,7 +136,7 @@
       .rc-act:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .rc-act--done.is-on{background:#2f8a3a;border-color:#2f8a3a;color:#fff;}
       .rc-move{height:30px;border-radius:15px;border:1px solid rgba(7,31,53,.25);padding:0 10px;font:inherit;font-size:12px;font-weight:700;color:#071f35;background:#fff;max-width:220px;}
-      .rc-flash{margin:14px 0 0;font-size:14px;font-weight:700;color:#071f35;}
+      .rc-flash{margin:14px 0 0;font-size:14px;font-weight:700;color:#071f35;padding:12px 16px;border-radius:12px;background:rgba(42,157,240,.1);}
       .rc-adjust{margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(255,189,89,.18);font-size:14px;line-height:1.5;}
       .rc-adjust-title{margin:0 0 4px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.6);}
       .rc-adjust ul{margin:0;padding-left:18px;}
@@ -149,7 +157,7 @@
       .rc-week-long{font-weight:700;white-space:nowrap;}
       .rc-week .rc-days{padding:4px 2px 8px;}
       @media(max-width:800px){.rc-top{grid-template-columns:1fr;}}
-      @media(max-width:600px){.rc-day{grid-template-columns:52px minmax(0,1fr);gap:4px 12px;}.rc-day-desc{grid-column:2;}.rc-day-acts{grid-column:2;justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
+      @media(max-width:600px){.rc-day{grid-template-columns:40px minmax(0,1fr) 54px 92px;grid-template-areas:"dow main dist pace" ". note note note" ". acts acts acts";gap:4px 8px;padding:10px 6px;font-size:13px;}.rc-day-head{padding:6px 6px 4px;font-size:10px;}.rc-day-acts{justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
 
       /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
       .cb-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
@@ -1441,9 +1449,49 @@
       var HARD = { long:1, medium:1, tempo:1, speed:1, hills:1, race:1 };
       var MAKEUP = { long:1, medium:1, tempo:1, speed:1, hills:1 };
       var STEP = unit === 'km' ? 2.5 : 1.5;
+      var LIGHTER = 0.8;
       var log = (plan.log && typeof plan.log === 'object' && !Array.isArray(plan.log)) ? JSON.parse(JSON.stringify(plan.log)) : {};
       var canLog = true;
-      var moving = null, flashMsg = '';
+      var moving = null, flashMsg = '', flashList = [];
+      var EFFORT = { long:'Easy effort', medium:'Easy effort', easy:'Easy effort', tempo:'Comfortably hard', speed:'Hard, controlled', hills:'Fast, relaxed', race:'Race effort' };
+      var RACE_DIST = { '5K':[3.1, 5], '10K':[6.2, 10], 'Half':[13.1, 21.1], 'Marathon':[26.2, 42.2] };
+      function paceSec(s){
+        var m = /^(\d+):(\d\d)(?:–(\d+):(\d\d))?/.exec(s || '');
+        if (!m) return null;
+        var a = +m[1] * 60 + +m[2], b = m[3] ? +m[3] * 60 + +m[4] : a;
+        return (a + b) / 2;
+      }
+      // A run's columns: distance, estimated pace, and the workout itself. Plans saved by the
+      // current planner carry them; older ones only have one line of text, so pull them out of that.
+      function cols(d, desc){
+        var out = { dist:null, distLabel:'', approx:false, pace:'', note:'' };
+        if (d.distLabel !== undefined || d.pace !== undefined) {
+          out.dist = d.dist == null ? null : +d.dist; out.distLabel = d.distLabel || ''; out.approx = !!d.approx;
+          out.pace = d.pace || ''; out.note = d.note || '';
+        } else if (d.type !== 'rest' && d.type !== 'strength') {
+          var t = desc;
+          var pm = /\s?·\s?(?:estimated|goal) pace (\d[\d:]*(?:–\d[\d:]*)?\/(?:mi|km))/.exec(t) || /\s?\((\d[\d:]*–\d[\d:]*\/(?:mi|km))\)/.exec(t);
+          if (pm) { out.pace = pm[1]; t = t.replace(pm[0], ''); }
+          var dm = /^(~)?(\d+(?:\.\d+)?)\s?(mi|km)\b,?\s?/.exec(t);
+          if (dm) { out.dist = +dm[2]; out.approx = !!dm[1]; out.distLabel = (dm[1] || '') + dm[2] + ' ' + dm[3]; t = t.slice(dm[0].length); }
+          else {
+            var mm = /^(?:Easy )?(\d+)(?:–(\d+))? min\s?/.exec(t);
+            if (mm && d.type === 'easy') {
+              var mins = mm[2] ? (+mm[1] + +mm[2]) / 2 : +mm[1], ps = paceSec(out.pace);
+              if (ps) { out.dist = Math.max(1, unit === 'km' ? Math.round(mins * 60 / ps) : Math.round(mins * 60 / ps * 2) / 2); out.distLabel = fmtD(out.dist); }
+              else out.distLabel = mm[0].trim();
+              t = t.slice(mm[0].length);
+            }
+          }
+          if (d.type === 'race' && out.dist == null && RACE_DIST[plan.raceLabel]) {
+            out.dist = RACE_DIST[plan.raceLabel][unit === 'km' ? 1 : 0]; out.distLabel = out.dist + ' ' + unit;
+          }
+          t = t.replace(/^\s*[·,]\s*/, '').trim();
+          out.note = t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+        } else out.note = desc;
+        if (!out.pace && RUN[d.type]) out.pace = EFFORT[d.type] || '';
+        return out;
+      }
       function parseDist(s){ var m = /^(\d+(?:\.\d+)?)\s?(mi|km)\b/.exec(s || ''); return m ? parseFloat(m[1]) : null; }
       function fmtD(x){ return (unit === 'km' ? Math.round(x) : Math.round(x * 2) / 2) + ' ' + unit; }
       function dateOf(o){ return addDays(start, o); }
@@ -1455,6 +1503,7 @@
           if (d.type === 'rest') return;
           var o = wi * 7 + d.day;
           var it = { key:String(o), o0:o, wi:wi, pos:o, type:d.type, label:d.label, color:d.color, desc:cleanDesc(d.desc), run:!!RUN[d.type] };
+          var c = cols(d, it.desc); for (var f in c) it[f] = c[f];
           items.push(it); byKey[it.key] = it;
         }); });
         var raceIt = items.filter(function(x){ return x.type === 'race'; })[0];
@@ -1477,7 +1526,7 @@
             it.status = 'skip';
             if (e.makeup != null) {
               var m = log['m' + it.key] || {};
-              var mk = { key:'m' + it.key, o0:it.o0, wi:it.wi, pos:+e.makeup, type:it.type, label:it.label, color:it.color, desc:it.desc, run:true, makeup:true, of:it, status: m.skip ? 'skip' : m.done ? 'done' : '' };
+              var mk = { key:'m' + it.key, o0:it.o0, wi:it.wi, pos:+e.makeup, type:it.type, label:it.label, color:it.color, desc:it.desc, dist:it.dist, distLabel:it.distLabel, approx:it.approx, pace:it.pace, note:it.note, run:true, makeup:true, of:it, status: m.skip ? 'skip' : m.done ? 'done' : '' };
               it.madeUp = mk; items.push(mk);
             }
           } else if (e.done) it.status = 'done';
@@ -1486,16 +1535,41 @@
           if (!mk.makeup) return;
           items.forEach(function(x){ if (x.run && !x.makeup && x.type === 'easy' && x.pos === mk.pos && x.status !== 'skip') { x.replaced = mk; } });
         });
-        // long runs after a missed one build back up gradually
+        // A week with two or more missed runs (skipped and not made up) makes the next week lighter:
+        // its easy, medium-long and long runs drop by LIGHTER so you ease back in.
+        var missedIn = function(wi){
+          return items.filter(function(x){ return x.wi === wi && x.run && !x.makeup && x.type !== 'race' && x.status === 'skip' && (!x.madeUp || x.madeUp.status === 'skip'); }).length;
+        };
+        var lighter = [];
+        for (var wi = 0; wi < n - 1; wi++) {
+          var mN = missedIn(wi);
+          if (mN >= 2 && !plan.weeks[wi + 1].isRace) lighter[wi + 1] = mN;
+        }
+        var ease = function(x, to, why){
+          if (!x || x.dist == null || to >= x.dist - 0.01) return;
+          x.was = x.distLabel; x.why = why; x.dist = to; x.distLabel = fmtD(to);
+          x.desc = x.desc.replace(/^~?\d+(?:\.\d+)?\s?(mi|km)\b/, x.distLabel);
+        };
+        items.forEach(function(x){
+          if (!lighter[x.wi] || x.makeup || (x.type !== 'easy' && x.type !== 'medium')) return;
+          var to = unit === 'km' ? Math.round(x.dist * LIGHTER) : Math.round(x.dist * LIGHTER * 2) / 2;
+          ease(x, Math.max(1, to), lighter[x.wi] + ' runs missed in week ' + x.wi);
+        });
+        // long runs after a missed one (or after a lighter week) build back up gradually
         var eased = [], prev = null, cap = false;
         plan.weeks.forEach(function(w, wi){
           var base = w.isRace ? null : parseDist(w.long);
           if (base == null) return;
           var lr = items.filter(function(x){ return x.wi === wi && x.type === 'long' && !x.makeup; })[0];
           var eff = cap && prev != null ? Math.min(base, prev + STEP) : base;
+          var why = 'building back after a missed long run';
+          if (lighter[wi]) {
+            var lt = unit === 'km' ? Math.round(base * LIGHTER) : Math.round(base * LIGHTER * 2) / 2;
+            if (lt < eff) { eff = lt; why = 'lighter week after ' + lighter[wi] + ' missed runs'; cap = true; }
+          }
           if (eff < base - 0.01) {
             eased[wi] = { from:base, to:eff };
-            [lr, lr && lr.madeUp].forEach(function(x){ if (x) x.desc = x.desc.replace(/^\d+(?:\.\d+)?\s?(mi|km)\b/, fmtD(eff)); });
+            [lr, lr && lr.madeUp].forEach(function(x){ ease(x, eff, why); });
           } else cap = false;
           var missed = lr && lr.status === 'skip' && (!lr.madeUp || lr.madeUp.status === 'skip');
           if (missed) cap = true; else prev = eff;
@@ -1531,24 +1605,32 @@
           (date < today && !(it && it.status) ? ' is-past' : '') + (it && it.status === 'done' ? ' is-logged' : '') +
           (it && (it.status === 'skip' || it.replaced) ? ' is-skipped' : '');
         var dow = first ? DOW[o % 7] + '<small>' + short(date) + '</small>' : '';
-        var type, desc, acts = '';
+        var type, desc, acts = '', dist = '', pace = '';
+        var none = '<span class="is-none">—</span>';
         if (!it) {
           type = '<i style="background:rgba(7,31,53,.2)"></i>No run';
-          desc = ghost ? esc(ghost) : 'No run today.';
+          desc = ghost ? '<span class="rc-day-what">' + esc(ghost) + '</span>' : '';
+          dist = pace = none;
         } else {
           var lbl = it.type === 'rest' ? 'No run' : it.label + (it.makeup ? ' · make-up' : '');
           type = '<i style="background:' + esc(it.color) + '"></i>' + esc(lbl);
+          dist = it.distLabel ? esc(it.distLabel) + (it.was ? '<span class="rc-day-was">was ' + esc(it.was) + '</span>' : '') : none;
+          pace = it.pace ? esc(it.pace) : none;
           var extra = [];
           if (it.status === 'skip') extra.push(it.madeUp ? 'Skipped · made up ' + DOW[it.madeUp.pos % 7] : 'Skipped');
           if (it.replaced) extra.push('Swapped out for the make-up ' + it.replaced.label.toLowerCase());
           if (it.makeup) extra.push('For the ' + it.label.toLowerCase() + ' skipped ' + DOW[it.of.pos % 7]);
           if (it.moved) extra.push('Moved from ' + DOW[it.o0 % 7]);
           if (it.swapped) extra.push('Moved from ' + DOW[it.o0 % 7] + ' (swapped)');
-          desc = esc(it.desc) + (extra.length ? '<span class="rc-day-note">' + esc(extra.join(' · ')) + '</span>' : '');
+          if (it.was) extra.push('Updated: ' + it.why);
+          desc = (it.note ? '<span class="rc-day-what">' + esc(it.note) + '</span>' : '') +
+            (extra.length ? '<span class="rc-day-note">' + esc(extra.join(' · ')) + '</span>' : '');
           if (canLog && it.run && !it.replaced) acts = actsHtml(it);
         }
-        return '<div class="' + cls + '"><span class="rc-day-dow">' + dow + '</span><span class="rc-day-type">' + type + '</span>' +
-          '<span class="rc-day-desc">' + desc + '</span><span class="rc-day-acts">' + acts + '</span></div>';
+        return '<div class="' + cls + '"><span class="rc-day-dow">' + dow + '</span>' +
+          '<span class="rc-day-main"><span class="rc-day-type">' + type + '</span></span>' + (desc ? '<span class="rc-day-sub">' + desc + '</span>' : '') +
+          '<span class="rc-day-dist">' + dist + '</span><span class="rc-day-pace">' + pace + '</span>' +
+          '<span class="rc-day-acts">' + acts + '</span></div>';
       }
 
       function actsHtml(it){
@@ -1581,7 +1663,8 @@
             out += rowHtml(null, o, true, gone ? gone.label + ' moved to ' + DOW[gone.pos % 7] : '');
           } else here.forEach(function(it, i){ out += rowHtml(it, o, i === 0); });
         }
-        return '<div class="rc-days">' + out + '</div>';
+        var head = '<div class="rc-day rc-day-head" aria-hidden="true"><span>Date</span><span>Type</span><span>Distance</span><span>Estimated pace</span><span></span></div>';
+        return '<div class="rc-days">' + head + out + '</div>';
       }
       function weekLong(w, wi){ return D.eased[wi] ? fmtD(D.eased[wi].to) : w.long; }
       function weekDone(wi){
@@ -1595,9 +1678,9 @@
         D.items.forEach(function(x){
           if (x.makeup && x.pos >= todayOff && !x.status) out.push('Make-up ' + x.label.toLowerCase() + ' on ' + longDate(x.pos) + ', for the one skipped ' + longDate(x.of.pos) + '.');
         });
-        D.eased.forEach(function(e, wi){
-          if (e && wi >= cur) out.push('Week ' + (wi + 1) + ' long run: ' + fmtD(e.to) + ' (was ' + fmtD(e.from) + '), building back up after a missed long run.');
-        });
+        D.items.filter(function(x){ return x.was && x.pos >= todayOff && x.status !== 'skip' && !x.replaced; })
+          .sort(function(a, b){ return a.pos - b.pos; })
+          .forEach(function(x){ out.push(longDate(x.pos) + ' · ' + x.label + ': ' + x.distLabel + ' (was ' + x.was + '), ' + x.why + '.'); });
         return out;
       }
 
@@ -1625,7 +1708,8 @@
             return '<div><dt>' + esc(p.name) + '</dt><dd>' + esc(p.value || p.sub) + '</dd></div>';
           }).join('') + '</dl></div>' : '') + '</div></div>';
 
-        html += '<p class="rc-flash" role="status" aria-live="polite"' + (flashMsg ? '' : ' hidden') + '>' + esc(flashMsg) + '</p>';
+        html += '<div class="rc-flash" role="status" aria-live="polite"' + (flashMsg ? '' : ' hidden') + '>' + esc(flashMsg) +
+          (flashList.length ? '<ul>' + flashList.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
         var adj = adjustments();
         if (adj.length) html += '<div class="rc-adjust"><p class="rc-adjust-title">Plan updated</p><ul>' + adj.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>';
 
@@ -1637,7 +1721,7 @@
             '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(weekLong(w, cur))) + esc(weekDone(cur)) + '</p>' + dayRows(cur);
         }
 
-        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or move or skip one.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
+        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or move or skip one. Skip a run and the runs after it update on their own. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
           return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '" data-i="' + i + '"' + (openWeeks.indexOf(String(i)) >= 0 ? ' open' : '') + '><summary>' +
             '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
             '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
@@ -1653,15 +1737,41 @@
         if (!Object.keys(log[k]).length) delete log[k];
       }
       var saveChain = Promise.resolve();
-      function commit(before, msg){
+      // What a change did to the runs still ahead: day, distance, swaps and make-ups.
+      function snap(d){
+        var m = {};
+        d.items.forEach(function(x){ if (x.run) m[x.key] = { pos:x.pos, distLabel:x.distLabel, label:x.label, replaced:!!x.replaced, makeup:!!x.makeup }; });
+        return m;
+      }
+      function changes(before, after, key){
+        var out = [], seen = {};
+        var skipKeys = {}; skipKeys[key] = 1; skipKeys['m' + key.replace(/^m/, '')] = 1;
+        after.items.filter(function(x){ return x.run; }).sort(function(a, b){ return a.pos - b.pos; }).forEach(function(x){
+          seen[x.key] = 1;
+          var b = before[x.key];
+          if (skipKeys[x.key] || x.pos < todayOff || x.status === 'skip') return;
+          var name = x.label + (x.makeup ? ' (make-up)' : '');
+          if (!b) { out.push(longDate(x.pos) + ' · ' + name + ' added: ' + x.distLabel + '.'); return; }
+          if (x.replaced && !b.replaced) { out.push(longDate(x.pos) + ' · ' + name + ' swapped out for the make-up ' + x.replaced.label.toLowerCase() + '.'); return; }
+          if (!x.replaced && b.replaced) out.push(longDate(x.pos) + ' · ' + name + ' back on: ' + x.distLabel + '.');
+          if (b.pos !== x.pos) out.push(name + ' moved from ' + longDate(b.pos) + ' to ' + longDate(x.pos) + '.');
+          if (b.distLabel !== x.distLabel && !x.replaced) out.push(longDate(x.pos) + ' · ' + name + ': ' + x.distLabel + ' (was ' + b.distLabel + ')' + (x.why ? ', ' + x.why : '') + '.');
+        });
+        Object.keys(before).forEach(function(k){
+          if (!seen[k] && !skipKeys[k] && before[k].pos >= todayOff) out.push(longDate(before[k].pos) + ' · ' + before[k].label + (before[k].makeup ? ' (make-up)' : '') + ' removed.');
+        });
+        return out;
+      }
+      function commit(before, msg, list){
         flashMsg = msg || '';
+        flashList = list || [];
         moving = null;
         render();
         var snapshot = JSON.parse(JSON.stringify(log));
         saveChain = saveChain.then(function(){
           var next = Object.assign({}, plan, { log:snapshot });
           return ctx.sb.from('client_race_plans').update({ plan:next, updated_by:ctx.userId }).eq('client_id', ctx.clientId).then(function(r){
-            if (r.error) { log = before; flashMsg = 'Couldn’t save that change. Try again.'; render(); }
+            if (r.error) { log = before; flashMsg = 'Couldn’t save that change. Try again.'; flashList = []; render(); }
             else plan = next;
           });
         });
@@ -1684,7 +1794,7 @@
         } else if (kind === 'skip') {
           if (it.makeup) {
             e.skip = true; e.done = null;
-            msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.' + (it.type === 'long' ? ' Your next long runs build back up gradually.' : '');
+            msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.';
           } else {
             e.done = null;
             var mk = findMakeup(d, it);
@@ -1693,7 +1803,7 @@
               var swap = d.items.filter(function(x){ return x.run && x.pos === mk && x.type === 'easy' && x.status !== 'skip'; })[0];
               msg = it.label + ' skipped. Made up on ' + longDate(mk) + (swap ? ', in place of the easy run' : '') + '.';
             } else if (it.type === 'long') {
-              msg = 'Long run skipped. No open day left this week, so your next long runs build back up gradually.';
+              msg = 'Long run skipped. No open day left this week to make it up.';
             } else if (MAKEUP[it.type]) {
               msg = it.label + ' skipped. No open day left this week to make it up.';
             } else {
@@ -1707,7 +1817,10 @@
           msg = 'Skip undone.';
         }
         tidy(key);
-        commit(before, msg);
+        var list = (kind === 'skip' || kind === 'unskip') ? changes(snap(d), derive(), key) : [];
+        if (kind === 'skip') msg += list.length ? ' Your plan updated:' : ' Nothing else needed to change; the rest of your plan stays the same.';
+        else if (kind === 'unskip' && list.length) msg += ' Back to the plan:';
+        commit(before, msg, list);
       }
 
       body.addEventListener('click', function(ev){
@@ -1715,7 +1828,7 @@
         if (!b || !body.contains(b)) return;
         ev.preventDefault();
         var kind = b.dataset.act;
-        if (kind === 'move') { moving = b.dataset.key; flashMsg = ''; render(); var s = body.querySelector('.rc-move'); if (s) s.focus(); return; }
+        if (kind === 'move') { moving = b.dataset.key; flashMsg = ''; flashList = []; render(); var s = body.querySelector('.rc-move'); if (s) s.focus(); return; }
         if (kind === 'cancel') { moving = null; render(); return; }
         act(kind, b.dataset.key);
       });
