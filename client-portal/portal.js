@@ -459,6 +459,9 @@
   var isCoachUser = false;
   var isCoachSession = false;
   var clientMode = false;
+  // The coach's own portal ("My portal" coach tab): the coach uses the portal
+  // as a client of their own, so the coach flags are off while it's open.
+  var ownPortal = false;
   var coachUser = null;
   var coachProfile = null;
   var ownProfile = null;   // the signed-in client's own profile row (nickname editing)
@@ -951,6 +954,7 @@
     isCoachUser  = (profile && profile.role === 'coach') || user.email === COACH_EMAIL;
     isCoachSession = isCoachUser;
     clientMode   = false;
+    ownPortal    = false;
     coachUser    = isCoachUser ? user : null;
     coachProfile = isCoachUser ? profile : null;
 
@@ -971,7 +975,8 @@
       $('cpWelcome').textContent   = 'Welcome back, ' + firstNameOf(profile, user) + '.';
       $('cpRouteLine').textContent = 'Coach Dashboard';
       renderViewToggle();
-      loadRoster().then(openDeepLinkedClient).then(openDeepLinkedTool);
+      if (new URLSearchParams(window.location.search).get('me')) { loadRoster(); enterOwnPortal(); }
+      else loadRoster().then(openDeepLinkedClient).then(openDeepLinkedTool);
     } else {
       state.view = 'client';
       // ../body/ links here with #calendar so adding a workout is one tap away.
@@ -1768,6 +1773,7 @@
   function writeClientParam(clientId){
     var q = new URLSearchParams(window.location.search);
     q.delete('tab');
+    q.delete('me');
     if (clientId) q.set('client', clientId); else q.delete('client');
     if (clientId && clientMode) q.set('as', 'client'); else q.delete('as');
     // Back on the roster: the coach tab they were on (Forms, Competencies…).
@@ -1808,7 +1814,46 @@
     loadRoster();
   }
 
-  $('cpBackToRoster').addEventListener('click', exitClientPortalView);
+  $('cpBackToRoster').addEventListener('click', function(){
+    if (ownPortal) exitOwnPortal(); else exitClientPortalView();
+  });
+
+  // ─── Coach: my own portal ─────────────────────────────────────────────
+  // The "My portal" coach tab opens the coach's own portal: their own goals,
+  // habits, to-dos, calendar and Body / Mind / Life, saved under their own
+  // id. It runs exactly as a client's session would (the coach flags are
+  // off), so the calendar connects the coach's own Google / Outlook account
+  // and there are no coach controls. ?me=1 keeps it open on refresh.
+  function enterOwnPortal(){
+    if (!coachUser || ownPortal) return;
+    if (state.view === 'client') exitClientPortalView();
+    ownPortal = true;
+    clientMode = false;
+    isCoachSession = false;
+    isCoachUser = false;
+    ownProfile = coachProfile;
+    var q = new URLSearchParams(window.location.search);
+    ['client', 'as', 'open', 'tab'].forEach(function(k){ q.delete(k); });
+    q.set('me', '1');
+    writeUrl(window.location.pathname + '?' + q.toString() + window.location.hash);
+    state.view = 'client';
+    state.portalTab = tabFromHash() || 'portal';
+    $('cpBackToRoster').hidden = false;
+    $('cpBackToRoster').textContent = '← Back to coach dashboard';
+    renderViewToggle();
+    loadClientPortal(coachUser.id, preferredNameOf(coachProfile, coachUser));
+  }
+
+  function exitOwnPortal(){
+    if (!ownPortal) return;
+    ownPortal = false;
+    isCoachSession = true;
+    isCoachUser = true;
+    ownProfile = null;
+    $('cpBackToRoster').textContent = '← Back to dashboard';
+    exitClientPortalView();
+    setCoachSection('dashboard');
+  }
 
   // ─── Coach: import a client from Notion (client-portal/notion-import.js) ─
   var viewingClientFullName = '';
@@ -9383,7 +9428,7 @@
       : 'Upcoming events from your connected calendars. Your coach can see these too.';
     renderSessionCTA();
     calRenderButtons();
-    $('cpCalRoutineLink').href = './body/' + (isCoachSession && viewingClientId ? '?client=' + encodeURIComponent(viewingClientId) : '');
+    $('cpCalRoutineLink').href = './body/' + ((isCoachSession || ownPortal) && viewingClientId ? '?client=' + encodeURIComponent(viewingClientId) : '');
     calPaintStatus();
     calRenderCalendar();
   }
@@ -10713,6 +10758,8 @@
     if (!currentUser) return;
     var q = new URLSearchParams(window.location.search);
     var tab = tabFromHash() || 'portal';
+    if (ownPortal && !q.get('me')) exitOwnPortal();
+    else if (!ownPortal && isCoachSession && q.get('me')) { enterOwnPortal(); return; }
     if (!isCoachSession) {
       if (state.view === 'client') setPortalTab(tab);
       return;
@@ -10787,6 +10834,7 @@
   }
   $('cpCoachNav').addEventListener('coachnav', function(e){
     var key = e.detail && e.detail.key;
+    if (key === 'me') { enterOwnPortal(); return; }
     setCoachSection(key);
   });
 
