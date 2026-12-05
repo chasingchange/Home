@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goals redesign: previews</title>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700;800&family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#071f35;--line:rgba(7,31,53,.1);--muted:rgba(7,31,53,.55);--bg:#f4f6f8;
+    --body:#77d770;--art:#ffbd59;--mind:#2a9df0;--soul:#aa70d7;--career:#f02348;--life:#f58b1c;
+    --ns:#c4c9cf;--ip:#fdab3d;--oh:#9aadbd;--ach:#00c875;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Mulish",sans-serif;color:var(--navy);background:var(--bg);}
+  h1,h2,h3{font-family:"Raleway",sans-serif;letter-spacing:-.01em;margin:0}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+  .intro{margin-bottom:28px}
+  .intro h1{font-size:30px;font-weight:800}
+  .intro p{color:var(--muted);margin:6px 0 0;max-width:720px;line-height:1.5}
+  .tabs{display:flex;gap:8px;margin:22px 0 18px;flex-wrap:wrap}
+  .tabs button{all:unset;cursor:pointer;padding:10px 18px;border-radius:999px;background:#fff;border:1px solid var(--line);font-family:Raleway;font-weight:700;font-size:14px}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .panel{display:none}.panel.on{display:block}
+  .note{background:#fff;border:1px dashed rgba(7,31,53,.25);border-radius:14px;padding:12px 16px;font-size:14px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+  .note b{color:var(--navy)}
+
+  /* core legend */
+  .cores{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .core-chip{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+  .core-chip i{width:10px;height:10px;border-radius:50%}
+
+  /* ── Board (Option A) ── */
+  .board{background:#fff;border-radius:18px;padding:18px;box-shadow:0 1px 2px rgba(7,31,53,.05)}
+  .group{margin-bottom:22px}
+  .group-head{display:flex;align-items:center;gap:10px;margin:0 0 8px 2px}
+  .group-head b{font-family:Raleway;font-size:17px;font-weight:800}
+  .group-head span{font-size:13px;color:var(--muted)}
+  .tbl{border:1px solid var(--line);border-radius:10px;overflow:hidden;border-left:6px solid var(--c)}
+  .tr{display:grid;grid-template-columns:28px minmax(220px,1fr) 140px 170px 120px 110px;align-items:stretch;border-top:1px solid var(--line);min-height:44px;background:#fff}
+  .tr:first-child{border-top:0}
+  .tr.head{background:#fafbfc;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;min-height:34px}
+  .tr > div{display:flex;align-items:center;padding:0 10px;border-left:1px solid var(--line);min-width:0}
+  .tr > div:first-child,.tr > div:nth-child(2){border-left:0}
+  .tr.head > div{justify-content:center}.tr.head > div:nth-child(2){justify-content:flex-start}
+  .handle{cursor:grab;color:rgba(7,31,53,.3);font-size:14px;justify-content:center;user-select:none}
+  .tr:hover .handle{color:rgba(7,31,53,.6)}
+  .name{gap:8px;font-weight:700;font-size:14.5px}
+  .name .toggle{all:unset;cursor:pointer;width:18px;text-align:center;color:var(--muted);transition:transform .15s}
+  .name .toggle.open{transform:rotate(90deg)}
+  .name .count{font-size:12px;font-weight:700;color:var(--muted);background:rgba(7,31,53,.06);border-radius:6px;padding:1px 6px}
+  .status{justify-content:center;color:#fff;font-weight:700;font-size:13px;padding:0 !important;cursor:pointer}
+  .status span{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+  .s-ns{background:var(--ns)}.s-ip{background:var(--ip)}.s-oh{background:var(--oh)}.s-ach{background:var(--ach)}
+  .prog{gap:8px;font-size:12px;color:var(--muted);font-weight:700}
+  .bar{flex:1;height:8px;border-radius:99px;background:rgba(7,31,53,.08);overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--ach);transition:width .25s}
+  .due{justify-content:center;font-size:13px;font-weight:600}
+  .quest{justify-content:center;font-size:12px;font-weight:700}
+  .quest em{font-style:normal;padding:3px 9px;border-radius:99px;background:rgba(7,31,53,.06)}
+  .quest em.main{background:#071f35;color:#fff}
+  .sub{background:#fbfcfd}
+  .sub .name{font-weight:600;font-size:14px;padding-left:34px}
+  .sub.sub2 .name{padding-left:62px;font-size:13.5px}
+  .chk{all:unset;cursor:pointer;width:18px;height:18px;border-radius:5px;border:2px solid rgba(7,31,53,.25);display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:12px;color:#fff}
+  .chk.on{background:var(--ach);border-color:var(--ach)}
+  .done-txt{text-decoration:line-through;color:var(--muted)}
+  .add-row{grid-template-columns:28px 1fr}
+  .add-row input{all:unset;font-size:13.5px;color:var(--muted);width:100%}
+  .dragging{opacity:.4}
+  .drop-line{box-shadow:inset 0 3px 0 #0071e3}
+
+  /* ── Centered editor (Option B) ── */
+  .stage{position:relative;background:rgba(7,31,53,.45);border-radius:22px;padding:40px 24px;display:flex;justify-content:center;min-height:640px}
+  .modal{width:100%;max-width:980px;background:#fff;border-radius:22px;box-shadow:0 30px 80px rgba(7,31,53,.35);display:grid;grid-template-columns:1fr 300px;overflow:hidden}
+  .m-main{padding:26px 28px 28px}
+  .m-side{background:#fafbfc;border-left:1px solid var(--line);padding:26px 22px}
+  .m-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .crumb{font-size:12px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .crumb i{width:9px;height:9px;border-radius:50%}
+  .x{all:unset;cursor:pointer;margin-left:auto;width:32px;height:32px;border-radius:50%;background:rgba(7,31,53,.06);display:flex;align-items:center;justify-content:center}
+  .m-title{all:unset;display:block;width:100%;font-family:Raleway;font-weight:800;font-size:26px;margin:6px 0 4px}
+  .m-desc{all:unset;display:block;width:100%;color:var(--muted);font-size:14.5px;line-height:1.5;margin-bottom:18px}
+  .m-prog{display:flex;align-items:center;gap:12px;margin-bottom:18px;font-size:13px;font-weight:700;color:var(--muted)}
+  .kicker{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+  .todo{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;border:1px solid transparent}
+  .todo:hover{background:#f7f9fb;border-color:var(--line)}
+  .todo .grip{cursor:grab;color:rgba(7,31,53,.25);user-select:none}
+  .todo:hover .grip{color:rgba(7,31,53,.55)}
+  .todo .lbl{flex:1;font-size:14.5px;font-weight:600}
+  .todo .meta{font-size:12px;color:var(--muted);font-weight:700}
+  .todo .exp{all:unset;cursor:pointer;color:var(--muted);width:16px;text-align:center;transition:transform .15s}
+  .todo .exp.open{transform:rotate(90deg)}
+  .subs{margin-left:44px;border-left:2px solid var(--line);padding-left:8px}
+  .subs .todo .lbl{font-size:14px;font-weight:500}
+  .add{display:flex;gap:8px;margin-top:8px}
+  .add input{flex:1;height:40px;border-radius:10px;border:1px solid rgba(7,31,53,.16);padding:0 12px;font:inherit;font-size:14px}
+  .btn{all:unset;cursor:pointer;height:40px;padding:0 16px;border-radius:999px;background:var(--navy);color:#fff;font-family:Raleway;font-weight:700;font-size:14px;display:inline-flex;align-items:center}
+  .btn.ghost{background:rgba(7,31,53,.06);color:var(--navy)}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-family:Raleway;font-weight:700;font-size:13px;margin-bottom:6px}
+  .field select,.field input,.field textarea{width:100%;height:38px;border-radius:10px;border:1px solid rgba(7,31,53,.16);padding:0 10px;font:inherit;font-size:14px;background:#fff}
+  .field textarea{height:80px;padding:10px;resize:none}
+  .core-pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .core-pick button{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);font-size:13px;font-weight:700;background:#fff}
+  .core-pick button i{width:9px;height:9px;border-radius:50%}
+  .core-pick button.on{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy)}
+  .status-big{height:40px;border-radius:10px;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px;transition:background .25s}
+  .flash{animation:flash .9s ease}
+  @keyframes flash{0%{box-shadow:0 0 0 0 rgba(253,171,61,.8)}100%{box-shadow:0 0 0 12px rgba(253,171,61,0)}}
+  .m-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+  .toast{font-size:12.5px;color:#a26300;font-weight:700;min-height:18px;margin-top:6px}
+
+  /* ── Kanban (Option C) ── */
+  .kan{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .col{background:#fff;border-radius:16px;padding:12px;min-height:420px}
+  .col-head{display:flex;align-items:center;gap:8px;font-family:Raleway;font-weight:800;font-size:14px;margin:2px 4px 12px}
+  .col-head i{width:10px;height:10px;border-radius:3px}
+  .card{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:12px;margin-bottom:10px;cursor:grab;background:#fff}
+  .card h3{font-size:14.5px;font-weight:800;margin-bottom:6px}
+  .card .cmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:700;margin-top:8px}
+  @media (max-width:860px){.modal{grid-template-columns:1fr}.m-side{border-left:0;border-top:1px solid var(--line)}.kan{grid-template-columns:1fr 1fr}.tr{grid-template-columns:24px minmax(160px,1fr) 110px 120px}.tr>div:nth-child(5),.tr>div:nth-child(6){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Goals → Projects: three previews</h1>
+    <p>These are mockups to react to. Everything is clickable: drag the ⋮⋮ handles to reorder, tick a to-do and watch the status turn to <b>In progress</b>, open the ▸ arrows to see subtasks. Cores always run Body, Art, Mind, Soul, Career, Life.</p>
+  </div>
+
+  <div class="cores" id="coreLegend"></div>
+
+  <div class="tabs">
+    <button class="on" data-tab="a">A · Project board (Monday-style)</button>
+    <button data-tab="b">B · Centered editor</button>
+    <button data-tab="c">C · Status board (Kanban)</button>
+  </div>
+
+  <section class="panel on" id="tab-a">
+    <div class="note"><b>A · Project board.</b> Each goal is a row in a table grouped by core, like a Monday board. The status is a coloured cell you click to change. Open a row to see its to-dos, and open a to-do to see its subtasks. You can drag rows inside a group, or drag a to-do. Clicking a goal's name opens editor B in the middle of the screen.</div>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="panel" id="tab-b">
+    <div class="note"><b>B · Centered editor.</b> The old side panel, moved to the middle and made about twice as wide. The left side holds the project: title, "how you'll know", and to-dos you can drag, with subtasks under them. The right side holds the details: status, core, quest, deadline and coach note. Tick any to-do on a <i>Not started</i> goal and the status flips to <i>In progress</i> on its own.</div>
+    <div class="stage"><div class="modal" id="modal"></div></div>
+  </section>
+
+  <section class="panel" id="tab-c">
+    <div class="note"><b>C · Status board (optional extra view).</b> The same projects, sorted into columns by status. Drag a card to another column to change its status. This could sit next to "Six Cores" and "Deadlines" as a third view toggle.</div>
+    <div class="kan" id="kan"></div>
+  </section>
+</div>
+
+<script>
+const CORES=[["body","Body","#77d770"],["art","Art","#ffbd59"],["mind","Mind","#2a9df0"],["soul","Soul","#aa70d7"],["career","Career","#f02348"],["life","Life","#f58b1c"]];
+const ST={ns:["Not started","s-ns","#c4c9cf"],ip:["In progress","s-ip","#fdab3d"],oh:["On hold","s-oh","#9aadbd"],ach:["Achieved","s-ach","#00c875"]};
+const ORDER=["ns","ip","oh","ach"];
+let uid=0;const T=(t,done,subs,due)=>({id:++uid,t,done:!!done,subs:subs||[],due:due||"",open:false});
+let goals=[
+ {id:"g1",core:"body",title:"Run a half marathon",desc:"Cross the finish line under 2:15",status:"ip",due:"Apr 12",quest:"Main",open:true,todos:[
+   T("Build to 20 miles a week",1,[T("Week 1: 10 mi",1),T("Week 2: 12 mi",1),T("Week 3: 15 mi")],"Jan 4"),
+   T("Sign up for the race",1,[],"Dec 20"),T("Long run of 10 miles",0,[],"Feb 28")]},
+ {id:"g2",core:"body",title:"Reach 175 lbs",desc:"Down from 188 at a safe pace",status:"ns",due:"Mar 1",quest:"Side",todos:[T("Log food 6 days a week"),T("Weigh in every Monday")]},
+ {id:"g3",core:"art",title:"Finish the memoir draft",desc:"All 14 chapters in one doc",status:"ip",due:"Jun 30",quest:"Main",todos:[T("Outline every chapter",1),T("Write chapters 1–5",0,[T("Ch 1",1),T("Ch 2"),T("Ch 3"),T("Ch 4"),T("Ch 5")])]},
+ {id:"g4",core:"mind",title:"Read 12 books this year",desc:"One a month",status:"oh",due:"Dec 31",quest:"",todos:[T("Pick January's book")]},
+ {id:"g5",core:"career",title:"Save up $6,000",desc:"Emergency fund in a separate account",status:"ns",due:"Aug 1",quest:"Main",todos:[
+   T("Open a high-yield savings account",0,[T("Compare 3 banks"),T("Open the account")]),
+   T("Set up auto-transfer",0,[T("$250 every payday")]),
+   T("First $1,000",0,[],"Feb 1"),T("Halfway: $3,000",0,[],"May 1"),T("$6,000",0,[],"Aug 1")]},
+ {id:"g6",core:"life",title:"Move into a new apartment",desc:"Signed lease by spring",status:"ns",due:"Apr 30",quest:"Side",todos:[T("Set a budget"),T("Tour 5 places")]},
+];
+const core=k=>CORES.find(c=>c[0]===k);
+const all=t=>[t,...t.subs.flatMap(all)];
+const leaf=g=>g.todos.flatMap(t=>t.subs.length?t.subs:[t]);
+const pct=g=>{const l=leaf(g);return l.length?Math.round(l.filter(x=>x.done).length/l.length*100):0};
+const find=(id,list)=>{for(const t of list){if(t.id===id)return{t,list};const r=find(id,t.subs);if(r)return r}};
+let editing="g5";
+
+document.getElementById("coreLegend").innerHTML=CORES.map(c=>`<span class="core-chip"><i style="background:${c[2]}"></i>${c[1]}</span>`).join("");
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button,.panel").forEach(x=>x.classList.remove("on"));b.classList.add("on");document.getElementById("tab-"+b.dataset.tab).classList.add("on")});
+
+function tick(g,t){
+  t.done=!t.done;
+  if(t.subs.length) t.subs.forEach(s=>s.done=t.done);
+  // parent auto-completes when all subs done
+  g.todos.forEach(p=>{if(p.subs.length)p.done=p.subs.every(s=>s.done)});
+  let flipped=false;
+  if(t.done&&g.status==="ns"){g.status="ip";flipped=true}
+  if(leaf(g).every(x=>x.done)&&leaf(g).length&&g.status!=="ach"){g.status="ach";flipped="ach"}
+  renderAll();
+  if(flipped){const el=document.querySelector(`[data-flash="${g.id}"]`);if(el){el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash")}
+    const ts=document.getElementById("toast");if(ts&&g.id===editing)ts.textContent=flipped==="ach"?"Every to-do is done: marked Achieved.":"Status moved to In progress because you ticked a to-do.";}
+}
+
+/* ── A ── */
+function rowTodo(g,t,lvl){
+  const c=all(t).length-1;
+  let h=`<div class="tr sub ${lvl>1?"sub2":""}" draggable="true" data-drag="t:${g.id}:${t.id}">
+    <div class="handle">⋮⋮</div>
+    <div class="name"><button class="chk ${t.done?"on":""}" data-tick="${g.id}:${t.id}">${t.done?"✓":""}</button>
+      ${t.subs.length?`<button class="toggle ${t.open?"open":""}" data-topen="${g.id}:${t.id}">▸</button>`:""}
+      <span class="${t.done?"done-txt":""}">${t.t}</span>${t.subs.length?`<span class="count">${t.subs.filter(s=>s.done).length}/${t.subs.length}</span>`:""}</div>
+    <div class="status"><span class="${t.done?"s-ach":"s-ns"}">${t.done?"Done":"To do"}</span></div>
+    <div class="prog"></div><div class="due">${t.due||"—"}</div><div class="quest"></div></div>`;
+  if(t.open) h+=t.subs.map(s=>rowTodo(g,s,lvl+1)).join("");
+  return h;
+}
+function renderBoard(){
+  document.getElementById("board").innerHTML=CORES.map(c=>{
+    const gs=goals.filter(g=>g.core===c[0]);if(!gs.length)return"";
+    return `<div class="group"><div class="group-head"><i style="width:12px;height:12px;border-radius:50%;background:${c[2]}"></i><b style="color:${c[2]}">${c[1]}</b><span>${gs.length} project${gs.length>1?"s":""}</span></div>
+    <div class="tbl" style="--c:${c[2]}">
+      <div class="tr head"><div></div><div>Project</div><div>Status</div><div>Progress</div><div>Deadline</div><div>Quest</div></div>
+      ${gs.map(g=>{const s=ST[g.status],p=pct(g);
+        return `<div class="tr" draggable="true" data-drag="g:${g.id}">
+          <div class="handle">⋮⋮</div>
+          <div class="name"><button class="toggle ${g.open?"open":""}" data-gopen="${g.id}">▸</button><span style="cursor:pointer" data-edit="${g.id}">${g.title}</span><span class="count">${g.todos.length}</span></div>
+          <div class="status" data-cycle="${g.id}" data-flash="${g.id}"><span class="${s[1]}">${s[0]}</span></div>
+          <div class="prog"><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>
+          <div class="due">${g.due}</div>
+          <div class="quest">${g.quest?`<em class="${g.quest==="Main"?"main":""}">${g.quest}</em>`:""}</div></div>`
+          +(g.open?g.todos.map(t=>rowTodo(g,t,1)).join("")+`<div class="tr sub add-row"><div></div><div class="name"><input placeholder="+ Add a to-do"></div></div>`:"");
+      }).join("")}
+    </div></div>`}).join("");
+}
+
+/* ── B ── */
+function todoB(g,t,lvl){
+  return `<div class="todo" draggable="true" data-drag="t:${g.id}:${t.id}">
+    <span class="grip">⋮⋮</span>
+    ${t.subs.length?`<button class="exp ${t.open?"open":""}" data-topen="${g.id}:${t.id}">▸</button>`:`<span style="width:16px"></span>`}
+    <button class="chk ${t.done?"on":""}" data-tick="${g.id}:${t.id}">${t.done?"✓":""}</button>
+    <span class="lbl ${t.done?"done-txt":""}">${t.t}</span>
+    ${t.subs.length?`<span class="meta">${t.subs.filter(s=>s.done).length}/${t.subs.length}</span>`:""}
+    ${t.due?`<span class="meta">${t.due}</span>`:""}
+  </div>${t.open&&t.subs.length?`<div class="subs">${t.subs.map(s=>todoB(g,s,lvl+1)).join("")}<div class="add" style="margin:4px 0 6px"><input placeholder="Add a subtask…" style="height:34px"></div></div>`:""}`;
+}
+function renderModal(){
+  const g=goals.find(x=>x.id===editing),c=core(g.core),s=ST[g.status],p=pct(g);
+  document.getElementById("modal").innerHTML=`
+  <div class="m-main">
+    <div class="m-top"><span class="crumb"><i style="background:${c[2]}"></i>${c[1]} · ${g.quest?g.quest+" Quest":"Project"}</span><button class="x">✕</button></div>
+    <input class="m-title" value="${g.title}">
+    <input class="m-desc" value="${g.desc}" placeholder="How you'll know it's done…">
+    <div class="m-prog"><div class="bar" style="max-width:260px"><i style="width:${p}%"></i></div>${leaf(g).filter(x=>x.done).length} of ${leaf(g).length} steps · ${p}%</div>
+    <p class="kicker">To-dos <span style="text-transform:none;letter-spacing:0;font-weight:600">· drag to reorder, ▸ for subtasks</span></p>
+    <div id="todosB">${g.todos.map(t=>todoB(g,t,1)).join("")}</div>
+    <div class="add"><input placeholder="Add a to-do for this project…"><button class="btn">Add</button></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="m-side">
+    <div class="field"><label>Status</label><div class="status-big ${s[1]}" data-flash="${g.id}" data-cycle="${g.id}" style="cursor:pointer">${s[0]}</div></div>
+    <div class="field"><label>Core</label><div class="core-pick">${CORES.map(k=>`<button class="${k[0]===g.core?"on":""}" data-core="${k[0]}"><i style="background:${k[2]}"></i>${k[1]}</button>`).join("")}</div></div>
+    <div class="field"><label>Quest</label><select><option>None</option><option ${g.quest==="Main"?"selected":""}>Main Quest</option><option ${g.quest==="Side"?"selected":""}>Side Quest</option><option>The Quest</option></select></div>
+    <div class="field"><label>Deadline</label><input value="${g.due}"></div>
+    <div class="field"><label>Note from your coach</label><textarea placeholder="No note yet."></textarea></div>
+    <div class="m-foot"><button class="btn ghost">Delete</button><button class="btn">Save</button></div>
+  </div>`;
+}
+
+/* ── C ── */
+function renderKan(){
+  document.getElementById("kan").innerHTML=ORDER.map(k=>`<div class="col" data-col="${k}"><div class="col-head"><i style="background:${ST[k][2]}"></i>${ST[k][0]} <span style="color:var(--muted);font-weight:700">${goals.filter(g=>g.status===k).length}</span></div>
+   ${CORES.flatMap(c=>goals.filter(g=>g.status===k&&g.core===c[0])).map(g=>{const c=core(g.core),p=pct(g);return `<div class="card" draggable="true" data-drag="k:${g.id}" style="--c:${c[2]}"><h3>${g.title}</h3><div class="bar"><i style="width:${p}%"></i></div><div class="cmeta"><span>${c[1]}</span><span>${g.due}</span></div></div>`}).join("")}</div>`).join("");
+}
+function renderAll(){renderBoard();renderModal();renderKan()}
+
+/* events */
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-tick],[data-topen],[data-gopen],[data-cycle],[data-edit],[data-core]");if(!el)return;
+  if(el.dataset.tick){const[gid,tid]=el.dataset.tick.split(":");const g=goals.find(x=>x.id===gid);tick(g,find(+tid,g.todos).t);return}
+  if(el.dataset.topen){const[gid,tid]=el.dataset.topen.split(":");const g=goals.find(x=>x.id===gid);const t=find(+tid,g.todos).t;t.open=!t.open;renderAll();return}
+  if(el.dataset.gopen){const g=goals.find(x=>x.id===el.dataset.gopen);g.open=!g.open;renderAll();return}
+  if(el.dataset.cycle){const g=goals.find(x=>x.id===el.dataset.cycle);g.status=ORDER[(ORDER.indexOf(g.status)+1)%4];renderAll();return}
+  if(el.dataset.edit){editing=el.dataset.edit;document.querySelector('[data-tab="b"]').click();renderModal();return}
+  if(el.dataset.core){goals.find(x=>x.id===editing).core=el.dataset.core;renderAll()}
+});
+let drag=null;
+document.addEventListener("dragstart",e=>{const el=e.target.closest("[data-drag]");if(!el)return;drag=el.dataset.drag;el.classList.add("dragging");e.dataTransfer.effectAllowed="move"});
+document.addEventListener("dragend",e=>{document.querySelectorAll(".dragging,.drop-line").forEach(x=>x.classList.remove("dragging","drop-line"));drag=null});
+document.addEventListener("dragover",e=>{if(!drag)return;const t=e.target.closest("[data-drag],[data-col]");if(!t)return;e.preventDefault();document.querySelectorAll(".drop-line").forEach(x=>x.classList.remove("drop-line"));if(t.dataset.drag)t.classList.add("drop-line")});
+document.addEventListener("drop",e=>{
+  if(!drag)return;e.preventDefault();const [kind,a,b]=drag.split(":");
+  const tgt=e.target.closest("[data-drag]"),col=e.target.closest("[data-col]");
+  if(kind==="k"&&col){goals.find(g=>g.id===a).status=col.dataset.col;renderAll();return}
+  if(!tgt)return;const [k2,a2,b2]=tgt.dataset.drag.split(":");
+  if(kind==="g"&&k2==="g"){const from=goals.findIndex(g=>g.id===a),to=goals.findIndex(g=>g.id===a2);const[m]=goals.splice(from,1);m.core=goals[to>from?to-1:to]?.core??m.core;goals.find(g=>g.id===a2)&&(m.core=goals.find(g=>g.id===a2).core);goals.splice(goals.findIndex(g=>g.id===a2),0,m);renderAll();return}
+  if(kind==="t"&&k2==="t"&&a===a2){const g=goals.find(x=>x.id===a);const s=find(+b,g.todos),d=find(+b2,g.todos);if(!s||!d||s.list!==d.list)return;const l=s.list;const[m]=l.splice(l.indexOf(s.t),1);l.splice(l.indexOf(d.t),0,m);renderAll()}
+});
+renderAll();
+</script>
+</body>
+</html>

@@ -71,12 +71,13 @@
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   // The six cores are a fixed set — every client has exactly these six,
-  // scored week to week. Everything else (tasks, notes, metrics, resources,
+  // scored week to week, and always listed in this order: Body, Art, Mind,
+  // Soul, Career, Life. Everything else (tasks, notes, metrics, resources,
   // wins) is a free-form list per client, loaded from Supabase.
   var CORE_DEFS = [
     { key:"body",   label:"Body",   color:"#77d770" },
-    { key:"mind",   label:"Mind",   color:"#2a9df0" },
     { key:"art",    label:"Art",    color:"#ffbd59" },
+    { key:"mind",   label:"Mind",   color:"#2a9df0" },
     { key:"soul",   label:"Soul",   color:"#aa70d7" },
     { key:"career", label:"Career", color:"#f02348" },
     { key:"life",   label:"Life",   color:"#f58b1c" }
@@ -217,7 +218,7 @@
   // answers. Like the Notion form, questions for a core only show when the
   // client picks that core. `legacy` = in the Notion database but no longer
   // asked; still shown when an imported audit has them.
-  var ONB_CORE_OPTIONS = ['Body', 'Mind', 'Art', 'Soul', 'Career', 'Life'];
+  var ONB_CORE_OPTIONS = ['Body', 'Art', 'Mind', 'Soul', 'Career', 'Life'];
   function onbIf(core){ return { key:'cores', values:[core] }; }
   var ONBOARDING_FORM = {
     key:"onboarding", label:"Onboarding form", short:"Onboarding", color:"#77d770",
@@ -1260,7 +1261,10 @@
       coachFeedback: a.coach_feedback || '', files: a.files || [], submittedAt: a.submitted_at,
       reviewedAt: a.reviewed_at, createdAt: a.created_at,
       kind: a.kind === 'todo' ? 'todo' : 'assignment', habitId: a.habit_id || null, goalId: a.goal_id || null,
-      libraryId: a.library_id || null
+      libraryId: a.library_id || null,
+      // Order within its goal and its subtasks (scripts/goal_todo_order_subtasks.sql).
+      goalPosition: a.goal_position == null ? null : a.goal_position,
+      subtasks: Array.isArray(a.subtasks) ? a.subtasks.filter(function(s){ return s && s.label; }).map(function(s){ return { label: String(s.label), done: !!s.done }; }) : []
     };
   }
 
@@ -2570,8 +2574,7 @@
       $('cpGoalTitle').value = g.title;
       $('cpGoalDesc').value = g.description || '';
       $('cpGoalCoreGrid').querySelectorAll('input[type=radio]').forEach(function(r){ r.checked = r.value === (g.core_key || ''); });
-      goalFormMs = ms;
-      renderGoalFormMs();
+      geSetNewTodos(g.milestones || []);
       return;
     }
     if (act === 'add') {
@@ -3465,11 +3468,54 @@
   }
 
   // ─── Goals tab ─────────────────────────────────────────────────────────
-  // An overview card (Six Cores rail, or a six-month deadline timeline),
+  // An overview card (Six Cores rail, or a twelve-month deadline timeline),
   // status filter chips, then one section per core. Each goal row expands
   // to its milestones, the coach's note and quick status/edit controls.
   var GOAL_STATUS_COLORS = { not_started:'#5b6b7b', in_progress:'#1a6fa8', on_hold:'#a07820', achieved:'#3d8c39' };
-  var goalsUi = { view:'cores', status:'all', core:null, open:null };
+  var goalsUi = { view:'cores', status:'all', quest:'all', core:null, open:null, collapsed:glLoadCollapsed() };
+
+  // Quest filter chips: every goal, or only The Quest / Main / Side.
+  var GOAL_QUEST_FILTERS = [
+    { key:'all', label:'All quests' },
+    { key:'the_quest', label:'The Quest' },
+    { key:'main', label:'Main Quest' },
+    { key:'side', label:'Side Quest' }
+  ];
+
+  // Which core sections are folded shut, remembered on this device.
+  function glLoadCollapsed(){
+    try { return JSON.parse(localStorage.getItem('cpGoalsCollapsed') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function glSaveCollapsed(){
+    try { localStorage.setItem('cpGoalsCollapsed', JSON.stringify(goalsUi.collapsed)); } catch (e) {}
+  }
+  // Jumping to a goal (timeline, a to-do's 🎯) opens its core if folded.
+  function glUnfoldFor(g){
+    if (!g) return;
+    var sk = g.quest === 'the_quest' ? '__quest' : (CORE_DEFS.some(function(d){ return d.key === g.coreKey; }) ? g.coreKey : '__none');
+    if (goalsUi.collapsed[sk]) { delete goalsUi.collapsed[sk]; glSaveCollapsed(); }
+  }
+
+  // Smooth open/close: animates the real height (not a max-height guess),
+  // with a soft ease that opens like an exhale and settles like a breath in.
+  var GL_EASE_OPEN = 'cubic-bezier(.22,1,.36,1)';
+  var GL_EASE_SHUT = 'cubic-bezier(.65,0,.35,1)';
+  function glAnimateHeight(el, open, done){
+    if (!el) { if (done) done(); return; }
+    if (hwReducedMotion() || !el.animate) { if (done) done(); return; }
+    if (el._glAnim) el._glAnim.cancel();
+    var cs = getComputedStyle(el);
+    var pt = cs.paddingTop, pb = cs.paddingBottom;
+    var h = el.getBoundingClientRect().height || el.scrollHeight;
+    el.style.overflow = 'hidden';
+    var shown = { height:h + 'px', paddingTop:pt, paddingBottom:pb, opacity:1, transform:'none', boxSizing:'border-box' };
+    var gone = { height:'0px', paddingTop:'0px', paddingBottom:'0px', opacity:0, transform: open ? 'translateY(-6px)' : 'translateY(-4px)', boxSizing:'border-box' };
+    var frames = open ? [gone, shown] : [shown, gone];
+    var dur = open ? Math.min(620, 380 + h * 0.25) : Math.min(480, 300 + h * 0.18);
+    var a = el.animate(frames, { duration:dur, easing: open ? GL_EASE_OPEN : GL_EASE_SHUT, fill: open ? 'none' : 'forwards' });
+    el._glAnim = a;
+    a.onfinish = function(){ el._glAnim = null; el.style.overflow = ''; if (done) done(); };
+  }
 
   function goalDateLabel(iso, withYear){
     if (!iso) return '';
@@ -3511,8 +3557,17 @@
     return { total:list.length, done:d, pct: list.length ? Math.round(d / list.length * 100) : 0 };
   }
 
-  function goalMatches(g, useStatus){
-    return (!goalsUi.core || g.coreKey === goalsUi.core) && (!useStatus || goalsUi.status === 'all' || g.status === goalsUi.status);
+  function goalQuestKey(g){
+    return g.quest === 'the_quest' || g.quest === 'main' || g.quest === 'side' ? g.quest : '';
+  }
+
+  // useStatus / useQuest: whether that filter applies (chip counts leave
+  // their own filter out so each chip shows what clicking it would give).
+  function goalMatches(g, useStatus, useQuest){
+    if (useQuest === undefined) useQuest = useStatus;
+    return (!goalsUi.core || g.coreKey === goalsUi.core)
+      && (!useStatus || goalsUi.status === 'all' || g.status === goalsUi.status)
+      && (!useQuest || goalsUi.quest === 'all' || goalQuestKey(g) === goalsUi.quest);
   }
 
   function renderGoalsTab(){
@@ -3547,15 +3602,25 @@
 
     if (goalsUi.view === 'deadlines') renderGoalsTimeline(goals);
 
-    // Status chips (counts respect the core filter)
-    var inCore = goals.filter(function(g){ return goalMatches(g, false); });
+    // Status chips, then quest chips. Each row's counts respect the core
+    // filter and the other row's choice.
+    var forStatus = goals.filter(function(g){ return goalMatches(g, false, true); });
+    var forQuest = goals.filter(function(g){ return goalMatches(g, true, false); });
     var coreDef = goalsUi.core ? CORE_DEFS.filter(function(c){ return c.key === goalsUi.core; })[0] : null;
-    $('cpGoalsChips').innerHTML = [{ key:'all', label:'All' }].concat(GOAL_STATUSES).map(function(o){
-      var n = inCore.filter(function(g){ return o.key === 'all' || g.status === o.key; }).length;
-      return '<button type="button" class="cp-gl-chip'+(goalsUi.status === o.key ? ' is-active' : '')+'" data-goal-filter="'+o.key+'">'+esc(o.label)+'<span>'+n+'</span></button>';
-    }).join('') + (coreDef
-      ? '<button type="button" class="cp-gl-chip cp-gl-chip--core" data-goal-core="" title="Show every core"><i style="background:'+coreDef.color+'"></i>'+esc(coreDef.label)+' ✕</button>'
-      : '');
+    $('cpGoalsChips').innerHTML = '<div class="cp-gl-chip-group" role="group" aria-label="Filter by status">'
+      + [{ key:'all', label:'All' }].concat(GOAL_STATUSES).map(function(o){
+        var n = forStatus.filter(function(g){ return o.key === 'all' || g.status === o.key; }).length;
+        return '<button type="button" class="cp-gl-chip'+(goalsUi.status === o.key ? ' is-active' : '')+'" data-goal-filter="'+o.key+'" aria-pressed="'+(goalsUi.status === o.key)+'">'+esc(o.label)+'<span>'+n+'</span></button>';
+      }).join('')
+      + (coreDef
+        ? '<button type="button" class="cp-gl-chip cp-gl-chip--core" data-goal-core="" title="Show every core"><i style="background:'+coreDef.color+'"></i>'+esc(coreDef.label)+' ✕</button>'
+        : '')
+      + '</div><div class="cp-gl-chip-group" role="group" aria-label="Filter by quest">'
+      + GOAL_QUEST_FILTERS.map(function(o){
+        var n = forQuest.filter(function(g){ return o.key === 'all' || goalQuestKey(g) === o.key; }).length;
+        return '<button type="button" class="cp-gl-chip cp-gl-chip--quest'+(goalsUi.quest === o.key ? ' is-active' : '')+'" data-goal-quest="'+o.key+'" aria-pressed="'+(goalsUi.quest === o.key)+'">'+esc(o.label)+'<span>'+n+'</span></button>';
+      }).join('')
+      + '</div>';
 
     // The Quest (the client's overall goal) first, then one section per
     // core (plus "No core" for goals without one). Main quests lead each core.
@@ -3580,10 +3645,21 @@
         + '</div>';
       return;
     }
+    // Each core folds shut from its header; folded ones show a one-line
+    // summary so nothing is lost.
     $('cpGoalsSections').innerHTML = groups.map(function(s){
-      return '<div class="cp-gl-section">'
-        + '<div class="cp-gl-section-head"><i style="background:'+s.def.color+'"></i><b>'+esc(s.def.label)+'</b><span>'+s.goals.length+(s.goals.length === 1 ? ' goal' : ' goals')+'</span></div>'
-        + s.goals.map(function(g){ return goalRowHtml(g, s.def.color); }).join('')
+      var sk = s.def.key || '__none';
+      var shut = !!goalsUi.collapsed[sk];
+      var ach = s.goals.filter(function(g){ return g.status === 'achieved'; }).length;
+      return '<div class="cp-gl-section'+(shut ? ' is-collapsed' : '')+'" data-goal-section="'+esc(sk)+'">'
+        + '<button type="button" class="cp-gl-section-head" data-goal-section-toggle aria-expanded="'+!shut+'">'
+          + '<i style="background:'+s.def.color+'"></i><b>'+esc(s.def.label)+'</b>'
+          + '<span>'+s.goals.length+(s.goals.length === 1 ? ' goal' : ' goals')+(ach ? ' · ' + ach + ' achieved' : '')+'</span>'
+          + '<svg class="cp-gl-section-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+        + '</button>'
+        + '<div class="cp-gl-section-body"'+(shut ? ' hidden' : '')+'>'
+          + s.goals.map(function(g){ return goalRowHtml(g, s.def.color); }).join('')
+        + '</div>'
       + '</div>';
     }).join('');
   }
@@ -3592,7 +3668,10 @@
   // itself (from before to-dos could be linked, or added by the client).
   function goalTodos(g){
     return (portalData && portalData.assignments || []).filter(function(a){ return isTodo(a) && a.goalId === g.id; })
-      .sort(function(a, b){ return (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || String(a.createdAt).localeCompare(String(b.createdAt)); });
+      .sort(function(a, b){
+        var pa = a.goalPosition == null ? 1e9 : a.goalPosition, pb = b.goalPosition == null ? 1e9 : b.goalPosition;
+        return (pa - pb) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || String(a.createdAt).localeCompare(String(b.createdAt));
+      });
   }
   function goalSteps(g){
     return goalTodos(g).map(function(t){ return { done: t.status === 'complete' }; }).concat(g.milestones);
@@ -3620,7 +3699,7 @@
         + '</span>'
         + '<svg class="cp-gl-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(7,31,53,.4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
       + '</button>';
-    if (open) h += goalsUi.slideId === g.id ? goalDetailHtml(g).replace('<div class="cp-gl-detail">', '<div class="cp-gl-detail is-sliding">') : goalDetailHtml(g);
+    if (open) h += goalDetailHtml(g);
     return h + '</div>';
   }
 
@@ -3633,11 +3712,12 @@
       return '<div class="cp-gl-ms'+(tdone ? ' is-done' : '')+'">'
         + '<button type="button" class="cp-gl-ms-box" data-goal-todo="'+esc(t.id)+'" role="checkbox" aria-checked="'+tdone+'" aria-label="'+esc(t.title)+'"'+(canTick ? '' : ' disabled')+'>'+(tdone ? check : '')+'</button>'
         + '<span class="cp-gl-ms-label">'+esc(t.title)+'</span>'
+        + (t.subtasks && t.subtasks.length ? '<span class="cp-gl-ms-date" title="Subtasks done">'+t.subtasks.filter(function(s){ return s.done; }).length+'/'+t.subtasks.length+' subtasks</span>' : '')
         + ((t.clientNote || t.files.length) ? '<button type="button" class="cp-gl-ms-turned" data-goal-todo-open="'+esc(t.id)+'" title="See what was turned in">📎</button>' : '')
         + (t.dueDate ? '<span class="cp-gl-ms-date">'+esc(goalDateLabel(t.dueDate, false))+'</span>' : '')
         + '</div>';
     }).join('');
-    var addTodo = isCoachUser
+    var addTodo = (isCoachUser || isOwnPortal())
       ? '<form class="cp-gl-todo-add" data-goal-todo-add><input type="text" class="cp-goal-form-input" placeholder="Add a to-do for this goal…" maxlength="140" aria-label="New to-do for '+esc(g.title)+'" /><button type="submit" class="cp-btn-sm">Add</button></form>'
       : '';
     var ms = (g.milestones.length || todos)
@@ -3675,13 +3755,13 @@
     + '</div>';
   }
 
-  // Six months from the start of this month.
+  // Twelve months from the start of this month.
   function timelineRange(){
     var t = todayMidnight();
     var start = new Date(t.getFullYear(), t.getMonth(), 1);
-    var end = new Date(t.getFullYear(), t.getMonth() + 6, 1);
+    var end = new Date(t.getFullYear(), t.getMonth() + 12, 1);
     var months = [];
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 12; i++) {
       var m = new Date(t.getFullYear(), t.getMonth() + i, 1);
       months.push(m.toLocaleDateString(undefined, (i === 0 || m.getMonth() === 0) ? { month:'short', year:'numeric' } : { month:'short' }));
     }
@@ -3704,7 +3784,7 @@
 
     // Stack labels into lanes so they never overlap; labels near the right
     // edge flip to point left.
-    var width = Math.max(640, $('cpGoalsTimeline').clientWidth || $('cpGoalsTimelineWrap').clientWidth - 44 || 640);
+    var width = Math.max(960, $('cpGoalsTimeline').clientWidth || $('cpGoalsTimelineWrap').clientWidth - 44 || 960);
     var lanes = [];
     var markers = inRange.map(function(m){
       var left = pos(m.t), flip = left > 72, px = left / 100 * width;
@@ -3727,7 +3807,7 @@
     $('cpGoalsTimeline').innerHTML = '<div class="cp-gl-months">'+r.months.map(function(m){ return '<div>'+esc(m)+'</div>'; }).join('')+'</div>'
       + '<div class="cp-gl-today" style="left:'+today+'%"></div><div class="cp-gl-today-tag" style="left:'+today+'%">Today</div>'
       + markers.join('')
-      + (!markers.length ? '<div class="cp-gl-timeline-empty" style="position:absolute;left:10px;top:40px;">No deadlines in the next six months'+(goalsUi.core || goalsUi.status !== 'all' ? ' for this filter' : '')+'.</div>' : '')
+      + (!markers.length ? '<div class="cp-gl-timeline-empty" style="position:absolute;left:10px;top:40px;">No deadlines in the next twelve months'+(goalsUi.core || goalsUi.status !== 'all' ? ' for this filter' : '')+'.</div>' : '')
       + (extra.length ? '<div class="cp-gl-timeline-note" style="top:auto;bottom:0;">'+esc(extra.join(' · '))+'</div>' : '');
   }
 
@@ -3758,9 +3838,25 @@
     if (coreBtn) { goalsUi.core = coreBtn.getAttribute('data-goal-core') || null; renderGoalsTab(); return; }
     var filterBtn = e.target.closest('[data-goal-filter]');
     if (filterBtn) { goalsUi.status = filterBtn.getAttribute('data-goal-filter'); renderGoalsTab(); return; }
+    var questBtn = e.target.closest('[data-goal-quest]');
+    if (questBtn) { goalsUi.quest = questBtn.getAttribute('data-goal-quest'); renderGoalsTab(); return; }
+    var secBtn = e.target.closest('[data-goal-section-toggle]');
+    if (secBtn) {
+      var sec = secBtn.closest('[data-goal-section]'), sk = sec.getAttribute('data-goal-section');
+      var body = sec.querySelector('.cp-gl-section-body');
+      var shut = !goalsUi.collapsed[sk];
+      if (shut) goalsUi.collapsed[sk] = true; else delete goalsUi.collapsed[sk];
+      glSaveCollapsed();
+      sec.classList.toggle('is-collapsed', shut);
+      secBtn.setAttribute('aria-expanded', String(!shut));
+      if (shut) glAnimateHeight(body, false, function(){ if (goalsUi.collapsed[sk]) { body.hidden = true; if (body._glAnim) body._glAnim.cancel(); } });
+      else { body.hidden = false; glAnimateHeight(body, true); }
+      return;
+    }
     var jump = e.target.closest('[data-goal-jump]');
     if (jump) {
       goalsUi.open = jump.getAttribute('data-goal-jump');
+      glUnfoldFor(goalById(goalsUi.open));
       renderGoalsTab();
       var row = $('cpGoalsSections').querySelector('.cp-gl-goal.is-open');
       if (row) row.scrollIntoView({ behavior:'smooth', block:'center' });
@@ -3771,29 +3867,40 @@
     var goal = goalById(wrap.getAttribute('data-goal-id')); if (!goal) return;
 
     if (e.target.closest('[data-goal-toggle]')) {
-      // Slide shut, or slide the newly opened one down.
-      var closing = goalsUi.open && $('cpGoalsSections').querySelector('.cp-gl-goal.is-open .cp-gl-detail');
+      // Open and close in place, together: the old one settles shut while
+      // the new one opens, with no redraw of the list in between.
       var next = goalsUi.open === goal.id ? null : goal.id;
-      if (closing && !hwReducedMotion()) {
-        closing.classList.add('is-closing');
-        closing.closest('.cp-gl-goal').classList.remove('is-open');
-        if (goalsUi.closeTimer) clearTimeout(goalsUi.closeTimer);
-        goalsUi.closeTimer = setTimeout(function(){ goalsUi.closeTimer = null; goalsUi.open = next; goalsUi.slideId = next; renderGoalsTab(); goalsUi.slideId = null; }, 220);
-        return;
+      var oldRow = $('cpGoalsSections').querySelector('.cp-gl-goal.is-open');
+      if (oldRow) {
+        var oldDetail = oldRow.querySelector('.cp-gl-detail');
+        oldRow.classList.remove('is-open');
+        oldRow.querySelector('[data-goal-toggle]').setAttribute('aria-expanded', 'false');
+        if (oldDetail) glAnimateHeight(oldDetail, false, function(){ oldDetail.remove(); });
       }
-      goalsUi.open = next; goalsUi.slideId = next;
-      renderGoalsTab();
-      goalsUi.slideId = null;
+      goalsUi.open = next;
+      if (next) {
+        wrap.classList.add('is-open');
+        wrap.querySelector('[data-goal-toggle]').setAttribute('aria-expanded', 'true');
+        var holder = document.createElement('div');
+        holder.innerHTML = goalDetailHtml(goal);
+        var detail = holder.firstElementChild;
+        wrap.appendChild(detail);
+        glAnimateHeight(detail, true);
+      }
       return;
     }
     var gtd = e.target.closest('[data-goal-todo]');
     if (gtd && !gtd.disabled) {
       var td = findTodo(gtd.getAttribute('data-goal-todo')); if (!td) return;
-      var was = td.status;
+      var was = td.status, wasSubs = td.subtasks;
       td.status = was === 'complete' ? 'assigned' : 'complete';
+      // Ticking a to-do ticks its subtasks with it.
+      var tdone = td.status === 'complete';
+      td.subtasks = (td.subtasks || []).map(function(s){ return { label:s.label, done:tdone }; });
+      if (tdone) goalAutoStart(goal);
       renderGoalsTab();
-      var tr = await sb.from('client_assignments').update({ status: td.status }).eq('id', td.id).select().single();
-      if (tr.error) { td.status = was; renderGoalsTab(); alert('Could not update the to-do: ' + tr.error.message); return; }
+      var tr = await sb.from('client_assignments').update({ status: td.status, subtasks: td.subtasks }).eq('id', td.id).select().single();
+      if (tr.error) { td.status = was; td.subtasks = wasSubs; renderGoalsTab(); alert('Could not update the to-do: ' + tr.error.message); return; }
       replaceAssignment(tr.data); renderGoalsTab(); renderHomeworkTab();
       return;
     }
@@ -3804,32 +3911,39 @@
       var j = parseInt(msBtn.getAttribute('data-goal-ms'), 10);
       var ms = goal.milestones.map(function(m, k){ return k === j ? Object.assign({}, m, { done:!m.done }) : m; });
       patchGoal(goal, { milestones:ms }, { milestones:ms });
+      if (ms[j] && ms[j].done) goalAutoStart(goal);
       return;
     }
     if (e.target.closest('[data-goal-edit]')) { openGoalForm(goal); return; }
-    if (e.target.closest('[data-goal-del]')) {
-      if (!confirm('Delete the goal “' + goal.title + '”? Its to-dos stay on the To Do’s tab.\n\nThis can’t be undone.')) return;
-      var { error } = await sb.from('client_goals').delete().eq('id', goal.id);
-      if (error) { alert('Could not delete goal: ' + error.message); return; }
-      portalData.goals = portalData.goals.filter(function(g){ return g.id !== goal.id; });
-      portalData.assignments.forEach(function(a){ if (a.goalId === goal.id) a.goalId = null; });
-      if (goalsUi.open === goal.id) goalsUi.open = null;
-      renderGoalsTab();
-    }
+    if (e.target.closest('[data-goal-del]')) deleteGoal(goal);
   });
+
+  // Delete a goal (row ✕ or the editor's "Delete goal"). Its to-dos stay.
+  async function deleteGoal(goal){
+    if (!confirm('Delete the goal “' + goal.title + '”? Its to-dos stay on the To Do’s tab.\n\nThis can’t be undone.')) return false;
+    var { error } = await sb.from('client_goals').delete().eq('id', goal.id);
+    if (error) { alert('Could not delete goal: ' + error.message); return false; }
+    portalData.goals = portalData.goals.filter(function(g){ return g.id !== goal.id; });
+    portalData.assignments.forEach(function(a){ if (a.goalId === goal.id) a.goalId = null; });
+    if (goalsUi.open === goal.id) goalsUi.open = null;
+    renderGoalsTab();
+    return true;
+  }
 
   // "Add a to-do for this goal…" inside an open goal.
   $('cpGoalsView').addEventListener('submit', async function(e){
     var f = e.target.closest('[data-goal-todo-add]'); if (!f) return;
     e.preventDefault();
-    if (!portalData || !isCoachUser || !viewingClientId) return;
+    if (!portalData || !(isCoachUser || isOwnPortal()) || !viewingClientId) return;
     var wrap = f.closest('[data-goal-id]');
     var goal = wrap && goalById(wrap.getAttribute('data-goal-id')); if (!goal) return;
     var inp = f.querySelector('input'), title = inp.value.trim();
     if (!title) { inp.focus(); return; }
     var clientId = viewingClientId, btn = f.querySelector('button');
     btn.disabled = true;
-    var r = await sb.from('client_assignments').insert({ client_id: clientId, kind: 'todo', title: title, core_key: goal.coreKey || '', status: 'assigned', goal_id: goal.id }).select().single();
+    var gt = goalTodos(goal);
+    var pos = gt.reduce(function(mx, t){ return Math.max(mx, t.goalPosition == null ? -1 : t.goalPosition); }, gt.length - 1) + 1;
+    var r = await sb.from('client_assignments').insert({ client_id: clientId, kind: 'todo', title: title, core_key: goal.coreKey || '', status: 'assigned', goal_id: goal.id, goal_position: pos, subtasks: [] }).select().single();
     btn.disabled = false;
     if (r.error) { alert('Could not add the to-do: ' + r.error.message); return; }
     if (viewingClientId !== clientId) return;
@@ -3842,7 +3956,8 @@
   // "🎯 Goal" on a to-do: open that goal on the Goals tab.
   function openGoalFromTodo(id){
     if (!goalById(id)) return;
-    goalsUi.open = id; goalsUi.status = 'all'; goalsUi.core = null;
+    goalsUi.open = id; goalsUi.status = 'all'; goalsUi.quest = 'all'; goalsUi.core = null;
+    glUnfoldFor(goalById(id));
     setPortalTab('goals');
     renderGoalsTab();
     var row = document.querySelector('.cp-gl-goal[data-goal-id="'+id+'"]');
@@ -3885,57 +4000,384 @@
 
   $('cpGoalStatus').innerHTML = GOAL_STATUSES.map(function(st){ return '<option value="'+st.key+'">'+esc(st.label)+'</option>'; }).join('');
 
+  // ─── Goal editor (centered, two columns) ───────────────────────────────
+  // Left: the project — title, "how you'll know", and its to-dos. Each to-do
+  // can be dragged into order (client_assignments.goal_position) and broken
+  // into subtasks (client_assignments.subtasks, [{label, done}]); see
+  // scripts/goal_todo_order_subtasks.sql. Right: status, core, quest,
+  // deadline and the coach's note.
+  //
+  // On a saved goal, to-do changes (tick, add, reorder, subtasks) save as
+  // they happen; the fields on the right and the title save with "Save goal".
+  // On a new goal, the to-dos wait and are created with it.
+  // Ticking anything on a Not started goal moves it to In progress.
   var goalEditingId = null;
-  var goalFormMs = [];   // milestones being edited in the form
+  var goalFormMs = [];    // older steps saved on the goal itself (client_goals.milestones)
+  var goalFormNew = [];   // to-dos waiting to be created with a new goal
+  var geOpen = {};        // which to-dos have their subtasks showing, by key
 
-  function renderGoalFormMs(){
-    // The goal's linked to-dos, read-only here (edit them on the To Do's tab).
-    var linked = goalEditingId && portalData ? goalTodos({ id: goalEditingId }) : [];
-    $('cpGoalMsList').innerHTML = linked.map(function(t){
-      return '<div class="cp-gl-form-ms-item is-linked"><b>✓</b><span>'+esc(t.title)+'</span><small>to-do</small></div>';
-    }).join('') + goalFormMs.map(function(m, i){
-      return '<div class="cp-gl-form-ms-item"><b>'+(i + 1)+'</b><span>'+esc(m.label)+'</span>'
-        + '<input type="date" class="cp-gl-form-ms-date'+(m.date ? ' has-value' : '')+'" data-goal-ms-date="'+i+'" value="'+esc(m.date || '')+'" aria-label="Optional date for '+esc(m.label)+'" title="Optional date" />'
-        + '<button type="button" data-goal-ms-remove="'+i+'" aria-label="Remove '+esc(m.label)+'">✕</button></div>';
-    }).join('');
+  var GE_CHECK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  var GE_CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+  function geCanTick(){ return isOwnPortal() || isCoachUser; }
+  function geSubsClean(list){
+    return (Array.isArray(list) ? list : []).filter(function(s){ return s && s.label; }).map(function(s){ return { label: String(s.label), done: !!s.done }; });
   }
 
-  function addGoalFormMs(){
-    var v = $('cpGoalMsInput').value.trim(); if (!v) return;
-    goalFormMs.push(isCoachUser ? { label:v, done:false, asTodo:true } : { label:v, done:false });
-    $('cpGoalMsInput').value = '';
+  // Every row in the list, in order: saved to-dos, waiting to-dos, older steps.
+  function geItems(){
+    var out = [];
+    if (goalEditingId && portalData) goalTodos({ id: goalEditingId }).forEach(function(t){
+      out.push({ key:'t:' + t.id, group:'t', label:t.title, done:t.status === 'complete', date:t.dueDate, subs:t.subtasks || [], removable:isCoachUser, turnedIn:!!(t.clientNote || (t.files && t.files.length)), todoId:t.id });
+    });
+    goalFormNew.forEach(function(m, i){ out.push({ key:'n:' + i, group:'n', label:m.label, done:!!m.done, date:m.date, subs:m.subtasks, removable:true }); });
+    goalFormMs.forEach(function(m, i){ if (!m.subs) m.subs = []; out.push({ key:'m:' + i, group:'m', label:m.label, done:!!m.done, date:m.date, subs:m.subs, removable:true, tag:'Step' }); });
+    return out;
+  }
+
+  function geItemHtml(it){
+    var open = !!geOpen[it.key], can = geCanTick();
+    var subsDone = it.subs.filter(function(s){ return s.done; }).length;
+    return '<div class="cp-ge-item'+(it.done ? ' is-done' : '')+'" data-ge-key="'+esc(it.key)+'">'
+      + '<div class="cp-ge-row">'
+        + '<button type="button" class="cp-ge-grip" data-ge-grip aria-label="Reorder '+esc(it.label)+' (arrow keys move it)" title="Drag to reorder">&#x2807;&#x2807;</button>'
+        + '<button type="button" class="cp-ge-exp'+(open ? ' is-open' : '')+'" data-ge-exp aria-expanded="'+open+'" aria-label="Subtasks for '+esc(it.label)+'" title="Subtasks">'+GE_CHEV+'</button>'
+        + '<button type="button" class="cp-ge-box" data-ge-tick role="checkbox" aria-checked="'+it.done+'" aria-label="'+esc(it.label)+'"'+(can ? '' : ' disabled')+'>'+(it.done ? GE_CHECK : '')+'</button>'
+        + '<span class="cp-ge-label">'+esc(it.label)+'</span>'
+        + (it.subs.length ? '<span class="cp-ge-meta" title="Subtasks done">'+subsDone+'/'+it.subs.length+'</span>' : '')
+        + (it.turnedIn ? '<button type="button" class="cp-gl-ms-turned" data-goal-todo-open="'+esc(it.todoId)+'" title="See what was turned in">📎</button>' : '')
+        + (it.date ? '<span class="cp-ge-meta">'+esc(goalDateLabel(it.date, false))+'</span>' : '')
+        + (it.tag ? '<span class="cp-ge-tag">'+esc(it.tag)+'</span>' : '')
+        + (it.removable ? '<button type="button" class="cp-ge-rm" data-ge-rm aria-label="Remove '+esc(it.label)+'" title="Remove">&#x2715;</button>' : '')
+      + '</div>'
+      + '<div class="cp-ge-subs"'+(open ? '' : ' hidden')+'>'
+        + it.subs.map(function(s, j){
+            return '<div class="cp-ge-sub'+(s.done ? ' is-done' : '')+'">'
+              + '<button type="button" class="cp-ge-box" data-ge-subtick="'+j+'" role="checkbox" aria-checked="'+!!s.done+'" aria-label="'+esc(s.label)+'"'+(can ? '' : ' disabled')+'>'+(s.done ? GE_CHECK : '')+'</button>'
+              + '<span class="cp-ge-label">'+esc(s.label)+'</span>'
+              + '<button type="button" class="cp-ge-rm" data-ge-subrm="'+j+'" aria-label="Remove '+esc(s.label)+'" title="Remove">&#x2715;</button>'
+            + '</div>';
+          }).join('')
+        + '<form class="cp-ge-sub-add" data-ge-subadd><input type="text" maxlength="140" placeholder="Add a subtask…" aria-label="New subtask for '+esc(it.label)+'" /></form>'
+      + '</div>'
+    + '</div>';
+  }
+
+  // Progress counts subtasks where a to-do has them, the to-do itself where not.
+  function geProgress(items){
+    var total = 0, done = 0;
+    items.forEach(function(it){
+      if (it.subs.length) { total += it.subs.length; done += it.subs.filter(function(s){ return s.done; }).length; }
+      else { total++; if (it.done) done++; }
+    });
+    return { total:total, done:done, pct: total ? Math.round(done / total * 100) : 0 };
+  }
+
+  function renderGoalFormMs(){
+    var items = geItems();
+    $('cpGoalMsList').innerHTML = items.length
+      ? items.map(geItemHtml).join('')
+      : '<p class="cp-ge-empty">No to-dos yet. Break the goal into steps below.</p>';
+    var p = geProgress(items);
+    $('cpGoalProg').innerHTML = p.total
+      ? '<span class="cp-ge-bar"><i style="width:'+p.pct+'%"></i></span>' + p.done + ' of ' + p.total + (p.total === 1 ? ' step' : ' steps')
+      : '';
+  }
+
+  function geStatusPaint(){
+    var sel = $('cpGoalStatus');
+    sel.style.setProperty('--st', GOAL_STATUS_COLORS[sel.value] || '#7a8592');
+  }
+  function geCrumbPaint(){
+    var coreEl = $('cpGoalCoreGrid').querySelector('input[type=radio]:checked');
+    var qEl = $('cpGoalQuestGrid').querySelector('input[type=radio]:checked');
+    var def = coreEl ? CORE_DEFS.filter(function(c){ return c.key === coreEl.value; })[0] : null;
+    var q = qEl && GOAL_QUESTS[qEl.value];
+    var crumb = $('cpGoalCrumb');
+    crumb.querySelector('i').style.background = def ? def.color : 'rgba(7,31,53,.3)';
+    crumb.querySelector('span').textContent = (def ? def.label : 'No core') + (q ? ' · ' + q : '');
+  }
+  $('cpGoalStatus').addEventListener('change', geStatusPaint);
+  $('cpGoalCoreGrid').addEventListener('change', geCrumbPaint);
+  $('cpGoalQuestGrid').addEventListener('change', geCrumbPaint);
+
+  var geToastTimer = null;
+  function geToast(msg){
+    var t = $('cpGoalToast');
+    t.textContent = msg; t.classList.add('is-on');
+    clearTimeout(geToastTimer);
+    geToastTimer = setTimeout(function(){ t.classList.remove('is-on'); }, 3200);
+  }
+
+  // A tick on a Not started goal starts it. Used by the editor, the goal
+  // rows and the To Do list.
+  function goalAutoStart(goal){
+    if (!goal || goal.status !== 'not_started') return false;
+    patchGoal(goal, { status:'in_progress' }, { status:'in_progress' });
+    return true;
+  }
+  function geAutoStart(){
+    var sel = $('cpGoalStatus');
+    var started = false;
+    if (goalEditingId) started = goalAutoStart(goalById(goalEditingId));
+    if (sel.value === 'not_started') { sel.value = 'in_progress'; started = true; }
+    if (!started) return;
+    geStatusPaint();
+    sel.classList.remove('is-flash'); void sel.offsetWidth; sel.classList.add('is-flash');
+    geToast('Status moved to In progress because you ticked a to-do.');
+  }
+
+  // Older steps live on the goal row: save them as they change on a saved goal.
+  async function geSaveMs(){
+    if (!goalEditingId) return;
+    var goal = goalById(goalEditingId); if (!goal) return;
+    var ms = goalFormMs.map(function(m){ var o = { label:m.label, done:!!m.done }; if (m.date) o.date = m.date; if (m.subs && m.subs.length) o.subs = geSubsClean(m.subs); return o; });
+    goal.milestones = ms;
+    var r = await sb.from('client_goals').update({ milestones: ms }).eq('id', goal.id);
+    if (r.error) alert('Could not save that step: ' + r.error.message);
+    renderGoalsTab();
+  }
+
+  // Save one to-do's changes; roll back if it fails.
+  async function geSaveTodo(id, patch){
+    var t = findTodo(id); if (!t) return false;
+    var prev = { status:t.status, subtasks:t.subtasks, goalPosition:t.goalPosition };
+    if ('status' in patch) t.status = patch.status;
+    if ('subtasks' in patch) t.subtasks = patch.subtasks;
+    renderGoalFormMs(); renderGoalsTab();
+    var r = await sb.from('client_assignments').update(patch).eq('id', id).select().single();
+    if (r.error) {
+      var again = findTodo(id);
+      if (again) { again.status = prev.status; again.subtasks = prev.subtasks; }
+      renderGoalFormMs(); renderGoalsTab();
+      alert('Could not update the to-do: ' + r.error.message);
+      return false;
+    }
+    replaceAssignment(r.data);
+    renderGoalFormMs(); renderGoalsTab(); renderHomeworkTab();
+    return true;
+  }
+
+  function geFind(key){
+    var kind = key.slice(0, 1), ref = key.slice(2);
+    if (kind === 't') { var t = findTodo(ref); return t ? { kind:kind, todo:t, done:t.status === 'complete', subs:geSubsClean(t.subtasks) } : null; }
+    var arr = kind === 'n' ? goalFormNew : goalFormMs, i = +ref, m = arr[i];
+    if (!m) return null;
+    var subsKey = kind === 'n' ? 'subtasks' : 'subs';
+    if (!m[subsKey]) m[subsKey] = [];
+    return { kind:kind, obj:m, arr:arr, i:i, done:!!m.done, subs:m[subsKey], subsKey:subsKey };
+  }
+
+  // Write a ticked / edited item back: done + subtasks together.
+  async function geCommit(f, done, subs){
+    if (f.kind === 't') return geSaveTodo(f.todo.id, { status: done ? 'complete' : 'assigned', subtasks: subs });
+    f.obj.done = done; f.obj[f.subsKey] = subs;
     renderGoalFormMs();
-    $('cpGoalMsInput').focus();
+    if (f.kind === 'm') await geSaveMs();
+    return true;
+  }
+
+  async function addGoalFormMs(){
+    var inp = $('cpGoalMsInput'), v = inp.value.trim(); if (!v) return;
+    inp.value = '';
+    if (!goalEditingId) {
+      goalFormNew.push({ label:v, done:false, subtasks:[] });
+      renderGoalFormMs(); inp.focus();
+      return;
+    }
+    var goal = goalById(goalEditingId), clientId = viewingClientId;
+    if (!goal || !clientId) return;
+    var todos = goalTodos(goal);
+    var pos = todos.reduce(function(mx, t){ return Math.max(mx, t.goalPosition == null ? -1 : t.goalPosition); }, todos.length - 1) + 1;
+    $('cpGoalMsAdd').disabled = true;
+    var r = await sb.from('client_assignments').insert({ client_id: clientId, kind:'todo', title:v, core_key: goal.coreKey || '', status:'assigned', goal_id: goal.id, goal_position: pos, subtasks: [] }).select().single();
+    $('cpGoalMsAdd').disabled = false;
+    if (r.error) { inp.value = v; alert('Could not add the to-do: ' + r.error.message); return; }
+    if (viewingClientId !== clientId) return;
+    portalData.assignments.unshift(mapAssignment(r.data));
+    renderGoalFormMs(); renderGoalsTab(); renderHomeworkTab();
+    inp.focus();
   }
 
   $('cpGoalMsAdd').addEventListener('click', addGoalFormMs);
   $('cpGoalMsInput').addEventListener('keydown', function(e){
     if (e.key === 'Enter') { e.preventDefault(); addGoalFormMs(); }
   });
-  $('cpGoalMsList').addEventListener('click', function(e){
-    var b = e.target.closest('[data-goal-ms-remove]'); if (!b) return;
-    goalFormMs.splice(parseInt(b.getAttribute('data-goal-ms-remove'), 10), 1);
+
+  $('cpGoalMsList').addEventListener('click', async function(e){
+    if (e.target.closest('[data-goal-todo-open]')) { openUploadSource({ type:'todo', id: e.target.closest('[data-goal-todo-open]').getAttribute('data-goal-todo-open') }); return; }
+    var itemEl = e.target.closest('[data-ge-key]'); if (!itemEl) return;
+    var key = itemEl.getAttribute('data-ge-key');
+
+    if (e.target.closest('[data-ge-exp]')) {
+      var subsEl = itemEl.querySelector('.cp-ge-subs'), btn = e.target.closest('[data-ge-exp]');
+      var open = !geOpen[key];
+      if (open) geOpen[key] = true; else delete geOpen[key];
+      btn.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) { subsEl.hidden = false; glAnimateHeight(subsEl, true); var si = subsEl.querySelector('input'); if (si && !itemEl.querySelector('.cp-ge-sub')) si.focus({ preventScroll:true }); }
+      else glAnimateHeight(subsEl, false, function(){ if (!geOpen[key]) { subsEl.hidden = true; if (subsEl._glAnim) subsEl._glAnim.cancel(); } });
+      return;
+    }
+
+    var f = geFind(key); if (!f) return;
+    var tick = e.target.closest('[data-ge-tick]');
+    if (tick && !tick.disabled) {
+      var done = !f.done;
+      var subs = f.subs.map(function(s){ return { label:s.label, done:done }; });
+      if (done) geAutoStart();
+      geCommit(f, done, subs);
+      return;
+    }
+    var st = e.target.closest('[data-ge-subtick]');
+    if (st && !st.disabled) {
+      var j = +st.getAttribute('data-ge-subtick');
+      var subs2 = f.subs.map(function(s, k){ return k === j ? { label:s.label, done:!s.done } : { label:s.label, done:!!s.done }; });
+      var allDone = subs2.length > 0 && subs2.every(function(s){ return s.done; });
+      if (subs2[j].done) geAutoStart();
+      geCommit(f, allDone, subs2);
+      return;
+    }
+    var srm = e.target.closest('[data-ge-subrm]');
+    if (srm) {
+      var subs3 = f.subs.filter(function(_, k){ return k !== +srm.getAttribute('data-ge-subrm'); });
+      geCommit(f, subs3.length ? subs3.every(function(s){ return s.done; }) : f.done, subs3);
+      return;
+    }
+    if (e.target.closest('[data-ge-rm]')) {
+      if (f.kind === 't') {
+        if (!confirm('Delete the to-do “' + f.todo.title + '”? It comes off the To Do list too.')) return;
+        var del = await sb.from('client_assignments').delete().eq('id', f.todo.id);
+        if (del.error) { alert('Could not delete the to-do: ' + del.error.message); return; }
+        portalData.assignments = portalData.assignments.filter(function(a){ return a.id !== f.todo.id; });
+        renderGoalFormMs(); renderGoalsTab(); renderHomeworkTab();
+        return;
+      }
+      f.arr.splice(f.i, 1);
+      geOpen = {};
+      renderGoalFormMs();
+      if (f.kind === 'm') geSaveMs();
+    }
+  });
+
+  $('cpGoalMsList').addEventListener('submit', function(e){
+    var form = e.target.closest('[data-ge-subadd]'); if (!form) return;
+    e.preventDefault();
+    var itemEl = form.closest('[data-ge-key]'), key = itemEl.getAttribute('data-ge-key');
+    var inp = form.querySelector('input'), v = inp.value.trim(); if (!v) return;
+    var f = geFind(key); if (!f) return;
+    var subs = f.subs.map(function(s){ return { label:s.label, done:!!s.done }; }).concat([{ label:v, done:false }]);
+    // A new open subtask means the to-do isn't finished any more.
+    Promise.resolve(geCommit(f, false, subs)).then(function(){
+      var again = $('cpGoalMsList').querySelector('[data-ge-key="'+key+'"] [data-ge-subadd] input');
+      if (again) again.focus({ preventScroll:true });
+    });
+  });
+
+  // ─── Reordering: drag the grip (mouse or touch), or arrow keys on it ──
+  // Rows move only within their own group (saved to-dos, waiting to-dos,
+  // older steps).
+  async function geMove(group, from, to){
+    if (from === to) return;
+    if (group === 't') {
+      var list = goalTodos({ id: goalEditingId });
+      var moved = list.splice(from, 1)[0]; list.splice(to, 0, moved);
+      var changed = [];
+      list.forEach(function(t, i){ if (t.goalPosition !== i) { t.goalPosition = i; changed.push(t); } });
+      renderGoalFormMs(); renderGoalsTab();
+      var res = await Promise.all(changed.map(function(t){ return sb.from('client_assignments').update({ goal_position: t.goalPosition }).eq('id', t.id); }));
+      var bad = res.filter(function(r){ return r.error; })[0];
+      if (bad) alert('Could not save the new order: ' + bad.error.message);
+      return;
+    }
+    var arr = group === 'n' ? goalFormNew : goalFormMs;
+    var m = arr.splice(from, 1)[0]; arr.splice(to, 0, m);
+    geOpen = {};
     renderGoalFormMs();
+    if (group === 'm') geSaveMs();
+  }
+
+  function geGroupEls(group){
+    return Array.prototype.slice.call($('cpGoalMsList').querySelectorAll('.cp-ge-item')).filter(function(el){ return el.getAttribute('data-ge-key').charAt(0) === group; });
+  }
+
+  $('cpGoalMsList').addEventListener('keydown', function(e){
+    var grip = e.target.closest('[data-ge-grip]'); if (!grip) return;
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    var itemEl = grip.closest('[data-ge-key]'), group = itemEl.getAttribute('data-ge-key').charAt(0);
+    var els = geGroupEls(group), from = els.indexOf(itemEl), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= els.length) return;
+    Promise.resolve(geMove(group, from, to)).then(function(){
+      var now = geGroupEls(group)[to];
+      if (now) now.querySelector('[data-ge-grip]').focus();
+    });
   });
-  $('cpGoalMsList').addEventListener('change', function(e){
-    var d = e.target.closest('[data-goal-ms-date]'); if (!d) return;
-    var m = goalFormMs[parseInt(d.getAttribute('data-goal-ms-date'), 10)]; if (!m) return;
-    if (d.value) m.date = d.value; else delete m.date;
-    d.classList.toggle('has-value', !!d.value);
+
+  var geDrag = null;
+  $('cpGoalMsList').addEventListener('pointerdown', function(e){
+    var grip = e.target.closest('[data-ge-grip]'); if (!grip || e.button > 0) return;
+    var itemEl = grip.closest('[data-ge-key]'), group = itemEl.getAttribute('data-ge-key').charAt(0);
+    var els = geGroupEls(group); if (els.length < 2) return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    var rects = els.map(function(el){ return el.getBoundingClientRect(); });
+    var from = els.indexOf(itemEl);
+    geDrag = { grip:grip, item:itemEl, group:group, els:els, rects:rects, from:from, to:from, startY:e.clientY, h:rects[from].height, id:e.pointerId };
+    itemEl.classList.add('is-dragging');
+    $('cpGoalMsList').classList.add('is-sorting');
   });
+  $('cpGoalMsList').addEventListener('pointermove', function(e){
+    if (!geDrag || e.pointerId !== geDrag.id) return;
+    var d = geDrag, dy = e.clientY - d.startY;
+    // Keep the dragged row within its group.
+    var top = d.rects[0].top - d.rects[d.from].top, bottom = d.rects[d.rects.length - 1].bottom - d.rects[d.from].bottom;
+    dy = Math.max(top, Math.min(bottom, dy));
+    d.item.style.transform = 'translateY(' + dy + 'px)';
+    var mid = d.rects[d.from].top + d.h / 2 + dy, to = 0;
+    d.rects.forEach(function(r, j){ if (j !== d.from && r.top + r.height / 2 < mid) to++; });
+    d.to = to;
+    d.els.forEach(function(el, j){
+      if (j === d.from) return;
+      var shift = (j > d.from && j <= to) ? -d.h : (j < d.from && j >= to) ? d.h : 0;
+      el.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+    });
+  });
+  function geDragEnd(e){
+    if (!geDrag || (e && e.pointerId !== geDrag.id)) return;
+    var d = geDrag; geDrag = null;
+    d.els.forEach(function(el){ el.style.transform = ''; });
+    d.item.classList.remove('is-dragging');
+    $('cpGoalMsList').classList.remove('is-sorting');
+    geMove(d.group, d.from, d.to);
+  }
+  $('cpGoalMsList').addEventListener('pointerup', geDragEnd);
+  $('cpGoalMsList').addEventListener('pointercancel', geDragEnd);
+
+  // Suggested goals (onboarding) open here with their steps as waiting to-dos.
+  function geSetNewTodos(labels){
+    goalFormNew = (labels || []).map(function(l){ return { label:l, done:false, subtasks:[] }; });
+    renderGoalFormMs();
+  }
 
   function openGoalForm(goal){
     goalEditingId = goal ? goal.id : null;
+    geOpen = {};
     buildGoalCoreGrid();
     $('cpGoalFormHeading').textContent = goal ? 'Edit goal' : 'New goal';
     $('cpGoalTitle').value = goal ? goal.title : '';
     $('cpGoalDesc').value = goal ? goal.description : '';
     $('cpGoalDate').value = goal ? goal.targetDate : '';
     $('cpGoalStatus').value = goal ? goal.status : 'not_started';
-    goalFormMs = goal ? goal.milestones.map(function(m){ return Object.assign({}, m); }) : [];
+    goalFormMs = goal ? goal.milestones.map(function(m){ var o = Object.assign({}, m); o.subs = geSubsClean(m.subs); return o; }) : [];
+    goalFormNew = [];
     $('cpGoalMsInput').value = '';
+    $('cpGoalToast').classList.remove('is-on');
     renderGoalFormMs();
     $('cpGoalNoteField').hidden = !isCoachUser;
+    $('cpGoalNoteReadField').hidden = isCoachUser || !goal;
+    $('cpGoalNoteRead').textContent = goal && goal.coachNote ? goal.coachNote : 'No note from your coach yet.';
+    $('cpGoalNoteRead').classList.toggle('is-empty', !(goal && goal.coachNote));
     // Main / Side Quest: the client and the coach both choose. Only the coach
     // can make a goal The Quest; a client editing The Quest leaves it as is.
     var quest = goal ? (goal.quest || '') : '';
@@ -3948,14 +4390,17 @@
     // New goals start in the core being filtered on, if any.
     var core = goal ? goal.coreKey : (goalsUi.core || '');
     radios.forEach(function(r){ r.checked = r.value === core; });
+    $('cpGoalFormDelete').hidden = !goal;
+    geStatusPaint(); geCrumbPaint();
     clearTimeout(goalFormTimer);
     $('cpGoalFormOverlay').classList.remove('is-closing');
     $('cpGoalFormOverlay').hidden = false;
     document.body.style.overflow = 'hidden';
-    $('cpGoalTitle').focus({ preventScroll: true });
+    var grid = $('cpGoalFormOverlay').querySelector('.cp-ge-grid'); if (grid) grid.scrollTop = 0;
+    if (!goal) $('cpGoalTitle').focus({ preventScroll: true });
   }
 
-  // Slides out, then hides.
+  // Settles out, then hides.
   var goalFormTimer = null;
   function closeGoalForm(){
     var ov = $('cpGoalFormOverlay');
@@ -3964,12 +4409,17 @@
     if (hwReducedMotion()) { ov.hidden = true; return; }
     ov.classList.add('is-closing');
     clearTimeout(goalFormTimer);
-    goalFormTimer = setTimeout(function(){ ov.hidden = true; ov.classList.remove('is-closing'); }, 240);
+    goalFormTimer = setTimeout(function(){ ov.hidden = true; ov.classList.remove('is-closing'); }, 260);
   }
 
   $('cpGoalAddBtn').addEventListener('click', function(){ openGoalForm(null); });
   $('cpGoalFormCancel').addEventListener('click', closeGoalForm);
+  $('cpGoalFormX').addEventListener('click', closeGoalForm);
   $('cpGoalFormBackdrop').addEventListener('click', closeGoalForm);
+  $('cpGoalFormDelete').addEventListener('click', async function(){
+    var goal = goalEditingId && goalById(goalEditingId); if (!goal) return;
+    if (await deleteGoal(goal)) closeGoalForm();
+  });
 
   $('cpGoalFormSave').addEventListener('click', async function(){
     var title = $('cpGoalTitle').value.trim();
@@ -3977,8 +4427,8 @@
     if (!viewingClientId) return;
     var clientId = viewingClientId;
 
-    // A step typed but not yet added still counts.
-    if ($('cpGoalMsInput').value.trim()) addGoalFormMs();
+    // A to-do typed but not yet added still counts.
+    if ($('cpGoalMsInput').value.trim()) await addGoalFormMs();
 
     var coreEl = $('cpGoalCoreGrid').querySelector('input[type=radio]:checked');
     var status = $('cpGoalStatus').value;
@@ -3988,9 +4438,9 @@
       core_key: coreEl ? coreEl.value : '',
       target_date: $('cpGoalDate').value || null,
       status: status,
-      milestones: goalFormMs.filter(function(m){ return !m.asTodo; })
+      milestones: goalFormMs.map(function(m){ var o = { label:m.label, done:!!m.done }; if (m.date) o.date = m.date; if (m.subs && m.subs.length) o.subs = geSubsClean(m.subs); return o; })
     };
-    var newTodos = goalFormMs.filter(function(m){ return m.asTodo; });
+    var newTodos = goalFormNew.slice();
     var questEl = $('cpGoalQuestGrid').querySelector('input[type=radio]:checked');
     if (!$('cpGoalQuestField').hidden) {
       var quest = questEl ? questEl.value : '';
@@ -4006,12 +4456,13 @@
     if (res.error) { alert('Could not save goal: ' + res.error.message); return; }
     var saved = mapGoal(res.data);
     if (newTodos.length) {
-      var ti = await sb.from('client_assignments').insert(newTodos.map(function(m){
-        return { client_id: clientId, kind: 'todo', title: m.label, core_key: saved.coreKey || '', due_date: m.date || null, status: 'assigned', goal_id: saved.id };
+      var ti = await sb.from('client_assignments').insert(newTodos.map(function(m, i){
+        return { client_id: clientId, kind: 'todo', title: m.label, core_key: saved.coreKey || '', due_date: m.date || null, status: m.done ? 'complete' : 'assigned', goal_id: saved.id, goal_position: i, subtasks: geSubsClean(m.subtasks) };
       })).select();
       if (ti.error) alert('Saved the goal, but could not add its to-dos: ' + ti.error.message);
       else if (viewingClientId === clientId) portalData.assignments = (ti.data || []).map(mapAssignment).concat(portalData.assignments);
     }
+    goalFormNew = [];
     // Only one goal is The Quest: making this one it takes the title off any other.
     var demoted = [];
     if (saved.quest === 'the_quest') {
@@ -4029,8 +4480,9 @@
       ? portalData.goals.map(function(g){ return g.id === saved.id ? saved : g; })
       : portalData.goals.concat([saved]);
     // Make sure the saved goal is visible and open.
-    if (!exists) { goalsUi.status = 'all'; goalsUi.core = null; }
+    if (!exists) { goalsUi.status = 'all'; goalsUi.quest = 'all'; goalsUi.core = null; }
     goalsUi.open = saved.id;
+    glUnfoldFor(saved);
     renderGoalsTab();
     if (newTodos.length) renderHomeworkTab();
     closeGoalForm();
@@ -5120,6 +5572,7 @@
     var r = await sb.from('client_assignments').update({ status: next }).eq('id', t.id).select().single();
     if (r.error) { t.status = prev; renderHomeworkTab(); alert('Could not update the to-do: ' + r.error.message); return; }
     replaceAssignment(r.data); renderHomeworkTab();
+    if (next === 'complete' && t.goalId) goalAutoStart(goalById(t.goalId));
   });
 
   function hwIsReviewed(a){
@@ -5388,6 +5841,7 @@
       var r = await sb.from('client_assignments').update({ status: t.status }).eq('id', t.id).select().single();
       if (r.error) { t.status = prev; renderHomeworkTab(); alert('Could not update the to-do: ' + r.error.message); return; }
       replaceAssignment(r.data); renderHomeworkTab();
+      if (t.status === 'complete' && t.goalId) goalAutoStart(goalById(t.goalId));
       return;
     }
 

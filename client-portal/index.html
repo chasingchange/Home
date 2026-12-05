@@ -484,6 +484,88 @@
       .cp-modal-overlay[hidden]{display:none !important;}
       @media(min-width:721px){ .cp-modal-overlay,#cpGoalFormOverlay{align-items:center;} .cp-modal-overlay .cp-goal-form-sheet,#cpGoalFormOverlay .cp-goal-form-sheet{border-radius:24px;padding-bottom:28px;} }
       select.cp-goal-form-input{padding:0 10px;}
+      /* ── Goal editor (centered, two columns) ───── */
+      #cpGoalFormOverlay .cp-ge{max-width:1000px;padding:0;overflow:hidden;display:flex;flex-direction:column;}
+      .cp-ge .cp-goal-form-handle{margin:12px auto 0;}
+      .cp-ge-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;flex:1;min-height:0;overflow-y:auto;}
+      .cp-ge-main{padding:24px 28px 8px;min-width:0;}
+      .cp-ge-side{padding:24px 22px 8px;background:#f8fafb;border-left:1px solid rgba(7,31,53,.08);}
+      .cp-ge-side .cp-goal-form-field label{font-size:13px;}
+      .cp-ge-top{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+      .cp-ge-top .cp-goal-form-title{margin:0;flex:1;font-size:13px;font-family:"Muli","Mulish",sans-serif;font-weight:700;color:rgba(7,31,53,.45);order:2;}
+      .cp-ge-crumb{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:99px;background:rgba(7,31,53,.05);font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#071f35;order:1;}
+      .cp-ge-crumb i{width:8px;height:8px;border-radius:99px;background:rgba(7,31,53,.3);}
+      .cp-ge-x{all:unset;cursor:pointer;order:3;width:34px;height:34px;border-radius:99px;background:rgba(7,31,53,.06);display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(7,31,53,.6);transition:background-color .2s;}
+      .cp-ge-x:hover{background:rgba(7,31,53,.12);}
+      .cp-ge-title{height:52px;font-family:"Raleway",sans-serif;font-weight:800;font-size:20px;}
+      .cp-ge-todos-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;}
+      .cp-ge-todos-head label{margin-bottom:8px;}
+      .cp-ge-prog{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;color:rgba(7,31,53,.5);}
+      .cp-ge-prog .cp-ge-bar{width:120px;height:6px;border-radius:99px;background:rgba(7,31,53,.08);overflow:hidden;}
+      .cp-ge-prog .cp-ge-bar i{display:block;height:100%;border-radius:99px;background:#00a862;transition:width .5s cubic-bezier(.22,1,.36,1);}
+      .cp-ge-list{display:flex;flex-direction:column;}
+      .cp-ge-item{border-top:1px solid rgba(7,31,53,.08);background:#fff;}
+      .cp-ge-item:first-child{border-top:0;}
+      .cp-ge-row{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 4px 4px 0;border-radius:10px;transition:background-color .15s;}
+      .cp-ge-row:hover{background:rgba(7,31,53,.025);}
+      .cp-ge-grip{all:unset;box-sizing:border-box;border-radius:6px;flex:none;width:22px;height:30px;display:flex;align-items:center;justify-content:center;cursor:grab;color:rgba(7,31,53,.25);touch-action:none;user-select:none;-webkit-user-select:none;font-size:15px;letter-spacing:-3px;}
+      .cp-ge-row:hover .cp-ge-grip{color:rgba(7,31,53,.55);}
+      .cp-ge-grip.is-off{visibility:hidden;}
+      .cp-ge-exp{all:unset;cursor:pointer;flex:none;width:22px;height:26px;display:flex;align-items:center;justify-content:center;color:rgba(7,31,53,.35);border-radius:6px;transition:transform .35s cubic-bezier(.22,1,.36,1),color .15s;}
+      .cp-ge-exp:hover{color:#071f35;background:rgba(7,31,53,.05);}
+      .cp-ge-exp.is-open{transform:rotate(90deg);color:#071f35;}
+      .cp-ge-box{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid rgba(7,31,53,.28);background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;transition:background-color .2s,border-color .2s,transform .2s;}
+      .cp-ge-box:hover{border-color:#071f35;}
+      .cp-ge-box:active{transform:scale(.88);}
+      .cp-ge-box:focus-visible{box-shadow:0 0 0 3px rgba(0,113,227,.3);}
+      .cp-ge-box[disabled]{cursor:default;opacity:.6;}
+      .is-done > .cp-ge-row .cp-ge-box,.cp-ge-sub.is-done .cp-ge-box{background:#00a862;border-color:#00a862;}
+      .cp-ge-label{flex:1;min-width:0;font-size:15px;line-height:1.4;color:#071f35;overflow-wrap:anywhere;}
+      .is-done > .cp-ge-row .cp-ge-label,.cp-ge-sub.is-done .cp-ge-label{color:rgba(7,31,53,.4);text-decoration:line-through;}
+      .cp-ge-meta{flex:none;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
+      .cp-ge-tag{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);background:rgba(7,31,53,.05);padding:3px 7px;border-radius:6px;}
+      .cp-ge-rm{all:unset;cursor:pointer;flex:none;width:26px;height:26px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(7,31,53,.3);opacity:0;transition:opacity .15s,background-color .15s,color .15s;}
+      .cp-ge-row:hover .cp-ge-rm,.cp-ge-sub:hover .cp-ge-rm,.cp-ge-rm:focus-visible{opacity:1;}
+      .cp-ge-rm:hover{background:rgba(240,35,72,.1);color:#c01a38;}
+      @media(hover:none){.cp-ge-rm{opacity:1;}}
+      .cp-ge-subs{margin:0 0 8px 52px;padding-left:12px;border-left:2px solid rgba(7,31,53,.08);}
+      .cp-ge-subs[hidden]{display:none;}
+      .cp-ge-sub{display:flex;align-items:center;gap:10px;min-height:36px;}
+      .cp-ge-sub .cp-ge-label{font-size:14px;}
+      .cp-ge-sub .cp-ge-box{width:18px;height:18px;}
+      .cp-ge-sub-add{display:flex;gap:6px;margin-top:4px;}
+      .cp-ge-sub-add input{flex:1;height:34px;border-radius:9px;border:1px dashed rgba(7,31,53,.2);padding:0 10px;font-family:"Muli","Mulish",sans-serif;font-size:13.5px;color:#071f35;outline:none;background:transparent;}
+      .cp-ge-sub-add input:focus{border-style:solid;border-color:#0071e3;box-shadow:0 0 0 3px rgba(0,113,227,.15);background:#fff;}
+      .cp-ge-empty{margin:0;padding:12px 0;font-size:14px;color:rgba(7,31,53,.45);}
+      .cp-ge-item.is-dragging{position:relative;z-index:2;box-shadow:0 12px 30px rgba(7,31,53,.18);border-radius:12px;border-top-color:transparent;}
+      .cp-ge-item.is-dragging .cp-ge-grip{cursor:grabbing;}
+      .cp-ge-list.is-sorting .cp-ge-item:not(.is-dragging){transition:transform .25s cubic-bezier(.22,1,.36,1);}
+      .cp-ge-toast{min-height:18px;margin:8px 0 0;font-size:13px;font-weight:700;color:#a26300;opacity:0;transition:opacity .3s;}
+      .cp-ge-toast.is-on{opacity:1;}
+      .cp-ge-grip:focus-visible{box-shadow:0 0 0 3px rgba(0,113,227,.3);color:#071f35;}
+      #cpGoalFormOverlay select.cp-ge-status{font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;color:#fff;border:0;background-color:var(--st,#7a8592);transition:background-color .35s;cursor:pointer;padding:0 14px;}
+      .cp-ge-status option{color:#071f35;background:#fff;}
+      .cp-ge-status.is-flash{animation:cpGeFlash 1s ease;}
+      @keyframes cpGeFlash{0%{box-shadow:0 0 0 0 rgba(253,171,61,.75);}100%{box-shadow:0 0 0 14px rgba(253,171,61,0);}}
+      .cp-ge-cores{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+      .cp-ge-cores .cp-goal-core-opt + label{height:34px;padding:0 12px;font-size:13px;gap:7px;}
+      .cp-ge-cores [hidden]{display:none !important;}
+      .cp-ge-note-read{margin:0;font-size:14px;line-height:1.55;color:rgba(7,31,53,.7);white-space:pre-wrap;}
+      .cp-ge-note-read.is-empty{color:rgba(7,31,53,.4);}
+      .cp-ge-actions{margin:0;padding:14px 22px;border-top:1px solid rgba(7,31,53,.08);background:#fff;justify-content:flex-end;}
+      .cp-ge-actions .cp-goal-form-cancel,.cp-ge-actions .cp-goal-form-save{flex:none;padding:0 26px;}
+      .cp-ge-del{all:unset;cursor:pointer;margin-right:auto;height:46px;padding:0 14px;border-radius:980px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);transition:background-color .2s,color .2s;}
+      .cp-ge-del:hover{background:rgba(240,35,72,.08);color:#c01a38;}
+      .cp-ge-del[hidden]{display:none;}
+      @media(max-width:860px){
+        .cp-ge-grid{grid-template-columns:1fr;}
+        .cp-ge-side{border-left:0;border-top:1px solid rgba(7,31,53,.08);}
+        .cp-ge-main{padding:16px 20px 8px;}
+        .cp-ge-side{padding:20px 20px 8px;}
+        .cp-ge-actions{padding:12px 16px calc(12px + env(safe-area-inset-bottom));}
+        .cp-ge-actions .cp-goal-form-cancel,.cp-ge-actions .cp-goal-form-save{flex:1;padding:0 14px;}
+        .cp-ge-subs{margin-left:30px;}
+      }
       /* ── Core pop-up (Six Cores rail) ───── */
       .cp-modal-overlay.cp-core-pop{z-index:10350;}
       .cp-core-pop .cp-core-pop-sheet{position:relative;z-index:1;width:calc(100vw - 40px);max-width:1480px;height:calc(100vh - 40px);height:calc(100dvh - 40px);background:#eaeaee;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 70px rgba(7,31,53,.3);will-change:clip-path;}
@@ -934,9 +1016,9 @@
       .cp-gl-bar i{display:block;height:100%;border-radius:999px;}
       .cp-gl-timeline-wrap{overflow-x:auto;padding:10px 22px 18px;}
       .cp-gl-timeline-wrap[hidden]{display:none;}
-      .cp-gl-timeline{position:relative;min-width:640px;}
-      .cp-gl-months{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));}
-      .cp-gl-months div{border-left:1px solid rgba(7,31,53,.08);padding-left:10px;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
+      .cp-gl-timeline{position:relative;min-width:960px;}
+      .cp-gl-months{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));}
+      .cp-gl-months div{border-left:1px solid rgba(7,31,53,.08);padding-left:8px;white-space:nowrap;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       .cp-gl-today{position:absolute;top:22px;bottom:0;width:2px;border-radius:2px;background:#071f35;}
       .cp-gl-today-tag{position:absolute;bottom:0;padding:2px 8px;margin-left:6px;border-radius:99px;background:#071f35;color:#fff;font-size:11px;font-weight:800;}
       .cp-gl-marker{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;display:flex;align-items:center;gap:7px;max-width:190px;padding:3px 10px 3px 4px;border-radius:99px;background:#fff;border:1px solid rgba(7,31,53,.12);color:#071f35;}
@@ -956,7 +1038,18 @@
       .cp-gl-chip--core i{width:8px;height:8px;border-radius:999px;}
       .cp-gl-sections{display:flex;flex-direction:column;gap:20px;}
       .cp-gl-section{background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;overflow:hidden;}
-      .cp-gl-section-head{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid rgba(7,31,53,.08);}
+      .cp-gl-chips{flex-direction:column;align-items:flex-start;gap:10px;}
+      .cp-gl-chip-group{display:flex;gap:8px;flex-wrap:wrap;}
+      .cp-gl-chip--quest{height:32px;padding:0 14px;font-size:13px;background:transparent;box-shadow:inset 0 0 0 1px rgba(7,31,53,.14);}
+      .cp-gl-chip--quest:hover{background:rgba(7,31,53,.05);}
+      .cp-gl-chip--quest.is-active{background:#071f35;color:#fff;box-shadow:none;}
+      .cp-gl-section-head{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid rgba(7,31,53,.08);transition:background-color .2s,border-color .45s cubic-bezier(.65,0,.35,1);}
+      .cp-gl-section-head:hover{background:rgba(7,31,53,.025);}
+      .cp-gl-section-head:focus-visible{outline:2px solid #0071e3;outline-offset:-2px;}
+      .cp-gl-section.is-collapsed .cp-gl-section-head{border-bottom-color:transparent;}
+      .cp-gl-section-chev{margin-left:auto;color:rgba(7,31,53,.4);transition:transform .5s cubic-bezier(.22,1,.36,1);}
+      .cp-gl-section.is-collapsed .cp-gl-section-chev{transform:rotate(-90deg);}
+      .cp-gl-section-body[hidden]{display:none;}
       .cp-gl-section-head i{width:10px;height:10px;border-radius:999px;}
       .cp-gl-section-head b{font-family:"Raleway",sans-serif;font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase;}
       .cp-gl-section-head span{font-size:12px;font-weight:700;color:rgba(7,31,53,.4);}
@@ -975,7 +1068,7 @@
       .cp-gl-due span{font-size:12px;color:rgba(7,31,53,.5);}
       .cp-gl-due span.is-soon{color:#a07820;}
       .cp-gl-due span.is-late{color:#c01a38;}
-      .cp-gl-chev{transition:transform .2s;}
+      .cp-gl-chev{transition:transform .5s cubic-bezier(.22,1,.36,1);}
       .cp-gl-goal.is-open .cp-gl-chev{transform:rotate(180deg);}
       .cp-gl-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;padding:0 22px 22px;}
       .cp-gl-kicker{margin:0 0 6px;font-family:"Raleway",sans-serif;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(7,31,53,.4);}
@@ -1021,12 +1114,7 @@
       .cp-gl-todo-add{display:flex;gap:8px;margin-top:8px;}
       .cp-gl-todo-add .cp-goal-form-input{height:38px;flex:1;min-width:0;font-size:14px;}
       .cp-gl-todo-add .cp-btn-sm{height:38px;}
-      /* Goals slide open and shut */
-      .cp-gl-detail.is-sliding{animation:cpGlSlideOpen .26s cubic-bezier(.2,.7,.2,1) both;overflow:hidden;}
-      .cp-gl-detail.is-closing{animation:cpGlSlideShut .22s ease-in both;overflow:hidden;}
-      @keyframes cpGlSlideOpen{from{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}to{max-height:900px;opacity:1;transform:none;}}
-      @keyframes cpGlSlideShut{from{max-height:900px;opacity:1;}to{max-height:0;opacity:0;transform:translateY(-8px);padding-bottom:0;}}
-      .cp-gl-chev{transition:transform .22s ease;}
+      /* Goals and core sections open and shut by real height (glAnimateHeight in portal.js) */
       /* New / edit goal: a panel that slides in from the right (up from the bottom on phones) */
       #cpGoalFormOverlay .cp-goal-form-backdrop{animation:cpGlFade .24s ease both;}
       #cpGoalFormOverlay.is-closing .cp-goal-form-backdrop{animation:cpGlFade .24s ease reverse both;}
@@ -1035,15 +1123,18 @@
       @keyframes cpGlFade{from{opacity:0;}to{opacity:1;}}
       @keyframes cpGlSheetUp{from{transform:translateY(100%);}to{transform:none;}}
       @keyframes cpGlSheetDown{from{transform:none;}to{transform:translateY(100%);}}
-      @keyframes cpGlSheetIn{from{transform:translateX(100%);}to{transform:none;}}
-      @keyframes cpGlSheetOut{from{transform:none;}to{transform:translateX(100%);}}
+      @keyframes cpGlPopIn{from{opacity:0;transform:translateY(18px) scale(.97);}to{opacity:1;transform:none;}}
+      @keyframes cpGlPopOut{from{opacity:1;transform:none;}to{opacity:0;transform:translateY(12px) scale(.98);}}
+      /* Desktop: the goal editor opens in the middle of the screen, wide. */
       @media(min-width:721px){
-        #cpGoalFormOverlay{align-items:stretch;justify-content:flex-end;}
-        #cpGoalFormOverlay .cp-goal-form-sheet{max-width:560px;max-height:none;height:100%;border-radius:24px 0 0 24px;animation-name:cpGlSheetIn;}
-        #cpGoalFormOverlay.is-closing .cp-goal-form-sheet{animation-name:cpGlSheetOut;}
+        #cpGoalFormOverlay{align-items:center;justify-content:center;padding:4vh 24px;}
+        #cpGoalFormOverlay .cp-goal-form-sheet{max-height:92vh;border-radius:24px;padding-bottom:0;animation:cpGlPopIn .42s cubic-bezier(.22,1,.36,1) both;box-shadow:0 30px 80px rgba(7,31,53,.3);}
+        #cpGoalFormOverlay.is-closing .cp-goal-form-sheet{animation:cpGlPopOut .26s cubic-bezier(.65,0,.35,1) both;}
+        #cpGoalFormOverlay .cp-goal-form-handle{display:none;}
       }
       @media(prefers-reduced-motion:reduce){
-        .cp-gl-detail.is-sliding,.cp-gl-detail.is-closing,#cpGoalFormOverlay .cp-goal-form-sheet,#cpGoalFormOverlay .cp-goal-form-backdrop{animation:none !important;}
+        .cp-gl-chev,.cp-gl-section-chev{transition:none !important;}
+        #cpGoalFormOverlay .cp-goal-form-sheet,#cpGoalFormOverlay .cp-goal-form-backdrop{animation:none !important;}
       }
       @media(max-width:900px){ .cp-gl-rail{grid-template-columns:repeat(4,minmax(0,1fr));} }
       @media(max-width:720px){
@@ -2343,63 +2434,71 @@
         <!-- GOAL ADD FORM -->
         <div id="cpGoalFormOverlay" hidden>
           <div class="cp-goal-form-backdrop" id="cpGoalFormBackdrop"></div>
-          <div class="cp-goal-form-sheet">
+          <div class="cp-goal-form-sheet cp-ge" role="dialog" aria-modal="true" aria-labelledby="cpGoalFormHeading">
             <div class="cp-goal-form-handle"></div>
-            <p class="cp-goal-form-title" id="cpGoalFormHeading">New goal</p>
-            <div class="cp-goal-smart-row">
-              <div class="cp-goal-smart-pill" style="--smart:#3d8c39">S<span>Specific</span></div>
-              <div class="cp-goal-smart-pill" style="--smart:#1a6fa8">M<span>Measurable</span></div>
-              <div class="cp-goal-smart-pill" style="--smart:#a07820">A<span>Achievable</span></div>
-              <div class="cp-goal-smart-pill" style="--smart:#6a3fa0">R<span>Relevant</span></div>
-              <div class="cp-goal-smart-pill" style="--smart:#a01428">T<span>Time-bound</span></div>
-            </div>
-            <div class="cp-goal-form-field">
-              <label for="cpGoalTitle">What do you want to achieve? <span class="cp-smart-tag" style="--smart:#3d8c39">S</span></label>
-              <p class="cp-goal-form-hint">Name a clear, concrete outcome — not "get fit" but "run a 5K in under 30 min."</p>
-              <input type="text" id="cpGoalTitle" class="cp-goal-form-input" placeholder="e.g. Run a 5K in under 30 minutes" maxlength="120" />
-            </div>
-            <div class="cp-goal-form-field">
-              <label for="cpGoalDesc">How will you measure it? <span class="cp-smart-tag" style="--smart:#1a6fa8">M</span><span class="cp-smart-tag" style="--smart:#a07820">A</span></label>
-              <p class="cp-goal-form-hint">What number or action proves you hit it? Is it actually within reach?</p>
-              <textarea id="cpGoalDesc" class="cp-goal-form-input cp-goal-form-input--ta" placeholder="e.g. Track weekly mileage, adding half a mile each week." maxlength="400"></textarea>
-            </div>
-            <div class="cp-goal-form-field">
-              <label>Which core does this live in? <span class="cp-smart-tag" style="--smart:#6a3fa0">R</span></label>
-              <div class="cp-goal-core-grid" id="cpGoalCoreGrid"></div>
-            </div>
-            <div class="cp-goal-form-field" id="cpGoalQuestField">
-              <label>Main or side quest?</label>
-              <p class="cp-goal-form-hint">Main quests are the goals that matter most right now. Side quests are worth doing, but they come second.</p>
-              <div class="cp-goal-core-grid" id="cpGoalQuestGrid" role="radiogroup" aria-label="Quest">
-                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_main" value="main" class="cp-goal-core-opt"><label for="cpGoalQuest_main" style="--core:#1a6fa8"><span class="cp-dot"></span>Main Quest</label>
-                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_side" value="side" class="cp-goal-core-opt"><label for="cpGoalQuest_side" style="--core:#a07820"><span class="cp-dot"></span>Side Quest</label>
-                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_none" value="" class="cp-goal-core-opt"><label for="cpGoalQuest_none" style="--core:#7a8592"><span class="cp-dot"></span>Not set</label>
-                <input type="radio" name="cpGoalQuest" id="cpGoalQuest_the_quest" value="the_quest" class="cp-goal-core-opt" data-coach-only><label for="cpGoalQuest_the_quest" style="--core:#071f35" data-coach-only><span class="cp-dot"></span>The Quest (overall goal)</label>
+            <div class="cp-ge-grid">
+              <div class="cp-ge-main">
+                <div class="cp-ge-top">
+                  <span class="cp-ge-crumb" id="cpGoalCrumb"><i></i><span></span></span>
+                  <p class="cp-goal-form-title" id="cpGoalFormHeading">New goal</p>
+                  <button type="button" class="cp-ge-x" id="cpGoalFormX" aria-label="Close">&#x2715;</button>
+                </div>
+                <div class="cp-goal-form-field">
+                  <label for="cpGoalTitle">What do you want to achieve? <span class="cp-smart-tag" style="--smart:#3d8c39" title="Specific">S</span></label>
+                  <input type="text" id="cpGoalTitle" class="cp-goal-form-input cp-ge-title" placeholder="e.g. Save up $6,000" maxlength="120" />
+                </div>
+                <div class="cp-goal-form-field">
+                  <label for="cpGoalDesc">How you&rsquo;ll know <span class="cp-smart-tag" style="--smart:#1a6fa8" title="Measurable">M</span><span class="cp-smart-tag" style="--smart:#a07820" title="Achievable">A</span></label>
+                  <textarea id="cpGoalDesc" class="cp-goal-form-input cp-goal-form-input--ta" placeholder="What number or action proves you hit it? e.g. $6,000 sitting in a separate savings account." maxlength="400"></textarea>
+                </div>
+                <div class="cp-goal-form-field cp-ge-todos">
+                  <div class="cp-ge-todos-head">
+                    <label for="cpGoalMsInput">To-dos</label>
+                    <span class="cp-ge-prog" id="cpGoalProg"></span>
+                  </div>
+                  <p class="cp-goal-form-hint">Drag &#x2807;&#x2807; to reorder. Open &#x25B8; to break a to-do into subtasks. Ticking one starts the goal.</p>
+                  <div class="cp-ge-list" id="cpGoalMsList"></div>
+                  <div class="cp-gl-form-ms-add">
+                    <input type="text" id="cpGoalMsInput" class="cp-goal-form-input" placeholder="Add a to-do&hellip;" maxlength="140" />
+                    <button type="button" class="cp-btn-sm" id="cpGoalMsAdd">Add</button>
+                  </div>
+                  <p class="cp-ge-toast" id="cpGoalToast" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+              <div class="cp-ge-side">
+                <div class="cp-goal-form-field">
+                  <label for="cpGoalStatus">Status</label>
+                  <select id="cpGoalStatus" class="cp-goal-form-input cp-ge-status"></select>
+                </div>
+                <div class="cp-goal-form-field">
+                  <label>Core <span class="cp-smart-tag" style="--smart:#6a3fa0" title="Relevant">R</span></label>
+                  <div class="cp-goal-core-grid cp-ge-cores" id="cpGoalCoreGrid"></div>
+                </div>
+                <div class="cp-goal-form-field" id="cpGoalQuestField">
+                  <label>Quest</label>
+                  <div class="cp-goal-core-grid cp-ge-cores" id="cpGoalQuestGrid" role="radiogroup" aria-label="Quest">
+                    <input type="radio" name="cpGoalQuest" id="cpGoalQuest_main" value="main" class="cp-goal-core-opt"><label for="cpGoalQuest_main" style="--core:#1a6fa8"><span class="cp-dot"></span>Main Quest</label>
+                    <input type="radio" name="cpGoalQuest" id="cpGoalQuest_side" value="side" class="cp-goal-core-opt"><label for="cpGoalQuest_side" style="--core:#a07820"><span class="cp-dot"></span>Side Quest</label>
+                    <input type="radio" name="cpGoalQuest" id="cpGoalQuest_none" value="" class="cp-goal-core-opt"><label for="cpGoalQuest_none" style="--core:#7a8592"><span class="cp-dot"></span>Not set</label>
+                    <input type="radio" name="cpGoalQuest" id="cpGoalQuest_the_quest" value="the_quest" class="cp-goal-core-opt" data-coach-only><label for="cpGoalQuest_the_quest" style="--core:#071f35" data-coach-only><span class="cp-dot"></span>The Quest</label>
+                  </div>
+                </div>
+                <div class="cp-goal-form-field">
+                  <label for="cpGoalDate">Deadline <span class="cp-smart-tag" style="--smart:#a01428" title="Time-bound">T</span></label>
+                  <input type="date" id="cpGoalDate" class="cp-goal-form-input" />
+                </div>
+                <div class="cp-goal-form-field" id="cpGoalNoteField" hidden>
+                  <label for="cpGoalNote" id="cpGoalNoteLabel">Note for the client</label>
+                  <textarea id="cpGoalNote" class="cp-goal-form-input cp-goal-form-input--ta" placeholder="Why this goal matters, what to watch for&hellip;" maxlength="1000"></textarea>
+                </div>
+                <div class="cp-goal-form-field" id="cpGoalNoteReadField" hidden>
+                  <label>From your coach</label>
+                  <p class="cp-ge-note-read" id="cpGoalNoteRead"></p>
+                </div>
               </div>
             </div>
-            <div class="cp-goal-form-field">
-              <label for="cpGoalMsInput">To-dos <span class="cp-goal-form-optional">Optional</span></label>
-              <p class="cp-goal-form-hint">Break it into steps you can tick off. Each one can have its own date and shows on the To Do list too.</p>
-              <div class="cp-gl-form-ms" id="cpGoalMsList"></div>
-              <div class="cp-gl-form-ms-add">
-                <input type="text" id="cpGoalMsInput" class="cp-goal-form-input" placeholder="Add a to-do…" maxlength="140" />
-                <button type="button" class="cp-btn-sm" id="cpGoalMsAdd">Add</button>
-              </div>
-            </div>
-            <div class="cp-gl-form-row">
-              <div class="cp-goal-form-field">
-                <label for="cpGoalDate">Deadline <span class="cp-smart-tag" style="--smart:#a01428">T</span></label>
-                <input type="date" id="cpGoalDate" class="cp-goal-form-input" />
-              </div>
-              <div class="cp-goal-form-field">
-                <label for="cpGoalStatus">Status</label><select id="cpGoalStatus" class="cp-goal-form-input"></select>
-              </div>
-            </div>
-            <div class="cp-goal-form-field" id="cpGoalNoteField" hidden>
-              <label for="cpGoalNote" id="cpGoalNoteLabel">Note for the client</label>
-              <textarea id="cpGoalNote" class="cp-goal-form-input cp-goal-form-input--ta" placeholder="Why this goal matters, what to watch for…" maxlength="1000"></textarea>
-            </div>
-            <div class="cp-goal-form-actions">
+            <div class="cp-goal-form-actions cp-ge-actions">
+              <button type="button" class="cp-ge-del" id="cpGoalFormDelete" hidden>Delete goal</button>
               <button type="button" class="cp-goal-form-cancel" id="cpGoalFormCancel">Cancel</button>
               <button type="button" class="cp-goal-form-save" id="cpGoalFormSave">Save goal</button>
             </div>
@@ -2716,6 +2815,6 @@
     <script src="../shared-todo-box.js?v=20261203a"></script>
     <script src="../shared-file-viewer.js?v=20261203a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
-    <script src="portal.js?v=20261205a"></script>
+    <script src="portal.js?v=20261205c"></script>
   </body>
 </html>
