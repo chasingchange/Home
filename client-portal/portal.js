@@ -4137,6 +4137,55 @@
   // the full page in a new tab.
   var CORE_PAGES = { body: true, mind: true, life: true };
   var corePopReturnFocus = null;
+  var corePopClosing = false;
+
+  // The pop-up grows out of the word that was clicked: the sheet is revealed
+  // through a clip window that starts on the word's box and opens to the full
+  // sheet, and shrinks back into the word on close.
+  function corePopClipFrom(trigger, sheet){
+    if (!trigger || !document.contains(trigger)) return null;
+    var r = trigger.getBoundingClientRect(), b = sheet.getBoundingClientRect();
+    if (!r.width || !b.width) return null;
+    function clamp(v, max){ return Math.max(0, Math.min(v, max)); }
+    var top = clamp(r.top - b.top, b.height), left = clamp(r.left - b.left, b.width);
+    var bottom = clamp(b.bottom - r.bottom, b.height - top), right = clamp(b.right - r.right, b.width - left);
+    return 'inset(' + top + 'px ' + right + 'px ' + bottom + 'px ' + left + 'px round 12px)';
+  }
+  function corePopStopAnims(overlay){
+    overlay.querySelectorAll('.cp-core-pop-sheet, .cp-goal-form-backdrop').forEach(function(el){
+      if (el.getAnimations) el.getAnimations().forEach(function(a){ a.cancel(); });
+    });
+  }
+  function corePopAnimate(overlay, closing, done){
+    var sheet = overlay.querySelector('.cp-core-pop-sheet');
+    var backdrop = overlay.querySelector('.cp-goal-form-backdrop');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    corePopStopAnims(overlay);
+    var from = sheet.animate && !reduce ? corePopClipFrom(corePopReturnFocus, sheet) : null;
+    if (!from) { if (done) done(); return; }
+    var frames = [{ clipPath: from, opacity: .4 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }];
+    var opts = { duration: closing ? 300 : 460, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' };
+    if (closing) frames.reverse();
+    var anim = sheet.animate(frames, opts);
+    if (backdrop) backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: opts.duration, easing: 'ease', fill: 'both', direction: closing ? 'reverse' : 'normal' });
+    anim.onfinish = function(){
+      if (!closing) corePopStopAnims(overlay);   // drop the clip so the sheet's rounded corners show
+      if (done) done();
+    };
+  }
+
+  // "Open full page" follows the tab you're on inside the pop-up, e.g. Body ›
+  // Cardio opens body/#fitness/cardio rather than the Body landing tab.
+  function corePopFullHref(){
+    var link = $('cpCorePopOpen'), base = link.getAttribute('data-base');
+    if (!base) return;
+    var hash = '';
+    try { hash = $('cpCorePopFrame').contentWindow.location.hash || ''; } catch (e) {}
+    link.href = base + hash;
+  }
+  ['pointerdown', 'focus', 'click', 'contextmenu'].forEach(function(ev){
+    $('cpCorePopOpen').addEventListener(ev, corePopFullHref);
+  });
 
   function openCorePopup(key, trigger){
     var def = CORE_DEFS.filter(function(c){ return c.key === key; })[0];
@@ -4144,6 +4193,7 @@
     var hasPage = !!CORE_PAGES[key];
     var overlay = $('cpCorePopOverlay');
     corePopReturnFocus = trigger || null;
+    corePopClosing = false;
     overlay.classList.toggle('cp-core-pop--soon', !hasPage);
     $('cpCorePopTitle').textContent = def.label;
     $('cpCorePopDot').style.background = def.color;
@@ -4154,6 +4204,7 @@
     if (hasPage) {
       var href = coreHref(key, portalData.clientId);
       $('cpCorePopOpen').href = href;
+      $('cpCorePopOpen').setAttribute('data-base', href);
       $('cpCorePopFrame').title = def.label;
       $('cpCorePopFrame').src = href + '&embed=1';
     } else {
@@ -4161,24 +4212,31 @@
     }
     overlay.hidden = false;
     document.body.style.overflow = 'hidden';
-    $('cpCorePopClose').focus();
+    corePopAnimate(overlay, false);
+    $('cpCorePopClose').focus({ preventScroll: true });
   }
 
   function closeCorePopup(){
     var overlay = $('cpCorePopOverlay');
-    if (overlay.hidden) return;
-    overlay.hidden = true;
-    document.body.style.overflow = '';
-    $('cpCorePopFrame').src = 'about:blank';
-    if (corePopReturnFocus && document.contains(corePopReturnFocus)) corePopReturnFocus.focus();
-    corePopReturnFocus = null;
+    if (overlay.hidden || corePopClosing) return;
+    corePopClosing = true;
+    corePopAnimate(overlay, true, function(){
+      corePopClosing = false;
+      overlay.hidden = true;
+      corePopStopAnims(overlay);
+      document.body.style.overflow = '';
+      $('cpCorePopFrame').src = 'about:blank';
+      var back = corePopReturnFocus && (corePopReturnFocus.closest('a, button') || corePopReturnFocus);
+      if (back && document.contains(back)) back.focus({ preventScroll: true });
+      corePopReturnFocus = null;
+    });
   }
 
   $('cpCoreList').addEventListener('click', function(e){
     var a = e.target.closest('a[data-core]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    openCorePopup(a.getAttribute('data-core'), a);
+    openCorePopup(a.getAttribute('data-core'), a.querySelector('.cp-core-label') || a);
   });
   $('cpCorePopOverlay').addEventListener('click', function(e){
     if (e.target.closest('[data-core-pop-close]')) closeCorePopup();
