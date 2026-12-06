@@ -9738,6 +9738,13 @@
   function calSameDay(a, b){ return a.toDateString() === b.toDateString(); }
   function calFmtTime(d){ return d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }).replace(':00', ''); }
   function calTimeLabel(e){ return e.allDay ? 'All day' : calFmtTime(e.start) + ' – ' + calFmtTime(e.end); }
+  // Compact range for week blocks: "10–11 AM", "1:30–2:30 PM", "11 AM–12 PM".
+  function calRangeShort(s, e){
+    var a = calFmtTime(s), b = calFmtTime(e), re = /\s?([AaPp]\.?\s?[Mm]\.?)$/;
+    var ma = a.match(re), mb = b.match(re);
+    if (ma && mb && ma[1].toUpperCase() === mb[1].toUpperCase()) a = a.slice(0, -ma[0].length);
+    return a + '–' + b;
+  }
   function calSafeUrl(u){ u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
 
   // All-day events cover every day up to their (exclusive) end date.
@@ -9784,7 +9791,7 @@
     return '--core:' + calCoreColor(e) + ';--tint:' + calTint(e, .26) + ';--tint-soft:' + calTint(e, .1) + ';--tint-chip:' + calTint(e, .24) + ';';
   }
 
-  var calUi = { view:'week', cursor:null, weekLeft:null, weekFrac:0, stripStart:null, selId:null, drag:null, dragId:null, justDragged:0, form:null, statusMsg:'', statusErr:false };
+  var calUi = { view:'week', cursor:null, weekLeft:null, weekFrac:0, stripStart:null, selId:null, drag:null, dragId:null, justDragged:0, lastTap:null, form:null, statusMsg:'', statusErr:false };
 
   // Every event to show: the provider events plus their core / creator, and
   // for the coach, their queued edits layered on top.
@@ -9868,8 +9875,9 @@
     var style = calColorVars(e) + 'top:' + (top + 1) + 'px;height:' + height + 'px;left:calc(' + (item.lane * w) + '% + 4px);width:calc(' + w + '% - 8px);';
     return '<button type="button" class="' + cls + '" data-cal-event="' + esc(e.id) + '" style="' + style + '">'
       + '<span class="cp-cal-block-title">' + esc(e.title) + '</span>'
-      + '<span class="cp-cal-block-time">' + esc(short ? calFmtTime(e.start) : calTimeLabel(e)) + '</span>'
+      + '<span class="cp-cal-block-time">' + esc(short ? calFmtTime(e.start) : calRangeShort(e.start, e.end)) + '</span>'
       + (pending && height >= 56 ? '<span class="cp-cal-block-pending">Pending sync</span>' : '')
+      + (calEditable(e) && calSameDay(e.start, e.end) ? '<span class="cp-cal-block-grip" data-cal-resize aria-hidden="true"></span>' : '')
       + '</button>';
   }
 
@@ -10025,6 +10033,52 @@
         + '<button type="button" class="cp-cal-pop-remove" data-cal-action="remove">Remove event</button></div>' : '')
       + (join ? '<div><a class="cp-cta-primary" href="' + esc(join) + '" target="_blank" rel="noopener">Join call</a></div>' : '');
     pop.hidden = false;
+    calPlacePop(pop, e.id);
+  }
+
+  // Anchor the details pop-up beside the event that was clicked (rather
+  // than the top of the card), then make sure it's on screen.
+  function calPlacePop(pop, id){
+    pop.style.top = ''; pop.style.left = ''; pop.style.right = '';
+    var host = pop.offsetParent, anchor = null;
+    $('cpCalBody').querySelectorAll('[data-cal-event]').forEach(function(el){
+      if (!anchor && el.getAttribute('data-cal-event') === id && el.getClientRects().length) anchor = el;
+    });
+    if (host && anchor) {
+      var h = host.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+      var pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 10, pad = 12;
+      var top, left;
+      if (a.right - h.left + gap + pw <= h.width - pad) left = a.right - h.left + gap;      // right of the event
+      else if (a.left - h.left - gap - pw >= pad) left = a.left - h.left - gap - pw;       // left of it
+      else left = null;                                                                    // narrow: below it
+      if (left === null) {
+        left = Math.max(pad, Math.min(a.left - h.left, h.width - pw - pad));
+        top = a.bottom - h.top + gap;
+      } else {
+        top = a.top - h.top;
+      }
+      top = Math.max(pad, Math.min(top, h.height - ph - pad));
+      pop.style.top = top + 'px'; pop.style.left = left + 'px'; pop.style.right = 'auto';
+    }
+    var r = pop.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      pop.scrollIntoView({ block:'nearest', behavior: calReducedMotion() ? 'auto' : 'smooth' });
+    }
+  }
+
+  // Two quick clicks on the same event open it for editing. (Each click
+  // re-renders the calendar, so the browser's own dblclick never fires.)
+  function calTapOpensEdit(id){
+    var now = Date.now(), last = calUi.lastTap;
+    calUi.lastTap = { id:id, t:now };
+    if (!last || last.id !== id || now - last.t > 450) return false;
+    calUi.lastTap = null;
+    var ev = calFindEvent(id);
+    if (!ev || !calEditable(ev)) return false;
+    calUi.selId = id; calRenderCalendar();
+    $('cpCalPop').hidden = true;   // the edit form takes over from the details pop-up
+    calOpenEdit(id);
+    return true;
   }
 
   function calRenderCalendar(){
@@ -10061,10 +10115,12 @@
   }
 
   // ─── Calendar edits: move, core, remove, add ───────────────────────────
-  async function calMoveEvent(id, days, mins){
+  // endMins set = a resize: the start stays put and the end moves.
+  async function calMoveEvent(id, days, mins, endMins){
     var ev = calFindEvent(id); if (!ev) return;
     var start = calShifted(ev.start, days, mins);
     var end = ev.allDay ? calShifted(ev.end, days, 0) : new Date(start.getTime() + (ev.end - ev.start));
+    if (endMins && !ev.allDay) { start = new Date(ev.start); end = new Date(ev.end.getTime() + endMins * 60000); }
     var clientId = viewingClientId;
     calUi.selId = id;
     calSetStatus('');
@@ -10469,6 +10525,7 @@
       // "click" (detail 0) still toggles here.
       if (t.classList.contains('cp-cal-block') && e.detail !== 0) return;
       var id = t.getAttribute('data-cal-event');
+      if (e.detail !== 0 && calTapOpensEdit(id)) return;
       calUi.selId = calUi.selId === id ? null : id;
       calRenderCalendar(); return;
     }
@@ -10646,18 +10703,33 @@
     var ev0 = calFindEvent(drag.id);
     var timeEl = block.querySelector('.cp-cal-block-time');
     var short = block.classList.contains('is-short');
+    // Grabbing the bottom edge resizes instead of moving.
+    drag.resize = !!(ev0 && calEl(e).closest('[data-cal-resize]'));
+    if (drag.resize) {
+      drag.h0 = block.offsetHeight;
+      var startMin = ev0.start.getHours() * 60 + ev0.start.getMinutes();
+      var durMin = Math.round((ev0.end - ev0.start) / 60000);
+      drag.minD = 15 - durMin;                      // never shorter than 15 min
+      drag.maxD = 24 * 60 - (startMin + durMin);    // never past midnight
+    }
     calUi.drag = drag;
 
     function move(m){
       var dx = m.clientX - drag.x0, dy = m.clientY - drag.y0;
       if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
-      if (!drag.moved) { drag.moved = true; block.classList.add('is-dragging'); document.body.style.userSelect = 'none'; }
+      if (!drag.moved) { drag.moved = true; block.classList.add(drag.resize ? 'is-resizing' : 'is-dragging'); document.body.style.userSelect = 'none'; }
+      if (drag.resize) {
+        drag.dMin = Math.max(drag.minD, Math.min(drag.maxD, Math.round((dy / CAL_ROW) * 4) * 15));
+        block.style.height = Math.max(18, drag.h0 + drag.dMin / 60 * CAL_ROW) + 'px';
+        if (timeEl) timeEl.textContent = calRangeShort(ev0.start, new Date(ev0.end.getTime() + drag.dMin * 60000));
+        return;
+      }
       drag.dMin = Math.round((dy / CAL_ROW) * 4) * 15;
       drag.dDay = Math.max(-drag.col, Math.min(drag.maxCol - drag.col, Math.round(dx / drag.w)));
       block.style.transform = 'translate(' + (drag.dDay * drag.w) + 'px,' + (drag.dMin / 60 * CAL_ROW) + 'px)';
       if (ev0 && timeEl) {
         var s = calShifted(ev0.start, drag.dDay, drag.dMin);
-        timeEl.textContent = short ? calFmtTime(s) : calTimeLabel({ start:s, end:new Date(s.getTime() + (ev0.end - ev0.start)) });
+        timeEl.textContent = short ? calFmtTime(s) : calRangeShort(s, new Date(s.getTime() + (ev0.end - ev0.start)));
       }
     }
     function up(){
@@ -10667,7 +10739,15 @@
       document.body.style.userSelect = '';
       calUi.drag = null;
       calUi.justDragged = Date.now();
-      if (!drag.moved) { calUi.selId = calUi.selId === drag.id ? null : drag.id; calRenderCalendar(); return; }
+      if (!drag.moved) {
+        if (calTapOpensEdit(drag.id)) return;
+        calUi.selId = calUi.selId === drag.id ? null : drag.id; calRenderCalendar(); return;
+      }
+      if (drag.resize) {
+        if (drag.dMin) calMoveEvent(drag.id, 0, 0, drag.dMin);
+        else { calUi.selId = drag.id; calRenderCalendar(); }
+        return;
+      }
       if (drag.dMin || drag.dDay) calMoveEvent(drag.id, drag.dDay, drag.dMin);
       else { calUi.selId = drag.id; calRenderCalendar(); }
     }

@@ -1320,16 +1320,22 @@
       .cp-cal-gutter{position:relative;}
       .cp-cal-hour{height:48px;position:relative;}
       .cp-cal-hour span{position:absolute;top:-7px;right:10px;font-size:11px;font-weight:700;color:rgba(7,31,53,.4);white-space:nowrap;}
-      .cp-cal-daycol{cursor:pointer;position:relative;height:1152px;border-left:1px solid rgba(7,31,53,.06);background-image:repeating-linear-gradient(to bottom,rgba(7,31,53,.07) 0,rgba(7,31,53,.07) 1px,transparent 1px,transparent 48px);}
+      .cp-cal-daycol{cursor:pointer;position:relative;height:1152px;border-left:1px solid rgba(7,31,53,.06);background-image:repeating-linear-gradient(to bottom,rgba(7,31,53,.08) 0,rgba(7,31,53,.08) 1px,transparent 1px,transparent 24px,rgba(7,31,53,.035) 24px,rgba(7,31,53,.035) 25px,transparent 25px,transparent 48px);}
       .cp-cal-daycol.is-past{background-color:rgba(7,31,53,.025);}
-      .cp-cal-block{all:unset;box-sizing:border-box;position:absolute;padding:6px 8px;border-radius:9px;overflow:hidden;z-index:1;color:#071f35;touch-action:none;cursor:grab;background:var(--tint);}
-      .cp-cal-block.is-short{padding:3px 8px;display:flex;gap:6px;align-items:baseline;}
+      .cp-cal-block{all:unset;box-sizing:border-box;position:absolute;padding:5px 8px 5px 10px;border-radius:7px;overflow:hidden;z-index:1;color:#071f35;touch-action:none;cursor:grab;background:var(--tint);box-shadow:inset 3px 0 0 var(--core);}
+      .cp-cal-block.is-short{padding:2px 8px 2px 10px;display:flex;gap:6px;align-items:center;}
+      .cp-cal-block.is-short .cp-cal-block-title{flex:0 1 auto;min-width:0;}
+      .cp-cal-block.is-short .cp-cal-block-time{flex:0 0 auto;}
+      .cp-cal-block-grip{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize;}
+      .cp-cal-block-grip::after{content:"";position:absolute;left:50%;bottom:2px;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:var(--core);opacity:0;transition:opacity .15s;}
+      .cp-cal-block:hover .cp-cal-block-grip::after,.cp-cal-block.is-resizing .cp-cal-block-grip::after{opacity:.8;}
+      .cp-cal-block.is-resizing{z-index:6;cursor:ns-resize;box-shadow:inset 3px 0 0 var(--core),0 10px 24px rgba(7,31,53,.18);}
       .cp-cal-block.is-pending{background:var(--tint-soft);border:1.5px dashed var(--core);}
       .cp-cal-block.is-past{opacity:.55;}
-      .cp-cal-block.is-selected{z-index:3;opacity:1;box-shadow:inset 0 0 0 2px #071f35,0 8px 20px rgba(7,31,53,.16);background:var(--tint);border:none;}
+      .cp-cal-block.is-selected{z-index:3;opacity:1;box-shadow:inset 3px 0 0 var(--core),inset 0 0 0 2px #071f35,0 8px 20px rgba(7,31,53,.16);background:var(--tint);border:none;}
       .cp-cal-block.is-dragging{z-index:6;opacity:.92;cursor:grabbing;box-shadow:0 14px 30px rgba(7,31,53,.22);}
-      .cp-cal-block-title{display:block;font-size:12.5px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-      .cp-cal-block-time{display:block;font-size:11.5px;font-weight:600;line-height:1.3;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .cp-cal-block-title{display:block;font-size:12px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cp-cal-block-time{display:block;font-size:11px;font-weight:600;line-height:1.3;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;}
       .cp-cal-block-pending{display:block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.4;margin-top:2px;}
       .cp-cal-now{position:absolute;left:0;right:0;height:2px;background:#f02348;z-index:4;pointer-events:none;}
       .cp-cal-now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:999px;background:#f02348;}
@@ -1389,10 +1395,43 @@
       .cp-cal-pop .cp-cta-primary{margin-top:16px;height:38px;padding:0 18px;border-radius:19px;font-size:13px;}
       .cp-cal-chip-row{display:flex;flex-wrap:wrap;gap:6px;}
       .cp-cal-chip-row .cp-core-chip{padding:7px 12px;}
-      .cp-cal-form-when{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:10px;}
-      .cp-cal-form-when .cp-goal-form-input{padding:0 10px;}
-      .cp-cal-form-repeat{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,2fr);gap:10px;}
-      .cp-cal-form-repeat .cp-goal-form-input{padding:0 10px;}
+      /* Add / edit event: a compact, icon-led form */
+      .cp-goal-form-sheet.cp-cal-form{max-width:560px;}
+      .cp-cal-form .cp-goal-form-handle{margin-bottom:14px;}
+      .cp-cal-form-top{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;}
+      .cp-cal-form-heading{margin:0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.45);}
+      .cp-cal-form-x{all:unset;cursor:pointer;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;color:rgba(7,31,53,.45);}
+      .cp-cal-form-x:hover{background:#f5f5f7;color:#071f35;}
+      .cp-goal-form-sheet .cp-cal-form-title{width:100%;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;height:auto;border-bottom:2px solid rgba(7,31,53,.08);padding:6px 0 10px;margin:0 0 14px;font-family:"Raleway",sans-serif;font-size:24px;font-weight:800;letter-spacing:-.01em;color:#071f35;background:none;outline:none;}
+      .cp-goal-form-sheet .cp-cal-form-title::placeholder{color:rgba(7,31,53,.3);}
+      .cp-goal-form-sheet .cp-cal-form-title:focus{box-shadow:none;border-bottom-color:#0071e3;}
+      .cp-cal-form-row{display:grid;grid-template-columns:20px minmax(0,1fr);gap:14px;align-items:start;padding:6px 0;}
+      .cp-cal-form-row > .cp-cal-form-ico{margin-top:11px;}
+      .cp-cal-form-row > .cp-cal-form-ico + div > .cp-cal-chip-row, .cp-cal-form-row > .cp-cal-chip-row{padding-top:5px;}
+      .cp-cal-form-row[hidden]{display:none;}
+      .cp-cal-form-ico{width:18px;height:18px;fill:none;stroke:rgba(7,31,53,.45);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+      .cp-cal-form .cp-goal-form-input{height:40px;border-color:transparent;background:#f5f5f7;border-radius:10px;padding:0 10px;font-size:14px;}
+      .cp-cal-form .cp-goal-form-input:hover{background:#eeeef1;}
+      .cp-cal-form .cp-goal-form-input:focus{background:#fff;border-color:#0071e3;}
+      .cp-cal-form-when{display:flex;align-items:center;gap:6px;}
+      .cp-cal-form-when > .cp-goal-form-input{flex:1.15;min-width:0;}
+      .cp-cal-form-time{flex:1;min-width:0;display:flex;align-items:center;gap:6px;}
+      .cp-cal-form-when input{width:100%;min-width:0;}
+      .cp-cal-form-time input{padding:0 6px 0 10px;}
+      .cp-cal-form-time[hidden]{display:none;}
+      .cp-cal-form-time--end::before{content:"–";color:rgba(7,31,53,.4);}
+      .cp-cal-form-repeat{display:flex;align-items:center;gap:8px;}
+      .cp-cal-form-repeat > select{flex:1.2;min-width:0;}
+      .cp-cal-form-until{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(7,31,53,.5);}
+      .cp-cal-form-until[hidden]{display:none;}
+      .cp-cal-form .cp-cal-chip-row{gap:5px;}
+      .cp-cal-form .cp-cal-chip-row .cp-core-chip{padding:5px 9px;gap:5px;font-size:12px;}
+      .cp-cal-form .cp-cal-suggested{margin:6px 0 0;}
+      .cp-cal-form-note{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:rgba(7,31,53,.5);}
+      .cp-cal-form-note:empty{display:none;}
+      .cp-cal-form-note + .cp-cal-form-note{margin-top:2px;}
+      .cp-cal-form .cp-goal-form-actions{margin-top:18px;}
+      @media(max-width:480px){.cp-cal-form-when{flex-wrap:wrap;}.cp-cal-form-when > .cp-goal-form-input{flex:1 1 100%;}}
       @media(max-width:600px){.cp-cal-toolbar{padding:14px 16px;}.cp-cal-agenda{padding:6px 16px 14px;}.cp-cal-agenda-item{grid-template-columns:1fr auto;}.cp-cal-agenda-time{grid-column:1 / -1;}.cp-cal-footer-window{margin-left:0;}}
       /* Coach dashboard uses more of a wide screen than the client portal does */
       .cp-dash:has(#cpCoachView:not([hidden])){width:min(100%,1400px);padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px);box-sizing:border-box;}
@@ -2346,24 +2385,25 @@
 
         <div class="cp-modal-overlay" id="cpCalFormOverlay" hidden>
           <div class="cp-goal-form-backdrop" data-close-modal="cpCalFormOverlay"></div>
-          <div class="cp-goal-form-sheet">
+          <div class="cp-goal-form-sheet cp-cal-form">
             <div class="cp-goal-form-handle"></div>
-            <p class="cp-goal-form-title" id="cpCalFormHeading">Add to your calendar</p>
-            <p class="cp-goal-form-subtitle" id="cpCalFormSub"></p>
-            <p class="cp-cal-pop-note" id="cpCalFormEditNote" style="margin:0 0 14px;" hidden></p>
-            <div class="cp-goal-form-field">
-              <label for="cpCalFormTitle">Title</label>
-              <input type="text" id="cpCalFormTitle" class="cp-goal-form-input" placeholder="e.g. Morning lift, or protected focus time" maxlength="120" />
+            <div class="cp-cal-form-top">
+              <p class="cp-cal-form-heading" id="cpCalFormHeading">Add to your calendar</p>
+              <button type="button" class="cp-cal-form-x" data-close-modal="cpCalFormOverlay" aria-label="Close">&times;</button>
             </div>
-            <div class="cp-cal-form-when">
-              <div class="cp-goal-form-field"><label for="cpCalFormDate">Date</label><input type="date" id="cpCalFormDate" class="cp-goal-form-input" /></div>
-              <div class="cp-goal-form-field" id="cpCalFormStartField"><label for="cpCalFormStart">Start</label><input type="time" id="cpCalFormStart" class="cp-goal-form-input" step="900" /></div>
-              <div class="cp-goal-form-field" id="cpCalFormEndField"><label for="cpCalFormEnd">End</label><input type="time" id="cpCalFormEnd" class="cp-goal-form-input" step="900" /></div>
+            <input type="text" id="cpCalFormTitle" class="cp-cal-form-title" placeholder="Add title" aria-label="Title" maxlength="120" />
+            <div class="cp-cal-form-row">
+              <svg class="cp-cal-form-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <div class="cp-cal-form-when">
+                <input type="date" id="cpCalFormDate" class="cp-goal-form-input" aria-label="Date" />
+                <div class="cp-cal-form-time" id="cpCalFormStartField"><input type="time" id="cpCalFormStart" class="cp-goal-form-input" step="900" aria-label="Start time" /></div>
+                <div class="cp-cal-form-time cp-cal-form-time--end" id="cpCalFormEndField"><input type="time" id="cpCalFormEnd" class="cp-goal-form-input" step="900" aria-label="End time" /></div>
+              </div>
             </div>
-            <div class="cp-cal-form-repeat" id="cpCalFormRepeatRow">
-              <div class="cp-goal-form-field">
-                <label for="cpCalFormRepeat">Repeats</label>
-                <select id="cpCalFormRepeat" class="cp-goal-form-input">
+            <div class="cp-cal-form-row" id="cpCalFormRepeatRow">
+              <svg class="cp-cal-form-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>
+              <div class="cp-cal-form-repeat">
+                <select id="cpCalFormRepeat" class="cp-goal-form-input" aria-label="Repeats">
                   <option value="">Doesn't repeat</option>
                   <option value="daily">Every day</option>
                   <option value="weekdays">Every weekday (Mon–Fri)</option>
@@ -2371,24 +2411,29 @@
                   <option value="biweekly">Every 2 weeks</option>
                   <option value="monthly">Every month</option>
                 </select>
+                <div class="cp-cal-form-until" id="cpCalFormUntilField" hidden>
+                  <label for="cpCalFormUntil">until</label>
+                  <input type="date" id="cpCalFormUntil" class="cp-goal-form-input" />
+                </div>
               </div>
-              <div class="cp-goal-form-field" id="cpCalFormUntilField" hidden>
-                <label for="cpCalFormUntil">Until (optional)</label>
-                <input type="date" id="cpCalFormUntil" class="cp-goal-form-input" />
+            </div>
+            <div class="cp-cal-form-row" id="cpCalFormProvidersField">
+              <svg class="cp-cal-form-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+              <div class="cp-cal-chip-row" id="cpCalFormProviders" aria-label="Add to"></div>
+            </div>
+            <div class="cp-cal-form-row">
+              <svg class="cp-cal-form-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
+              <div>
+                <div class="cp-cal-chip-row" id="cpCalFormCores" aria-label="Core"></div>
+                <span class="cp-cal-suggested" id="cpCalFormCoreHint" hidden>Suggested from the title</span>
               </div>
             </div>
-            <div class="cp-goal-form-field" id="cpCalFormProvidersField">
-              <label>Add to</label>
-              <div class="cp-cal-chip-row" id="cpCalFormProviders"></div>
+            <div class="cp-cal-form-row">
+              <svg class="cp-cal-form-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+              <input type="url" id="cpCalFormJoin" class="cp-goal-form-input" placeholder="Add call link" aria-label="Call link (optional)" />
             </div>
-            <div class="cp-goal-form-field">
-              <label>Core <span class="cp-cal-suggested" id="cpCalFormCoreHint" hidden>Suggested from the title</span></label>
-              <div class="cp-cal-chip-row" id="cpCalFormCores"></div>
-            </div>
-            <div class="cp-goal-form-field">
-              <label for="cpCalFormJoin">Call link (optional)</label>
-              <input type="url" id="cpCalFormJoin" class="cp-goal-form-input" placeholder="https://meet.google.com/…" />
-            </div>
+            <p class="cp-cal-form-note" id="cpCalFormEditNote" hidden></p>
+            <p class="cp-cal-form-note" id="cpCalFormSub"></p>
             <div class="cp-auth-error" id="cpCalFormError"></div>
             <div class="cp-goal-form-actions">
               <button type="button" class="cp-goal-form-cancel" data-close-modal="cpCalFormOverlay">Cancel</button>
