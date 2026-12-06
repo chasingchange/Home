@@ -8915,10 +8915,13 @@
   // client's portal (see isCoachSession) sees that copy.
   //
   // Writes: with a live token the client's browser adds / moves / removes
-  // events straight on Google or Outlook. The coach never holds the client's
-  // token, so the coach's edits queue in client_calendar_pending_ops and the
-  // client's portal applies them the next time it has a token
-  // (calApplyPendingOps). Core tags live only in client_calendar_event_meta.
+  // events straight on Google or Outlook. For Google, the coach's browser
+  // can borrow a short-lived token for the client from the
+  // google-calendar-token function (calCoachGoLive), so coach edits land
+  // straight away too. Otherwise (Outlook, or the client never linked
+  // Google through the function) the coach's edits queue in
+  // client_calendar_pending_ops and the client's portal applies them the
+  // next time it has a token (calApplyPendingOps). Core tags live only in client_calendar_event_meta.
   // See scripts/client_calendar_write.sql.
   var CAL_GOOGLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
   var CAL_PROVIDER_COLORS = { google:'#f02348', outlook:'#2a9df0' };
@@ -9061,6 +9064,16 @@
     if (!force && s.token && s.tokenExp - Date.now() > 60 * 1000) return s.token;
     if (!calGoogleRefreshing) {
       calGoogleRefreshing = (async function(){
+        // Coach: the client's token, held in memory only (never in this
+        // browser's cache, which is keyed to the coach's own account).
+        if (isCoachSession) {
+          var forId = viewingClientId;
+          var c = await calGoogleServerCall({ action:'token', client_id:forId });
+          if (!c || !c.access_token || viewingClientId !== forId) return null;
+          s.token = c.access_token;
+          s.tokenExp = Date.now() + (Number(c.expires_in) || 3600) * 1000;
+          return c.access_token;
+        }
         var d = await calGoogleServerCall({ action:'token' });
         if (d && d.access_token) {
           if (d.email) calState.google.email = d.email;
@@ -9350,7 +9363,9 @@
 
   // An expired / missing token reads as "reconnect", same as the buttons.
   function calReconnectError(provider){
-    calState[provider].needsReconnect = true;
+    // Coach: the client's token is gone, so go back to queueing edits.
+    if (isCoachSession) calState[provider].coachLive = false;
+    else calState[provider].needsReconnect = true;
     var e = new Error('reconnect ' + calProviderName(provider) + ' to make changes to your calendar.');
     e.status = 401;
     return e;
@@ -9590,7 +9605,7 @@
       }
     });
     calRenderCard();
-    if (isCoachSession) return;
+    if (isCoachSession) { if (calState.google.connected) calCoachGoLive(clientId); return; }
 
     // Google: no popup here, ever (GIS's "silent" popup could open a real
     // sign-in window by itself). Instead use the token this browser still
@@ -9618,9 +9633,34 @@
     }
   }
 
+  // Coach: when the client's Google Calendar is reachable through the
+  // google-calendar-token function, show it live and write to it directly
+  // instead of queueing. Any edits still queued from before go on now.
+  async function calCoachGoLive(clientId){
+    try { await calGoogleAccessToken(true); } catch (e) { return; }   // not linked / function not deployed: keep queueing
+    if (viewingClientId !== clientId) return;
+    var s = calState.google;
+    s.coachLive = true; s.canWrite = true; s.needsReconnect = false;
+    try {
+      s.events = await calFetchGoogleEvents(await calGoogleAccessToken());
+      s.syncedAt = new Date();
+      await calApplyPendingOps(clientId, 'google');
+      if (viewingClientId !== clientId) return;
+      calSaveSnapshot(clientId, 'google');
+    } catch (e) { /* keep the saved copy on screen */ }
+    if (viewingClientId === clientId) calRenderCard();
+  }
+
+  // True when a coach's change has to wait for the client's portal.
+  function calQueued(provider){ return isCoachSession && !calState[provider].coachLive; }
+
   function calCoachSyncNote(){
     if (!calState.google.connected && !calState.outlook.connected) return '';
     var name = viewingClientName || 'the client';
+    if (calState.google.coachLive) {
+      return 'Live with ' + name + '’s Google Calendar: your changes save straight to it.'
+        + (calState.outlook.connected ? ' Outlook changes sync the next time ' + name + ' opens their portal.' : '');
+    }
     var times = [calState.google.syncedAt, calState.outlook.syncedAt].filter(Boolean).sort(function(a,b){ return b - a; });
     var synced = times.length
       ? 'Events last synced ' + times[0].toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '.'
@@ -10029,7 +10069,7 @@
     calUi.selId = id;
     calSetStatus('');
 
-    if (isCoachSession) {
+    if (calQueued(ev.provider) || calIsPending(ev)) {
       var times = { start:start.toISOString(), end:end.toISOString() };
       var saving = ev.pendingOp ? calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times))
         : ev.moveOp ? calUpdateOp(ev.moveOp, Object.assign({}, ev.moveOp.payload, { allDay:ev.allDay }, times))
@@ -10080,7 +10120,7 @@
     var clientId = viewingClientId;
     calSetStatus('');
     try {
-      if (isCoachSession) {
+      if (calQueued(ev.provider) || calIsPending(ev)) {
         if (ev.pendingOp) await calDropOp(ev.pendingOp);
         else {
           if (ev.moveOp) await calDropOp(ev.moveOp);
@@ -10117,6 +10157,14 @@
         + '<span class="cp-cal-dot" style="background:' + CAL_PROVIDER_COLORS[p] + '"></span>'
         + esc(calProviderName(p) + (calState[p].email ? ' · ' + calState[p].email : '')) + '</button>';
     }).join('');
+    if (!f.editId) {
+      var name = viewingClientName || 'the client';
+      $('cpCalFormSub').textContent = !isCoachSession
+        ? 'Goes straight onto your connected calendar. Your coach will see it too.'
+        : calQueued(f.provider)
+          ? 'Goes onto ' + name + '’s ' + calProviderName(f.provider) + ' calendar the next time they open their portal. It shows as pending here until then.'
+          : 'Goes straight onto ' + name + '’s ' + calProviderName(f.provider) + ' calendar.';
+    }
     var suggested = !f.coreTouched && !!f.core;
     $('cpCalFormCores').innerHTML = calCoreChipsHtml(f.core, 'data-cal-formcore', suggested);
     $('cpCalFormCoreHint').hidden = !suggested;
@@ -10134,9 +10182,6 @@
     calUi.form = { provider:preferred, core:null, coreTouched:false, saving:false, editId:null };
     calFormMode(false, false);
     $('cpCalFormHeading').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add to your calendar';
-    $('cpCalFormSub').textContent = isCoachSession
-      ? 'Goes onto the calendar ' + name + ' has connected. It shows as pending here until it syncs.'
-      : 'Goes straight onto your connected calendar. Your coach will see it too.';
     $('cpCalFormSave').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add event';
     $('cpCalFormTitle').value = '';
     $('cpCalFormDate').value = calDateKey(day);
@@ -10166,7 +10211,7 @@
   function calOpenEdit(id){
     var ev = calFindEvent(id); if (!ev) return;
     var name = viewingClientName || 'the client';
-    if (!isCoachSession && !calCanWrite(ev.provider)) {
+    if (!calQueued(ev.provider) && !calIsPending(ev) && !calCanWrite(ev.provider)) {
       calSetStatus('Reconnect ' + calProviderName(ev.provider) + ' to edit events on your calendar.', true);
       return;
     }
@@ -10174,9 +10219,11 @@
       orig:{ title:ev.title, joinUrl:calSafeUrl(ev.joinUrl), allDay:ev.allDay, days:Math.max(1, calDayDiff(ev.end, ev.start)) } };
     calFormMode(true, ev.allDay);
     $('cpCalFormHeading').textContent = 'Edit event';
-    $('cpCalFormSub').textContent = isCoachSession
-      ? 'Changes go onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar the next time they open their portal.'
-      : 'Changes go straight onto your ' + calProviderName(ev.provider) + ' calendar.';
+    $('cpCalFormSub').textContent = !isCoachSession
+      ? 'Changes go straight onto your ' + calProviderName(ev.provider) + ' calendar.'
+      : calQueued(ev.provider) || calIsPending(ev)
+        ? 'Changes go onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar the next time they open their portal.'
+        : 'Changes go straight onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar.';
     var note = $('cpCalFormEditNote');
     note.textContent = ev.seriesId ? 'This is one of a repeating series. Only this one changes.' : '';
     note.hidden = !ev.seriesId;
@@ -10210,7 +10257,8 @@
     var joinRaw = $('cpCalFormJoin').value.trim();
     if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Call links need to start with https://');
     var title = $('cpCalFormTitle').value.trim() || (o.title === '(No title)' ? '' : o.title) || 'New event';
-    if (!isCoachSession && !calCanWrite(ev.provider)) {
+    var queue = calQueued(ev.provider) || calIsPending(ev);
+    if (!queue && !calCanWrite(ev.provider)) {
       return calFormError('Reconnect ' + calProviderName(ev.provider) + ' first — the portal needs permission to change your calendar.');
     }
     var changes = { start:start, end:end, allDay:o.allDay,
@@ -10222,7 +10270,7 @@
 
     f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
     try {
-      if (isCoachSession) {
+      if (queue) {
         var times = { start:start.toISOString(), end:end.toISOString() };
         if (ev.pendingOp) {
           await calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times, { title:title, joinUrl:joinRaw, core:core || 'none' }));
@@ -10260,7 +10308,7 @@
     if (!date || !st || !en) return calFormError('Pick a date, start and end time.');
     var start = new Date(date + 'T' + st), end = new Date(date + 'T' + en);
     if (end <= start) return calFormError('End time needs to be after the start time.');
-    if (!isCoachSession && !calCanWrite(f.provider)) {
+    if (!calQueued(f.provider) && !calCanWrite(f.provider)) {
       return calFormError('Reconnect ' + calProviderName(f.provider) + ' first — the portal needs permission to add events to your calendar.');
     }
     var joinRaw = $('cpCalFormJoin').value.trim();
@@ -10273,14 +10321,14 @@
     f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
     try {
       var newId;
-      if (isCoachSession) {
+      if (calQueued(f.provider)) {
         var op = await calQueueOp(clientId, f.provider, 'create', null,
           { title:title, start:start.toISOString(), end:end.toISOString(), joinUrl:joinRaw, core:f.core, repeat:repeat, until:until });
         newId = op.key;
       } else {
         var ev = await calProviderCreate(f.provider, { title:title, start:start, end:end, joinUrl:joinRaw, repeat:repeat, until:until });
         // The core is saved on the series, so every occurrence picks it up.
-        calSaveMeta(clientId, ev.id, { core:f.core, createdBy:'client' });
+        calSaveMeta(clientId, ev.id, { core:f.core, createdBy:isCoachSession ? 'coach' : 'client' });
         newId = ev.id;
         if (ev.repeats) {
           try { await calRefetch(f.provider); } catch (e) { calState[f.provider].events.push(ev); }
