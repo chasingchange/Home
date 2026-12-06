@@ -60,7 +60,9 @@ create policy "own or coach can delete" on public.client_calendar_event_meta for
 -- portal has a live token (on load for Outlook, on Connect/Reconnect for
 -- Google) it applies each op against the client's calendar, then deletes it.
 --   op = 'create': event_id null; payload {title,start,end,joinUrl,core}
---   op = 'move':   event_id set;  payload {start,end,allDay}
+--   op = 'move':   event_id set;  payload {start,end,allDay} plus, when the
+--                  coach edited them, title and/or joinUrl (an edit is a
+--                  'move' with those extra fields — no schema change needed)
 --   op = 'delete': event_id set;  payload {}
 create table if not exists public.client_calendar_pending_ops (
   id          bigint generated always as identity primary key,

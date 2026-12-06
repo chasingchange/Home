@@ -9454,6 +9454,21 @@
     return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), calTimesBody(provider, start, end, allDay)));
   }
 
+  // An edit from the event form: new times, and a title / call link when
+  // given (undefined = leave it as it is on the calendar).
+  async function calProviderUpdate(provider, eventId, f){
+    var body = calTimesBody(provider, f.start, f.end, !!f.allDay);
+    if (provider === 'google') {
+      if (f.title != null) body.summary = f.title;
+      if (f.joinUrl != null) body.location = f.joinUrl;
+    } else {
+      if (f.allDay === false) body.isAllDay = false;
+      if (f.title != null) body.subject = f.title;
+      if (f.joinUrl != null) body.location = { displayName: f.joinUrl };
+    }
+    return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), body));
+  }
+
   async function calProviderDelete(provider, eventId){
     try { await calApi(provider, 'DELETE', calRawId(eventId)); }
     catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }   // already gone
@@ -9524,7 +9539,8 @@
           var ev = await calProviderCreate(provider, { title:p.title || 'New event', start:new Date(p.start), end:new Date(p.end), joinUrl:calSafeUrl(p.joinUrl), repeat:p.repeat || '', until:p.until || '' });
           await calSaveMeta(clientId, ev.id, { core:p.core || null, createdBy:'coach' });
         } else if (op.op === 'move') {
-          await calProviderMove(provider, op.eventId, new Date(p.start), new Date(p.end), !!p.allDay);
+          await calProviderUpdate(provider, op.eventId, { start:new Date(p.start), end:new Date(p.end), allDay:!!p.allDay,
+            title:p.title, joinUrl:p.joinUrl == null ? undefined : calSafeUrl(p.joinUrl) });
         } else if (op.op === 'delete') {
           await calProviderDelete(provider, op.eventId);
           await calDeleteMeta(clientId, op.eventId);
@@ -9747,7 +9763,12 @@
         } else if (op.op === 'delete') {
           evs = evs.filter(function(e){ return e.id !== op.eventId; });
         } else if (op.op === 'move') {
-          evs.forEach(function(e){ if (e.id === op.eventId) { e.start = new Date(p.start); e.end = new Date(p.end); e.moveOp = op; } });
+          evs.forEach(function(e){
+            if (e.id !== op.eventId) return;
+            e.start = new Date(p.start); e.end = new Date(p.end); e.moveOp = op;
+            if (p.title != null) { e.title = p.title; if (!e.core) e.suggestedCore = calSuggestCore(p.title); }
+            if (p.joinUrl != null) e.joinUrl = calSafeUrl(p.joinUrl);
+          });
         }
       });
     }
@@ -9932,7 +9953,7 @@
     var name = viewingClientName || 'the client';
     if (isCoachSession) {
       if (e.pendingOp) return 'Pending — this lands on ' + name + '’s ' + cal + ' the next time they open their portal.';
-      if (e.moveOp) return 'Moved — updates on ' + name + '’s ' + cal + ' the next time they open their portal.';
+      if (e.moveOp) return 'Edited — updates on ' + name + '’s ' + cal + ' the next time they open their portal.';
       if (e.createdBy === 'coach') return 'You added this. It’s on ' + name + '’s ' + cal + '.';
       if (e.createdBy === 'client') return name + ' added this from their portal.';
       return '';
@@ -9942,8 +9963,9 @@
     return '';
   }
 
-  // Only events made in the portal can be removed from it.
-  function calRemovable(e){ return isCoachSession ? !!(e.pendingOp || e.createdBy === 'coach') : !!e.createdBy; }
+  // Any event can be edited or removed: the client's straight away, the
+  // coach's queued until the client's portal next has a token.
+  function calEditable(e){ return isCoachSession || calState[e.provider].connected; }
 
   function calRenderPop(evs){
     var pop = $('cpCalPop');
@@ -9959,7 +9981,8 @@
       + '<p class="cp-cal-pop-label">Core' + (!e.core && e.suggestedCore ? ' <span class="cp-cal-suggested">Suggested</span>' : '') + '</p>'
       + '<div class="cp-cal-chip-row">' + calCoreChipsHtml(calCoreKey(e), 'data-cal-setcore', !e.core && !!e.suggestedCore) + '</div>'
       + (note ? '<p class="cp-cal-pop-note">' + esc(note) + '</p>' : '')
-      + (calRemovable(e) ? '<div><button type="button" class="cp-cal-pop-remove" data-cal-action="remove">Remove event</button></div>' : '')
+      + (calEditable(e) ? '<div class="cp-cal-pop-actions"><button type="button" class="cp-cal-pop-edit" data-cal-action="edit">Edit event</button>'
+        + '<button type="button" class="cp-cal-pop-remove" data-cal-action="remove">Remove event</button></div>' : '')
       + (join ? '<div><a class="cp-cta-primary" href="' + esc(join) + '" target="_blank" rel="noopener">Join call</a></div>' : '');
     pop.hidden = false;
   }
@@ -10009,7 +10032,7 @@
     if (isCoachSession) {
       var times = { start:start.toISOString(), end:end.toISOString() };
       var saving = ev.pendingOp ? calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times))
-        : ev.moveOp ? calUpdateOp(ev.moveOp, Object.assign({ allDay:ev.allDay }, times))
+        : ev.moveOp ? calUpdateOp(ev.moveOp, Object.assign({}, ev.moveOp.payload, { allDay:ev.allDay }, times))
         : calQueueOp(clientId, ev.provider, 'move', ev.id, Object.assign({ allDay:ev.allDay }, times));
       calRenderCalendar();
       try { await saving; } catch (e) { calSetStatus('Couldn\'t save that move: ' + (e.message || 'try again.'), true); }
@@ -10048,6 +10071,12 @@
 
   async function calRemoveEvent(id){
     var ev = calFindEvent(id); if (!ev) return;
+    if (!ev.pendingOp) {
+      var where = isCoachSession ? (viewingClientName || 'the client') + '’s ' : 'your ';
+      var msg = 'Remove “' + ev.title + '” from ' + where + calProviderName(ev.provider) + ' calendar?'
+        + (ev.seriesId ? '\n\nOnly this one is removed. The rest of the repeating series stays.' : '');
+      if (!confirm(msg)) return;
+    }
     var clientId = viewingClientId;
     calSetStatus('');
     try {
@@ -10102,7 +10131,8 @@
     }
     var preferred = providers.filter(function(p){ return isCoachSession || calCanWrite(p); })[0] || providers[0];
     var h = Math.min(Math.max(hour == null ? 9 : hour, 0), 23);
-    calUi.form = { provider:preferred, core:null, coreTouched:false, saving:false };
+    calUi.form = { provider:preferred, core:null, coreTouched:false, saving:false, editId:null };
+    calFormMode(false, false);
     $('cpCalFormHeading').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add to your calendar';
     $('cpCalFormSub').textContent = isCoachSession
       ? 'Goes onto the calendar ' + name + ' has connected. It shows as pending here until it syncs.'
@@ -10123,8 +10153,109 @@
     setTimeout(function(){ $('cpCalFormTitle').focus(); }, 50);
   }
 
+  // Add mode shows repeat + calendar choice; edit mode hides them (and the
+  // times, for an all-day event).
+  function calFormMode(editing, allDay){
+    $('cpCalFormRepeatRow').hidden = editing;
+    $('cpCalFormProvidersField').hidden = editing;
+    $('cpCalFormStartField').hidden = allDay;
+    $('cpCalFormEndField').hidden = allDay;
+    if (!editing) $('cpCalFormEditNote').hidden = true;
+  }
+
+  function calOpenEdit(id){
+    var ev = calFindEvent(id); if (!ev) return;
+    var name = viewingClientName || 'the client';
+    if (!isCoachSession && !calCanWrite(ev.provider)) {
+      calSetStatus('Reconnect ' + calProviderName(ev.provider) + ' to edit events on your calendar.', true);
+      return;
+    }
+    calUi.form = { provider:ev.provider, core:ev.core || null, coreTouched:true, saving:false, editId:id,
+      orig:{ title:ev.title, joinUrl:calSafeUrl(ev.joinUrl), allDay:ev.allDay, days:Math.max(1, calDayDiff(ev.end, ev.start)) } };
+    calFormMode(true, ev.allDay);
+    $('cpCalFormHeading').textContent = 'Edit event';
+    $('cpCalFormSub').textContent = isCoachSession
+      ? 'Changes go onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar the next time they open their portal.'
+      : 'Changes go straight onto your ' + calProviderName(ev.provider) + ' calendar.';
+    var note = $('cpCalFormEditNote');
+    note.textContent = ev.seriesId ? 'This is one of a repeating series. Only this one changes.' : '';
+    note.hidden = !ev.seriesId;
+    $('cpCalFormSave').textContent = 'Save changes';
+    $('cpCalFormTitle').value = ev.title === '(No title)' ? '' : ev.title;
+    $('cpCalFormDate').value = calDateKey(ev.start);
+    $('cpCalFormStart').value = calHHMM(ev.start.getHours() + ev.start.getMinutes() / 60);
+    $('cpCalFormEnd').value = calHHMM(ev.end.getHours() + ev.end.getMinutes() / 60);
+    $('cpCalFormJoin').value = calSafeUrl(ev.joinUrl);
+    $('cpCalFormSave').disabled = false;
+    calFormError('');
+    calRenderFormChips();
+    openModal('cpCalFormOverlay');
+    setTimeout(function(){ $('cpCalFormTitle').focus(); }, 50);
+  }
+
+  async function calSaveEdit(){
+    var f = calUi.form, o = f.orig;
+    var ev = calFindEvent(f.editId);
+    if (!ev) { closeModal('cpCalFormOverlay'); calUi.form = null; return; }
+    var date = $('cpCalFormDate').value, st = $('cpCalFormStart').value, en = $('cpCalFormEnd').value;
+    var start, end;
+    if (o.allDay) {
+      if (!date) return calFormError('Pick a date.');
+      start = parseLocalDate(date); end = calAddDays(start, o.days);
+    } else {
+      if (!date || !st || !en) return calFormError('Pick a date, start and end time.');
+      start = new Date(date + 'T' + st); end = new Date(date + 'T' + en);
+      if (end <= start) return calFormError('End time needs to be after the start time.');
+    }
+    var joinRaw = $('cpCalFormJoin').value.trim();
+    if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Call links need to start with https://');
+    var title = $('cpCalFormTitle').value.trim() || (o.title === '(No title)' ? '' : o.title) || 'New event';
+    if (!isCoachSession && !calCanWrite(ev.provider)) {
+      return calFormError('Reconnect ' + calProviderName(ev.provider) + ' first — the portal needs permission to change your calendar.');
+    }
+    var changes = { start:start, end:end, allDay:o.allDay,
+      title: title !== o.title ? title : undefined,
+      joinUrl: joinRaw !== o.joinUrl ? joinRaw : undefined };
+    var core = f.core === 'none' ? null : f.core;
+    var coreChanged = (core || null) !== (ev.core || null);
+    var clientId = viewingClientId, id = f.editId;
+
+    f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
+    try {
+      if (isCoachSession) {
+        var times = { start:start.toISOString(), end:end.toISOString() };
+        if (ev.pendingOp) {
+          await calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times, { title:title, joinUrl:joinRaw, core:core || 'none' }));
+        } else {
+          var payload = Object.assign({}, ev.moveOp ? ev.moveOp.payload : {}, { allDay:o.allDay }, times);
+          if (changes.title !== undefined) payload.title = title;
+          if (changes.joinUrl !== undefined) payload.joinUrl = joinRaw;
+          if (ev.moveOp) await calUpdateOp(ev.moveOp, payload);
+          else await calQueueOp(clientId, ev.provider, 'move', ev.id, payload);
+          if (coreChanged) calSetCore(id, core || 'none');
+        }
+      } else {
+        var raw = calState[ev.provider].events.filter(function(x){ return x.id === id; })[0];
+        var updated = await calProviderUpdate(ev.provider, id, changes);
+        if (raw) Object.assign(raw, updated);
+        if (coreChanged) calSetCore(id, core || 'none');
+        calSaveSnapshot(clientId, ev.provider);
+      }
+      closeModal('cpCalFormOverlay');
+      calUi.form = null;
+      calUi.selId = id;
+      calUi.cursor = calMidnight(start);
+      if (viewingClientId === clientId) calRenderCard();
+    } catch (e) {
+      calFormError('Couldn\'t save those changes: ' + (e.message || 'try again.'));
+      if (e.status === 401) calRenderButtons();
+      f.saving = false; $('cpCalFormSave').disabled = false;
+    }
+  }
+
   async function calSaveForm(){
     var f = calUi.form; if (!f || f.saving) return;
+    if (f.editId) return calSaveEdit();
     var date = $('cpCalFormDate').value, st = $('cpCalFormStart').value, en = $('cpCalFormEnd').value;
     if (!date || !st || !en) return calFormError('Pick a date, start and end time.');
     var start = new Date(date + 'T' + st), end = new Date(date + 'T' + en);
@@ -10271,6 +10402,7 @@
     else if (a === 'add') { calOpenForm(calUi.cursor < today ? today : calUi.cursor, 9); return; }
     else if (a === 'close') calUi.selId = null;
     else if (a === 'remove') { calRemoveEvent(calUi.selId); return; }
+    else if (a === 'edit') { calOpenEdit(calUi.selId); return; }
     calRenderCalendar();
   }
 

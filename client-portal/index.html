@@ -1382,6 +1382,10 @@
       .cp-cal-pop-note{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#f5f5f7;font-size:13px;line-height:1.5;color:rgba(7,31,53,.65);}
       .cp-cal-pop-remove{all:unset;cursor:pointer;margin-top:14px;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);text-decoration:underline;text-underline-offset:3px;}
       .cp-cal-pop-remove:hover{color:#c01a38;}
+      .cp-cal-pop-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:14px;}
+      .cp-cal-pop-actions .cp-cal-pop-remove{margin-top:0;}
+      .cp-cal-pop-edit{all:unset;cursor:pointer;font-size:12px;font-weight:800;color:#071f35;padding:7px 14px;border-radius:999px;border:1px solid #cceaff;background:#fff;}
+      .cp-cal-pop-edit:hover{background:#f0f8ff;}
       .cp-cal-pop .cp-cta-primary{margin-top:16px;height:38px;padding:0 18px;border-radius:19px;font-size:13px;}
       .cp-cal-chip-row{display:flex;flex-wrap:wrap;gap:6px;}
       .cp-cal-chip-row .cp-core-chip{padding:7px 12px;}
@@ -2346,16 +2350,17 @@
             <div class="cp-goal-form-handle"></div>
             <p class="cp-goal-form-title" id="cpCalFormHeading">Add to your calendar</p>
             <p class="cp-goal-form-subtitle" id="cpCalFormSub"></p>
+            <p class="cp-cal-pop-note" id="cpCalFormEditNote" style="margin:0 0 14px;" hidden></p>
             <div class="cp-goal-form-field">
               <label for="cpCalFormTitle">Title</label>
               <input type="text" id="cpCalFormTitle" class="cp-goal-form-input" placeholder="e.g. Morning lift, or protected focus time" maxlength="120" />
             </div>
             <div class="cp-cal-form-when">
               <div class="cp-goal-form-field"><label for="cpCalFormDate">Date</label><input type="date" id="cpCalFormDate" class="cp-goal-form-input" /></div>
-              <div class="cp-goal-form-field"><label for="cpCalFormStart">Start</label><input type="time" id="cpCalFormStart" class="cp-goal-form-input" step="900" /></div>
-              <div class="cp-goal-form-field"><label for="cpCalFormEnd">End</label><input type="time" id="cpCalFormEnd" class="cp-goal-form-input" step="900" /></div>
+              <div class="cp-goal-form-field" id="cpCalFormStartField"><label for="cpCalFormStart">Start</label><input type="time" id="cpCalFormStart" class="cp-goal-form-input" step="900" /></div>
+              <div class="cp-goal-form-field" id="cpCalFormEndField"><label for="cpCalFormEnd">End</label><input type="time" id="cpCalFormEnd" class="cp-goal-form-input" step="900" /></div>
             </div>
-            <div class="cp-cal-form-repeat">
+            <div class="cp-cal-form-repeat" id="cpCalFormRepeatRow">
               <div class="cp-goal-form-field">
                 <label for="cpCalFormRepeat">Repeats</label>
                 <select id="cpCalFormRepeat" class="cp-goal-form-input">
@@ -2372,7 +2377,7 @@
                 <input type="date" id="cpCalFormUntil" class="cp-goal-form-input" />
               </div>
             </div>
-            <div class="cp-goal-form-field">
+            <div class="cp-goal-form-field" id="cpCalFormProvidersField">
               <label>Add to</label>
               <div class="cp-cal-chip-row" id="cpCalFormProviders"></div>
             </div>
