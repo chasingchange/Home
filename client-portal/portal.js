@@ -8963,7 +8963,8 @@
 
   async function calSaveSnapshot(clientId, provider){
     var rows = calState[provider].events.map(function(ev){
-      return { id:ev.id, provider:ev.provider, title:ev.title, start:ev.start.toISOString(), end:ev.end.toISOString(), allDay:ev.allDay, joinUrl:ev.joinUrl, seriesId:ev.seriesId || '' };
+      return { id:ev.id, provider:ev.provider, title:ev.title, start:ev.start.toISOString(), end:ev.end.toISOString(), allDay:ev.allDay, joinUrl:ev.joinUrl, seriesId:ev.seriesId || '',
+        location:ev.location || '', notes:String(ev.notes || '').slice(0, 2000), joinSource:ev.joinSource || '' };
     });
     await sb.from('client_calendar_connections')
       .update({ events: rows, synced_at: new Date().toISOString() })
@@ -8973,7 +8974,8 @@
   function calEventsFromSnapshot(rows){
     var now = new Date();
     return (rows || []).map(function(ev){
-      return { id:ev.id, provider:ev.provider, title:ev.title, start:new Date(ev.start), end:new Date(ev.end), allDay:!!ev.allDay, joinUrl:ev.joinUrl || '', seriesId:ev.seriesId || '' };
+      return { id:ev.id, provider:ev.provider, title:ev.title, start:new Date(ev.start), end:new Date(ev.end), allDay:!!ev.allDay, joinUrl:ev.joinUrl || '', seriesId:ev.seriesId || '',
+        location:ev.location || '', notes:ev.notes || '', joinSource:ev.joinSource || '' };
     }).filter(function(ev){ return ev.end > now; });   // the copy can be days old
   }
 
@@ -9135,7 +9137,7 @@
 
   function calMapGoogleEvent(ev){
     var allDay = !!(ev.start && ev.start.date && !ev.start.dateTime);
-    return {
+    return Object.assign({
       id: 'google:' + ev.id,
       provider: 'google',
       title: ev.summary || '(No title)',
@@ -9143,10 +9145,9 @@
       start: allDay ? parseLocalDate(ev.start.date) : new Date(ev.start.dateTime),
       end: allDay ? parseLocalDate(ev.end.date) : new Date(ev.end.dateTime),
       allDay: allDay,
-      joinUrl: calGoogleJoinUrl(ev),
       // Occurrences of a repeating event share their series' core tag.
       seriesId: ev.recurringEventId ? 'google:' + ev.recurringEventId : ''
-    };
+    }, calLinkFields(calGoogleJoinUrl(ev), ev.location, ev.description));
   }
 
   async function calFetchGoogleEvents(token){
@@ -9181,8 +9182,7 @@
       var video = entryPoints.filter(function(e){ return e.entryPointType === 'video'; })[0];
       if (video && video.uri) return video.uri;
     }
-    if (ev.location && /^https?:\/\//i.test(ev.location.trim())) return ev.location.trim();
-    return '';
+    return '';   // a link in the location or notes is picked up by calLinkFields
   }
 
   async function calConnectGoogle(){
@@ -9274,16 +9274,15 @@
       if (allDay) return parseLocalDate(dt.dateTime.slice(0, 10));
       return new Date(dt.dateTime + (dt.dateTime.slice(-1) === 'Z' ? '' : 'Z'));
     }
-    return {
+    return Object.assign({
       id: 'outlook:' + ev.id,
       provider: 'outlook',
       title: ev.subject || '(No title)',
       start: when(ev.start),
       end: when(ev.end),
       allDay: allDay,
-      joinUrl: calOutlookJoinUrl(ev),
       seriesId: ev.seriesMasterId ? 'outlook:' + ev.seriesMasterId : ''
-    };
+    }, calLinkFields(calOutlookJoinUrl(ev), ev.location && ev.location.displayName, ev.body && ev.body.content));
   }
 
   async function calFetchOutlookEvents(token){
@@ -9301,8 +9300,7 @@
   function calOutlookJoinUrl(ev){
     if (ev.onlineMeeting && ev.onlineMeeting.joinUrl) return ev.onlineMeeting.joinUrl;
     if (ev.onlineMeetingUrl) return ev.onlineMeetingUrl;
-    if (ev.location && ev.location.displayName && /^https?:\/\//i.test(ev.location.displayName.trim())) return ev.location.displayName.trim();
-    return '';
+    return '';   // a link in the location or notes is picked up by calLinkFields
   }
 
   async function calOutlookToken(){
@@ -9437,24 +9435,29 @@
   async function calProviderCreate(provider, f){
     var body = calTimesBody(provider, f.start, f.end, false);
     var repeat = CAL_RRULE[f.repeat] ? f.repeat : '';
+    var desc = calJoinDesc(f.notes, calSafeUrl(f.joinUrl)), loc = String(f.location || '').trim();
     if (provider === 'google') {
       body.summary = f.title;
-      if (f.joinUrl) body.location = f.joinUrl;
-      if (repeat) body.recurrence = calGoogleRecurrence(repeat, f.until);
+      if (loc) body.location = loc;
+      if (desc) body.description = desc;
     } else {
       body.subject = f.title;
-      if (f.joinUrl) body.location = { displayName: f.joinUrl };
-      if (repeat) {
-        // A UTC series would drift an hour across daylight-saving changes,
-        // so repeating Outlook events are written in local time.
-        body.start = { dateTime:calDateKey(f.start) + 'T' + calHHMM(f.start.getHours() + f.start.getMinutes() / 60) + ':00', timeZone:calTz() };
-        body.end = { dateTime:calDateKey(f.end) + 'T' + calHHMM(f.end.getHours() + f.end.getMinutes() / 60) + ':00', timeZone:calTz() };
-        body.recurrence = calOutlookRecurrence(repeat, f.until, f.start);
-      }
+      if (loc) body.location = { displayName: loc };
+      if (desc) body.body = { contentType:'text', content:desc };
     }
+    if (repeat) calAddRecurrence(provider, body, repeat, f.until, f.start, f.end);
     var created = calMapProviderEvent(provider, await calApi(provider, 'POST', '', body));
     created.repeats = !!repeat;
     return created;
+  }
+
+  function calAddRecurrence(provider, body, repeat, until, start, end){
+    if (provider === 'google') { body.recurrence = calGoogleRecurrence(repeat, until); return; }
+    // A UTC series would drift an hour across daylight-saving changes,
+    // so repeating Outlook events are written in local time.
+    body.start = { dateTime:calDateKey(start) + 'T' + calHHMM(start.getHours() + start.getMinutes() / 60) + ':00', timeZone:calTz() };
+    body.end = { dateTime:calDateKey(end) + 'T' + calHHMM(end.getHours() + end.getMinutes() / 60) + ':00', timeZone:calTz() };
+    body.recurrence = calOutlookRecurrence(repeat, until, start);
   }
 
   // A new series comes back as one master event; the calendar shows each
@@ -9469,18 +9472,24 @@
     return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), calTimesBody(provider, start, end, allDay)));
   }
 
-  // An edit from the event form: new times, and a title / call link when
-  // given (undefined = leave it as it is on the calendar).
+  // An edit from the event panel: new times, plus a title / location /
+  // description when given (undefined = leave it as it is on the calendar).
+  // `repeat` turns a one-off event into a series. `joinUrl` is only sent by
+  // coach edits queued before notes existed; those wrote the link to location.
   async function calProviderUpdate(provider, eventId, f){
     var body = calTimesBody(provider, f.start, f.end, !!f.allDay);
+    var loc = f.location != null ? f.location : f.joinUrl;
     if (provider === 'google') {
       if (f.title != null) body.summary = f.title;
-      if (f.joinUrl != null) body.location = f.joinUrl;
+      if (loc != null) body.location = loc;
+      if (f.description != null) body.description = f.description;
     } else {
       if (f.allDay === false) body.isAllDay = false;
       if (f.title != null) body.subject = f.title;
-      if (f.joinUrl != null) body.location = { displayName: f.joinUrl };
+      if (loc != null) body.location = { displayName: loc };
+      if (f.description != null) body.body = { contentType:'text', content:f.description };
     }
+    if (CAL_RRULE[f.repeat] && !f.allDay) calAddRecurrence(provider, body, f.repeat, f.until || '', f.start, f.end);
     return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), body));
   }
 
@@ -9551,11 +9560,14 @@
       var op = ops[i], p = op.payload;
       try {
         if (op.op === 'create') {
-          var ev = await calProviderCreate(provider, { title:p.title || 'New event', start:new Date(p.start), end:new Date(p.end), joinUrl:calSafeUrl(p.joinUrl), repeat:p.repeat || '', until:p.until || '' });
+          var ev = await calProviderCreate(provider, { title:p.title || 'New event', start:new Date(p.start), end:new Date(p.end), joinUrl:calSafeUrl(p.joinUrl),
+            location:p.location || '', notes:p.notes || '', repeat:p.repeat || '', until:p.until || '' });
           await calSaveMeta(clientId, ev.id, { core:p.core || null, createdBy:'coach' });
         } else if (op.op === 'move') {
           await calProviderUpdate(provider, op.eventId, { start:new Date(p.start), end:new Date(p.end), allDay:!!p.allDay,
-            title:p.title, joinUrl:p.joinUrl == null ? undefined : calSafeUrl(p.joinUrl) });
+            title:p.title, joinUrl:p.joinUrl == null ? undefined : calSafeUrl(p.joinUrl),
+            location:p.location == null ? undefined : p.location, description:p.description == null ? undefined : p.description,
+            repeat:p.repeat || '', until:p.until || '' });
         } else if (op.op === 'delete') {
           await calProviderDelete(provider, op.eventId);
           await calDeleteMeta(clientId, op.eventId);
@@ -9747,6 +9759,35 @@
   }
   function calSafeUrl(u){ u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
 
+  // ─── Location, notes and links ─────────────────────────────────────────
+  // Location lives in the calendar's location field. Notes are the event
+  // description, and a link the portal adds sits on its last line (so it
+  // shows in Google / Outlook too). Older events kept the link in the
+  // location field; those still read as the link.
+  function calPlainText(s){
+    s = String(s || '');
+    if (!/[<&]/.test(s)) return s.trim();
+    // DOMParser never runs scripts or handlers in what it parses.
+    var html = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n');
+    var text = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+    return text.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function calSplitDesc(desc){
+    var full = calPlainText(desc);
+    var m = full.match(/(?:^|\n)[ \t]*(https?:\/\/\S+)\s*$/);
+    return m ? { full:full, notes:full.slice(0, m.index).trim(), link:m[1] } : { full:full, notes:full, link:'' };
+  }
+  function calJoinDesc(notes, link){
+    notes = String(notes || '').trim();
+    return link ? (notes ? notes + '\n\n' : '') + link : notes;
+  }
+  function calLinkFields(confUrl, loc, desc){
+    loc = String(loc || '').trim();
+    var locUrl = calSafeUrl(loc), d = calSplitDesc(desc);
+    var src = confUrl ? 'conference' : locUrl ? 'location' : d.link ? 'notes' : '';
+    return { joinUrl: confUrl || locUrl || d.link, joinSource: src, location: locUrl ? '' : loc, notes: src === 'notes' ? d.notes : d.full };
+  }
+
   // All-day events cover every day up to their (exclusive) end date.
   function calOnDay(e, day){
     if (!e.allDay) return calSameDay(e.start, day);
@@ -9805,7 +9846,9 @@
         var p = op.payload;
         if (op.op === 'create') {
           evs.push({ id:op.key, provider:op.provider, title:p.title || 'New event', start:new Date(p.start), end:new Date(p.end),
-            allDay:false, joinUrl:calSafeUrl(p.joinUrl), core:p.core === 'none' ? null : (p.core || null),
+            allDay:false, joinUrl:calSafeUrl(p.joinUrl), joinSource:calSafeUrl(p.joinUrl) ? 'notes' : '',
+            location:p.location || '', notes:p.notes || '', repeat:p.repeat || '', until:p.until || '',
+            core:p.core === 'none' ? null : (p.core || null),
             suggestedCore:p.core ? null : calSuggestCore(p.title), createdBy:'coach', pendingOp:op });
         } else if (op.op === 'delete') {
           evs = evs.filter(function(e){ return e.id !== op.eventId; });
@@ -9815,6 +9858,13 @@
             e.start = new Date(p.start); e.end = new Date(p.end); e.moveOp = op;
             if (p.title != null) { e.title = p.title; if (!e.core) e.suggestedCore = calSuggestCore(p.title); }
             if (p.joinUrl != null) e.joinUrl = calSafeUrl(p.joinUrl);
+            if (p.location != null) e.location = p.location;
+            if (p.description != null) {
+              var d = calSplitDesc(p.description);
+              if (e.joinSource === 'conference') e.notes = d.full;
+              else { e.notes = d.notes; e.joinUrl = d.link; e.joinSource = d.link ? 'notes' : ''; }
+            }
+            if (p.repeat) { e.repeat = p.repeat; e.until = p.until || ''; }
           });
         }
       });
@@ -10026,6 +10076,8 @@
       + '<button type="button" class="cp-cal-pop-close" data-cal-action="close" aria-label="Close">✕</button></div>'
       + '<h4 class="cp-cal-pop-title">' + esc(e.title) + '</h4>'
       + '<p class="cp-cal-pop-when">' + esc(when) + '</p>'
+      + (e.location ? '<p class="cp-cal-pop-meta">📍 ' + esc(e.location) + '</p>' : '')
+      + (e.notes ? '<p class="cp-cal-pop-meta cp-cal-pop-notes">' + linkify(e.notes.length > 280 ? e.notes.slice(0, 280) + '…' : e.notes) + '</p>' : '')
       + '<p class="cp-cal-pop-label">Core' + (!e.core && e.suggestedCore ? ' <span class="cp-cal-suggested">Suggested</span>' : '') + '</p>'
       + '<div class="cp-cal-chip-row">' + calCoreChipsHtml(calCoreKey(e), 'data-cal-setcore', !e.core && !!e.suggestedCore) + '</div>'
       + (note ? '<p class="cp-cal-pop-note">' + esc(note) + '</p>' : '')
@@ -10226,6 +10278,47 @@
     $('cpCalFormCoreHint').hidden = !suggested;
   }
 
+  // ─── Event panel (add + edit) ─────────────────────────────────────────
+  function calFormDur(){
+    var st = $('cpCalFormStart').value, en = $('cpCalFormEnd').value, out = '';
+    if (st && en && !$('cpCalFormStartField').hidden) {
+      var m = (parseInt(en.slice(0, 2), 10) * 60 + parseInt(en.slice(3, 5), 10)) - (parseInt(st.slice(0, 2), 10) * 60 + parseInt(st.slice(3, 5), 10));
+      if (m > 0) out = (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + 'min' : '');
+    }
+    $('cpCalFormDur').textContent = out;
+    var date = $('cpCalFormDate').value;
+    $('cpCalFormDow').textContent = date ? parseLocalDate(date).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }) : '';
+  }
+  function calFormNotesFit(){
+    var t = $('cpCalFormNotes');
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px';
+    t.style.overflowY = t.scrollHeight > 320 ? 'auto' : 'hidden';
+  }
+  function calFormRepeatUi(){
+    var sel = $('cpCalFormRepeat');
+    sel.classList.toggle('is-empty', !sel.value);
+    $('cpCalFormUntilField').hidden = !sel.value || sel.hidden;
+  }
+  // Fills the panel's shared fields and opens it.
+  function calFormFill(v){
+    $('cpCalFormTitle').value = v.title || '';
+    $('cpCalFormDate').value = v.date;
+    $('cpCalFormStart').value = v.start;
+    $('cpCalFormEnd').value = v.end;
+    $('cpCalFormLocation').value = v.location || '';
+    $('cpCalFormJoin').value = v.link || '';
+    $('cpCalFormNotes').value = v.notes || '';
+    $('cpCalFormRepeat').value = v.repeat || '';
+    $('cpCalFormUntil').value = v.until || '';
+    $('cpCalFormSave').disabled = false;
+    calFormError('');
+    calRenderFormChips();
+    openModal('cpCalFormOverlay');
+    calFormDur(); calFormRepeatUi(); calFormNotesFit();
+    setTimeout(function(){ var t = $('cpCalFormTitle'); t.focus(); if (v.title) t.setSelectionRange(t.value.length, t.value.length); }, 60);
+  }
+
   function calOpenForm(day, hour){
     var providers = calFormProviders();
     var name = viewingClientName || 'the client';
@@ -10236,32 +10329,27 @@
     var preferred = providers.filter(function(p){ return isCoachSession || calCanWrite(p); })[0] || providers[0];
     var h = Math.min(Math.max(hour == null ? 9 : hour, 0), 23);
     calUi.form = { provider:preferred, core:null, coreTouched:false, saving:false, editId:null };
-    calFormMode(false, false);
-    $('cpCalFormHeading').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add to your calendar';
+    calFormMode({ editing:false, allDay:false, series:false, conference:false });
+    $('cpCalFormHeading').textContent = isCoachSession ? 'New event for ' + name : 'New event';
     $('cpCalFormSave').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add event';
-    $('cpCalFormTitle').value = '';
-    $('cpCalFormDate').value = calDateKey(day);
-    $('cpCalFormStart').value = calHHMM(h);
-    $('cpCalFormEnd').value = calHHMM(Math.min(h + 1, 23.75));
-    $('cpCalFormJoin').value = '';
-    $('cpCalFormRepeat').value = '';
-    $('cpCalFormUntil').value = '';
-    $('cpCalFormUntilField').hidden = true;
-    $('cpCalFormSave').disabled = false;
-    calFormError('');
-    calRenderFormChips();
-    openModal('cpCalFormOverlay');
-    setTimeout(function(){ $('cpCalFormTitle').focus(); }, 50);
+    calFormFill({ date:calDateKey(day), start:calHHMM(h), end:calHHMM(Math.min(h + 1, 23.75)) });
   }
 
-  // Add mode shows repeat + calendar choice; edit mode hides them (and the
-  // times, for an all-day event).
-  function calFormMode(editing, allDay){
-    $('cpCalFormRepeatRow').hidden = editing;
-    $('cpCalFormProvidersField').hidden = editing;
-    $('cpCalFormStartField').hidden = allDay;
-    $('cpCalFormEndField').hidden = allDay;
-    if (!editing) $('cpCalFormEditNote').hidden = true;
+  // Add mode offers the calendar choice. A repeating series' occurrence
+  // can't change its repeat (only that one occurrence is edited), an
+  // all-day event has no times, and a Meet / Teams link is the calendar's.
+  function calFormMode(m){
+    $('cpCalFormProvidersField').hidden = m.editing;
+    $('cpCalFormStartField').hidden = m.allDay;
+    $('cpCalFormEndField').hidden = m.allDay;
+    $('cpCalFormRepeatRow').hidden = m.allDay;
+    $('cpCalFormRepeat').hidden = m.series;
+    var note = $('cpCalFormEditNote');
+    note.textContent = m.series ? 'Repeating · changes apply to this one only' : '';
+    note.hidden = !m.series;
+    var join = $('cpCalFormJoin');
+    join.readOnly = m.conference;
+    join.title = m.conference ? 'This video link comes from the calendar app itself.' : '';
   }
 
   function calOpenEdit(id){
@@ -10271,29 +10359,25 @@
       calSetStatus('Reconnect ' + calProviderName(ev.provider) + ' to edit events on your calendar.', true);
       return;
     }
+    var link = calSafeUrl(ev.joinUrl);
     calUi.form = { provider:ev.provider, core:ev.core || null, coreTouched:true, saving:false, editId:id,
-      orig:{ title:ev.title, joinUrl:calSafeUrl(ev.joinUrl), allDay:ev.allDay, days:Math.max(1, calDayDiff(ev.end, ev.start)) } };
-    calFormMode(true, ev.allDay);
-    $('cpCalFormHeading').textContent = 'Edit event';
+      orig:{ title:ev.title, joinUrl:link, joinSource:ev.joinSource || (link ? 'location' : ''), location:ev.location || '', notes:ev.notes || '',
+        allDay:ev.allDay, days:Math.max(1, calDayDiff(ev.end, ev.start)) } };
+    calFormMode({ editing:true, allDay:ev.allDay, series:!!ev.seriesId, conference:ev.joinSource === 'conference' });
+    $('cpCalFormHeading').textContent = 'Event';
     $('cpCalFormSub').textContent = !isCoachSession
       ? 'Changes go straight onto your ' + calProviderName(ev.provider) + ' calendar.'
       : calQueued(ev.provider) || calIsPending(ev)
         ? 'Changes go onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar the next time they open their portal.'
         : 'Changes go straight onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar.';
-    var note = $('cpCalFormEditNote');
-    note.textContent = ev.seriesId ? 'This is one of a repeating series. Only this one changes.' : '';
-    note.hidden = !ev.seriesId;
     $('cpCalFormSave').textContent = 'Save changes';
-    $('cpCalFormTitle').value = ev.title === '(No title)' ? '' : ev.title;
-    $('cpCalFormDate').value = calDateKey(ev.start);
-    $('cpCalFormStart').value = calHHMM(ev.start.getHours() + ev.start.getMinutes() / 60);
-    $('cpCalFormEnd').value = calHHMM(ev.end.getHours() + ev.end.getMinutes() / 60);
-    $('cpCalFormJoin').value = calSafeUrl(ev.joinUrl);
-    $('cpCalFormSave').disabled = false;
-    calFormError('');
-    calRenderFormChips();
-    openModal('cpCalFormOverlay');
-    setTimeout(function(){ $('cpCalFormTitle').focus(); }, 50);
+    calFormFill({
+      title: ev.title === '(No title)' ? '' : ev.title,
+      date: calDateKey(ev.start),
+      start: calHHMM(ev.start.getHours() + ev.start.getMinutes() / 60),
+      end: calHHMM(ev.end.getHours() + ev.end.getMinutes() / 60),
+      location: ev.location, link: link, notes: ev.notes, repeat: ev.repeat, until: ev.until
+    });
   }
 
   async function calSaveEdit(){
@@ -10310,30 +10394,44 @@
       start = new Date(date + 'T' + st); end = new Date(date + 'T' + en);
       if (end <= start) return calFormError('End time needs to be after the start time.');
     }
-    var joinRaw = $('cpCalFormJoin').value.trim();
-    if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Call links need to start with https://');
+    var conf = o.joinSource === 'conference';
+    var joinRaw = conf ? o.joinUrl : $('cpCalFormJoin').value.trim();
+    if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Links need to start with https://');
     var title = $('cpCalFormTitle').value.trim() || (o.title === '(No title)' ? '' : o.title) || 'New event';
+    var locVal = $('cpCalFormLocation').value.trim(), notesVal = $('cpCalFormNotes').value.trim();
+    var repeat = !ev.seriesId && !o.allDay ? $('cpCalFormRepeat').value : '';
+    var until = repeat ? $('cpCalFormUntil').value : '';
+    if (until && until < date) return calFormError('The repeat end date needs to be on or after the event date.');
     var queue = calQueued(ev.provider) || calIsPending(ev);
     if (!queue && !calCanWrite(ev.provider)) {
       return calFormError('Reconnect ' + calProviderName(ev.provider) + ' first — the portal needs permission to change your calendar.');
     }
+    // Notes and the link share the description. An older event kept its link
+    // in the location field; once the link or notes change, it moves.
+    var descChanged = notesVal !== o.notes || joinRaw !== o.joinUrl;
+    var description = descChanged ? calJoinDesc(notesVal, conf ? '' : joinRaw) : undefined;
+    var location = locVal !== o.location || (descChanged && o.joinSource === 'location') ? locVal : undefined;
     var changes = { start:start, end:end, allDay:o.allDay,
       title: title !== o.title ? title : undefined,
-      joinUrl: joinRaw !== o.joinUrl ? joinRaw : undefined };
+      location: location, description: description,
+      repeat: repeat, until: until };
     var core = f.core === 'none' ? null : f.core;
     var coreChanged = (core || null) !== (ev.core || null);
-    var clientId = viewingClientId, id = f.editId;
+    var clientId = viewingClientId, id = f.editId, selId = id;
 
     f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
     try {
       if (queue) {
         var times = { start:start.toISOString(), end:end.toISOString() };
         if (ev.pendingOp) {
-          await calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times, { title:title, joinUrl:joinRaw, core:core || 'none' }));
+          await calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times,
+            { title:title, joinUrl:joinRaw, location:locVal, notes:notesVal, repeat:repeat, until:until, core:core || 'none' }));
         } else {
           var payload = Object.assign({}, ev.moveOp ? ev.moveOp.payload : {}, { allDay:o.allDay }, times);
           if (changes.title !== undefined) payload.title = title;
-          if (changes.joinUrl !== undefined) payload.joinUrl = joinRaw;
+          if (location !== undefined) payload.location = location;
+          if (description !== undefined) { payload.description = description; delete payload.joinUrl; }
+          if (repeat) { payload.repeat = repeat; payload.until = until; }
           if (ev.moveOp) await calUpdateOp(ev.moveOp, payload);
           else await calQueueOp(clientId, ev.provider, 'move', ev.id, payload);
           if (coreChanged) calSetCore(id, core || 'none');
@@ -10341,13 +10439,20 @@
       } else {
         var raw = calState[ev.provider].events.filter(function(x){ return x.id === id; })[0];
         var updated = await calProviderUpdate(ev.provider, id, changes);
-        if (raw) Object.assign(raw, updated);
         if (coreChanged) calSetCore(id, core || 'none');
+        if (repeat) {
+          // It's a series now: re-read to pick up every occurrence.
+          try { await calRefetch(ev.provider); } catch (e) { if (raw) Object.assign(raw, updated); }
+          var first = calState[ev.provider].events.filter(function(x){ return x.seriesId === id; })[0];
+          if (first) selId = first.id;
+        } else if (raw) {
+          Object.assign(raw, updated);
+        }
         calSaveSnapshot(clientId, ev.provider);
       }
       closeModal('cpCalFormOverlay');
       calUi.form = null;
-      calUi.selId = id;
+      calUi.selId = selId;
       calUi.cursor = calMidnight(start);
       if (viewingClientId === clientId) calRenderCard();
     } catch (e) {
@@ -10368,8 +10473,9 @@
       return calFormError('Reconnect ' + calProviderName(f.provider) + ' first — the portal needs permission to add events to your calendar.');
     }
     var joinRaw = $('cpCalFormJoin').value.trim();
-    if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Call links need to start with https://');
+    if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Links need to start with https://');
     var title = $('cpCalFormTitle').value.trim() || 'New event';
+    var locVal = $('cpCalFormLocation').value.trim(), notesVal = $('cpCalFormNotes').value.trim();
     var repeat = $('cpCalFormRepeat').value, until = repeat ? $('cpCalFormUntil').value : '';
     if (until && until < date) return calFormError('The repeat end date needs to be on or after the event date.');
     var clientId = viewingClientId;
@@ -10379,10 +10485,10 @@
       var newId;
       if (calQueued(f.provider)) {
         var op = await calQueueOp(clientId, f.provider, 'create', null,
-          { title:title, start:start.toISOString(), end:end.toISOString(), joinUrl:joinRaw, core:f.core, repeat:repeat, until:until });
+          { title:title, start:start.toISOString(), end:end.toISOString(), joinUrl:joinRaw, location:locVal, notes:notesVal, core:f.core, repeat:repeat, until:until });
         newId = op.key;
       } else {
-        var ev = await calProviderCreate(f.provider, { title:title, start:start, end:end, joinUrl:joinRaw, repeat:repeat, until:until });
+        var ev = await calProviderCreate(f.provider, { title:title, start:start, end:end, joinUrl:joinRaw, location:locVal, notes:notesVal, repeat:repeat, until:until });
         // The core is saved on the series, so every occurrence picks it up.
         calSaveMeta(clientId, ev.id, { core:f.core, createdBy:isCoachSession ? 'coach' : 'client' });
         newId = ev.id;
@@ -10796,7 +10902,16 @@
     if (next !== f.core) { f.core = next; calRenderFormChips(); }
   });
   $('cpCalFormSave').addEventListener('click', calSaveForm);
-  $('cpCalFormRepeat').addEventListener('change', function(){ $('cpCalFormUntilField').hidden = !this.value; });
+  $('cpCalFormRepeat').addEventListener('change', calFormRepeatUi);
+  $('cpCalFormStart').addEventListener('input', calFormDur);
+  $('cpCalFormEnd').addEventListener('input', calFormDur);
+  $('cpCalFormDate').addEventListener('input', calFormDur);
+  $('cpCalFormNotes').addEventListener('input', calFormNotesFit);
+  // Enter in a one-line field saves; Escape closes the panel.
+  $('cpCalFormOverlay').addEventListener('keydown', function(e){
+    if (e.key === 'Escape') { e.preventDefault(); closeModal('cpCalFormOverlay'); calUi.form = null; return; }
+    if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'INPUT') { e.preventDefault(); calSaveForm(); }
+  });
 
   // Keeps the now line moving.
   setInterval(function(){
