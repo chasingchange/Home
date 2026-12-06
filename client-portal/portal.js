@@ -8915,10 +8915,13 @@
   // client's portal (see isCoachSession) sees that copy.
   //
   // Writes: with a live token the client's browser adds / moves / removes
-  // events straight on Google or Outlook. The coach never holds the client's
-  // token, so the coach's edits queue in client_calendar_pending_ops and the
-  // client's portal applies them the next time it has a token
-  // (calApplyPendingOps). Core tags live only in client_calendar_event_meta.
+  // events straight on Google or Outlook. For Google, the coach's browser
+  // can borrow a short-lived token for the client from the
+  // google-calendar-token function (calCoachGoLive), so coach edits land
+  // straight away too. Otherwise (Outlook, or the client never linked
+  // Google through the function) the coach's edits queue in
+  // client_calendar_pending_ops and the client's portal applies them the
+  // next time it has a token (calApplyPendingOps). Core tags live only in client_calendar_event_meta.
   // See scripts/client_calendar_write.sql.
   var CAL_GOOGLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
   var CAL_PROVIDER_COLORS = { google:'#f02348', outlook:'#2a9df0' };
@@ -9061,6 +9064,16 @@
     if (!force && s.token && s.tokenExp - Date.now() > 60 * 1000) return s.token;
     if (!calGoogleRefreshing) {
       calGoogleRefreshing = (async function(){
+        // Coach: the client's token, held in memory only (never in this
+        // browser's cache, which is keyed to the coach's own account).
+        if (isCoachSession) {
+          var forId = viewingClientId;
+          var c = await calGoogleServerCall({ action:'token', client_id:forId });
+          if (!c || !c.access_token || viewingClientId !== forId) return null;
+          s.token = c.access_token;
+          s.tokenExp = Date.now() + (Number(c.expires_in) || 3600) * 1000;
+          return c.access_token;
+        }
         var d = await calGoogleServerCall({ action:'token' });
         if (d && d.access_token) {
           if (d.email) calState.google.email = d.email;
@@ -9350,7 +9363,9 @@
 
   // An expired / missing token reads as "reconnect", same as the buttons.
   function calReconnectError(provider){
-    calState[provider].needsReconnect = true;
+    // Coach: the client's token is gone, so go back to queueing edits.
+    if (isCoachSession) calState[provider].coachLive = false;
+    else calState[provider].needsReconnect = true;
     var e = new Error('reconnect ' + calProviderName(provider) + ' to make changes to your calendar.');
     e.status = 401;
     return e;
@@ -9454,6 +9469,21 @@
     return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), calTimesBody(provider, start, end, allDay)));
   }
 
+  // An edit from the event form: new times, and a title / call link when
+  // given (undefined = leave it as it is on the calendar).
+  async function calProviderUpdate(provider, eventId, f){
+    var body = calTimesBody(provider, f.start, f.end, !!f.allDay);
+    if (provider === 'google') {
+      if (f.title != null) body.summary = f.title;
+      if (f.joinUrl != null) body.location = f.joinUrl;
+    } else {
+      if (f.allDay === false) body.isAllDay = false;
+      if (f.title != null) body.subject = f.title;
+      if (f.joinUrl != null) body.location = { displayName: f.joinUrl };
+    }
+    return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), body));
+  }
+
   async function calProviderDelete(provider, eventId){
     try { await calApi(provider, 'DELETE', calRawId(eventId)); }
     catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }   // already gone
@@ -9524,7 +9554,8 @@
           var ev = await calProviderCreate(provider, { title:p.title || 'New event', start:new Date(p.start), end:new Date(p.end), joinUrl:calSafeUrl(p.joinUrl), repeat:p.repeat || '', until:p.until || '' });
           await calSaveMeta(clientId, ev.id, { core:p.core || null, createdBy:'coach' });
         } else if (op.op === 'move') {
-          await calProviderMove(provider, op.eventId, new Date(p.start), new Date(p.end), !!p.allDay);
+          await calProviderUpdate(provider, op.eventId, { start:new Date(p.start), end:new Date(p.end), allDay:!!p.allDay,
+            title:p.title, joinUrl:p.joinUrl == null ? undefined : calSafeUrl(p.joinUrl) });
         } else if (op.op === 'delete') {
           await calProviderDelete(provider, op.eventId);
           await calDeleteMeta(clientId, op.eventId);
@@ -9574,7 +9605,7 @@
       }
     });
     calRenderCard();
-    if (isCoachSession) return;
+    if (isCoachSession) { if (calState.google.connected) calCoachGoLive(clientId); return; }
 
     // Google: no popup here, ever (GIS's "silent" popup could open a real
     // sign-in window by itself). Instead use the token this browser still
@@ -9602,9 +9633,34 @@
     }
   }
 
+  // Coach: when the client's Google Calendar is reachable through the
+  // google-calendar-token function, show it live and write to it directly
+  // instead of queueing. Any edits still queued from before go on now.
+  async function calCoachGoLive(clientId){
+    try { await calGoogleAccessToken(true); } catch (e) { return; }   // not linked / function not deployed: keep queueing
+    if (viewingClientId !== clientId) return;
+    var s = calState.google;
+    s.coachLive = true; s.canWrite = true; s.needsReconnect = false;
+    try {
+      s.events = await calFetchGoogleEvents(await calGoogleAccessToken());
+      s.syncedAt = new Date();
+      await calApplyPendingOps(clientId, 'google');
+      if (viewingClientId !== clientId) return;
+      calSaveSnapshot(clientId, 'google');
+    } catch (e) { /* keep the saved copy on screen */ }
+    if (viewingClientId === clientId) calRenderCard();
+  }
+
+  // True when a coach's change has to wait for the client's portal.
+  function calQueued(provider){ return isCoachSession && !calState[provider].coachLive; }
+
   function calCoachSyncNote(){
     if (!calState.google.connected && !calState.outlook.connected) return '';
     var name = viewingClientName || 'the client';
+    if (calState.google.coachLive) {
+      return 'Live with ' + name + '’s Google Calendar: your changes save straight to it.'
+        + (calState.outlook.connected ? ' Outlook changes sync the next time ' + name + ' opens their portal.' : '');
+    }
     var times = [calState.google.syncedAt, calState.outlook.syncedAt].filter(Boolean).sort(function(a,b){ return b - a; });
     var synced = times.length
       ? 'Events last synced ' + times[0].toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '.'
@@ -9747,7 +9803,12 @@
         } else if (op.op === 'delete') {
           evs = evs.filter(function(e){ return e.id !== op.eventId; });
         } else if (op.op === 'move') {
-          evs.forEach(function(e){ if (e.id === op.eventId) { e.start = new Date(p.start); e.end = new Date(p.end); e.moveOp = op; } });
+          evs.forEach(function(e){
+            if (e.id !== op.eventId) return;
+            e.start = new Date(p.start); e.end = new Date(p.end); e.moveOp = op;
+            if (p.title != null) { e.title = p.title; if (!e.core) e.suggestedCore = calSuggestCore(p.title); }
+            if (p.joinUrl != null) e.joinUrl = calSafeUrl(p.joinUrl);
+          });
         }
       });
     }
@@ -9932,7 +9993,7 @@
     var name = viewingClientName || 'the client';
     if (isCoachSession) {
       if (e.pendingOp) return 'Pending — this lands on ' + name + '’s ' + cal + ' the next time they open their portal.';
-      if (e.moveOp) return 'Moved — updates on ' + name + '’s ' + cal + ' the next time they open their portal.';
+      if (e.moveOp) return 'Edited — updates on ' + name + '’s ' + cal + ' the next time they open their portal.';
       if (e.createdBy === 'coach') return 'You added this. It’s on ' + name + '’s ' + cal + '.';
       if (e.createdBy === 'client') return name + ' added this from their portal.';
       return '';
@@ -9942,8 +10003,9 @@
     return '';
   }
 
-  // Only events made in the portal can be removed from it.
-  function calRemovable(e){ return isCoachSession ? !!(e.pendingOp || e.createdBy === 'coach') : !!e.createdBy; }
+  // Any event can be edited or removed: the client's straight away, the
+  // coach's queued until the client's portal next has a token.
+  function calEditable(e){ return isCoachSession || calState[e.provider].connected; }
 
   function calRenderPop(evs){
     var pop = $('cpCalPop');
@@ -9959,7 +10021,8 @@
       + '<p class="cp-cal-pop-label">Core' + (!e.core && e.suggestedCore ? ' <span class="cp-cal-suggested">Suggested</span>' : '') + '</p>'
       + '<div class="cp-cal-chip-row">' + calCoreChipsHtml(calCoreKey(e), 'data-cal-setcore', !e.core && !!e.suggestedCore) + '</div>'
       + (note ? '<p class="cp-cal-pop-note">' + esc(note) + '</p>' : '')
-      + (calRemovable(e) ? '<div><button type="button" class="cp-cal-pop-remove" data-cal-action="remove">Remove event</button></div>' : '')
+      + (calEditable(e) ? '<div class="cp-cal-pop-actions"><button type="button" class="cp-cal-pop-edit" data-cal-action="edit">Edit event</button>'
+        + '<button type="button" class="cp-cal-pop-remove" data-cal-action="remove">Remove event</button></div>' : '')
       + (join ? '<div><a class="cp-cta-primary" href="' + esc(join) + '" target="_blank" rel="noopener">Join call</a></div>' : '');
     pop.hidden = false;
   }
@@ -10006,10 +10069,10 @@
     calUi.selId = id;
     calSetStatus('');
 
-    if (isCoachSession) {
+    if (calQueued(ev.provider) || calIsPending(ev)) {
       var times = { start:start.toISOString(), end:end.toISOString() };
       var saving = ev.pendingOp ? calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times))
-        : ev.moveOp ? calUpdateOp(ev.moveOp, Object.assign({ allDay:ev.allDay }, times))
+        : ev.moveOp ? calUpdateOp(ev.moveOp, Object.assign({}, ev.moveOp.payload, { allDay:ev.allDay }, times))
         : calQueueOp(clientId, ev.provider, 'move', ev.id, Object.assign({ allDay:ev.allDay }, times));
       calRenderCalendar();
       try { await saving; } catch (e) { calSetStatus('Couldn\'t save that move: ' + (e.message || 'try again.'), true); }
@@ -10048,10 +10111,16 @@
 
   async function calRemoveEvent(id){
     var ev = calFindEvent(id); if (!ev) return;
+    if (!ev.pendingOp) {
+      var where = isCoachSession ? (viewingClientName || 'the client') + '’s ' : 'your ';
+      var msg = 'Remove “' + ev.title + '” from ' + where + calProviderName(ev.provider) + ' calendar?'
+        + (ev.seriesId ? '\n\nOnly this one is removed. The rest of the repeating series stays.' : '');
+      if (!confirm(msg)) return;
+    }
     var clientId = viewingClientId;
     calSetStatus('');
     try {
-      if (isCoachSession) {
+      if (calQueued(ev.provider) || calIsPending(ev)) {
         if (ev.pendingOp) await calDropOp(ev.pendingOp);
         else {
           if (ev.moveOp) await calDropOp(ev.moveOp);
@@ -10088,6 +10157,14 @@
         + '<span class="cp-cal-dot" style="background:' + CAL_PROVIDER_COLORS[p] + '"></span>'
         + esc(calProviderName(p) + (calState[p].email ? ' · ' + calState[p].email : '')) + '</button>';
     }).join('');
+    if (!f.editId) {
+      var name = viewingClientName || 'the client';
+      $('cpCalFormSub').textContent = !isCoachSession
+        ? 'Goes straight onto your connected calendar. Your coach will see it too.'
+        : calQueued(f.provider)
+          ? 'Goes onto ' + name + '’s ' + calProviderName(f.provider) + ' calendar the next time they open their portal. It shows as pending here until then.'
+          : 'Goes straight onto ' + name + '’s ' + calProviderName(f.provider) + ' calendar.';
+    }
     var suggested = !f.coreTouched && !!f.core;
     $('cpCalFormCores').innerHTML = calCoreChipsHtml(f.core, 'data-cal-formcore', suggested);
     $('cpCalFormCoreHint').hidden = !suggested;
@@ -10102,11 +10179,9 @@
     }
     var preferred = providers.filter(function(p){ return isCoachSession || calCanWrite(p); })[0] || providers[0];
     var h = Math.min(Math.max(hour == null ? 9 : hour, 0), 23);
-    calUi.form = { provider:preferred, core:null, coreTouched:false, saving:false };
+    calUi.form = { provider:preferred, core:null, coreTouched:false, saving:false, editId:null };
+    calFormMode(false, false);
     $('cpCalFormHeading').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add to your calendar';
-    $('cpCalFormSub').textContent = isCoachSession
-      ? 'Goes onto the calendar ' + name + ' has connected. It shows as pending here until it syncs.'
-      : 'Goes straight onto your connected calendar. Your coach will see it too.';
     $('cpCalFormSave').textContent = isCoachSession ? 'Add to ' + name + '’s calendar' : 'Add event';
     $('cpCalFormTitle').value = '';
     $('cpCalFormDate').value = calDateKey(day);
@@ -10123,13 +10198,117 @@
     setTimeout(function(){ $('cpCalFormTitle').focus(); }, 50);
   }
 
+  // Add mode shows repeat + calendar choice; edit mode hides them (and the
+  // times, for an all-day event).
+  function calFormMode(editing, allDay){
+    $('cpCalFormRepeatRow').hidden = editing;
+    $('cpCalFormProvidersField').hidden = editing;
+    $('cpCalFormStartField').hidden = allDay;
+    $('cpCalFormEndField').hidden = allDay;
+    if (!editing) $('cpCalFormEditNote').hidden = true;
+  }
+
+  function calOpenEdit(id){
+    var ev = calFindEvent(id); if (!ev) return;
+    var name = viewingClientName || 'the client';
+    if (!calQueued(ev.provider) && !calIsPending(ev) && !calCanWrite(ev.provider)) {
+      calSetStatus('Reconnect ' + calProviderName(ev.provider) + ' to edit events on your calendar.', true);
+      return;
+    }
+    calUi.form = { provider:ev.provider, core:ev.core || null, coreTouched:true, saving:false, editId:id,
+      orig:{ title:ev.title, joinUrl:calSafeUrl(ev.joinUrl), allDay:ev.allDay, days:Math.max(1, calDayDiff(ev.end, ev.start)) } };
+    calFormMode(true, ev.allDay);
+    $('cpCalFormHeading').textContent = 'Edit event';
+    $('cpCalFormSub').textContent = !isCoachSession
+      ? 'Changes go straight onto your ' + calProviderName(ev.provider) + ' calendar.'
+      : calQueued(ev.provider) || calIsPending(ev)
+        ? 'Changes go onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar the next time they open their portal.'
+        : 'Changes go straight onto ' + name + '’s ' + calProviderName(ev.provider) + ' calendar.';
+    var note = $('cpCalFormEditNote');
+    note.textContent = ev.seriesId ? 'This is one of a repeating series. Only this one changes.' : '';
+    note.hidden = !ev.seriesId;
+    $('cpCalFormSave').textContent = 'Save changes';
+    $('cpCalFormTitle').value = ev.title === '(No title)' ? '' : ev.title;
+    $('cpCalFormDate').value = calDateKey(ev.start);
+    $('cpCalFormStart').value = calHHMM(ev.start.getHours() + ev.start.getMinutes() / 60);
+    $('cpCalFormEnd').value = calHHMM(ev.end.getHours() + ev.end.getMinutes() / 60);
+    $('cpCalFormJoin').value = calSafeUrl(ev.joinUrl);
+    $('cpCalFormSave').disabled = false;
+    calFormError('');
+    calRenderFormChips();
+    openModal('cpCalFormOverlay');
+    setTimeout(function(){ $('cpCalFormTitle').focus(); }, 50);
+  }
+
+  async function calSaveEdit(){
+    var f = calUi.form, o = f.orig;
+    var ev = calFindEvent(f.editId);
+    if (!ev) { closeModal('cpCalFormOverlay'); calUi.form = null; return; }
+    var date = $('cpCalFormDate').value, st = $('cpCalFormStart').value, en = $('cpCalFormEnd').value;
+    var start, end;
+    if (o.allDay) {
+      if (!date) return calFormError('Pick a date.');
+      start = parseLocalDate(date); end = calAddDays(start, o.days);
+    } else {
+      if (!date || !st || !en) return calFormError('Pick a date, start and end time.');
+      start = new Date(date + 'T' + st); end = new Date(date + 'T' + en);
+      if (end <= start) return calFormError('End time needs to be after the start time.');
+    }
+    var joinRaw = $('cpCalFormJoin').value.trim();
+    if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Call links need to start with https://');
+    var title = $('cpCalFormTitle').value.trim() || (o.title === '(No title)' ? '' : o.title) || 'New event';
+    var queue = calQueued(ev.provider) || calIsPending(ev);
+    if (!queue && !calCanWrite(ev.provider)) {
+      return calFormError('Reconnect ' + calProviderName(ev.provider) + ' first — the portal needs permission to change your calendar.');
+    }
+    var changes = { start:start, end:end, allDay:o.allDay,
+      title: title !== o.title ? title : undefined,
+      joinUrl: joinRaw !== o.joinUrl ? joinRaw : undefined };
+    var core = f.core === 'none' ? null : f.core;
+    var coreChanged = (core || null) !== (ev.core || null);
+    var clientId = viewingClientId, id = f.editId;
+
+    f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
+    try {
+      if (queue) {
+        var times = { start:start.toISOString(), end:end.toISOString() };
+        if (ev.pendingOp) {
+          await calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, times, { title:title, joinUrl:joinRaw, core:core || 'none' }));
+        } else {
+          var payload = Object.assign({}, ev.moveOp ? ev.moveOp.payload : {}, { allDay:o.allDay }, times);
+          if (changes.title !== undefined) payload.title = title;
+          if (changes.joinUrl !== undefined) payload.joinUrl = joinRaw;
+          if (ev.moveOp) await calUpdateOp(ev.moveOp, payload);
+          else await calQueueOp(clientId, ev.provider, 'move', ev.id, payload);
+          if (coreChanged) calSetCore(id, core || 'none');
+        }
+      } else {
+        var raw = calState[ev.provider].events.filter(function(x){ return x.id === id; })[0];
+        var updated = await calProviderUpdate(ev.provider, id, changes);
+        if (raw) Object.assign(raw, updated);
+        if (coreChanged) calSetCore(id, core || 'none');
+        calSaveSnapshot(clientId, ev.provider);
+      }
+      closeModal('cpCalFormOverlay');
+      calUi.form = null;
+      calUi.selId = id;
+      calUi.cursor = calMidnight(start);
+      if (viewingClientId === clientId) calRenderCard();
+    } catch (e) {
+      calFormError('Couldn\'t save those changes: ' + (e.message || 'try again.'));
+      if (e.status === 401) calRenderButtons();
+      f.saving = false; $('cpCalFormSave').disabled = false;
+    }
+  }
+
   async function calSaveForm(){
     var f = calUi.form; if (!f || f.saving) return;
+    if (f.editId) return calSaveEdit();
     var date = $('cpCalFormDate').value, st = $('cpCalFormStart').value, en = $('cpCalFormEnd').value;
     if (!date || !st || !en) return calFormError('Pick a date, start and end time.');
     var start = new Date(date + 'T' + st), end = new Date(date + 'T' + en);
     if (end <= start) return calFormError('End time needs to be after the start time.');
-    if (!isCoachSession && !calCanWrite(f.provider)) {
+    if (!calQueued(f.provider) && !calCanWrite(f.provider)) {
       return calFormError('Reconnect ' + calProviderName(f.provider) + ' first — the portal needs permission to add events to your calendar.');
     }
     var joinRaw = $('cpCalFormJoin').value.trim();
@@ -10142,14 +10321,14 @@
     f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
     try {
       var newId;
-      if (isCoachSession) {
+      if (calQueued(f.provider)) {
         var op = await calQueueOp(clientId, f.provider, 'create', null,
           { title:title, start:start.toISOString(), end:end.toISOString(), joinUrl:joinRaw, core:f.core, repeat:repeat, until:until });
         newId = op.key;
       } else {
         var ev = await calProviderCreate(f.provider, { title:title, start:start, end:end, joinUrl:joinRaw, repeat:repeat, until:until });
         // The core is saved on the series, so every occurrence picks it up.
-        calSaveMeta(clientId, ev.id, { core:f.core, createdBy:'client' });
+        calSaveMeta(clientId, ev.id, { core:f.core, createdBy:isCoachSession ? 'coach' : 'client' });
         newId = ev.id;
         if (ev.repeats) {
           try { await calRefetch(f.provider); } catch (e) { calState[f.provider].events.push(ev); }
@@ -10271,6 +10450,7 @@
     else if (a === 'add') { calOpenForm(calUi.cursor < today ? today : calUi.cursor, 9); return; }
     else if (a === 'close') calUi.selId = null;
     else if (a === 'remove') { calRemoveEvent(calUi.selId); return; }
+    else if (a === 'edit') { calOpenEdit(calUi.selId); return; }
     calRenderCalendar();
   }
 

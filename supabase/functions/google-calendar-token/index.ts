@@ -10,6 +10,9 @@
 // Actions (POST JSON, signed-in Supabase user required):
 //   { action: "exchange", code }  → { access_token, expires_in, email }
 //   { action: "token" }           → { access_token, expires_in, email }
+//   { action: "token", client_id } → same, for that client. Coaches only
+//                                    (public.is_coach); lets the coach's
+//                                    calendar edits apply right away.
 //   { action: "disconnect" }      → { ok: true }
 // App-level failures come back as 200 { error: "..." } so the portal can
 // tell "function deployed, needs reconnect" from "function not deployed".
@@ -99,12 +102,21 @@ Deno.serve(async (req) => {
   }
 
   if (action === "token") {
-    const { data: row } = await admin.from("client_google_tokens").select("refresh_token, account_email").eq("client_id", clientId).maybeSingle();
+    // A coach can ask for a client's token (body.client_id) so their edits
+    // land on the client's Google Calendar straight away. Everyone else only
+    // ever gets their own.
+    let target = clientId;
+    if (body.client_id && body.client_id !== clientId) {
+      const { data: coach, error: coachErr } = await admin.rpc("is_coach", { uid: clientId });
+      if (coachErr || coach !== true) return json({ error: "not_allowed" }, 403);
+      target = String(body.client_id);
+    }
+    const { data: row } = await admin.from("client_google_tokens").select("refresh_token, account_email").eq("client_id", target).maybeSingle();
     if (!row) return json({ error: "not_linked" });
     const { ok, data } = await googleToken({ refresh_token: row.refresh_token, grant_type: "refresh_token" });
     if (!ok || !data.access_token) {
       // invalid_grant = the client revoked access (or it expired): forget it.
-      if (data.error === "invalid_grant") await admin.from("client_google_tokens").delete().eq("client_id", clientId);
+      if (data.error === "invalid_grant") await admin.from("client_google_tokens").delete().eq("client_id", target);
       return json({ error: data.error === "invalid_grant" ? "not_linked" : "refresh_failed" });
     }
     return json({ access_token: data.access_token, expires_in: data.expires_in ?? 3600, email: row.account_email });
