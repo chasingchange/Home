@@ -1305,10 +1305,13 @@
       .cp-cal-week{min-width:760px;}
       .cp-cal-week-row{display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr));}
       .cp-cal-week-row--head,.cp-cal-week-row--allday{border-bottom:1px solid rgba(7,31,53,.08);overflow:hidden;}
-      .cp-cal-scroll--strip{overscroll-behavior-x:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}
+      /* The week grid scrolls up/down inside the card (day names stay on top),
+         so it can open on the evening instead of midnight. */
+      .cp-cal-scroll--strip{overflow-y:auto;max-height:max(420px,min(760px,calc(100vh - 220px)));overscroll-behavior-x:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}
       .cp-cal-week--strip{min-width:0;}
       .cp-cal-week--strip .cp-cal-week-row{grid-template-columns:64px repeat(var(--cal-n),var(--cal-day));}
       .cp-cal-week--strip .cp-cal-week-row--head,.cp-cal-week--strip .cp-cal-week-row--allday{overflow:visible;}
+      .cp-cal-week--strip .cp-cal-week-row--head{position:sticky;top:0;z-index:8;background:#fff;}
       .cp-cal-week--strip .cp-cal-stick{position:sticky;left:0;z-index:7;background:#fff;}
       .cp-cal-dayhead{padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;border-left:1px solid rgba(7,31,53,.06);}
       .cp-cal-dayhead.is-past{opacity:.5;}
@@ -1413,9 +1416,9 @@
       /* Add / edit event: a side panel */
       .cp-cal-panel-overlay{justify-content:flex-end;align-items:stretch !important;}
       .cp-cal-panel-overlay .cp-goal-form-backdrop{background:rgba(7,31,53,.18);backdrop-filter:none;}
-      .cp-cal-panel{position:relative;z-index:1;width:min(420px,100%);height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-18px 0 50px rgba(7,31,53,.18);animation:cpCalPanelIn .26s cubic-bezier(.22,1,.36,1) both;}
+      .cp-cal-side{position:relative;z-index:1;width:min(420px,100%);height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:-18px 0 50px rgba(7,31,53,.18);animation:cpCalPanelIn .26s cubic-bezier(.22,1,.36,1) both;}
       @keyframes cpCalPanelIn{from{transform:translateX(40px);opacity:0;}to{transform:none;opacity:1;}}
-      @media(prefers-reduced-motion:reduce){.cp-cal-panel{animation:none;}}
+      @media(prefers-reduced-motion:reduce){.cp-cal-side{animation:none;}}
       .cp-cal-panel-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px 22px;border-bottom:1px solid rgba(7,31,53,.08);}
       .cp-cal-panel-heading{margin:0;font-family:"Raleway",sans-serif;font-size:15px;font-weight:800;color:#071f35;}
       .cp-cal-form-x{all:unset;cursor:pointer;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:22px;line-height:1;color:rgba(7,31,53,.45);}
@@ -1454,14 +1457,14 @@
       .cp-cal-panel-muted[hidden]{display:none;}
       .cp-cal-panel-sub{margin:10px 22px 0;font-size:12.5px;}
       .cp-cal-panel-sub:empty{display:none;}
-      .cp-cal-panel .cp-auth-error{margin:10px 22px 0;}
-      .cp-cal-panel .cp-cal-chip-row{gap:5px;}
-      .cp-cal-panel .cp-cal-chip-row .cp-core-chip{padding:5px 10px;gap:5px;font-size:12px;}
-      .cp-cal-panel .cp-cal-suggested{margin:0 0 8px;}
+      .cp-cal-side .cp-auth-error{margin:10px 22px 0;}
+      .cp-cal-side .cp-cal-chip-row{gap:5px;}
+      .cp-cal-side .cp-cal-chip-row .cp-core-chip{padding:5px 10px;gap:5px;font-size:12px;}
+      .cp-cal-side .cp-cal-suggested{margin:0 0 8px;}
       .cp-cal-panel-foot{display:flex;gap:10px;padding:14px 22px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(7,31,53,.08);background:#fff;}
       .cp-cal-panel-foot > *{flex:1;}
       .cp-cal-panel-foot .cp-goal-form-save{flex:2;}
-      @media(max-width:520px){.cp-cal-panel{width:100%;box-shadow:none;animation-name:cpCalPanelUp;}}
+      @media(max-width:520px){.cp-cal-side{width:100%;box-shadow:none;animation-name:cpCalPanelUp;}}
       @keyframes cpCalPanelUp{from{transform:translateY(30px);opacity:0;}to{transform:none;opacity:1;}}
       @media(max-width:600px){.cp-cal-toolbar{padding:14px 16px;}.cp-cal-agenda{padding:6px 16px 14px;}.cp-cal-agenda-item{grid-template-columns:1fr auto;}.cp-cal-agenda-time{grid-column:1 / -1;}.cp-cal-footer-window{margin-left:0;}}
       /* Coach dashboard uses more of a wide screen than the client portal does */
@@ -2416,7 +2419,7 @@
 
         <div class="cp-modal-overlay cp-cal-panel-overlay" id="cpCalFormOverlay" hidden>
           <div class="cp-goal-form-backdrop" data-close-modal="cpCalFormOverlay"></div>
-          <aside class="cp-cal-panel" role="dialog" aria-modal="true" aria-labelledby="cpCalFormHeading">
+          <aside class="cp-cal-side" role="dialog" aria-modal="true" aria-labelledby="cpCalFormHeading">
             <div class="cp-cal-panel-head">
               <p class="cp-cal-panel-heading" id="cpCalFormHeading">Event</p>
               <button type="button" class="cp-cal-form-x" data-close-modal="cpCalFormOverlay" aria-label="Close">&times;</button>
