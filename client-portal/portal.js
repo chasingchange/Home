@@ -9832,7 +9832,7 @@
     return '--core:' + calCoreColor(e) + ';--tint:' + calTint(e, .26) + ';--tint-soft:' + calTint(e, .1) + ';--tint-chip:' + calTint(e, .24) + ';';
   }
 
-  var calUi = { view:'week', cursor:null, weekLeft:null, weekFrac:0, stripStart:null, selId:null, drag:null, dragId:null, justDragged:0, lastTap:null, form:null, statusMsg:'', statusErr:false };
+  var calUi = { view:'week', cursor:null, weekLeft:null, weekFrac:0, weekTop:null, stripStart:null, selId:null, drag:null, dragId:null, justDragged:0, lastTap:null, form:null, statusMsg:'', statusErr:false };
 
   // Every event to show: the provider events plus their core / creator, and
   // for the coach, their queued edits layered on top.
@@ -9937,6 +9937,9 @@
   // trackpad / touch momentum feels like any other scroll). When you get
   // near either end the strip is re-centred under you without moving.
   var CAL_STRIP_WEEKS = 12, CAL_GUTTER = 64, CAL_DAY_MIN = 96;
+  // The week grid opens scrolled to the evening (4:30 PM at the top), where
+  // most clients' sessions sit, rather than at midnight.
+  var CAL_FOCUS_HOUR = 16.5;
   function calDayDiff(a, b){ return Math.round((calMidnight(a) - calMidnight(b)) / 86400000); }
   function calDayWidth(){
     var w = ($('cpCalBody').clientWidth || 760) - CAL_GUTTER;
@@ -10654,6 +10657,7 @@
   function calWeekRestoreScroll(){
     var sc = calWeekScroller(); if (!sc || !calUi.stripStart) return;
     sc.scrollLeft = (calDayDiff(calUi.weekLeft, calUi.stripStart) + (calUi.weekFrac || 0)) * calDayWidth();
+    sc.scrollTop = calUi.weekTop != null ? calUi.weekTop : (CAL_FOCUS_HOUR - CAL_HOUR_START) * CAL_ROW;
     $('cpCalRange').textContent = calRangeTitle();
   }
   // Scroll the strip so `day` is the leftmost column. False if it's
@@ -10677,6 +10681,7 @@
   $('cpCalBody').addEventListener('scroll', function(e){
     var sc = e.target;
     if (calUi.view !== 'week' || !sc.classList || !sc.classList.contains('cp-cal-scroll--strip') || !calUi.stripStart) return;
+    if (sc.clientHeight) calUi.weekTop = sc.scrollTop;
     if (!sc.clientWidth || $('cpCalBody').clientWidth !== calLastW) return;
     var dayW = calDayWidth(), idx = sc.scrollLeft / dayW, base = Math.floor(idx + 0.001);
     calUi.weekLeft = calAddDays(calUi.stripStart, base);
