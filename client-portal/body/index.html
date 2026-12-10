@@ -114,12 +114,12 @@
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
       .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
       .rc-days{display:flex;flex-direction:column;}
-      .rc-day{display:grid;grid-template-columns:70px minmax(0,1fr) 84px 132px 240px;grid-template-areas:"dow main dist pace acts" ". note dist pace acts";gap:0 14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day{display:grid;grid-template-columns:70px minmax(0,1fr) 84px 132px 96px 240px;grid-template-areas:"dow main dist pace time acts" ". note dist pace time acts";gap:0 14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
       .rc-day-head{padding:6px 14px 4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.45);}
       .rc-day-head + .rc-day{border-top:none;}
-      .rc-day-dist,.rc-day-pace{font-weight:700;white-space:nowrap;}
-      .rc-day.is-rest .rc-day-dist,.rc-day.is-rest .rc-day-pace,.rc-day .is-none{color:rgba(7,31,53,.3);font-weight:600;}
-      .rc-day-main{min-width:0;grid-area:main;} .rc-day-dow{grid-area:dow;} .rc-day-dist{grid-area:dist;} .rc-day-pace{grid-area:pace;} .rc-day-acts{grid-area:acts;} .rc-day-sub{grid-area:note;min-width:0;}
+      .rc-day-dist,.rc-day-pace,.rc-day-time{font-weight:700;white-space:nowrap;}
+      .rc-day.is-rest .rc-day-dist,.rc-day.is-rest .rc-day-pace,.rc-day.is-rest .rc-day-time,.rc-day .is-none{color:rgba(7,31,53,.3);font-weight:600;}
+      .rc-day-main{min-width:0;grid-area:main;} .rc-day-dow{grid-area:dow;} .rc-day-dist{grid-area:dist;} .rc-day-pace{grid-area:pace;} .rc-day-time{grid-area:time;} .rc-day-acts{grid-area:acts;} .rc-day-sub{grid-area:note;min-width:0;}
       .rc-day-what{display:block;font-size:13px;color:rgba(7,31,53,.6);margin-top:2px;}
       .rc-day-was{display:block;font-size:12px;font-weight:700;color:#b26a00;margin-top:2px;white-space:normal;}
       .rc-flash ul{margin:6px 0 0;padding-left:18px;font-weight:600;}
@@ -127,7 +127,7 @@
       .rc-day.is-today{background:rgba(7,31,53,.05);box-shadow:inset 0 0 0 1px rgba(7,31,53,.15);border-top-color:transparent;}
       .rc-day.is-past{opacity:.55;}
       .rc-day.is-logged{background:rgba(119,215,112,.12);}
-      .rc-day.is-skipped .rc-day-type,.rc-day.is-skipped .rc-day-what,.rc-day.is-skipped .rc-day-dist,.rc-day.is-skipped .rc-day-pace{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);opacity:.6;}
+      .rc-day.is-skipped .rc-day-type,.rc-day.is-skipped .rc-day-what,.rc-day.is-skipped .rc-day-dist,.rc-day.is-skipped .rc-day-pace,.rc-day.is-skipped .rc-day-time{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);opacity:.6;}
       .rc-day.is-skipped .rc-day-note{text-decoration:none;}
       .rc-day-note{display:block;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);margin-top:2px;}
       .rc-day-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;}
@@ -163,7 +163,7 @@
       .rc-week-long{font-weight:700;white-space:nowrap;}
       .rc-week .rc-days{padding:4px 2px 8px;}
       @media(max-width:800px){.rc-top{grid-template-columns:1fr;}}
-      @media(max-width:600px){.rc-edit{justify-content:flex-start;}.rc-day{grid-template-columns:40px minmax(0,1fr) 54px 92px;grid-template-areas:"dow main dist pace" ". note note note" ". acts acts acts";gap:4px 8px;padding:10px 6px;font-size:13px;}.rc-day-head{padding:6px 6px 4px;font-size:10px;}.rc-day-acts{justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
+      @media(max-width:600px){.rc-edit{justify-content:flex-start;}.rc-day{grid-template-columns:40px minmax(0,1fr) 54px 92px;grid-template-areas:"dow main dist pace" ". note note time" ". acts acts acts";gap:4px 8px;padding:10px 6px;font-size:13px;}.rc-day-head{padding:6px 6px 4px;font-size:10px;}.rc-day-head span:nth-child(5),.rc-day.is-rest .rc-day-time,.rc-day-time .is-none{display:none;}.rc-day-time{font-size:12px;font-weight:600;color:rgba(7,31,53,.6);}.rc-day-acts{justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
 
       /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
       .cb-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
@@ -1498,6 +1498,7 @@
       //   { dist:<number> }        edited: the client ran (or will run) this distance instead of the planned one.
       //                            The planned distance still shows beside it. A long run cut short makes the next
       //                            long runs build back from what was run; a run cut to under half counts as missed.
+      //                            A long run edited longer lifts the long runs after it to match (see derive).
       // and 'm<day>' → { done | skip } for the make-up run itself. A long run that's skipped and not made
       // up eases the next long runs back up (no more than STEP longer than the last one run).
       var RUN = { long:1, medium:1, easy:1, tempo:1, speed:1, hills:1, race:1 };
@@ -1518,6 +1519,23 @@
         if (!m) return null;
         var a = +m[1] * 60 + +m[2], b = m[3] ? +m[3] * 60 + +m[4] : a;
         return (a + b) / 2;
+      }
+      // How long the whole run should take: distance × estimated pace (a range when the pace is one).
+      // Worked out here, not saved, so an edited distance changes it too. Blank with effort cues only.
+      function paceRange(s){
+        var m = /^(\d+):(\d\d)(?:–(\d+):(\d\d))?\/(mi|km)/.exec(s || '');
+        if (!m) return null;
+        var a = +m[1] * 60 + +m[2];
+        return [a, m[3] ? +m[3] * 60 + +m[4] : a];
+      }
+      function fmtDur(sec){ var m = Math.round(sec / 60); return m < 60 ? String(m) : Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }
+      function durUnit(sec){ return Math.round(sec / 60) < 60 ? ' min' : ' hr'; }
+      function timeOf(x){
+        var pr = paceRange(x.pace);
+        if (!pr || x.dist == null || !(x.dist > 0)) return '';
+        var a = x.dist * pr[0], b = x.dist * pr[1], pre = x.approx ? '~' : '';
+        if (Math.round(a / 60) === Math.round(b / 60)) return pre + fmtDur(a) + durUnit(a);
+        return pre + (durUnit(a) === durUnit(b) ? fmtDur(a) : fmtDur(a) + durUnit(a)) + '–' + fmtDur(b) + durUnit(b);
       }
       // A run's columns: distance, estimated pace, and the workout itself. Plans saved by the
       // current planner carry them; older ones only have one line of text, so pull them out of that.
@@ -1616,6 +1634,14 @@
           var mN = missedIn(wi);
           if (mN >= 2 && !plan.weeks[wi + 1].isRace) lighter[wi + 1] = mN;
         }
+        var setTo = function(x, to, why){
+          x.was = x.distLabel; x.why = why; x.dist = to; x.distLabel = fmtD(to);
+          x.desc = x.desc.replace(/^~?\d+(?:\.\d+)?\s?(mi|km)\b/, x.distLabel);
+        };
+        var bump = function(x, to, why){
+          if (!x || x.edited || x.dist == null || to <= x.dist + 0.01) return;
+          setTo(x, to, why);
+        };
         var ease = function(x, to, why){
           if (!x || x.edited || x.dist == null || to >= x.dist - 0.01) return;
           x.was = x.distLabel; x.why = why; x.dist = to; x.distLabel = fmtD(to);
@@ -1629,6 +1655,13 @@
         // long runs after a missed one (or after a lighter week) build back up gradually
         // A long run cut short (edited below the plan) works the same way, building back from what was run
       // (or the last full long run, if longer: cutting a run short is never treated harder than skipping it).
+        // A long run edited LONGER than planned works the other way: the long runs after it build on what
+        // was run instead of dropping back. Later long runs planned shorter than it go up to match (never past
+        // the plan's longest long run), and that week's medium-long run goes up with it. Easier weeks and the
+        // taper stay as planned: they're the recovery.
+        var peak = 0;
+        plan.weeks.forEach(function(w){ var b = w.isRace ? null : parseDist(w.long); if (b != null && b > peak) peak = b; });
+        var floor = null, floorWhy = '';
         var eased = [], prev = null, cap = false, capWhy = '';
         plan.weeks.forEach(function(w, wi){
           var base = w.isRace ? null : parseDist(w.long);
@@ -1643,11 +1676,28 @@
           if (eff < base - 0.01) {
             eased[wi] = { from:base, to:eff };
             [lr, lr && lr.madeUp].forEach(function(x){ ease(x, eff, why); });
-          } else cap = false;
+          } else {
+            cap = false;
+            var up = floor != null && !w.isCut && w.phase !== 'taper' ? Math.min(floor, peak) : null;
+            if (up != null && up > base + 0.01) {
+              eff = up;
+              eased[wi] = { from:base, to:eff };
+              [lr, lr && lr.madeUp].forEach(function(x){ bump(x, eff, floorWhy); });
+              items.forEach(function(x){
+                if (x.wi !== wi || x.type !== 'medium' || x.dist == null) return;
+                var m = unit === 'km' ? Math.round(x.dist * eff / base) : Math.round(x.dist * eff / base * 2) / 2;
+                bump(x, m, floorWhy);
+              });
+            }
+          }
           var missed = lr && lr.status === 'skip' && (!lr.madeUp || lr.madeUp.status === 'skip');
           var ran = lr && lr.status === 'skip' ? lr.madeUp : lr;
-          if (missed) { cap = true; capWhy = 'building back after a missed long run'; }
-          else if (ran && ran.edited && ran.dist < eff - 0.01) { prev = Math.max(ran.dist, prev == null ? 0 : prev); cap = true; capWhy = 'building back after a shorter long run'; }
+          if (missed) { cap = true; capWhy = 'building back after a missed long run'; floor = null; }
+          else if (ran && ran.edited && ran.dist < eff - 0.01) { prev = Math.max(ran.dist, prev == null ? 0 : prev); cap = true; capWhy = 'building back after a shorter long run'; floor = null; }
+          else if (ran && ran.edited && ran.dist > eff + 0.01) {
+            prev = ran.dist;
+            if (floor == null || ran.dist > floor) { floor = ran.dist; floorWhy = 'building on your longer long run (' + fmtExact(ran.dist) + ') in week ' + (wi + 1); }
+          }
           else prev = eff;
         });
         return { items:items, byKey:byKey, eased:eased, raceOff:raceOff };
@@ -1681,17 +1731,19 @@
           (date < today && !(it && it.status) ? ' is-past' : '') + (it && it.status === 'done' ? ' is-logged' : '') +
           (it && (it.status === 'skip' || it.replaced) ? ' is-skipped' : '');
         var dow = first ? DOW[o % 7] + '<small>' + short(date) + '</small>' : '';
-        var type, desc, acts = '', dist = '', pace = '';
+        var type, desc, acts = '', dist = '', pace = '', time = '';
         var none = '<span class="is-none">—</span>';
         if (!it) {
           type = '<i style="background:rgba(7,31,53,.2)"></i>No run';
           desc = ghost ? '<span class="rc-day-what">' + esc(ghost) + '</span>' : '';
-          dist = pace = none;
+          dist = pace = time = none;
         } else {
           var lbl = it.type === 'rest' ? 'No run' : it.label + (it.makeup ? ' · make-up' : '');
           type = '<i style="background:' + esc(it.color) + '"></i>' + esc(lbl);
           dist = it.distLabel ? esc(it.distLabel) + (it.edited ? '<span class="rc-day-was">planned <s>' + (it.planned ? esc(it.planned) : '—') + '</s></span>' : it.was ? '<span class="rc-day-was">was ' + esc(it.was) + '</span>' : '') : none;
           pace = it.pace ? esc(it.pace) : none;
+          var tt = it.run ? timeOf(it) : '';
+          time = tt ? esc(tt) : none;
           var extra = [];
           if (it.status === 'skip') extra.push(it.madeUp ? 'Skipped · made up ' + DOW[it.madeUp.pos % 7] : 'Skipped');
           if (it.replaced) extra.push('Swapped out for the make-up ' + it.replaced.label.toLowerCase());
@@ -1706,7 +1758,7 @@
         }
         return '<div class="' + cls + '"><span class="rc-day-dow">' + dow + '</span>' +
           '<span class="rc-day-main"><span class="rc-day-type">' + type + '</span></span>' + (desc ? '<span class="rc-day-sub">' + desc + '</span>' : '') +
-          '<span class="rc-day-dist">' + dist + '</span><span class="rc-day-pace">' + pace + '</span>' +
+          '<span class="rc-day-dist">' + dist + '</span><span class="rc-day-pace">' + pace + '</span><span class="rc-day-time">' + time + '</span>' +
           '<span class="rc-day-acts">' + acts + '</span></div>';
       }
 
@@ -1750,7 +1802,7 @@
             out += rowHtml(null, o, true, gone ? gone.label + ' moved to ' + DOW[gone.pos % 7] : '');
           } else here.forEach(function(it, i){ out += rowHtml(it, o, i === 0); });
         }
-        var head = '<div class="rc-day rc-day-head" aria-hidden="true"><span>Date</span><span>Type</span><span>Distance</span><span>Estimated pace</span><span></span></div>';
+        var head = '<div class="rc-day rc-day-head" aria-hidden="true"><span>Date</span><span>Type</span><span>Distance</span><span>Estimated pace</span><span>Est. time</span><span></span></div>';
         return '<div class="rc-days">' + head + out + '</div>';
       }
       function weekLong(w, wi){ return D.eased[wi] ? fmtD(D.eased[wi].to) : w.long; }
@@ -1808,7 +1860,7 @@
             '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(weekLong(w, cur))) + esc(weekDone(cur)) + '</p>' + dayRows(cur);
         }
 
-        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or edit, move or skip one. Edit a run to change its distance (the planned one stays beside it). Skip a run or cut one short and the runs after it update on their own. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
+        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or edit, move or skip one. Edit a run to change its distance (the planned one stays beside it). Skip a run, cut one short, or go longer on a long run and the runs after it update on their own. Est. time is distance × estimated pace. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
           return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '" data-i="' + i + '"' + (openWeeks.indexOf(String(i)) >= 0 ? ' open' : '') + '><summary>' +
             '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
             '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
