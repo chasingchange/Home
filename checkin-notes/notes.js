@@ -832,7 +832,7 @@
     var mt = meetingTime(id);
     var src = mt ? { manual:'Set by you', calendar:'From your Google Calendar', notion:'From the Notion Check In row' }[mt.from] : '';
     var h = mt
-      ? '<button type="button" class="cn-chip cn-chip--time' + (mt.from === 'manual' ? ' is-manual' : '') + '" data-time-edit title="' + esc(src) + ' · click to change">'
+      ? '<button type="button" class="cn-plain cn-plain--time' + (mt.from === 'manual' ? ' is-manual' : '') + '" data-time-edit title="' + esc(src) + ' · click to change">'
         + esc(mt.at.toLocaleDateString(undefined, { weekday:'short' }) + ' ' + mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }))
         + (mt.from === 'manual' ? ' ✎' : '') + '</button>'
       : '<button type="button" class="cn-chip cn-chip--settime" data-time-edit title="Set this week’s meeting date and time">+ Set time</button>';
@@ -876,20 +876,20 @@
       var day = t ? new Date(t.at) : parseKey(week);
       day.setHours(0, 0, 0, 0);
       var elapsed = Math.round((day - on) / 864e5);
-      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', state: 'pre' };
+      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', frac: 'Pre', state: 'pre' };
       var w = Math.floor(elapsed / 7) + 1;
-      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', state: 'post' };
-      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, state: w === total ? 'last' : '', num: w };
+      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', frac: 'Done', state: 'post' };
+      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, frac: w + '/' + total, state: w === total ? 'last' : '', num: w };
     }
     // No dates on file: the stored week is only right for the current week.
     if (d.week_now && week === thisWeek()) {
-      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, state: '', num: Number(d.week_now) };
+      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, frac: d.week_now + (d.week_total ? '/' + d.week_total : ''), state: '', num: Number(d.week_now) };
     }
     return null;
   }
   function weekChip(id){
     var pw = programWeek(id);
-    return pw ? '<span class="cn-chip cn-chip--week' + (pw.state ? ' is-' + pw.state : '') + '" title="Program week at this check-in">' + esc(pw.label) + '</span>' : '';
+    return pw ? '<span class="cn-plain cn-plain--week" title="Program week at this check-in: ' + esc(pw.label) + '">' + esc(pw.frac || pw.label) + '</span>' : '';
   }
 
   // ─── navigator: every day this week with its clients, down the left side.
