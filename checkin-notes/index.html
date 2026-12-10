@@ -57,32 +57,53 @@
 
       .cn-row{padding:18px 16px 20px;border-bottom:1px solid rgba(7,31,53,.06);}
       .cn-row:last-child{border-bottom:0;}
-      .cn-row-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+      .cn-row-head{display:grid;grid-template-columns:minmax(150px,1fr) 56px 120px 112px 164px 290px;align-items:center;column-gap:12px;row-gap:8px;margin-bottom:12px;}
+      .cn-col{display:flex;align-items:center;gap:8px;min-width:0;}
+      .cn-col--name .cn-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cn-col--actions{justify-content:flex-end;}
+      .cn-col--actions .cn-status{min-width:0;flex:1 1 auto;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cn-plain{font-size:14px;font-weight:600;color:#071f35;white-space:nowrap;}
+      button.cn-plain{all:unset;font-size:14px;font-weight:600;color:#071f35;white-space:nowrap;cursor:pointer;border-radius:4px;}
+      button.cn-plain:hover{text-decoration:underline;text-underline-offset:3px;}
+      button.cn-plain:focus-visible{outline:2px solid #1a6fa8;outline-offset:2px;}
+      .cn-row.is-archived .cn-plain{color:rgba(7,31,53,.6);}
+      .cn-none{font-size:13px;color:rgba(7,31,53,.3);padding-left:4px;}
+      @media (max-width:960px){
+        .cn-row-head{display:flex;flex-wrap:wrap;gap:8px 10px;}
+        .cn-col--name{flex-basis:100%;}
+        .cn-col--actions{margin-left:auto;}
+      }
       .cn-name{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:0;}
       .cn-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(7,31,53,.06);color:rgba(7,31,53,.7);white-space:nowrap;}
       .cn-chip--in{background:rgba(119,215,112,.18);color:#2f7a2b;}
       .cn-chip--out{background:rgba(245,139,28,.14);color:#a5560a;}
-      .cn-chip--time{background:#071f35;color:#fff;}
-      button.cn-chip{border:0;font:inherit;cursor:pointer;}
-      .cn-chip--time:hover{background:#0d3456;}
-      .cn-chip--time.is-manual{background:#b5651d;}
+      .cn-chip--time{background:rgba(26,111,168,.12);color:#1a5f8f;}
+      button.cn-chip{border:0;font:inherit;font-size:12px;font-weight:700;cursor:pointer;}
+      .cn-row-head .cn-chip,.cn-row-head .cn-revbtn,.cn-row-head .cn-archbtn{height:26px;}
+      .cn-chip--time:hover{background:rgba(26,111,168,.2);}
+      .cn-chip--time.is-manual{background:rgba(181,101,29,.14);color:#9a5418;}
+      .cn-chip--time.is-manual:hover{background:rgba(181,101,29,.22);}
       .cn-chip--settime{background:#fff;color:rgba(7,31,53,.6);border:1px dashed rgba(7,31,53,.3) !important;}
       .cn-chip--settime:hover{color:#071f35;border-color:#071f35 !important;}
-      .cn-time{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;}
-      .cn-time-edit{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;}
+      .cn-time{position:relative;display:inline-flex;align-items:center;}
+      .cn-time-edit{position:absolute;top:calc(100% + 6px);left:0;z-index:20;display:inline-flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid rgba(7,31,53,.12);border-radius:10px;box-shadow:0 8px 24px rgba(7,31,53,.15);white-space:nowrap;}
       .cn-time-input{height:30px;padding:0 8px;border-radius:8px;border:1px solid rgba(7,31,53,.25);font:inherit;font-size:13px;color:#071f35;background:#fff;}
       .cn-btn.cn-btn--sm{height:30px;padding:0 12px;font-size:12px;}
       .cn-chip--done{background:rgba(7,31,53,.08);color:rgba(7,31,53,.6);}
       .cn-archbtn{height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(7,31,53,.15);background:#fff;font:inherit;font-size:12px;font-weight:700;color:rgba(7,31,53,.7);cursor:pointer;white-space:nowrap;}
       .cn-archbtn:hover{background:rgba(7,31,53,.05);color:#071f35;}
+      .cn-cancelbtn{color:#a33a2a;border-color:rgba(163,58,42,.3);}
+      .cn-cancelbtn:hover{background:rgba(163,58,42,.07);color:#8a2c1e;}
+      .cn-chip--cancel{background:rgba(163,58,42,.1);color:#a33a2a;}
+      .cn-row.is-cancelled .cn-name{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);}
       .cn-revbtn{height:28px;padding:0 12px;border-radius:999px;border:1px solid #2f7a2b;background:#fff;font:inherit;font-size:12px;font-weight:700;color:#2f7a2b;cursor:pointer;white-space:nowrap;}
       .cn-revbtn:hover{background:rgba(119,215,112,.15);}
       .cn-revbtn.is-on,.cn-revbtn.is-on:hover{background:#3d9b37;border-color:#3d9b37;color:#fff;}
       .cn-revbtn:disabled{opacity:.5;cursor:wait;}
       .cn-row.is-archived{padding:10px 16px;background:rgba(7,31,53,.02);}
       .cn-row.is-archived .cn-row-head{margin-bottom:0;}
-      .cn-row.is-archived .cn-name{font-size:15px;color:rgba(7,31,53,.6);}
-      .cn-row.is-archived .cn-archbtn{margin-left:auto;}
+      .cn-row.is-archived .cn-name{font-size:17px;color:rgba(7,31,53,.6);padding-left:18px;}
+      
       .cn-day{border-top:1px solid rgba(7,31,53,.08);}
       .cn-day-title{margin:0;padding:12px 14px 4px;font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.55);display:flex;align-items:center;gap:8px;}
       .cn-day.is-today .cn-day-title{color:#1a6fa8;}
@@ -108,7 +129,6 @@
       .cn-ans-val a{color:#1a6fa8;}
       .cn-file{display:inline-block;margin:0 10px 4px 0;font-size:13.5px;}
       @media (max-width:600px){ .cn-ans-row{grid-template-columns:1fr;gap:4px;} }
-      .cn-notion-toggle{font-size:12.5px;}
       .cn-claude{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(26,111,168,.06);}
       .cn-input--claude{min-height:96px;background:#fff;}
       .cn-claude{position:relative;}
@@ -121,7 +141,7 @@
       .cn-tp-tag{flex:none;margin-left:auto;font-size:11px;font-weight:700;color:#1a6fa8;background:rgba(26,111,168,.1);border-radius:999px;padding:2px 8px;white-space:nowrap;}
       .cn-notion-state{margin:8px 0 0;}
       .cn-hint.is-error{color:#c01a38;}
-      .cn-row-link{margin-left:auto;font-size:13px;font-weight:700;color:#1a6fa8;text-decoration:none;white-space:nowrap;}
+      .cn-row-link{font-size:13px;font-weight:700;color:#1a6fa8;text-decoration:none;white-space:nowrap;}
       .cn-row-link:hover{text-decoration:underline;}
       .cn-status{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);min-width:60px;}
       .cn-status.is-error{color:#c01a38;}
@@ -180,6 +200,7 @@
       .cn-nav-wk{flex:none;font-size:11px;font-weight:700;color:#7a45a3;}
       .cn-nav-client.is-archived{color:rgba(7,31,53,.45);}
       .cn-nav-client.is-archived .cn-nav-wk{color:rgba(7,31,53,.35);}
+      .cn-nav-client.is-cancelled .cn-nav-name{text-decoration:line-through;}
       .cn-chip--week{background:rgba(170,112,215,.14);color:#7a45a3;}
       .cn-chip--week.is-last{background:rgba(245,139,28,.14);color:#a5560a;}
       .cn-chip--week.is-pre,.cn-chip--week.is-post{background:rgba(7,31,53,.06);color:rgba(7,31,53,.6);}
@@ -381,8 +402,9 @@
               <option value="subunreviewed">Check-in not reviewed</option>
               <option value="unscheduled">Next meeting not scheduled</option>
               <option value="notion">Still on Notion</option>
-              <option value="open">Not archived yet</option>
+              <option value="open">Not archived or cancelled</option>
               <option value="archived">Archived</option>
+              <option value="cancelled">Cancelled (didn't meet)</option>
             </select>
             <label class="cn-check"><input type="checkbox" id="cnShowInactive" /> Graduated &amp; terminated</label>
             <button type="button" class="cn-btn" id="cnFoldAll">Fold all</button>
@@ -417,6 +439,6 @@
     <script src="assign.js?v=20261203d"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-todo-box.js?v=20261203a"></script>
-    <script src="notes.js?v=20261203d"></script>
+    <script src="notes.js?v=20261210a"></script>
   </body>
 </html>

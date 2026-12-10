@@ -39,6 +39,11 @@
 // and "Reopen" brings it back. Saved as archived_at on the notes row; until
 // that script is run it's kept in this browser only.
 //
+// Cancel (scripts/client_checkin_cancel.sql): when the coach and a client
+// don't meet this week, "Cancel" marks the check-in cancelled; the row folds
+// down to one line and "Undo" brings it back. Saved as cancelled_at; until
+// that script is run it's kept in this browser only.
+//
 // Meeting time (scripts/client_checkin_meeting_time.sql): click a client's
 // time chip (or "Set time") to change the date and time of their check-in
 // when they move. Saved as meeting_at; it wins over the calendar and Notion,
@@ -94,6 +99,14 @@
     try { localStorage.setItem(ARCH_KEY, JSON.stringify(localArch)); } catch (e) { /* storage off */ }
   }
   var archCols = true;  // false until client_checkin_archive.sql has been run
+  var CANCEL_KEY = 'cn-cancelled-v1';  // fallback before client_checkin_cancel.sql: 'week|client' -> true
+  var localCancel = (function(){ try { var o = JSON.parse(localStorage.getItem(CANCEL_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })();
+  function saveLocalCancel(){
+    var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
+    Object.keys(localCancel).forEach(function(k){ if (k.split('|')[0] < cutoff) delete localCancel[k]; });
+    try { localStorage.setItem(CANCEL_KEY, JSON.stringify(localCancel)); } catch (e) { /* storage off */ }
+  }
+  var cancelCols = true;  // false until client_checkin_cancel.sql has been run
   var TIME_KEY = 'cn-meeting-at-v1';  // fallback before client_checkin_meeting_time.sql: 'week|client' -> ISO time
   var localTime = (function(){ try { var o = JSON.parse(localStorage.getItem(TIME_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })();
   function saveLocalTime(){
@@ -149,7 +162,7 @@
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
   function carryOver(text){ return window.ccTodoBox ? window.ccTodoBox.openOnly(text) : String(text || ''); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
-  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, meeting_at:null, updated_at:null, notion_pushed_at:null, archived_at:null }; }
+  function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, meeting_at:null, updated_at:null, notion_pushed_at:null, archived_at:null, cancelled_at:null }; }
   // Their pre-call form for the week, marked reviewed (here or on their
   // Check-ins tab in the portal; Notion "Done" also counts).
   function isSubReviewed(id){ return !!(subs[id] && /^(reviewed|done)$/i.test(subs[id].status || '')); }
@@ -161,6 +174,10 @@
       + (on ? '✓ Reviewed' : 'Mark reviewed') + '</button>';
   }
   function isArchived(id){ return archCols ? !!(notes[id] && notes[id].archived_at) : !!localArch[week + '|' + id]; }
+  function isCancelled(id){ return cancelCols ? !!(notes[id] && notes[id].cancelled_at) : !!localCancel[week + '|' + id]; }
+  // Archived or cancelled: the row is folded to one line and done for the week.
+  function isClosed(id){ return isArchived(id) || isCancelled(id); }
+  function closedMark(id){ return isCancelled(id) ? ' ✕' : isArchived(id) ? ' ✓' : ''; }
   function noteFor(id){ return notes[id] || (notes[id] = blankNote()); }
   function norm(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function fmtWhen(d){
@@ -247,10 +264,10 @@
   }
 
   // ─── data ───────────────────────────────────────────────────────────────
-  function notesQuery(wk, withSched, withBridge, withArch, withTime){
+  function notesQuery(wk, withSched, withBridge, withArch, withTime, withCancel){
     return sb.from('client_checkin_coach_notes')
       .select('client_id, week_start, wins, coach_objectives' + (withSched ? ', calendar_reviewed, next_scheduled' : '')
-        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : '') + (withArch ? ', archived_at' : '') + (withTime ? ', meeting_at' : ''))
+        + (withBridge ? ', checkin_at, updated_at, notion_pushed_at' : '') + (withArch ? ', archived_at' : '') + (withTime ? ', meeting_at' : '') + (withCancel ? ', cancelled_at' : ''))
       .in('week_start', [wk, shiftWeek(wk, -1)]);
   }
 
@@ -262,28 +279,32 @@
     $('cnList').innerHTML = '<p class="cn-empty">Loading…</p>';
     var from = parseKey(wk), to = parseKey(shiftWeek(wk, 1));
     var res = await Promise.all([
-      notesQuery(wk, schedCols, bridgeCols, archCols, timeCols),
+      notesQuery(wk, schedCols, bridgeCols, archCols, timeCols, cancelCols),
       sb.from('client_pre_call_submissions').select('*')
         .gte('submitted_at', from.toISOString()).lt('submitted_at', to.toISOString()).order('submitted_at', { ascending:false }),
       sb.from('client_checkin_prep').select('client_id, talking_points, source_title, source_url').eq('week_start', wk)
     ]);
     // These columns come from separate scripts; work without them.
+    if (res[0].error && cancelCols && /cancelled_at/.test(res[0].error.message || '')) {
+      cancelCols = false;
+      res[0] = await notesQuery(wk, schedCols, bridgeCols, archCols, timeCols, false);
+    }
     if (res[0].error && timeCols && /meeting_at/.test(res[0].error.message || '')) {
       timeCols = false;
-      res[0] = await notesQuery(wk, schedCols, bridgeCols, archCols, false);
+      res[0] = await notesQuery(wk, schedCols, bridgeCols, archCols, false, cancelCols);
     }
     if (res[0].error && archCols && /archived_at/.test(res[0].error.message || '')) {
       archCols = false;
-      res[0] = await notesQuery(wk, schedCols, bridgeCols, false, timeCols);
+      res[0] = await notesQuery(wk, schedCols, bridgeCols, false, timeCols, cancelCols);
     }
     if (res[0].error && bridgeCols && /checkin_at|notion_pushed_at/.test(res[0].error.message || '')) {
       bridgeCols = false;
-      res[0] = await notesQuery(wk, schedCols, false, archCols, timeCols);
+      res[0] = await notesQuery(wk, schedCols, false, archCols, timeCols, cancelCols);
     }
     if (res[0].error && schedCols && /calendar_reviewed|next_scheduled/.test(res[0].error.message || '')) {
       schedCols = false;
       $('cnBanner').hidden = false;
-      res[0] = await notesQuery(wk, false, bridgeCols, archCols, timeCols);
+      res[0] = await notesQuery(wk, false, bridgeCols, archCols, timeCols, cancelCols);
     }
     if (seq !== loadSeq) return;
     if (res[0].error) {
@@ -297,7 +318,7 @@
         wins: r.wins || '', coach_objectives: r.coach_objectives || '',
         calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled,
         checkin_at: r.checkin_at || null, updated_at: r.updated_at || null, notion_pushed_at: r.notion_pushed_at || null,
-        archived_at: r.archived_at || null, meeting_at: r.meeting_at || null
+        archived_at: r.archived_at || null, meeting_at: r.meeting_at || null, cancelled_at: r.cancelled_at || null
       };
       if (r.week_start === wk) notes[r.client_id] = n; else prevNotes[r.client_id] = n;
     });
@@ -315,6 +336,7 @@
     if (schedCols) { row.calendar_reviewed = !!n.calendar_reviewed; row.next_scheduled = n.next_scheduled; }
     if (archCols) row.archived_at = n.archived_at || null;
     if (timeCols) row.meeting_at = n.meeting_at || null;
+    if (cancelCols) row.cancelled_at = n.cancelled_at || null;
     var { error } = await sb.from('client_checkin_coach_notes').upsert(row, { onConflict: 'client_id,week_start' });
     if (!error) delete pending[clientId];
     if (wk !== week) return !error;
@@ -760,8 +782,9 @@
       if (f === 'subunreviewed' && (!subs[c.id] || isSubReviewed(c.id))) return false;
       if (f === 'unscheduled' && isScheduled(c.id)) return false;
       if (f === 'notion' && !onNotion[c.id]) return false;
-      if (f === 'open' && isArchived(c.id)) return false;
+      if (f === 'open' && isClosed(c.id)) return false;
       if (f === 'archived' && !isArchived(c.id)) return false;
+      if (f === 'cancelled' && !isCancelled(c.id)) return false;
       return true;
     });
   }
@@ -772,10 +795,12 @@
     var checkedIn = active.filter(function(c){ return subs[c.id]; }).length;
     var reviewed = active.filter(function(c){ return isReviewed(c.id); }).length;
     var scheduled = active.filter(function(c){ return isScheduled(c.id); }).length;
-    var archived = active.filter(function(c){ return isArchived(c.id); }).length;
+    var archived = active.filter(function(c){ return isArchived(c.id) && !isCancelled(c.id); }).length;
+    var cancelled = active.filter(function(c){ return isCancelled(c.id); }).length;
     var subsReviewed = active.filter(function(c){ return isSubReviewed(c.id); }).length;
     $('cnStats').textContent = written + ' / ' + active.length + ' notes · ' + checkedIn + ' checked in · ' + subsReviewed + ' check-ins reviewed · '
-      + reviewed + ' routines reviewed · ' + scheduled + ' next booked · ' + archived + ' archived';
+      + reviewed + ' routines reviewed · ' + scheduled + ' next booked · ' + archived + ' archived'
+      + (cancelled ? ' · ' + cancelled + ' cancelled' : '');
   }
 
   // When this week's meeting is: the time you set by hand first, then Google
@@ -807,7 +832,7 @@
     var mt = meetingTime(id);
     var src = mt ? { manual:'Set by you', calendar:'From your Google Calendar', notion:'From the Notion Check In row' }[mt.from] : '';
     var h = mt
-      ? '<button type="button" class="cn-chip cn-chip--time' + (mt.from === 'manual' ? ' is-manual' : '') + '" data-time-edit title="' + esc(src) + ' · click to change">'
+      ? '<button type="button" class="cn-plain cn-plain--time' + (mt.from === 'manual' ? ' is-manual' : '') + '" data-time-edit title="' + esc(src) + ' · click to change">'
         + esc(mt.at.toLocaleDateString(undefined, { weekday:'short' }) + ' ' + mt.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }))
         + (mt.from === 'manual' ? ' ✎' : '') + '</button>'
       : '<button type="button" class="cn-chip cn-chip--settime" data-time-edit title="Set this week’s meeting date and time">+ Set time</button>';
@@ -851,20 +876,20 @@
       var day = t ? new Date(t.at) : parseKey(week);
       day.setHours(0, 0, 0, 0);
       var elapsed = Math.round((day - on) / 864e5);
-      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', state: 'pre' };
+      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', frac: 'Pre', state: 'pre' };
       var w = Math.floor(elapsed / 7) + 1;
-      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', state: 'post' };
-      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, state: w === total ? 'last' : '', num: w };
+      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', frac: 'Done', state: 'post' };
+      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, frac: w + '/' + total, state: w === total ? 'last' : '', num: w };
     }
     // No dates on file: the stored week is only right for the current week.
     if (d.week_now && week === thisWeek()) {
-      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, state: '', num: Number(d.week_now) };
+      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, frac: d.week_now + (d.week_total ? '/' + d.week_total : ''), state: '', num: Number(d.week_now) };
     }
     return null;
   }
   function weekChip(id){
     var pw = programWeek(id);
-    return pw ? '<span class="cn-chip cn-chip--week' + (pw.state ? ' is-' + pw.state : '') + '" title="Program week at this check-in">' + esc(pw.label) + '</span>' : '';
+    return pw ? '<span class="cn-plain cn-plain--week" title="Program week at this check-in: ' + esc(pw.label) + '">' + esc(pw.frac || pw.label) + '</span>' : '';
   }
 
   // ─── navigator: every day this week with its clients, down the left side.
@@ -881,10 +906,11 @@
         + '<button type="button" class="cn-nav-date" data-nav-day="' + esc(g.key) + '">' + esc(title)
         + (g.key === today ? ' <span class="cn-nav-today">today</span>' : '') + '</button>'
         + '<ul class="cn-nav-list">' + g.clients.map(function(c){
-          var t = meetingTime(c.id), pw = programWeek(c.id), arch = isArchived(c.id);
-          return '<li><button type="button" class="cn-nav-client' + (arch ? ' is-archived' : '') + '" data-nav-client="' + esc(c.id) + '">'
+          var t = meetingTime(c.id), pw = programWeek(c.id), arch = isClosed(c.id), canc = isCancelled(c.id);
+          return '<li><button type="button" class="cn-nav-client' + (arch ? ' is-archived' : '') + (canc ? ' is-cancelled' : '') + '" data-nav-client="' + esc(c.id) + '"'
+            + (canc ? ' title="Cancelled — didn’t meet"' : '') + '>'
             + '<span class="cn-nav-time">' + (t ? esc(t.at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' })) : '') + '</span>'
-            + '<span class="cn-nav-name">' + esc(c.name) + (arch ? ' ✓' : '') + '</span>'
+            + '<span class="cn-nav-name">' + esc(c.name) + closedMark(c.id) + '</span>'
             + (pw ? '<span class="cn-nav-wk">' + esc(pw.short) + '</span>' : '') + '</button></li>';
         }).join('') + '</ul></div>';
     }).join('');
@@ -929,7 +955,7 @@
       });
       navGroups.push({ key: k, clients: rows });
       var title = k ? parseKey(k).toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' }) : 'No meeting found this week';
-      var names = rows.map(function(c){ return c.name.split(' ')[0] + (isArchived(c.id) ? ' ✓' : ''); }).join(', ');
+      var names = rows.map(function(c){ return c.name.split(' ')[0] + closedMark(c.id); }).join(', ');
       return '<section class="cn-day' + (k === today ? ' is-today' : '') + (open ? '' : ' is-folded') + '" data-day="' + esc(k) + '">'
         + '<h3 class="cn-day-title"><button type="button" class="cn-day-toggle" data-day-toggle aria-expanded="' + open + '">'
         + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(title)
@@ -1039,26 +1065,44 @@
       ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(slashDateTime(new Date(sub.submitted_at))) + '</span>'
       : '<span class="cn-chip cn-chip--out">No check-in yet</span>';
     var timeChip = '<span class="cn-time" data-time>' + timeChipHtml(c.id) + '</span>';
+    // One line, same columns on every row: name · program week · day & time ·
+    // your status (reviewed their check-in?) · their status (sent it?) · actions.
+    function head(name, mine, actions){
+      return '<div class="cn-row-head">'
+        + '<div class="cn-col cn-col--name" title="' + esc(c.name) + '">' + name + '</div>'
+        + '<div class="cn-col cn-col--week">' + (weekChip(c.id) || '<span class="cn-none">—</span>') + '</div>'
+        + '<div class="cn-col cn-col--time">' + timeChip + '</div>'
+        + '<div class="cn-col cn-col--mine">' + mine + '</div>'
+        + '<div class="cn-col cn-col--theirs">' + subChip + '</div>'
+        + '<div class="cn-col cn-col--actions">' + actions + '</div></div>';
+    }
+    var mine = reviewBtn(c.id) || '<span class="cn-none" title="Nothing to review until they send their check-in">—</span>';
+    if (isCancelled(c.id)) {
+      var ct = n.cancelled_at ? new Date(n.cancelled_at) : null;
+      return '<div class="cn-row is-archived is-cancelled" data-client="' + esc(c.id) + '">'
+        + head('<h2 class="cn-name">' + esc(c.name) + '</h2>',
+          '<span class="cn-chip cn-chip--cancel" title="' + (ct && !isNaN(ct) ? 'Cancelled ' + esc(slashDateTime(ct)) : 'Cancelled') + '">Didn’t meet</span>',
+          '<span class="cn-status" data-status></span>'
+          + '<button type="button" class="cn-archbtn" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button>')
+        + '</div>';
+    }
     if (isArchived(c.id)) {
       var at = n.archived_at ? new Date(n.archived_at) : null;
       return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
-        + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
-        + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
-        + subChip + reviewBtn(c.id)
-        + '<span class="cn-status" data-status></span>'
-        + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button></div></div>';
+        + head('<h2 class="cn-name">' + esc(c.name) + '</h2>', mine,
+          '<span class="cn-status" data-status></span>'
+          + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
+          + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button>')
+        + '</div>';
     }
     var folded = rowIsFolded(c.id);
     var h = '<div class="cn-row' + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
-      + '<div class="cn-row-head">' + timeChip
-      + '<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
-      + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>' + weekChip(c.id)
-      + subChip + reviewBtn(c.id)
-      + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
-      + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
-      + '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
-      + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins">Open check-ins →</a>'
-      + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button></div>';
+      + head('<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
+        + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>', mine,
+        '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
+        + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins" title="Open their check-ins in the client portal">Check-ins →</a>'
+        + '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
+        + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>');
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
@@ -1153,8 +1197,6 @@
   $('cnList').addEventListener('change', function(e){
     var mv = e.target.closest('[data-tp-move]');
     if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move'), mv.checked); return; }
-    var nb = e.target.closest('[data-notion]');
-    if (nb) { setOnNotion(nb.closest('[data-client]').getAttribute('data-client'), nb.checked); renderStats(); return; }
     var box = e.target.closest('[data-flag]'); if (!box) return;
     var id = box.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[box.getAttribute('data-flag')] = box.checked;
@@ -1204,6 +1246,8 @@
     if (rt) { var rr = rt.closest('.cn-row'); setRowFold(rr, !rr.classList.contains('is-folded')); syncFoldAll(); return; }
     var rv = e.target.closest('[data-review]');
     if (rv) { setSubReviewed(rv.closest('[data-client]').getAttribute('data-client'), rv.getAttribute('data-review') === '1', rv); return; }
+    var cb = e.target.closest('[data-cancel]');
+    if (cb) { setCancelled(cb.closest('[data-client]').getAttribute('data-client'), cb.getAttribute('data-cancel') === '1'); return; }
     var ab = e.target.closest('[data-archive]');
     if (ab) { setArchived(ab.closest('[data-client]').getAttribute('data-client'), ab.getAttribute('data-archive') === '1'); return; }
     var tpe = e.target.closest('[data-tp-edit]');
@@ -1283,23 +1327,46 @@
       if (on) localArch[week + '|' + id] = true; else delete localArch[week + '|' + id];
       saveLocalArch();
     }
+    redrawClosed(c, row, on);
+    var f = $('cnFilter').value;
+    if (f === 'open' || f === 'archived') renderList(); else { renderStats(); renderNav(); }
+    if (archCols) queueSave(id, 0);
+    else setStatus(id, on ? 'Archived (this browser only — run scripts/client_checkin_archive.sql to save it)' : '');
+  }
+
+  // Cancel / undo one client's check-in for the week shown (we didn't meet).
+  function setCancelled(id, on){
+    var c = clientById(id); if (!c) return;
+    var row = document.querySelector('.cn-row[data-client="' + id + '"]');
+    if (cancelCols) {
+      noteFor(id).cancelled_at = on ? new Date().toISOString() : null;
+    } else {
+      if (on) localCancel[week + '|' + id] = true; else delete localCancel[week + '|' + id];
+      saveLocalCancel();
+    }
+    redrawClosed(c, row, on);
+    var f = $('cnFilter').value;
+    if (f === 'open' || f === 'cancelled') renderList(); else { renderStats(); renderNav(); }
+    if (cancelCols) queueSave(id, 0);
+    else setStatus(id, on ? 'Cancelled (this browser only — run scripts/client_checkin_cancel.sql to save it)' : '');
+  }
+
+  // Swap a client's row for a fresh one after archiving / cancelling, and
+  // update the day's name list.
+  function redrawClosed(c, row, closing){
     if (row) {
       var tmp = document.createElement('div');
       tmp.innerHTML = rowHtml(c);
       var fresh = tmp.firstChild;
       row.replaceWith(fresh);
-      if (!on && window.ccNoteBox) fresh.querySelectorAll('[data-note-box]').forEach(function(ta){ window.ccNoteBox.fit(ta); });
+      if (!closing && window.ccNoteBox) fresh.querySelectorAll('[data-note-box]').forEach(function(ta){ window.ccNoteBox.fit(ta); });
       var sec = fresh.closest('.cn-day');
       var names = sec && sec.querySelector('.cn-day-names');
       if (names) names.textContent = Array.prototype.map.call(sec.querySelectorAll('.cn-row[data-client]'), function(r){
         var rid = r.getAttribute('data-client'), rc = clientById(rid);
-        return (rc ? rc.name.split(' ')[0] : '') + (isArchived(rid) ? ' ✓' : '');
+        return (rc ? rc.name.split(' ')[0] : '') + closedMark(rid);
       }).join(', ');
     }
-    var f = $('cnFilter').value;
-    if (f === 'open' || f === 'archived') renderList(); else { renderStats(); renderNav(); }
-    if (archCols) queueSave(id, 0);
-    else setStatus(id, on ? 'Archived (this browser only — run scripts/client_checkin_archive.sql to save it)' : '');
   }
 
   async function goWeek(wk){
