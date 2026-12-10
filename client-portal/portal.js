@@ -1177,10 +1177,13 @@
       sb.from('education_competencies').select('*').order('position'),
       sb.rpc('competency_assignments'),
       // Question ticks (scripts/client_competency_question_checks.sql); a missing table leaves none ticked.
-      sb.from('client_competency_question_checks').select('question_id').eq('client_id', clientId)
+      sb.from('client_competency_question_checks').select('question_id').eq('client_id', clientId),
+      // Status + pauses (client_status.sql, client_pause.sql): paused weeks don't count.
+      sb.from('client_status').select('*').eq('client_id', clientId).maybeSingle()
     ]);
 
     var d = results[0].data || {};
+    var st = results[results.length - 1].data || null;
     var coreRows = results[1].data || [];
     var coreByKey = {};
     coreRows.forEach(function(c){ coreByKey[c.core_key] = c; });
@@ -1189,10 +1192,12 @@
       return { key:def.key, label:def.label, color:def.color, pct: c ? c.pct : 0, note: c ? c.note : '' };
     });
 
-    var timeline = programTimeline(d);
+    var timeline = programTimeline(d, st);
 
     return {
       clientId: clientId,
+      statusRow: st,
+      paused: timeline.paused,
       onboardDate: d.onboard_date || '',
       offboardDate: d.offboard_date || '',
       route: timeline.route,
@@ -1336,7 +1341,8 @@
         sb.from('client_assignments').select('id, client_id, title, submitted_at').in('client_id', ids).in('status',['submitted','review']).not('submitted_at', 'is', null).order('submitted_at'),
         sb.from('client_pre_call_submissions').select('id, client_id, submitted_at, status').in('client_id', ids).gte('submitted_at', startOfWeek(new Date()).toISOString()),
         // Missing table (client_status.sql not run yet) just leaves statuses blank.
-        sb.from('client_status').select('client_id, status, updated_at').in('client_id', ids),
+        // '*' so pause columns (client_pause.sql) come along when they exist.
+        sb.from('client_status').select('*').in('client_id', ids),
         // Missing table (client_crm.sql not run yet) just leaves the database's CRM columns blank.
         sb.from('client_crm').select('*').in('client_id', ids),
         // Missing table (client_program_forms.sql not run yet) just leaves milestone chips off.
@@ -1367,8 +1373,8 @@
     });
     crmByClient = {};
     crmRows.forEach(function(r){ crmByClient[r.client_id] = r; });
-    var statusByClient = {};
-    statusRows.forEach(function(r){ statusByClient[r.client_id] = r.status; });
+    var statusByClient = {}, statusRowByClient = {};
+    statusRows.forEach(function(r){ statusByClient[r.client_id] = r.status; statusRowByClient[r.client_id] = r; });
 
     var dashByClient = {};
     dashRows.forEach(function(d){ dashByClient[d.client_id] = d; });
@@ -1384,7 +1390,7 @@
 
     roster = clients.map(function(p){
       var d = dashByClient[p.id] || {};
-      var t = programTimeline(d);
+      var t = programTimeline(d, statusRowByClient[p.id]);
       var lg = loginByClient[p.id] || {};
       return {
         id: p.id,
@@ -1403,6 +1409,8 @@
         reminderOn: d.reminder_on !== false,
         reminderDay: d.reminder_day || 'Tuesday',
         reminderChannel: d.reminder_channel || 'text',
+        statusRow: statusRowByClient[p.id] || null,
+        paused: t.paused,
         taskCounts: taskCounts[p.id] || { open:0, total:0 },
         status: statusByClient[p.id] || '',
         email: p.email || '',
@@ -2014,7 +2022,31 @@
     if (error) return { error: 'run scripts/client_status.sql in Supabase (' + error.message + ')' };
     var c = findRosterClient(clientId);
     if (c) c.status = value;
+    await refreshClientTimeline(clientId);
     return { ok: true };
+  }
+
+  // After a status change: pausing starts the pause clock and un-pausing
+  // moves the offboarding date later (scripts/client_pause.sql), so re-read
+  // both and recompute the week for the roster and the open portal.
+  async function refreshClientTimeline(clientId){
+    var res = await Promise.all([
+      sb.from('client_status').select('*').eq('client_id', clientId).maybeSingle(),
+      sb.from('client_dashboard').select('*').eq('client_id', clientId).maybeSingle()
+    ]);
+    var st = res[0].data || null, d = res[1].data;
+    if (!d) return;
+    var t = programTimeline(d, st);
+    var c = findRosterClient(clientId);
+    if (c) {
+      Object.assign(c, { statusRow: st, onboardDate: d.onboard_date || '', offboardDate: d.offboard_date || '',
+        route: t.route || 'No route set', weekNow: t.weekNow, weekTotal: t.weekTotal, startsOn: t.startsOn, paused: t.paused,
+        progress: t.weekTotal ? Math.round(t.weekNow / t.weekTotal * 100) : 0 });
+    }
+    if (portalData && portalData.clientId === clientId) {
+      Object.assign(portalData, { statusRow: st, onboardDate: d.onboard_date || '', offboardDate: d.offboard_date || '' }, t);
+      renderRouteHeader(portalData);
+    }
   }
 
   function crmField(label, html, cls){
@@ -2799,11 +2831,13 @@
       crmSetStatus('saving', 'Saving…');
       out = await saveClientStatus(cid, t.value);
       if (out.ok && state.view === 'coach') renderRoster();
+      // Un-pausing may have moved the program end date.
+      if (out.ok && crmLoaded) renderCrmCard();
     } else if (t.hasAttribute('data-crm-date')) {
       if (!portalData) return;
       portalData[t.getAttribute('data-crm-date') === 'onboard_date' ? 'onboardDate' : 'offboardDate'] = t.value;
-      var p = timelinePatch(portalData.onboardDate, portalData.offboardDate);
-      Object.assign(portalData, programTimeline(Object.assign({ route: portalData.route, week_now: portalData.weekNow, week_total: portalData.weekTotal }, p)));
+      var p = timelinePatch(portalData.onboardDate, portalData.offboardDate, portalData.statusRow);
+      Object.assign(portalData, programTimeline(Object.assign({ route: portalData.route, week_now: portalData.weekNow, week_total: portalData.weekTotal }, p), portalData.statusRow));
       crmSetStatus('saving', 'Saving…');
       var r = await persistDashPatch(p);
       out = r && r.error ? { error: r.error.message } : { ok: true };
@@ -5079,26 +5113,51 @@
     return 'The Marathon';
   }
 
-  // Dashboard row -> { route, weekNow, weekTotal, startsOn }. Without both
-  // dates it falls back to whatever route/week was stored on the row.
-  function programTimeline(d){
+  // Pauses (scripts/client_pause.sql). st is the client_status row:
+  // { status, paused_at, pauses: [{from, to}] } → days paused between two
+  // dates. openToo also counts a pause that's still running.
+  function pausedDaysIn(st, from, to, openToo){
+    if (!st || !from || !to) return 0;
+    var list = (Array.isArray(st.pauses) ? st.pauses : []).slice();
+    if (openToo && st.paused_at) list.push({ from: st.paused_at, to: null });
+    var n = 0;
+    list.forEach(function(p){
+      var a = parseDay(p.from), b = p.to ? parseDay(p.to) : to;
+      if (!a || !b) return;
+      if (a < from) a = from;
+      if (b > to) b = to;
+      if (b > a) n += daysBetween(a, b);
+    });
+    return n;
+  }
+
+  // Dashboard row (+ client_status row) -> { route, weekNow, weekTotal,
+  // startsOn, paused }. Without both dates it falls back to whatever
+  // route/week was stored on the row. Paused days don't count: the week
+  // stands still while paused, and un-pausing moves the offboarding date
+  // later by the pause (client_pause.sql), so the total stays the same.
+  function programTimeline(d, st){
+    var paused = !!(st && st.status === 'Paused');
     var on = parseDay(d.onboard_date), off = parseDay(d.offboard_date);
     if (!on || !off || off <= on) {
-      return { route: d.route || '', weekNow: d.week_now || 0, weekTotal: d.week_total || 0, startsOn: null };
+      return { route: d.route || '', weekNow: d.week_now || 0, weekTotal: d.week_total || 0, startsOn: null, paused: paused };
     }
-    var total = Math.max(1, Math.ceil(daysBetween(on, off) / 7));
-    var elapsed = daysBetween(on, todayStart());
+    var donePaused = pausedDaysIn(st, on, off, false);
+    var total = Math.max(1, Math.ceil((daysBetween(on, off) - donePaused) / 7));
+    var today = todayStart();
+    var elapsed = daysBetween(on, today) - pausedDaysIn(st, on, today, true);
     return {
-      route: routeForProgram(on, off),
+      route: routeForProgram(on, addDays(off, -donePaused)),
       weekNow: elapsed < 0 ? 0 : Math.min(total, Math.floor(elapsed / 7) + 1),
       weekTotal: total,
-      startsOn: elapsed < 0 ? on : null
+      startsOn: elapsed < 0 ? on : null,
+      paused: paused
     };
   }
 
   function weekLabel(p){
     if (p.startsOn) return 'Starts ' + shortDate(p.startsOn);
-    return 'Week ' + p.weekNow + ' of ' + p.weekTotal;
+    return (p.paused ? 'Paused · ' : '') + 'Week ' + p.weekNow + ' of ' + p.weekTotal;
   }
   function routeLine(p){ return (p.route || 'No route set yet') + ' · ' + weekLabel(p); }
   function firstWord(s){ return String(s || '').trim().split(/\s+/)[0]; }
@@ -5121,9 +5180,9 @@
 
   // client_dashboard columns for a pair of dates. route/week are stored as
   // a snapshot alongside them, but the portal always recomputes on load.
-  function timelinePatch(onboard, offboard){
+  function timelinePatch(onboard, offboard, st){
     var patch = { onboard_date: onboard || null, offboard_date: offboard || null };
-    var p = programTimeline(patch);
+    var p = programTimeline(patch, st);
     if (onboard && offboard && p.weekTotal) {
       patch.route = p.route;
       patch.week_now = p.weekNow;
@@ -7576,7 +7635,7 @@
     var on = parseDay(portalData.onboardDate), total = portalData.weekTotal;
     if (!on || !total || !d) return 0;
     var day = new Date(d); day.setHours(0,0,0,0);
-    var w = Math.floor(daysBetween(on, day) / 7) + 1;
+    var w = Math.floor((daysBetween(on, day) - pausedDaysIn(portalData.statusRow, on, day, true)) / 7) + 1;
     return w >= 1 && w <= total ? w : 0;
   }
   // "Week 6 of 12" + the milestone chip(s) for that week.
@@ -11832,6 +11891,7 @@
       return;
     }
     if (c) c.status = sel.value;
+    await refreshClientTimeline(cid);
     roster.sort(function(a, b){ return isInactiveStatus(a.status) - isInactiveStatus(b.status); });
     renderRoster(); renderDatabase();
   });
@@ -11950,15 +12010,15 @@
   // the portal and to Notion), the rest of their CRM row read-only, and
   // Delete client.
   // Coach sees what the dates work out to; the client only sees route + week.
-  function timelineHint(onboard, offboard){
+  function timelineHint(onboard, offboard, st){
     if (!onboard || !offboard) return 'Set both dates to start the route and week counter.';
-    var p = programTimeline({ onboard_date: onboard, offboard_date: offboard });
+    var p = programTimeline({ onboard_date: onboard, offboard_date: offboard }, st);
     if (!p.weekTotal || parseDay(offboard) <= parseDay(onboard)) return 'Offboarding needs to be after onboarding.';
     return routeLine(p) + ' (' + p.weekTotal + ' weeks)';
   }
 
   function renderEditTimeline(){
-    $('cpEditTimeline').textContent = timelineHint($('cpEditOnboard').value, $('cpEditOffboard').value);
+    $('cpEditTimeline').textContent = timelineHint($('cpEditOnboard').value, $('cpEditOffboard').value, editState && (findRosterClient(editState.clientId) || {}).statusRow);
   }
   ['cpEditOnboard','cpEditOffboard'].forEach(function(id){ $(id).addEventListener('input', renderEditTimeline); });
 
@@ -12023,7 +12083,7 @@
 
     var errors = [];
     if (on !== st.onboard || off !== st.offboard) {
-      var r = await sb.from('client_dashboard').upsert(Object.assign({ client_id: clientId }, timelinePatch(on, off)), { onConflict: 'client_id' });
+      var r = await sb.from('client_dashboard').upsert(Object.assign({ client_id: clientId }, timelinePatch(on, off, (findRosterClient(clientId) || {}).statusRow)), { onConflict: 'client_id' });
       if (r.error) errors.push('Program dates: ' + r.error.message);
     }
     if (st.crm) {
@@ -12136,7 +12196,7 @@
   function fillQeOverview(){
     $('cpQeOnboard').value = portalData.onboardDate || '';
     $('cpQeOffboard').value = portalData.offboardDate || '';
-    $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate);
+    $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate, portalData.statusRow);
     syncAllLenGroups();
     $('cpQeFlag').value = portalData.flagStatus || 'On track';
     $('cpQeSession').value = portalData.nextSessionLabel || '';
@@ -12288,12 +12348,12 @@
     portalData[QE_DASH_MAP[col]] = val;
     var patch = {}; patch[col] = String(val).trim();
     if (col === 'onboard_date' || col === 'offboard_date') {
-      patch = timelinePatch(portalData.onboardDate, portalData.offboardDate);
+      patch = timelinePatch(portalData.onboardDate, portalData.offboardDate, portalData.statusRow);
       // Until both dates are in, keep showing the route/week already stored.
       Object.assign(portalData, programTimeline(Object.assign({
         route: portalData.route, week_now: portalData.weekNow, week_total: portalData.weekTotal
-      }, patch)));
-      $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate);
+      }, patch), portalData.statusRow));
+      $('cpQeTimeline').textContent = timelineHint(portalData.onboardDate, portalData.offboardDate, portalData.statusRow);
       if (crmLoaded) renderCrmCard();
       col = 'dates';
     }
