@@ -17,9 +17,11 @@
 --                paces:[{ name, sub, value, color }],
 --                weeks:[{ phase, isCut, isRace, long, key,
 --                         days:[{ day, type, label, color, desc }] }],
---                log:{ "<day>": { done, to, skip, makeup }, "m<day>": { done, skip } } }
+--                log:{ "<day>": { done, to, skip, makeup, dist }, "m<day>": { done, skip, dist } } }
 --              log is written by the Body page as runs are checked off, moved or
---              skipped (<day> = days since start_date of the run as planned);
+--              skipped, or edited to another distance (dist, in the plan's unit;
+--              the planned distance stays in weeks) (<day> = days since start_date
+--              of the run as planned);
 --              the planner keeps it when a plan is saved again with the same start.
 
 create table if not exists public.client_race_plans (

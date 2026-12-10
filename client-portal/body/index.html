@@ -114,7 +114,7 @@
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
       .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
       .rc-days{display:flex;flex-direction:column;}
-      .rc-day{display:grid;grid-template-columns:70px minmax(0,1fr) 84px 132px 206px;grid-template-areas:"dow main dist pace acts" ". note dist pace acts";gap:0 14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day{display:grid;grid-template-columns:70px minmax(0,1fr) 84px 132px 240px;grid-template-areas:"dow main dist pace acts" ". note dist pace acts";gap:0 14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
       .rc-day-head{padding:6px 14px 4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.45);}
       .rc-day-head + .rc-day{border-top:none;}
       .rc-day-dist,.rc-day-pace{font-weight:700;white-space:nowrap;}
@@ -135,6 +135,12 @@
       .rc-act:hover{border-color:rgba(7,31,53,.4);}
       .rc-act:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .rc-act--done.is-on{background:#2f8a3a;border-color:#2f8a3a;color:#fff;}
+      .rc-act--save{background:#071f35;border-color:#071f35;color:#fff;}
+      .rc-edit{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin:0;}
+      .rc-edit-l{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:rgba(7,31,53,.6);}
+      .rc-edit-in{width:64px;height:30px;box-sizing:border-box;border-radius:15px;border:1px solid rgba(7,31,53,.25);padding:0 10px;font:inherit;font-size:13px;font-weight:700;color:#071f35;background:#fff;}
+      .rc-edit-in:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .rc-day-was s{text-decoration-thickness:1.5px;}
       .rc-move{height:30px;border-radius:15px;border:1px solid rgba(7,31,53,.25);padding:0 10px;font:inherit;font-size:12px;font-weight:700;color:#071f35;background:#fff;max-width:220px;}
       .rc-flash{margin:14px 0 0;font-size:14px;font-weight:700;color:#071f35;padding:12px 16px;border-radius:12px;background:rgba(42,157,240,.1);}
       .rc-adjust{margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(255,189,89,.18);font-size:14px;line-height:1.5;}
@@ -157,7 +163,7 @@
       .rc-week-long{font-weight:700;white-space:nowrap;}
       .rc-week .rc-days{padding:4px 2px 8px;}
       @media(max-width:800px){.rc-top{grid-template-columns:1fr;}}
-      @media(max-width:600px){.rc-day{grid-template-columns:40px minmax(0,1fr) 54px 92px;grid-template-areas:"dow main dist pace" ". note note note" ". acts acts acts";gap:4px 8px;padding:10px 6px;font-size:13px;}.rc-day-head{padding:6px 6px 4px;font-size:10px;}.rc-day-acts{justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
+      @media(max-width:600px){.rc-edit{justify-content:flex-start;}.rc-day{grid-template-columns:40px minmax(0,1fr) 54px 92px;grid-template-areas:"dow main dist pace" ". note note note" ". acts acts acts";gap:4px 8px;padding:10px 6px;font-size:13px;}.rc-day-head{padding:6px 6px 4px;font-size:10px;}.rc-day-acts{justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
 
       /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
       .cb-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
@@ -1489,6 +1495,9 @@
       //   { done:true }            checked off
       //   { to:<day> }             moved to another day of the same week (swaps with a run already there)
       //   { skip:true, makeup:<day>|null }  skipped; a key run is made up on <day> that week when there's room
+      //   { dist:<number> }        edited: the client ran (or will run) this distance instead of the planned one.
+      //                            The planned distance still shows beside it. A long run cut short makes the next
+      //                            long runs build back from what was run; a run cut to under half counts as missed.
       // and 'm<day>' → { done | skip } for the make-up run itself. A long run that's skipped and not made
       // up eases the next long runs back up (no more than STEP longer than the last one run).
       var RUN = { long:1, medium:1, easy:1, tempo:1, speed:1, hills:1, race:1 };
@@ -1498,7 +1507,10 @@
       var LIGHTER = 0.8;
       var log = (plan.log && typeof plan.log === 'object' && !Array.isArray(plan.log)) ? JSON.parse(JSON.stringify(plan.log)) : {};
       var canLog = true;
-      var moving = null, flashMsg = '', flashList = [];
+      var moving = null, editing = null, flashMsg = '', flashList = [];
+      var CUT = 0.5;
+      function fmtExact(x){ return (Math.round(x * 100) / 100) + ' ' + unit; }
+      function cutShort(x){ return !!x.edited && x.plannedDist != null && x.dist < x.plannedDist * CUT; }
       var EFFORT = { long:'Easy effort', medium:'Easy effort', easy:'Easy effort', tempo:'Comfortably hard', speed:'Hard, controlled', hills:'Fast, relaxed', race:'Race effort' };
       var RACE_DIST = { '5K':[3.1, 5], '10K':[6.2, 10], 'Half':[13.1, 21.1], 'Marathon':[26.2, 42.2] };
       function paceSec(s){
@@ -1581,10 +1593,23 @@
           if (!mk.makeup) return;
           items.forEach(function(x){ if (x.run && !x.makeup && x.type === 'easy' && x.pos === mk.pos && x.status !== 'skip') { x.replaced = mk; } });
         });
+        // edited distances: keep the planned one alongside so it still shows
+        items.forEach(function(x){
+          var e = log[x.key];
+          if (!x.run || x.type === 'race' || x.status === 'skip' || !e || e.dist == null || !(+e.dist > 0)) return;
+          x.planned = x.distLabel || ''; x.plannedDist = x.dist;
+          x.dist = +e.dist; x.distLabel = fmtExact(+e.dist); x.edited = true;
+        });
         // A week with two or more missed runs (skipped and not made up) makes the next week lighter:
         // its easy, medium-long and long runs drop by LIGHTER so you ease back in.
+        // A run edited down to under half its planned distance counts as missed too.
         var missedIn = function(wi){
-          return items.filter(function(x){ return x.wi === wi && x.run && !x.makeup && x.type !== 'race' && x.status === 'skip' && (!x.madeUp || x.madeUp.status === 'skip'); }).length;
+          return items.filter(function(x){
+            if (x.wi !== wi || !x.run || x.type === 'race') return false;
+            if (x.makeup) return x.status !== 'skip' && cutShort(x);
+            if (x.status === 'skip') return !x.madeUp || x.madeUp.status === 'skip';
+            return cutShort(x);
+          }).length;
         };
         var lighter = [];
         for (var wi = 0; wi < n - 1; wi++) {
@@ -1592,33 +1617,38 @@
           if (mN >= 2 && !plan.weeks[wi + 1].isRace) lighter[wi + 1] = mN;
         }
         var ease = function(x, to, why){
-          if (!x || x.dist == null || to >= x.dist - 0.01) return;
+          if (!x || x.edited || x.dist == null || to >= x.dist - 0.01) return;
           x.was = x.distLabel; x.why = why; x.dist = to; x.distLabel = fmtD(to);
           x.desc = x.desc.replace(/^~?\d+(?:\.\d+)?\s?(mi|km)\b/, x.distLabel);
         };
         items.forEach(function(x){
           if (!lighter[x.wi] || x.makeup || (x.type !== 'easy' && x.type !== 'medium')) return;
           var to = unit === 'km' ? Math.round(x.dist * LIGHTER) : Math.round(x.dist * LIGHTER * 2) / 2;
-          ease(x, Math.max(1, to), lighter[x.wi] + ' runs missed in week ' + x.wi);
+          ease(x, Math.max(1, to), lighter[x.wi] + ' runs missed or cut short in week ' + x.wi);
         });
         // long runs after a missed one (or after a lighter week) build back up gradually
-        var eased = [], prev = null, cap = false;
+        // A long run cut short (edited below the plan) works the same way, building back from what was run
+      // (or the last full long run, if longer: cutting a run short is never treated harder than skipping it).
+        var eased = [], prev = null, cap = false, capWhy = '';
         plan.weeks.forEach(function(w, wi){
           var base = w.isRace ? null : parseDist(w.long);
           if (base == null) return;
           var lr = items.filter(function(x){ return x.wi === wi && x.type === 'long' && !x.makeup; })[0];
           var eff = cap && prev != null ? Math.min(base, prev + STEP) : base;
-          var why = 'building back after a missed long run';
+          var why = capWhy || 'building back after a missed long run';
           if (lighter[wi]) {
             var lt = unit === 'km' ? Math.round(base * LIGHTER) : Math.round(base * LIGHTER * 2) / 2;
-            if (lt < eff) { eff = lt; why = 'lighter week after ' + lighter[wi] + ' missed runs'; cap = true; }
+            if (lt < eff) { eff = lt; why = 'lighter week after ' + lighter[wi] + ' runs missed or cut short'; cap = true; capWhy = 'building back after a lighter week'; }
           }
           if (eff < base - 0.01) {
             eased[wi] = { from:base, to:eff };
             [lr, lr && lr.madeUp].forEach(function(x){ ease(x, eff, why); });
           } else cap = false;
           var missed = lr && lr.status === 'skip' && (!lr.madeUp || lr.madeUp.status === 'skip');
-          if (missed) cap = true; else prev = eff;
+          var ran = lr && lr.status === 'skip' ? lr.madeUp : lr;
+          if (missed) { cap = true; capWhy = 'building back after a missed long run'; }
+          else if (ran && ran.edited && ran.dist < eff - 0.01) { prev = Math.max(ran.dist, prev == null ? 0 : prev); cap = true; capWhy = 'building back after a shorter long run'; }
+          else prev = eff;
         });
         return { items:items, byKey:byKey, eased:eased, raceOff:raceOff };
       }
@@ -1660,7 +1690,7 @@
         } else {
           var lbl = it.type === 'rest' ? 'No run' : it.label + (it.makeup ? ' · make-up' : '');
           type = '<i style="background:' + esc(it.color) + '"></i>' + esc(lbl);
-          dist = it.distLabel ? esc(it.distLabel) + (it.was ? '<span class="rc-day-was">was ' + esc(it.was) + '</span>' : '') : none;
+          dist = it.distLabel ? esc(it.distLabel) + (it.edited ? '<span class="rc-day-was">planned <s>' + (it.planned ? esc(it.planned) : '—') + '</s></span>' : it.was ? '<span class="rc-day-was">was ' + esc(it.was) + '</span>' : '') : none;
           pace = it.pace ? esc(it.pace) : none;
           var extra = [];
           if (it.status === 'skip') extra.push(it.madeUp ? 'Skipped · made up ' + DOW[it.madeUp.pos % 7] : 'Skipped');
@@ -1669,6 +1699,7 @@
           if (it.moved) extra.push('Moved from ' + DOW[it.o0 % 7]);
           if (it.swapped) extra.push('Moved from ' + DOW[it.o0 % 7] + ' (swapped)');
           if (it.was) extra.push('Updated: ' + it.why);
+          if (it.edited) extra.push('Edited: ' + it.distLabel + (it.planned ? ' instead of ' + it.planned : ''));
           desc = (it.note ? '<span class="rc-day-what">' + esc(it.note) + '</span>' : '') +
             (extra.length ? '<span class="rc-day-note">' + esc(extra.join(' · ')) + '</span>' : '');
           if (canLog && it.run && !it.replaced) acts = actsHtml(it);
@@ -1691,9 +1722,19 @@
           return '<select class="rc-move" data-key="' + k + '" aria-label="Move this run to">' + opts + '</select>' +
             '<button type="button" class="rc-act" data-act="cancel">Cancel</button>';
         }
+        if (editing === it.key) {
+          var curV = it.dist != null ? Math.round(it.dist * 100) / 100 : '';
+          return '<form class="rc-edit" data-key="' + k + '">' +
+            '<label class="rc-edit-l"><input type="number" class="rc-edit-in" name="dist" inputmode="decimal" min="0.1" max="100" step="0.01" value="' + esc(String(curV)) + '" aria-label="Distance in ' + unit + '" required>' + unit + '</label>' +
+            '<button type="submit" class="rc-act rc-act--save">Save</button>' +
+            '<button type="button" class="rc-act" data-act="cancel">Cancel</button>' +
+            (it.edited ? '<button type="button" class="rc-act" data-act="reset" data-key="' + k + '">Back to ' + esc(it.planned || 'plan') + '</button>' : '') +
+            '</form>';
+        }
         if (it.status === 'skip') return '<button type="button" class="rc-act" data-act="unskip" data-key="' + k + '">Undo skip</button>';
         var done = it.status === 'done';
         return '<button type="button" class="rc-act rc-act--done' + (done ? ' is-on' : '') + '" data-act="done" data-key="' + k + '" aria-pressed="' + done + '">' + (done ? '✓ Done' : 'Done') + '</button>' +
+          (it.type !== 'race' ? '<button type="button" class="rc-act" data-act="edit" data-key="' + k + '" aria-label="Edit distance">Edit</button>' : '') +
           (it.type !== 'race' && !it.makeup && !done ? '<button type="button" class="rc-act" data-act="move" data-key="' + k + '">Move</button>' : '') +
           (it.type !== 'race' && !done ? '<button type="button" class="rc-act" data-act="skip" data-key="' + k + '">Skip</button>' : '');
       }
@@ -1767,7 +1808,7 @@
             '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(weekLong(w, cur))) + esc(weekDone(cur)) + '</p>' + dayRows(cur);
         }
 
-        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or move or skip one. Skip a run and the runs after it update on their own. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
+        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or edit, move or skip one. Edit a run to change its distance (the planned one stays beside it). Skip a run or cut one short and the runs after it update on their own. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
           return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '" data-i="' + i + '"' + (openWeeks.indexOf(String(i)) >= 0 ? ' open' : '') + '><summary>' +
             '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
             '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
@@ -1811,7 +1852,7 @@
       function commit(before, msg, list){
         flashMsg = msg || '';
         flashList = list || [];
-        moving = null;
+        moving = null; editing = null;
         render();
         var snapshot = JSON.parse(JSON.stringify(log));
         saveChain = saveChain.then(function(){
@@ -1837,7 +1878,20 @@
           e.to = t === it.o0 ? null : t;
           var other = d.items.filter(function(x){ return x.run && x !== it && x.pos === t && !x.makeup && x.status !== 'skip'; })[0];
           msg = it.label + ' moved to ' + longDate(t) + (other ? '; the ' + other.label.toLowerCase() + ' moved to ' + DOW[it.pos % 7] : '') + '.';
+        } else if (kind === 'edit') {
+          var plannedLabel = it.edited ? it.planned : it.distLabel;
+          if (value === 'reset') {
+            e.dist = null;
+            msg = it.label + ' on ' + when + ' back to the planned ' + (plannedLabel || 'distance') + '.';
+          } else {
+            var v = Math.round(parseFloat(value) * 100) / 100;
+            e.dist = v;
+            // a run on today or earlier that gets a new distance was run: check it off too
+            if (it.pos <= todayOff) e.done = true;
+            msg = it.label + ' on ' + when + ' changed to ' + fmtExact(v) + (plannedLabel ? ' (planned ' + plannedLabel + ')' : '') + (it.pos <= todayOff ? ' and checked off' : '') + '.';
+          }
         } else if (kind === 'skip') {
+          e.dist = null;
           if (it.makeup) {
             e.skip = true; e.done = null;
             msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.';
@@ -1863,20 +1917,37 @@
           msg = 'Skip undone.';
         }
         tidy(key);
-        var list = (kind === 'skip' || kind === 'unskip') ? changes(snap(d), derive(), key) : [];
+        var list = (kind === 'skip' || kind === 'unskip' || kind === 'edit') ? changes(snap(d), derive(), key) : [];
         if (kind === 'skip') msg += list.length ? ' Your plan updated:' : ' Nothing else needed to change; the rest of your plan stays the same.';
+        else if (kind === 'edit' && value !== 'reset') msg += list.length ? ' Your plan updated to keep you on track:' : ' Nothing else needed to change; the rest of your plan stays the same.';
+        else if (kind === 'edit' && list.length) msg += ' Back to the plan:';
         else if (kind === 'unskip' && list.length) msg += ' Back to the plan:';
         commit(before, msg, list);
       }
 
       body.addEventListener('click', function(ev){
         var b = ev.target.closest('.rc-act');
-        if (!b || !body.contains(b)) return;
+        if (!b || !body.contains(b) || !b.dataset.act) return;
         ev.preventDefault();
         var kind = b.dataset.act;
-        if (kind === 'move') { moving = b.dataset.key; flashMsg = ''; flashList = []; render(); var s = body.querySelector('.rc-move'); if (s) s.focus(); return; }
-        if (kind === 'cancel') { moving = null; render(); return; }
+        if (kind === 'move') { moving = b.dataset.key; editing = null; flashMsg = ''; flashList = []; render(); var s = body.querySelector('.rc-move'); if (s) s.focus(); return; }
+        if (kind === 'edit') { editing = b.dataset.key; moving = null; flashMsg = ''; flashList = []; render(); var inp = body.querySelector('.rc-edit-in'); if (inp) { inp.focus(); inp.select(); } return; }
+        if (kind === 'cancel') { moving = null; editing = null; render(); return; }
+        if (kind === 'reset') { act('edit', b.dataset.key, 'reset'); return; }
         act(kind, b.dataset.key);
+      });
+      body.addEventListener('submit', function(ev){
+        var f = ev.target.closest('.rc-edit');
+        if (!f) return;
+        ev.preventDefault();
+        var v = parseFloat(f.elements.dist.value);
+        if (!(v > 0) || v > 100) {
+          flashMsg = v === 0 ? 'Didn’t run it? Use Skip instead, and the plan adjusts.' : 'Enter a distance between 0.1 and 100 ' + unit + '.';
+          flashList = []; render();
+          var inp = body.querySelector('.rc-edit-in'); if (inp) inp.focus();
+          return;
+        }
+        act('edit', f.dataset.key, String(v));
       });
       body.addEventListener('change', function(ev){
         var s = ev.target.closest('.rc-move');
