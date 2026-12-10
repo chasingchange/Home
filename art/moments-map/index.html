@@ -25,6 +25,7 @@
     <script src="../../shared-supabase-config.js"></script>
     <script src="../../shared-tool-sync.js"></script>
     <link rel="stylesheet" href="../novel-projects.css" />
+    <script src="../moments-acts.js"></script>
     <script src="../novel-projects.js"></script>
 
     <script>
@@ -62,38 +63,7 @@
     </div>
 
     <script>
-      const ACTS = [
-        {
-          name: "Act I — Establishment",
-          moments: [
-            ["Opening Image", "The first impression of the story. Establish tone, atmosphere, and visual identity."],
-            ["Status Quo", "Establish the protagonist's ordinary world, relationships, circumstances, and existing conflicts."],
-            ["Inciting Incident", "The event that disrupts the protagonist's ordinary existence."],
-            ["Main Character Want", "Establish what the protagonist consciously wants to achieve. What is driving them?"],
-            ["New Status Quo", "The protagonist enters a new reality following the inciting incident. The circumstances of the story are now different."],
-          ],
-        },
-        {
-          name: "Act II — Exploration and Escalation",
-          moments: [
-            ["Exploration", "The protagonist explores their new circumstances, tests possibilities, and begins pursuing their objective."],
-            ["Obstacle", "An external or internal force prevents the protagonist from progressing."],
-            ["Tactic", "The protagonist develops or employs a strategy to overcome the obstacle."],
-            ["Defeat / Apparent Victory", "A significant turning point. Either the protagonist suffers a major setback or believes they've achieved success. Both outcomes should change the direction of the story."],
-            ["Response", "The protagonist reacts to the consequences of that turning point. Their emotions, decisions, and behavior reveal their character."],
-            ["Disaster", "A major complication or reversal makes the situation considerably worse. The stakes escalate."],
-            ["The Wall", "The protagonist reaches their ultimate defeat. Their existing beliefs, tactics, and solutions are no longer sufficient. They appear to have nowhere left to go."],
-          ],
-        },
-        {
-          name: "Act III — Resolution",
-          moments: [
-            ["Climax", "The protagonist faces the central conflict in its most consequential form."],
-            ["Solution", "The central problem is resolved. The protagonist applies what they've learned, or demonstrates that they haven't changed."],
-            ["Resolution", "Show the aftermath and the new reality. Establish what has changed and what remains."],
-          ],
-        },
-      ];
+      const ACTS = MomentActs.ACTS;
       const MOMENT_COUNT = ACTS.reduce((n, act) => n + act.moments.length, 0);
       const ENDINGS = [
         ["birth", "A birth", "Something new comes into being."],
@@ -175,21 +145,14 @@
         root: document.getElementById("app"),
         statusEl: document.getElementById("syncStatus"),
         toolName: "The Moments Map",
-        otherTool: { name: "The Word Counter", url: "../scriptor-system/" },
+        otherTool: [
+          { name: "The Word Counter", url: "../scriptor-system/" },
+          { name: "The Character Studio", url: "../characters/" },
+        ],
         renderTool: renderMoments,
         summary: (n) => `${momentsDone(n)} of ${MOMENT_COUNT} moments mapped`,
         // Character timelines read the moment notes in story order.
-        noteSources: (n) => {
-          const out = [];
-          ACTS.forEach((act) =>
-            act.moments.forEach(([name]) => {
-              const i = out.length;
-              out.push({ label: `Moment ${i + 1} · ${name}`, text: (n.moments[i] || {}).notes || "" });
-            })
-          );
-          out.push({ label: "The ending", text: n.endingNotes || "" });
-          return out;
-        },
+        noteSources: MomentActs.noteSources,
       });
 
       app.panel.addEventListener("input", (e) => {

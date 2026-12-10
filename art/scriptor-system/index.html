@@ -215,7 +215,10 @@
         root: document.getElementById("app"),
         statusEl: document.getElementById("syncStatus"),
         toolName: "The Word Counter",
-        otherTool: { name: "The Moments Map", url: "../moments-map/" },
+        otherTool: [
+          { name: "The Moments Map", url: "../moments-map/" },
+          { name: "The Character Studio", url: "../characters/" },
+        ],
         renderTool: renderWords,
         summary: (n) => (n.words ? `${fmt(n.words.current)} / ${fmt(n.words.goal)} words` : "No word goal yet"),
         afterRender: syncModeInputs,
