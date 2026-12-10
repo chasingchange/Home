@@ -5,10 +5,10 @@
     <link rel="apple-touch-icon" href="/Logo.png" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>The Scriptor System | Chasing Change</title>
+    <title>The Word Counter | Chasing Change</title>
     <meta
       name="description"
-      content="Plan your writing project timeline and keep daily progress aligned with your total word goal."
+      content="Set a word goal and finish date for your novel and get a daily word target that keeps you on pace."
     />
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -24,6 +24,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../../shared-supabase-config.js"></script>
     <script src="../../shared-tool-sync.js"></script>
+    <link rel="stylesheet" href="../novel-projects.css" />
+    <script src="../novel-projects.js"></script>
 
     <script>
       tailwind.config = {
@@ -39,7 +41,6 @@
             },
             boxShadow: {
               soft: "0 10px 30px rgba(7,31,53,0.10)",
-              neon: "0 24px 80px rgba(204, 234, 255,0.30)",
             },
           },
         },
@@ -48,282 +49,266 @@
   </head>
   <body class="min-h-screen bg-cc-bg text-cc-text font-body cc-page">
     <div class="relative max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-      <header class="max-w-3xl mx-auto px-6 pt-12 pb-6">
-        <h1 class="font-heading text-4xl sm:text-5xl lg:text-6xl font-extrabold text-cc-text">The Scriptor System</h1>
+      <header class="max-w-3xl mx-auto px-2 sm:px-6 pt-12 pb-6">
+        <h1 class="font-heading text-4xl sm:text-5xl lg:text-6xl font-extrabold text-cc-text">The Word Counter</h1>
         <p class="mt-6 text-lg sm:text-xl text-cc-text/75">Plan your writing output with deadlines you can actually sustain.</p>
-        <p class="mt-4 max-w-3xl text-base text-cc-text/80">Creative momentum compounds when your word targets are realistic and visible. This tool helps you set a finish goal, track progress daily, and course-correct before deadlines sneak up on you.</p>
+        <p class="mt-4 max-w-3xl text-base text-cc-text/80">
+          Set a word goal and a finish date for your novel. Update your total as you write and you'll always know how many
+          words today needs.
+        </p>
+        <p id="syncStatus" class="mt-3 text-xs text-cc-text/60" aria-live="polite"></p>
       </header>
-      <main class="grid lg:grid-cols-2 gap-5">
-        <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
-          <h2 class="text-2xl font-heading font-extrabold">Create Project</h2>
-          <p class="mt-2 text-sm opacity-80">Set your title, final word goal, and the date you want to finish.</p>
-
-          <form id="projectForm" class="mt-5 grid gap-4">
-            <label class="grid gap-1">
-              <span class="text-sm font-semibold">Project Name</span>
-              <input
-                id="projectName"
-                type="text"
-                required
-                placeholder="Example: Novel Draft 1"
-                class="rounded-xl border border-black/15 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-cc-outline"
-              />
-            </label>
-
-            <label class="grid gap-1">
-              <span class="text-sm font-semibold">Total Word Goal</span>
-              <input
-                id="wordGoal"
-                type="number"
-                min="1"
-                required
-                placeholder="50000"
-                class="rounded-xl border border-black/15 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-cc-outline"
-              />
-            </label>
-
-            <label class="grid gap-1">
-              <span class="text-sm font-semibold">Finish By</span>
-              <input
-                id="dueDate"
-                type="date"
-                required
-                class="rounded-xl border border-black/15 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-cc-outline"
-              />
-            </label>
-
-            <button
-              type="submit"
-              class="mt-1 inline-flex justify-center rounded-xl bg-cc-outline px-4 py-2 text-sm font-extrabold text-cc-text hover:brightness-95 transition"
-            >
-              Save Project
-            </button>
-          </form>
-        </section>
-
-        <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
-          <h2 class="text-2xl font-heading font-extrabold">Update Progress</h2>
-          <p class="mt-2 text-sm opacity-80">Enter your current total words. The tracker auto-updates expected vs. actual progress.</p>
-
-          <div id="emptyState" class="mt-4 rounded-2xl border border-dashed border-black/20 bg-black/[0.02] p-4 text-sm">
-            Create a project first to start tracking.
-          </div>
-
-          <div id="trackerPanel" class="hidden mt-4">
-            <div class="rounded-2xl bg-cc-bg ring-1 ring-black/5 p-4">
-              <p id="projectTitle" class="font-heading text-xl font-extrabold"></p>
-              <p id="timelineText" class="text-sm mt-1 opacity-80"></p>
-
-              <label class="grid gap-1 mt-4">
-                <span class="text-sm font-semibold">Current Total Words</span>
-                <div class="flex gap-2">
-                  <input
-                    id="currentWords"
-                    type="number"
-                    min="0"
-                    class="w-full rounded-xl border border-black/15 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-cc-outline"
-                  />
-                  <button
-                    id="saveWordsBtn"
-                    type="button"
-                    class="rounded-xl bg-cc-text text-white px-4 py-2 text-sm font-bold hover:opacity-90"
-                  >
-                    Update
-                  </button>
-                </div>
-              </label>
-            </div>
-
-            <dl class="mt-4 grid sm:grid-cols-3 gap-3 text-sm">
-              <div class="rounded-2xl bg-white ring-1 ring-black/10 p-4">
-                <dt class="font-semibold opacity-70">Goal</dt>
-                <dd id="goalWords" class="mt-1 text-lg font-extrabold"></dd>
-              </div>
-              <div class="rounded-2xl bg-white ring-1 ring-black/10 p-4">
-                <dt class="font-semibold opacity-70">Expected by Today</dt>
-                <dd id="expectedWords" class="mt-1 text-lg font-extrabold"></dd>
-              </div>
-              <div class="rounded-2xl bg-white ring-1 ring-black/10 p-4">
-                <dt class="font-semibold opacity-70">Actual Total</dt>
-                <dd id="actualWords" class="mt-1 text-lg font-extrabold"></dd>
-              </div>
-            </dl>
-
-            <div class="mt-4 grid gap-2">
-              <div>
-                <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wide">
-                  <span>Expected Progress</span>
-                  <span id="expectedPercent">0%</span>
-                </div>
-                <div class="mt-1 h-2 rounded-full bg-black/10 overflow-hidden">
-                  <div id="expectedBar" class="h-full bg-cc-text/45" style="width: 0%"></div>
-                </div>
-              </div>
-              <div>
-                <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wide">
-                  <span>Actual Progress</span>
-                  <span id="actualPercent">0%</span>
-                </div>
-                <div class="mt-1 h-2 rounded-full bg-black/10 overflow-hidden">
-                  <div id="actualBar" class="h-full bg-cc-outline" style="width: 0%"></div>
-                </div>
-              </div>
-            </div>
-
-            <p id="statusText" class="mt-4 rounded-xl border border-black/10 bg-white p-3 text-sm font-semibold"></p>
-            <p id="syncStatus" class="mt-2 text-xs text-cc-text/60" aria-live="polite"></p>
-          </div>
-        </section>
-      </main>
+      <div id="app"></div>
     </div>
 
     <script>
-      const STORAGE_KEY = "chasing-change-scriptor-project";
       const MS_PER_DAY = 24 * 60 * 60 * 1000;
+      const { todayISO } = NovelProjects;
+      const fmt = (n) => new Intl.NumberFormat().format(Math.round(n || 0));
+      const parseDay = (iso) => new Date(`${iso}T00:00:00`);
+      const prettyDate = (iso) =>
+        iso ? parseDay(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+      const state = { editingWords: false };
 
-      const projectForm = document.getElementById("projectForm");
-      const projectNameInput = document.getElementById("projectName");
-      const wordGoalInput = document.getElementById("wordGoal");
-      const dueDateInput = document.getElementById("dueDate");
-      const currentWordsInput = document.getElementById("currentWords");
-      const saveWordsBtn = document.getElementById("saveWordsBtn");
-
-      const emptyState = document.getElementById("emptyState");
-      const trackerPanel = document.getElementById("trackerPanel");
-
-      const projectTitle = document.getElementById("projectTitle");
-      const timelineText = document.getElementById("timelineText");
-      const goalWords = document.getElementById("goalWords");
-      const expectedWords = document.getElementById("expectedWords");
-      const actualWords = document.getElementById("actualWords");
-      const expectedPercent = document.getElementById("expectedPercent");
-      const actualPercent = document.getElementById("actualPercent");
-      const expectedBar = document.getElementById("expectedBar");
-      const actualBar = document.getElementById("actualBar");
-      const statusText = document.getElementById("statusText");
-
-      const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-      const formatNumber = (value) => new Intl.NumberFormat().format(value || 0);
-
-      const loadProject = () => {
-        try {
-          return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        } catch {
-          return null;
+      function finishDateOf(w) {
+        if (w.mode === "month" && w.dueMonth) {
+          const [y, m] = w.dueMonth.split("-").map(Number);
+          const last = new Date(y, m, 0); // last day of that month
+          return `${y}-${String(m).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
         }
-      };
+        return w.dueDate;
+      }
 
-      const saveProject = (project) => {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-        if (toolSync) toolSync.save();
-      };
+      function wordStats(w) {
+        const today = todayISO();
+        const finish = finishDateOf(w);
+        const remaining = Math.max(0, w.goal - w.current);
+        // Days left counts today, so on the finish day you still have one day.
+        const daysLeft = Math.max(0, Math.round((parseDay(finish) - parseDay(today)) / MS_PER_DAY) + 1);
+        const todayEntry = w.log.filter((l) => l.date === today).reduce((s, l) => s + l.added, 0);
+        // Today's target is set from where you stood at the start of today, so writing today doesn't move it.
+        const startOfToday = w.current - todayEntry;
+        const perDayToday = daysLeft > 0 ? Math.ceil(Math.max(0, w.goal - startOfToday) / daysLeft) : remaining;
+        const totalDays = Math.max(1, Math.round((parseDay(finish) - parseDay(w.startDate)) / MS_PER_DAY) + 1);
+        const elapsed = Math.min(totalDays, Math.max(0, Math.round((parseDay(today) - parseDay(w.startDate)) / MS_PER_DAY) + 1));
+        const expected = Math.round(w.startWords + ((w.goal - w.startWords) * elapsed) / totalDays);
+        return { today, finish, remaining, daysLeft, todayEntry, perDayToday, expected };
+      }
 
-      const toolSync = window.ToolSync
-        ? window.ToolSync.init("scriptor-system", {
-            statusEl: document.getElementById("syncStatus"),
-            getData: () => loadProject(),
-            setData: (data) => {
-              if (data) {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-                render();
-              }
-            }
-          })
-        : null;
+      function renderWords(n) {
+        const w = n.words;
+        const nowMonth = todayISO().slice(0, 7);
+        const setupForm = (existing) => `
+          <form id="wordSetupForm" class="mt-4 grid gap-4">
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Total word goal</span>
+              <input name="goal" type="number" min="1" step="1" required placeholder="80000" value="${existing ? existing.goal : ""}" class="mm-input" />
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Words already written</span>
+              <input name="current" type="number" min="0" step="1" value="${existing ? existing.current : 0}" class="mm-input" />
+            </label>
+            <fieldset class="grid gap-2">
+              <legend class="text-sm font-semibold">Finish by</legend>
+              <div class="flex gap-2">
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="date" ${!existing || existing.mode !== "month" ? "checked" : ""} /> A specific day</label>
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="month" ${existing && existing.mode === "month" ? "checked" : ""} /> Sometime in a month</label>
+              </div>
+              <input name="dueDate" type="date" min="${todayISO()}" value="${existing && existing.dueDate ? existing.dueDate : ""}" class="mm-input" aria-label="Finish day" />
+              <input name="dueMonth" type="month" min="${nowMonth}" value="${existing && existing.dueMonth ? existing.dueMonth : ""}" class="mm-input" aria-label="Finish month" />
+              <p class="text-xs opacity-60">Picking a month aims for the last day of that month.</p>
+            </fieldset>
+            <p id="wordSetupError" class="hidden text-sm font-semibold text-red-700"></p>
+            <div class="flex gap-2">
+              <button type="submit" class="mm-btn mm-btn-primary">${existing ? "Save Goal" : "Set My Pace"}</button>
+              ${existing ? `<button type="button" id="cancelWordEdit" class="mm-btn mm-btn-ghost">Cancel</button>` : ""}
+            </div>
+          </form>`;
 
-      const getExpectedRatio = (startDateISO, dueDateISO) => {
-        const start = new Date(`${startDateISO}T00:00:00`);
-        const due = new Date(`${dueDateISO}T00:00:00`);
-        const today = new Date();
-        const todayOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-
-        const totalDays = Math.max(1, Math.ceil((due - start) / MS_PER_DAY));
-        const elapsedDays = clamp(Math.ceil((todayOnly - start) / MS_PER_DAY), 0, totalDays);
-        return clamp(elapsedDays / totalDays, 0, 1);
-      };
-
-      const render = () => {
-        const project = loadProject();
-        if (!project) {
-          emptyState.classList.remove("hidden");
-          trackerPanel.classList.add("hidden");
-          return;
-        }
-
-        emptyState.classList.add("hidden");
-        trackerPanel.classList.remove("hidden");
-
-        projectTitle.textContent = project.name;
-        timelineText.textContent = `Start: ${project.startDate} • Finish: ${project.dueDate}`;
-
-        const expectedRatio = getExpectedRatio(project.startDate, project.dueDate);
-        const expectedCount = Math.round(project.goal * expectedRatio);
-        const actualCount = Number(project.currentWords || 0);
-
-        const actualRatio = project.goal > 0 ? clamp(actualCount / project.goal, 0, 1) : 0;
-
-        goalWords.textContent = `${formatNumber(project.goal)} words`;
-        expectedWords.textContent = `${formatNumber(expectedCount)} words`;
-        actualWords.textContent = `${formatNumber(actualCount)} words`;
-
-        expectedPercent.textContent = `${Math.round(expectedRatio * 100)}%`;
-        actualPercent.textContent = `${Math.round(actualRatio * 100)}%`;
-        expectedBar.style.width = `${expectedRatio * 100}%`;
-        actualBar.style.width = `${actualRatio * 100}%`;
-
-        const gap = actualCount - expectedCount;
-        const remaining = Math.max(project.goal - actualCount, 0);
-
-        if (remaining === 0) {
-          statusText.textContent = "Project complete. You hit your word goal!";
-        } else if (gap >= 0) {
-          statusText.textContent = `You are ${formatNumber(gap)} words ahead of expected pace with ${formatNumber(remaining)} words left.`;
-        } else {
-          statusText.textContent = `You are ${formatNumber(Math.abs(gap))} words behind expected pace with ${formatNumber(remaining)} words left.`;
+        if (!w || state.editingWords) {
+          return `
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6 max-w-xl">
+              <h3 class="font-heading text-2xl font-extrabold">${w ? "Edit Your Goal" : "Set Your Word Goal"}</h3>
+              <p class="mt-2 text-sm opacity-80">Tell us how many words you want and when you want to finish. We'll tell you how much to write each day.</p>
+              ${setupForm(w)}
+            </section>`;
         }
 
-        currentWordsInput.value = project.currentWords ?? 0;
-      };
+        const s = wordStats(w);
+        const pct = w.goal ? Math.min(100, (w.current / w.goal) * 100) : 0;
+        const expPct = w.goal ? Math.min(100, (s.expected / w.goal) * 100) : 0;
+        const gap = w.current - s.expected;
+        let status;
+        if (s.remaining === 0) status = "You hit your word goal. The draft is done!";
+        else if (s.daysLeft === 0) status = `Your finish date has passed with ${fmt(s.remaining)} words to go. Edit your goal to set a new date.`;
+        else if (s.todayEntry >= s.perDayToday) status = `Today's target is done. ${fmt(s.todayEntry)} words written today.`;
+        else
+          status = `${fmt(s.perDayToday - s.todayEntry)} more words today to stay on pace. You're ${fmt(Math.abs(gap))} words ${gap >= 0 ? "ahead of" : "behind"} schedule.`;
 
-      projectForm.addEventListener("submit", (event) => {
-        event.preventDefault();
+        const log = w.log
+          .slice()
+          .reverse()
+          .slice(0, 30)
+          .map(
+            (l) => `
+            <li class="flex items-center justify-between rounded-xl bg-white ring-1 ring-black/10 px-3 py-2 text-sm">
+              <span>${prettyDate(l.date)}</span>
+              <span><span class="font-extrabold ${l.added < 0 ? "text-red-700" : ""}">${l.added >= 0 ? "+" : ""}${fmt(l.added)}</span> <span class="opacity-60">→ ${fmt(l.total)}</span></span>
+            </li>`
+          )
+          .join("");
 
-        const name = projectNameInput.value.trim();
-        const goal = Number(wordGoalInput.value);
-        const dueDate = dueDateInput.value;
-        const today = new Date();
-        const startDate = today.toISOString().slice(0, 10);
+        return `
+          <div class="grid lg:grid-cols-2 gap-5">
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-heading text-2xl font-extrabold">Write Today</h3>
+                  <p class="text-sm opacity-75 mt-1">Finish by ${prettyDate(s.finish)} · ${s.daysLeft} day${s.daysLeft === 1 ? "" : "s"} left</p>
+                </div>
+                <button type="button" id="editWordGoal" class="mm-icon-btn">Edit goal</button>
+              </div>
 
-        if (!name || !goal || !dueDate) return;
+              <div class="mt-4 rounded-2xl bg-cc-text text-white p-5">
+                <p class="text-xs font-bold uppercase tracking-wide opacity-70">Words per day</p>
+                <p class="font-heading text-5xl font-extrabold mt-1">${fmt(s.perDayToday)}</p>
+                <p class="text-sm opacity-80 mt-1">Written today: ${fmt(s.todayEntry)}</p>
+              </div>
 
-        const due = new Date(`${dueDate}T00:00:00`);
-        const start = new Date(`${startDate}T00:00:00`);
-        if (due < start) {
-          statusText.textContent = "Finish date must be today or later.";
-          statusText.classList.remove("hidden");
-          return;
-        }
+              <form id="wordUpdateForm" class="mt-4 grid gap-1">
+                <span class="text-sm font-semibold">Update your total word count</span>
+                <div class="flex gap-2">
+                  <input name="total" type="number" min="0" step="1" required value="${w.current}" class="mm-input" aria-label="Current total word count" />
+                  <button type="submit" class="mm-btn mm-btn-dark">Update</button>
+                </div>
+                <p class="text-xs opacity-60">Enter the full manuscript count. We work out how many words you added.</p>
+              </form>
+              <p id="wordUpdateMsg" class="mt-2 text-sm font-semibold" aria-live="polite"></p>
 
-        saveProject({ name, goal, dueDate, startDate, currentWords: 0 });
-        currentWordsInput.value = "0";
-        render();
+              <p class="mt-4 rounded-xl border border-black/10 bg-white p-3 text-sm font-semibold">${status}</p>
+            </section>
+
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <h3 class="font-heading text-2xl font-extrabold">Progress</h3>
+              <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-3"><dt class="font-semibold opacity-70">Goal</dt><dd class="mt-1 text-lg font-extrabold">${fmt(w.goal)}</dd></div>
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-3"><dt class="font-semibold opacity-70">Written</dt><dd class="mt-1 text-lg font-extrabold">${fmt(w.current)}</dd></div>
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-3"><dt class="font-semibold opacity-70">Left</dt><dd class="mt-1 text-lg font-extrabold">${fmt(s.remaining)}</dd></div>
+              </dl>
+              <div class="mt-4 grid gap-2">
+                <div>
+                  <div class="flex justify-between text-xs font-semibold uppercase tracking-wide"><span>Expected by today</span><span>${Math.round(expPct)}%</span></div>
+                  <div class="mt-1 h-2 rounded-full bg-black/10 overflow-hidden"><div class="h-full bg-cc-text/40" style="width:${expPct}%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold uppercase tracking-wide"><span>Actual</span><span>${Math.round(pct)}%</span></div>
+                  <div class="mt-1 h-2 rounded-full bg-black/10 overflow-hidden"><div class="h-full bg-cc-text" style="width:${pct}%"></div></div>
+                </div>
+              </div>
+              <h4 class="mt-5 text-sm font-semibold">Writing log</h4>
+              <ul class="mt-2 grid gap-2">${log || `<li class="text-sm opacity-60">Updates you make will show here.</li>`}</ul>
+            </section>
+          </div>`;
+      }
+
+      const app = NovelProjects.mount({
+        root: document.getElementById("app"),
+        statusEl: document.getElementById("syncStatus"),
+        toolName: "The Word Counter",
+        otherTool: { name: "The Moments Map", url: "../moments-map/" },
+        renderTool: renderWords,
+        summary: (n) => (n.words ? `${fmt(n.words.current)} / ${fmt(n.words.goal)} words` : "No word goal yet"),
+        afterRender: syncModeInputs,
+      });
+      const panel = app.panel;
+
+      panel.addEventListener("change", (e) => {
+        if (e.target.name === "mode") syncModeInputs();
       });
 
-      saveWordsBtn.addEventListener("click", () => {
-        const project = loadProject();
-        if (!project) return;
-
-        project.currentWords = Math.max(0, Number(currentWordsInput.value || 0));
-        saveProject(project);
-        render();
+      panel.addEventListener("click", (e) => {
+        const t = e.target.closest("button");
+        if (!t) return;
+        if (t.id === "editWordGoal") {
+          state.editingWords = true;
+          app.render();
+        } else if (t.id === "cancelWordEdit") {
+          state.editingWords = false;
+          app.render();
+        }
       });
 
-      render();
+      panel.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const n = app.current();
+        if (!n) return;
+        const f = e.target;
+        const fd = new FormData(f);
+
+        if (f.id === "wordSetupForm") {
+          const err = document.getElementById("wordSetupError");
+          const goal = Math.floor(Number(fd.get("goal")));
+          const current = Math.max(0, Math.floor(Number(fd.get("current") || 0)));
+          const mode = fd.get("mode") === "month" ? "month" : "date";
+          const dueDate = String(fd.get("dueDate") || "");
+          const dueMonth = String(fd.get("dueMonth") || "");
+          const fail = (msg) => {
+            err.textContent = msg;
+            err.classList.remove("hidden");
+          };
+          if (!goal || goal < 1) return fail("Enter a word goal.");
+          if (mode === "date" && !dueDate) return fail("Pick the day you want to finish.");
+          if (mode === "month" && !dueMonth) return fail("Pick the month you want to finish.");
+          const draft = { mode, dueDate: mode === "date" ? dueDate : "", dueMonth: mode === "month" ? dueMonth : "" };
+          if (finishDateOf(draft) < todayISO()) return fail("Your finish date needs to be today or later.");
+
+          const prev = n.words;
+          const today = todayISO();
+          const log = prev ? prev.log.slice() : [];
+          if (prev && current !== prev.current) {
+            log.push({ date: today, total: current, added: current - prev.current });
+          }
+          n.words = {
+            goal,
+            current,
+            ...draft,
+            // A fresh goal restarts the pace line from today.
+            startDate: prev && prev.goal === goal && prev.startDate <= today ? prev.startDate : today,
+            startWords: prev && prev.goal === goal ? prev.startWords : current,
+            log,
+          };
+          state.editingWords = false;
+          app.persist();
+          app.render();
+        } else if (f.id === "wordUpdateForm") {
+          const w = n.words;
+          const total = Math.max(0, Math.floor(Number(fd.get("total"))));
+          if (!w || Number.isNaN(total)) return;
+          const added = total - w.current;
+          if (added !== 0) {
+            w.log.push({ date: todayISO(), total, added });
+            w.current = total;
+          }
+          app.persist();
+          app.render();
+          const msg = document.getElementById("wordUpdateMsg");
+          if (msg)
+            msg.textContent =
+              added > 0 ? `Nice: you wrote ${fmt(added)} words.` : added < 0 ? `Trimmed ${fmt(-added)} words. Editing counts too.` : "No change since your last update.";
+        }
+      });
+
+      function syncModeInputs() {
+        const form = document.getElementById("wordSetupForm");
+        if (!form) return;
+        const mode = form.querySelector('input[name="mode"]:checked').value;
+        form.querySelector('input[name="dueDate"]').classList.toggle("hidden", mode !== "date");
+        form.querySelector('input[name="dueMonth"]').classList.toggle("hidden", mode !== "month");
+      }
     </script>
-  
+
     <footer class="w-full px-5 pb-5 sm:px-8">
       <p class="text-center text-xs text-cc-text/70 sm:text-sm">© 2026 Chasing Change — 1% better every day.</p>
     </footer>
-
   </body>
 </html>

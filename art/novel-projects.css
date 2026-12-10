@@ -1,0 +1,72 @@
+/* Shared styles for the Art novel tools (The Moments Map, The Word Counter). */
+.mm-input {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  outline: none;
+}
+.mm-input:focus {
+  box-shadow: 0 0 0 2px #cceaff;
+}
+textarea.mm-input {
+  resize: vertical;
+  min-height: 5rem;
+}
+.mm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  transition: filter 0.15s, opacity 0.15s;
+}
+.mm-btn-primary {
+  background: #cceaff;
+  color: #071f35;
+}
+.mm-btn-primary:hover {
+  filter: brightness(0.95);
+}
+.mm-btn-dark {
+  background: #071f35;
+  color: #fff;
+}
+.mm-btn-dark:hover {
+  opacity: 0.9;
+}
+.mm-btn-ghost {
+  background: transparent;
+  color: #071f35;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.mm-btn-ghost:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.mm-icon-btn {
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(7, 31, 53, 0.7);
+}
+.mm-icon-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+  color: #071f35;
+}
+.mm-icon-btn:disabled {
+  opacity: 0.3;
+}
+.mm-choice[aria-pressed="true"] {
+  background: #071f35;
+  color: #fff;
+  border-color: #071f35;
+}
+.mm-seg[aria-pressed="true"] {
+  background: #071f35;
+  color: #fff;
+  border-color: #071f35;
+}
