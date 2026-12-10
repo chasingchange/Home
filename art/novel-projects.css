@@ -70,3 +70,87 @@ textarea.mm-input {
   color: #fff;
   border-color: #071f35;
 }
+
+/* Character name bubbles drawn behind note textareas */
+.mm-hl-wrap {
+  position: relative;
+}
+.mm-hl-backdrop {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-style: solid;
+  border-color: transparent;
+  background: #fff;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+textarea.mm-hl-ta {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+mark.mm-hl {
+  color: transparent;
+  background: var(--hl);
+  border-radius: 0.45em;
+  box-shadow: 0 0 0 0.16em var(--hl);
+}
+
+/* Character card tabs */
+.mm-tab {
+  padding: 0.55rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  opacity: 0.55;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.mm-tab:hover {
+  opacity: 0.85;
+}
+.mm-tab[aria-selected="true"] {
+  opacity: 1;
+  border-bottom-color: #071f35;
+}
+
+/* Character editor */
+.mm-dialog::backdrop {
+  background: rgba(7, 31, 53, 0.35);
+}
+.mm-swatch {
+  height: 1.9rem;
+  width: 1.9rem;
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.mm-swatch[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15), 0 0 0 2px #fff, 0 0 0 4px #071f35;
+}
+
+/* Drag a book into a series */
+.mm-draggable {
+  cursor: grab;
+}
+.mm-dragging {
+  opacity: 0.4;
+}
+.mm-drop {
+  transition: box-shadow 0.15s, background-color 0.15s;
+}
+.mm-is-dragging .mm-drop {
+  box-shadow: 0 0 0 2px rgba(7, 31, 53, 0.12);
+}
+.mm-drop.mm-drop-over {
+  background-color: #eaf6ff;
+  box-shadow: 0 0 0 2px #071f35;
+}
+.mm-drop-hint {
+  display: none;
+}
+.mm-is-dragging .mm-drop-hint {
+  display: block;
+}
