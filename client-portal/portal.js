@@ -6110,9 +6110,9 @@
   function hwIsVisionBoard(a){ return /vision\s*board/i.test((a && a.title) || ''); }
   function isPdfFile(f){ return !!f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')); }
   // PDF File/Blob → [PNG File], one per page (or just the first maxPages).
-  async function pdfToPngFiles(file, name, maxPages){
+  async function pdfToPngFiles(file, name, maxPages, onProgress){
     if (!window.CCFileViewer || !window.CCFileViewer.pdfToPngs) throw new Error('the PDF converter did not load — refresh and try again');
-    var blobs = await window.CCFileViewer.pdfToPngs(file, { maxPages: maxPages });
+    var blobs = await window.CCFileViewer.pdfToPngs(file, { maxPages: maxPages, onProgress: onProgress });
     if (!blobs.length) throw new Error('the PDF has no pages');
     var base = String(name || 'vision-board').replace(/\.pdf$/i, '');
     return blobs.map(function(b, i){
@@ -6587,11 +6587,20 @@
 
   // Upload bar under "+ Upload files": one bar for the whole batch,
   // filled by bytes sent. Kept in hwUpload so a re-render redraws it.
+  // While a PDF is being turned into PNGs (Vision board) the same bar shows
+  // that step instead, filled by pages rendered.
   var hwUpload = null;
   function hwUploadBarHtml(){
     var u = hwUpload, pct = u.total ? Math.min(100, Math.round(u.sent / u.total * 100)) : 0;
     var label = u.count > 1 ? 'Uploading ' + Math.min(u.index + 1, u.count) + ' of ' + u.count : 'Uploading ' + u.name;
-    return '<div class="cp-upload-bar" id="cpHwUploadBar" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'">'
+    var aria = 'Upload progress';
+    if (u.phase === 'convert') {
+      pct = u.pages ? Math.min(100, Math.round(u.page / u.pages * 100)) : 0;
+      label = 'Converting ' + (u.pdfCount > 1 ? 'PDF ' + (u.pdfIndex + 1) + ' of ' + u.pdfCount : u.name) + ' to PNG'
+        + (u.pages ? ' · page ' + Math.min(u.page + 1, u.pages) + ' of ' + u.pages : '…');
+      aria = 'PDF to PNG conversion progress';
+    }
+    return '<div class="cp-upload-bar" id="cpHwUploadBar" role="progressbar" aria-label="'+aria+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'">'
       + '<div class="cp-upload-bar-text"><span class="cp-upload-bar-label">'+esc(label)+'</span><span class="cp-upload-bar-pct">'+pct+'%</span></div>'
       + '<div class="cp-upload-bar-track"><div class="cp-upload-bar-fill" style="width:'+pct+'%"></div></div></div>';
   }
@@ -6612,15 +6621,24 @@
     // Vision board assignment: PDFs become PNGs (one per page) so they show
     // as images and can be set as the cover photo.
     if (hwIsVisionBoard(a) && files.some(isPdfFile)) {
-      hwUpload = { id: a.id, count: 0, index: 0, name: '', sent: 0, total: 0 }; // block re-entry while converting
-      setNote('cpHwSaveNote', 'Converting PDF to PNG…');
+      // Also blocks re-entry while converting.
+      hwUpload = { id: a.id, phase: 'convert', pdfCount: files.filter(isPdfFile).length, pdfIndex: 0, name: '', page: 0, pages: 0, count: 0, index: 0, sent: 0, total: 0 };
+      setNote('cpHwSaveNote', '');
+      if ($('cpHwSheet').getAttribute('data-for') === a.id) renderHwSheet();
       var converted = [];
       try {
         for (var k = 0; k < files.length; k++) {
-          converted = converted.concat(isPdfFile(files[k]) ? await pdfToPngFiles(files[k], files[k].name) : [files[k]]);
+          if (!isPdfFile(files[k])) { converted.push(files[k]); continue; }
+          hwUpload.name = files[k].name; hwUpload.page = 0; hwUpload.pages = 0;
+          paintHwUploadBar();
+          converted = converted.concat(await pdfToPngFiles(files[k], files[k].name, undefined, function(done, total){
+            hwUpload.page = done; hwUpload.pages = total; paintHwUploadBar();
+          }));
+          hwUpload.pdfIndex++;
         }
       } catch (err) {
         hwUpload = null;
+        if ($('cpHwSheet').getAttribute('data-for') === a.id) renderHwSheet();
         setNote('cpHwSaveNote', 'Could not convert the PDF to PNG: ' + err.message, true);
         return;
       }

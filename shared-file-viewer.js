@@ -212,10 +212,14 @@
   function pdfToPngs(file, opts){
     opts = opts || {};
     var minWidth = opts.minWidth || 2400, maxPages = opts.maxPages || Infinity;
+    // onProgress(pagesDone, pagesTotal): called once the page count is known
+    // and again after each page is rendered, for a progress bar.
+    var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function(){};
     return Promise.all([loadPdfLib(), file.arrayBuffer()]).then(function(r){
       return r[0].getDocument({ data: new Uint8Array(r[1]) }).promise;
     }).then(function(doc){
       var out = [], chain = Promise.resolve(), last = Math.min(doc.numPages, maxPages);
+      onProgress(0, last);
       for (var n = 1; n <= last; n++) (function(n){
         chain = chain.then(function(){ return doc.getPage(n); }).then(function(page){
           var vp1 = page.getViewport({ scale: 1 });
@@ -228,7 +232,7 @@
           ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
           return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){
             return new Promise(function(res, rej){
-              c.toBlob(function(b){ if (b) { out.push(b); res(); } else rej(new Error('could not convert page ' + n + ' to PNG')); }, 'image/png');
+              c.toBlob(function(b){ if (b) { out.push(b); onProgress(out.length, last); res(); } else rej(new Error('could not convert page ' + n + ' to PNG')); }, 'image/png');
             });
           });
         });
