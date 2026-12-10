@@ -20,7 +20,9 @@
 // the Notion bridge copies it to checkin_at).
 //
 // Notion bridge (scripts/notion_bridge.sql, notion-checkins "sync"):
-//   - "Claude's talking points" (client_checkin_prep) show on each client.
+//   - "Claude's talking points" (client_checkin_prep) show on each client,
+//     one box per bullet: tick it to move that point into Coach's
+//     Objectives (untick takes it back out). "Edit" shows the raw text.
 //   - "On Notion" marks clients who still use Notion; their Wins and
 //     Objectives are copied to their Notion Check In row.
 //   - Opening the page runs a sync, and so does "Sync Notion".
@@ -384,6 +386,64 @@
       { onConflict: 'client_id,week_start' });
     if (wk !== week) return;
     setStatus(clientId, error ? 'Talking points not saved — ' + error.message : 'Saved', !!error);
+  }
+
+  // ─── Talking points → Coach's Objectives. Each bullet Claude suggests has
+  // a box; ticking it adds the bullet to the client's Objectives for the
+  // week (as an open item), unticking takes it back out. A box shows ticked
+  // whenever that bullet is already in their Objectives, so nothing extra
+  // is stored.
+  function tpItems(text){
+    return String(text || '').split('\n').map(function(line){
+      return line.replace(/^\s*(?:[•*\-–]|\d+[.)]|☐|☑|\[[ x]\])\s*/i, '').trim();
+    }).filter(Boolean);
+  }
+  function tpKey(s){ return bcNorm(s).replace(/^(☐|☑|\[[ x]\])\s*/i, ''); }
+  function objItems(text){
+    return window.ccTodoBox ? window.ccTodoBox.parse(text)
+      : String(text || '').split('\n').map(function(l){ return { text: l.trim(), done: false }; }).filter(function(i){ return i.text; });
+  }
+  function objSerialize(items){
+    return window.ccTodoBox ? window.ccTodoBox.serialize(items)
+      : items.map(function(i){ return (i.done ? '☑ ' : '☐ ') + i.text; }).join('\n');
+  }
+  function tpInObjectives(id, text){
+    var key = tpKey(text);
+    return objItems(noteFor(id).coach_objectives).some(function(i){ return tpKey(i.text) === key; });
+  }
+  function tpListHtml(id){
+    var items = tpItems(prep[id] && prep[id].talking_points);
+    if (!items.length) return '';
+    return '<p class="cn-tp-help">Tick a point to add it to Coach’s Objectives.</p><ul class="cn-tp-list">'
+      + items.map(function(t, i){
+        var on = tpInObjectives(id, t);
+        return '<li class="cn-tp-item' + (on ? ' is-moved' : '') + '"><label>'
+          + '<input type="checkbox" data-tp-move="' + i + '"' + (on ? ' checked' : '') + ' />'
+          + '<span>' + esc(t) + '</span>' + (on ? '<span class="cn-tp-tag">in Objectives</span>' : '') + '</label></li>';
+      }).join('') + '</ul>';
+  }
+  function refreshTpList(id){
+    var el = document.querySelector('.cn-row[data-client="' + id + '"] [data-tp-list]');
+    if (el) el.innerHTML = tpListHtml(id);
+  }
+  function tpMove(id, idx, on){
+    var text = tpItems(prep[id] && prep[id].talking_points)[idx];
+    if (!text) return;
+    var n = noteFor(id), key = tpKey(text);
+    var items = objItems(n.coach_objectives);
+    if (on) { if (!items.some(function(i){ return tpKey(i.text) === key; })) items.push({ text: text, done: false }); }
+    else items = items.filter(function(i){ return tpKey(i.text) !== key; });
+    n.coach_objectives = objSerialize(items);
+    var ta = document.querySelector('.cn-row[data-client="' + id + '"] [data-field="coach_objectives"]');
+    if (ta) {
+      ta.value = n.coach_objectives;
+      if (window.ccTodoBox) window.ccTodoBox.sync(ta);
+      // The "Copy unfinished" button only makes sense on an empty list.
+      var cp = ta.closest('.cn-field').querySelector('[data-copy]');
+      if (cp && n.coach_objectives.trim()) cp.remove();
+    }
+    refreshTpList(id);
+    queueSave(id, 0);
   }
 
   async function setOnNotion(clientId, on){
@@ -1016,10 +1076,13 @@
     h += '</section><section class="cn-mine">';
     var tp = prep[c.id];
     var tpId = 'cn_' + c.id + '_tp';
+    var hasTp = tpItems(tp && tp.talking_points).length > 0;
     h += '<div class="cn-field cn-claude"><label class="cn-label" for="' + esc(tpId) + '">Claude’s talking points'
       + (tp && tp.source_url ? ' <a class="cn-minilink" href="' + esc(tp.source_url) + '" target="_blank" rel="noopener">' + esc(tp.source_title || 'source') + '</a>' : '')
       + ' <span class="cn-hint">only you see these</span></label>'
-      + '<textarea class="cn-input cn-input--claude" id="' + esc(tpId) + '" data-note-box data-prep maxlength="4000" placeholder="None yet. The Monday check-in run adds them from each client’s last Fathom call.">'
+      + (hasTp ? '<button type="button" class="cn-linkbtn cn-tp-edit" data-tp-edit aria-expanded="false">Edit</button>' : '')
+      + '<div data-tp-list>' + tpListHtml(c.id) + '</div>'
+      + '<textarea class="cn-input cn-input--claude" id="' + esc(tpId) + '" data-note-box data-prep maxlength="4000"' + (hasTp ? ' hidden' : '') + ' placeholder="None yet. The Monday check-in run adds them from each client’s last Fathom call.">'
       + esc(tp ? tp.talking_points : '') + '</textarea></div>';
     h += '<div class="cn-fields">';
     FIELDS.forEach(function(f){
@@ -1077,15 +1140,19 @@
       setStatus(pid, 'Editing…');
       clearTimeout(prepTimers[pid]);
       prepTimers[pid] = setTimeout(function(){ delete prepTimers[pid]; savePrep(pid); }, 700);
+      refreshTpList(pid);
       return;
     }
     var ta = e.target.closest('[data-field]'); if (!ta) return;
     var id = ta.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[ta.getAttribute('data-field')] = ta.value;
+    if (ta.getAttribute('data-field') === 'coach_objectives') refreshTpList(id);
     queueSave(id);
   });
 
   $('cnList').addEventListener('change', function(e){
+    var mv = e.target.closest('[data-tp-move]');
+    if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move'), mv.checked); return; }
     var nb = e.target.closest('[data-notion]');
     if (nb) { setOnNotion(nb.closest('[data-client]').getAttribute('data-client'), nb.checked); renderStats(); return; }
     var box = e.target.closest('[data-flag]'); if (!box) return;
@@ -1139,6 +1206,17 @@
     if (rv) { setSubReviewed(rv.closest('[data-client]').getAttribute('data-client'), rv.getAttribute('data-review') === '1', rv); return; }
     var ab = e.target.closest('[data-archive]');
     if (ab) { setArchived(ab.closest('[data-client]').getAttribute('data-client'), ab.getAttribute('data-archive') === '1'); return; }
+    var tpe = e.target.closest('[data-tp-edit]');
+    if (tpe) {
+      var box = tpe.closest('.cn-claude'), tpta = box.querySelector('[data-prep]');
+      var open = tpta.hidden;
+      tpta.hidden = !open;
+      box.querySelector('[data-tp-list]').hidden = open;
+      tpe.textContent = open ? 'Done' : 'Edit';
+      tpe.setAttribute('aria-expanded', String(open));
+      if (open) { if (window.ccNoteBox && window.ccNoteBox.fit) window.ccNoteBox.fit(tpta); tpta.focus(); }
+      return;
+    }
     var reset = e.target.closest('[data-reset]');
     if (reset) {
       var rid = reset.closest('[data-client]').getAttribute('data-client');
