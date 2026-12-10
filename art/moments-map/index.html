@@ -178,6 +178,18 @@
         otherTool: { name: "The Word Counter", url: "../scriptor-system/" },
         renderTool: renderMoments,
         summary: (n) => `${momentsDone(n)} of ${MOMENT_COUNT} moments mapped`,
+        // Character timelines read the moment notes in story order.
+        noteSources: (n) => {
+          const out = [];
+          ACTS.forEach((act) =>
+            act.moments.forEach(([name]) => {
+              const i = out.length;
+              out.push({ label: `Moment ${i + 1} · ${name}`, text: (n.moments[i] || {}).notes || "" });
+            })
+          );
+          out.push({ label: "The ending", text: n.endingNotes || "" });
+          return out;
+        },
       });
 
       app.panel.addEventListener("input", (e) => {
