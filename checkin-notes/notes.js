@@ -1065,36 +1065,44 @@
       ? '<span class="cn-chip cn-chip--in">Checked in ' + esc(slashDateTime(new Date(sub.submitted_at))) + '</span>'
       : '<span class="cn-chip cn-chip--out">No check-in yet</span>';
     var timeChip = '<span class="cn-time" data-time>' + timeChipHtml(c.id) + '</span>';
+    // One line, same columns on every row: name · program week · day & time ·
+    // your status (reviewed their check-in?) · their status (sent it?) · actions.
+    function head(name, mine, actions){
+      return '<div class="cn-row-head">'
+        + '<div class="cn-col cn-col--name" title="' + esc(c.name) + '">' + name + '</div>'
+        + '<div class="cn-col cn-col--week">' + (weekChip(c.id) || '<span class="cn-none">—</span>') + '</div>'
+        + '<div class="cn-col cn-col--time">' + timeChip + '</div>'
+        + '<div class="cn-col cn-col--mine">' + mine + '</div>'
+        + '<div class="cn-col cn-col--theirs">' + subChip + '</div>'
+        + '<div class="cn-col cn-col--actions">' + actions + '</div></div>';
+    }
+    var mine = reviewBtn(c.id) || '<span class="cn-none" title="Nothing to review until they send their check-in">—</span>';
     if (isCancelled(c.id)) {
       var ct = n.cancelled_at ? new Date(n.cancelled_at) : null;
       return '<div class="cn-row is-archived is-cancelled" data-client="' + esc(c.id) + '">'
-        + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
-        + '<span class="cn-chip cn-chip--cancel" title="' + (ct && !isNaN(ct) ? 'Cancelled ' + esc(slashDateTime(ct)) : 'Cancelled') + '">Cancelled — didn’t meet</span>'
-        + subChip
-        + '<span class="cn-status" data-status></span>'
-        + '<button type="button" class="cn-archbtn" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button></div></div>';
+        + head('<h2 class="cn-name">' + esc(c.name) + '</h2>',
+          '<span class="cn-chip cn-chip--cancel" title="' + (ct && !isNaN(ct) ? 'Cancelled ' + esc(slashDateTime(ct)) : 'Cancelled') + '">Didn’t meet</span>',
+          '<span class="cn-status" data-status></span>'
+          + '<button type="button" class="cn-archbtn" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button>')
+        + '</div>';
     }
     if (isArchived(c.id)) {
       var at = n.archived_at ? new Date(n.archived_at) : null;
       return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
-        + '<div class="cn-row-head">' + timeChip + '<h2 class="cn-name">' + esc(c.name) + '</h2>' + weekChip(c.id)
-        + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
-        + subChip + reviewBtn(c.id)
-        + '<span class="cn-status" data-status></span>'
-        + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button></div></div>';
+        + head('<h2 class="cn-name">' + esc(c.name) + '</h2>', mine,
+          '<span class="cn-status" data-status></span>'
+          + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
+          + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button>')
+        + '</div>';
     }
     var folded = rowIsFolded(c.id);
     var h = '<div class="cn-row' + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
-      + '<div class="cn-row-head">' + timeChip
-      + '<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
-      + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>' + weekChip(c.id)
-      + subChip + reviewBtn(c.id)
-      + '<label class="cn-check cn-notion-toggle" title="Still uses Notion: your Wins and Objectives are copied to their Notion Check In row">'
-      + '<input type="checkbox" data-notion' + (onNotion[c.id] ? ' checked' : '') + ' /> On Notion</label>' 
-      + '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
-      + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins">Open check-ins →</a>'
-      + '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
-      + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button></div>';
+      + head('<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
+        + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>', mine,
+        '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
+        + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins" title="Open their check-ins in the client portal">Check-ins →</a>'
+        + '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
+        + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>');
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
@@ -1189,8 +1197,6 @@
   $('cnList').addEventListener('change', function(e){
     var mv = e.target.closest('[data-tp-move]');
     if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move'), mv.checked); return; }
-    var nb = e.target.closest('[data-notion]');
-    if (nb) { setOnNotion(nb.closest('[data-client]').getAttribute('data-client'), nb.checked); renderStats(); return; }
     var box = e.target.closest('[data-flag]'); if (!box) return;
     var id = box.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[box.getAttribute('data-flag')] = box.checked;
