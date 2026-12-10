@@ -147,7 +147,7 @@
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
         res(window.pdfjsLib);
       };
-      s.onerror = rej;
+      s.onerror = function(){ rej(new Error('could not load the PDF reader — check your connection and try again')); };
       document.head.appendChild(s);
     });
     pdfLib.catch(function(){ pdfLib = null; });
