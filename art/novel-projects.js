@@ -140,7 +140,8 @@
   function mount(opts) {
     const { root, statusEl, toolName, otherTool, renderTool, summary } = opts;
     // opts.noteSources(novel) -> [{ label, text }]: the tool's notes, for character timelines.
-    // opts.showCast === false hides the cast strip (The Character Studio has its own).
+    // The cast strip shows only when opts.showCast === true; it is off by default because
+    // characters are managed in The Character Studio.
     const otherTools = [].concat(otherTool || []);
 
     let data = normalize(
@@ -234,7 +235,7 @@
             </div>
           </form>
 
-          <div class="mt-5 border-t border-black/10 pt-4 ${opts.showCast === false ? "hidden" : ""}">
+          <div class="mt-5 border-t border-black/10 pt-4 ${opts.showCast === true ? "" : "hidden"}">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <p class="text-sm font-semibold">Characters <a href="../characters/" class="ml-2 text-xs font-semibold underline underline-offset-2 opacity-70">Open The Character Studio →</a></p>
               <p class="text-xs opacity-60">Type <kbd class="rounded bg-black/5 px-1 font-bold">/</kbd> in any note to drop in a name. Hover a name for their card; click one to edit.</p>
