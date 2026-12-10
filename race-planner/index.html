@@ -245,12 +245,12 @@
         font-weight: 600; font-size: 15px; white-space: nowrap;
       }
       .rp-week-days { padding: 6px 18px 12px; }
-      .rp-wd { display: grid; grid-template-columns: 54px minmax(0, 1fr) 90px 150px; grid-template-areas: "day type dist pace" ". note dist pace"; grid-template-rows: auto auto; gap: 0 12px; align-items: start; padding: 10px 0; border-top: 1px solid rgba(7, 31, 53, 0.06); font-size: 14px; line-height: 1.5; }
+      .rp-wd { display: grid; grid-template-columns: 54px minmax(0, 1fr) 90px 150px 110px; grid-template-areas: "day type dist pace time" ". note dist pace time"; grid-template-rows: auto auto; gap: 0 12px; align-items: start; padding: 10px 0; border-top: 1px solid rgba(7, 31, 53, 0.06); font-size: 14px; line-height: 1.5; }
       .rp-wd-head { padding: 8px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
-      .rp-wd-day { grid-area: day; } .rp-wd-type { grid-area: type; } .rp-wd-dist { grid-area: dist; } .rp-wd-pace { grid-area: pace; }
+      .rp-wd-day { grid-area: day; } .rp-wd-type { grid-area: type; } .rp-wd-dist { grid-area: dist; } .rp-wd-pace { grid-area: pace; } .rp-wd-time { grid-area: time; }
       .rp-wd-note { grid-area: note; font-size: 12.5px; font-weight: 600; color: rgba(7, 31, 53, 0.55); margin-top: 2px; }
-      .rp-wd-dist, .rp-wd-pace { font-weight: 700; white-space: nowrap; }
-      .rp-wd.is-off .rp-wd-dist, .rp-wd.is-off .rp-wd-pace { color: rgba(7, 31, 53, 0.3); font-weight: 600; }
+      .rp-wd-dist, .rp-wd-pace, .rp-wd-time { font-weight: 700; white-space: nowrap; }
+      .rp-wd.is-off .rp-wd-dist, .rp-wd.is-off .rp-wd-pace, .rp-wd.is-off .rp-wd-time { color: rgba(7, 31, 53, 0.3); font-weight: 600; }
       .rp-wd:first-child { border-top: none; }
       .rp-wd-day { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); padding-top: 2px; }
       .rp-wd-type { font-weight: 700; min-width: 0; display: flex; align-items: center; gap: 8px; }
@@ -277,8 +277,10 @@
         .rp-week > summary { grid-template-columns: auto 1fr auto; }
         .rp-week-key { grid-column: 1 / -1; }
         .rp-week-days { padding: 6px 12px 10px; }
-        .rp-wd { grid-template-columns: 34px minmax(0, 1fr) 54px 96px; grid-template-areas: "day type dist pace" ". note note note"; gap: 0 8px; font-size: 13px; }
+        .rp-wd { grid-template-columns: 34px minmax(0, 1fr) 54px 96px; grid-template-areas: "day type dist pace" ". note note time"; gap: 0 8px; font-size: 13px; }
         .rp-wd-head { font-size: 10px; }
+        .rp-wd-head span:nth-child(5), .rp-wd.is-off .rp-wd-time { display: none; }
+        .rp-wd-time { font-size: 12px; font-weight: 600; color: rgba(7, 31, 53, 0.6); }
       }
 
       @media print {
@@ -743,6 +745,23 @@
           if (!x.pace) return EFFORT[x.type] || "";
           return (Array.isArray(x.pace) ? range(x.pace) : fmtPace(x.pace)) + `/${unitShort()}`;
         }
+        // How long the whole run should take: distance (as shown) × estimated pace, a range when the pace is one.
+        // Blank when there's no pace to go on (effort cues only) or no distance.
+        function fmtDur(sec) {
+          const m = Math.round(sec / 60);
+          return m < 60 ? `${m}` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+        }
+        function timeText(x) {
+          const dn = distNum(x);
+          if (dn == null || !x.pace || x.type === "rest" || x.type === "strength") return "";
+          const perUnit = state.unit === "mi" ? KM_PER_MI : 1;
+          const [lo, hi] = Array.isArray(x.pace) ? x.pace : [x.pace, x.pace];
+          const a = dn * lo * perUnit, b = dn * hi * perUnit;
+          const unitOf = (sec) => (Math.round(sec / 60) < 60 ? " min" : " hr");
+          const pre = x.approx ? "~" : "";
+          if (Math.round(a / 60) === Math.round(b / 60)) return pre + fmtDur(a) + unitOf(a);
+          return pre + (unitOf(a) === unitOf(b) ? fmtDur(a) : fmtDur(a) + unitOf(a)) + "–" + fmtDur(b) + unitOf(b);
+        }
         // The one-line version (print sheet, copy as text, older Body pages).
         function descOf(x) {
           const pace = x.pace ? (x.type === "race" ? "goal pace " : "estimated pace ") + paceText(x) : "";
@@ -1011,7 +1030,7 @@
               key: weekKey(w),
               days: w.days.map((d) => ({
                 day: d.day, type: d.type, label: TYPE_LABEL[d.type], color: COLORS[d.type], desc: d.desc,
-                dist: distNum(d), distLabel: distText(d), approx: d.approx, pace: paceText(d), note: d.note,
+                dist: distNum(d), distLabel: distText(d), approx: d.approx, pace: paceText(d), time: timeText(d), note: d.note,
               })),
             })),
           };
@@ -1029,13 +1048,14 @@
                 <span class="rp-week-long">${right}</span>
               </summary>
               <div class="rp-week-days">
-                <div class="rp-wd rp-wd-head" aria-hidden="true"><span>Day</span><span>Type</span><span>Distance</span><span>Estimated pace</span></div>
+                <div class="rp-wd rp-wd-head" aria-hidden="true"><span>Day</span><span>Type</span><span>Distance</span><span>Estimated pace</span><span>Est. time</span></div>
                 ${w.days.map((d) => `
                 <div class="rp-wd${d.type === "rest" || d.type === "strength" ? " is-off" : ""}">
                   <span class="rp-wd-day">${DAYS[d.day]}</span>
                   <span class="rp-wd-type"><i style="background:${COLORS[d.type]}"></i>${TYPE_LABEL[d.type]}</span>${d.note && d.type !== "rest" ? `<span class="rp-wd-note">${d.note}</span>` : ""}
                   <span class="rp-wd-dist">${distText(d) || "—"}</span>
                   <span class="rp-wd-pace">${paceText(d) || "—"}</span>
+                  <span class="rp-wd-time">${timeText(d) || "—"}</span>
                 </div>`).join("")}
               </div>
             </details>`;
@@ -1229,7 +1249,7 @@
             n: wi + 1, phase: w.phase, start: at(wi * 7), key: w.key,
             cut: w.isCut || w.isRace,
             runs: w.days.filter((d) => isRun(d.type) && at(wi * 7 + d.day) >= today) // run days only, none already behind them
-              .map((d) => ({ date: at(wi * 7 + d.day), dow: DAYS[d.day], type: d.type, label: d.label, desc: trim(d.desc) })),
+              .map((d) => ({ date: at(wi * 7 + d.day), dow: DAYS[d.day], type: d.type, label: d.label, desc: trim(d.desc) + (d.time ? ` · about ${d.time}` : "") })),
           })).filter((w) => w.runs.length);
           const noteLine = [...notes].join(" ");
 
