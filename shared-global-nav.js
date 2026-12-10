@@ -74,7 +74,7 @@
     { title: "Race Planner", core: "Body", section: "Fitness", url: `${root}race-planner/` },
     { title: "Macro Calculator", core: "Body", section: "Nutrition", url: `${root}macro/` },
     { title: "Meal Prep Matrix", core: "Body", section: "Nutrition", url: `${root}meal-prep-matrix/` },
-    { title: "Scriptor System", core: "Art", url: `${root}art/scriptor-system/` },
+    { title: "The Word Counter", core: "Art", url: `${root}art/scriptor-system/` },
     { title: "The Moments Map", core: "Art", url: `${root}art/moments-map/` },
     { title: "Gagging the Critic", core: "Mind", url: `${root}gagging-the-critic/` },
     { title: "I AM Worksheet", core: "Mind", url: `${root}i-am-worksheet/` },
