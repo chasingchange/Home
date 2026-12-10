@@ -75,6 +75,10 @@
       .cn-chip--done{background:rgba(7,31,53,.08);color:rgba(7,31,53,.6);}
       .cn-archbtn{height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(7,31,53,.15);background:#fff;font:inherit;font-size:12px;font-weight:700;color:rgba(7,31,53,.7);cursor:pointer;white-space:nowrap;}
       .cn-archbtn:hover{background:rgba(7,31,53,.05);color:#071f35;}
+      .cn-cancelbtn{color:#a33a2a;border-color:rgba(163,58,42,.3);}
+      .cn-cancelbtn:hover{background:rgba(163,58,42,.07);color:#8a2c1e;}
+      .cn-chip--cancel{background:rgba(163,58,42,.1);color:#a33a2a;}
+      .cn-row.is-cancelled .cn-name{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);}
       .cn-revbtn{height:28px;padding:0 12px;border-radius:999px;border:1px solid #2f7a2b;background:#fff;font:inherit;font-size:12px;font-weight:700;color:#2f7a2b;cursor:pointer;white-space:nowrap;}
       .cn-revbtn:hover{background:rgba(119,215,112,.15);}
       .cn-revbtn.is-on,.cn-revbtn.is-on:hover{background:#3d9b37;border-color:#3d9b37;color:#fff;}
@@ -180,6 +184,7 @@
       .cn-nav-wk{flex:none;font-size:11px;font-weight:700;color:#7a45a3;}
       .cn-nav-client.is-archived{color:rgba(7,31,53,.45);}
       .cn-nav-client.is-archived .cn-nav-wk{color:rgba(7,31,53,.35);}
+      .cn-nav-client.is-cancelled .cn-nav-name{text-decoration:line-through;}
       .cn-chip--week{background:rgba(170,112,215,.14);color:#7a45a3;}
       .cn-chip--week.is-last{background:rgba(245,139,28,.14);color:#a5560a;}
       .cn-chip--week.is-pre,.cn-chip--week.is-post{background:rgba(7,31,53,.06);color:rgba(7,31,53,.6);}
@@ -381,8 +386,9 @@
               <option value="subunreviewed">Check-in not reviewed</option>
               <option value="unscheduled">Next meeting not scheduled</option>
               <option value="notion">Still on Notion</option>
-              <option value="open">Not archived yet</option>
+              <option value="open">Not archived or cancelled</option>
               <option value="archived">Archived</option>
+              <option value="cancelled">Cancelled (didn't meet)</option>
             </select>
             <label class="cn-check"><input type="checkbox" id="cnShowInactive" /> Graduated &amp; terminated</label>
             <button type="button" class="cn-btn" id="cnFoldAll">Fold all</button>
