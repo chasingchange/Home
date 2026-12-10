@@ -57,6 +57,7 @@
     const ids = new Set(data.novels.map((n) => n.id));
     const placed = new Set();
     data.series.forEach((s) => {
+      s.characters = Array.isArray(s.characters) ? s.characters : [];
       s.bookIds = (Array.isArray(s.bookIds) ? s.bookIds : []).filter((id) => ids.has(id) && !placed.has(id) && placed.add(id));
     });
     if (data.lastNovelId && !ids.has(data.lastNovelId)) data.lastNovelId = null;
@@ -178,6 +179,19 @@
             </div>
           </form>
 
+          <div class="mt-5 border-t border-black/10 pt-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <p class="text-sm font-semibold">Characters</p>
+              <p class="text-xs opacity-60">Type <kbd class="rounded bg-black/5 px-1 font-bold">/</kbd> in any note to drop in a name.</p>
+            </div>
+            <div data-np="cast" class="mt-2 flex flex-wrap gap-2"></div>
+            <form data-np="castForm" class="mt-3 flex flex-wrap gap-2">
+              <input name="name" type="text" required maxlength="100" placeholder="Character name" class="mm-input flex-1 min-w-[10rem]" aria-label="Character name" />
+              <select name="scope" class="mm-input w-auto" aria-label="Add to"></select>
+              <button type="submit" class="mm-btn mm-btn-primary">Add</button>
+            </form>
+          </div>
+
           ${
             otherTool
               ? `<div class="mt-5 border-t border-black/10 pt-4 text-sm">
@@ -196,6 +210,7 @@
     const seriesForm = $("seriesForm");
     const editForm = $("editForm");
     const panel = $("panel");
+    const castForm = $("castForm");
 
     const toolSync = window.ToolSync
       ? window.ToolSync.init(SYNC_KEY, {
@@ -428,7 +443,7 @@
       const fd = new FormData(seriesForm);
       const title = String(fd.get("title") || "").trim();
       if (!title) return;
-      const s = { id: uid(), title, description: String(fd.get("description") || "").trim(), createdAt: todayISO(), bookIds: [] };
+      const s = { id: uid(), title, description: String(fd.get("description") || "").trim(), createdAt: todayISO(), bookIds: [], characters: [] };
       data.series.push(s);
       persist();
       seriesForm.reset();
@@ -455,6 +470,212 @@
       render();
     });
 
+
+    // ---------- characters (book + series) ----------
+    // Every character the open novel can use: its own, then its series'.
+    function castOf(n) {
+      const s = seriesOf(n.id);
+      const own = n.characters.map((c) => ({ ...c, scope: "book" }));
+      const shared = s ? s.characters.map((c) => ({ ...c, scope: "series" })) : [];
+      const seen = new Set();
+      return own.concat(shared).filter((c) => {
+        const k = c.name.trim().toLowerCase();
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+
+    function addCharacter(n, name, scope) {
+      name = name.trim().slice(0, 100);
+      if (!name) return null;
+      const existing = castOf(n).find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (existing) return existing;
+      const s = seriesOf(n.id);
+      const c = { id: uid(), name, role: "", notes: "" };
+      (scope === "series" && s ? s.characters : n.characters).push(c);
+      persist();
+      renderCast();
+      return c;
+    }
+
+    function renderCast() {
+      const n = current();
+      if (!n) return;
+      const s = seriesOf(n.id);
+      const cast = castOf(n);
+      $("cast").innerHTML = cast.length
+        ? cast
+            .map(
+              (c) => `<span class="inline-flex items-center gap-1 rounded-full bg-cc-bg ring-1 ring-black/10 pl-3 pr-1 py-1 text-sm font-semibold">
+                ${esc(c.name)}${c.scope === "series" ? `<span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">Series</span>` : ""}
+                <button type="button" class="mm-icon-btn" data-cast-del="${c.scope}:${c.id}" aria-label="Remove ${esc(c.name)}">✕</button>
+              </span>`
+            )
+            .join("")
+        : `<p class="text-sm opacity-60">No characters yet.</p>`;
+      const sel = castForm.elements.scope;
+      sel.innerHTML = s
+        ? `<option value="book">This book</option><option value="series">Whole series</option>`
+        : `<option value="book">This book</option>`;
+      sel.classList.toggle("hidden", !s);
+    }
+
+    castForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const n = current();
+      if (!n) return;
+      addCharacter(n, castForm.elements.name.value, castForm.elements.scope.value);
+      castForm.elements.name.value = "";
+    });
+
+    $("cast").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cast-del]");
+      const n = current();
+      if (!b || !n) return;
+      const [scope, id] = b.dataset.castDel.split(":");
+      const s = seriesOf(n.id);
+      const list = scope === "series" && s ? s.characters : n.characters;
+      const c = list.find((x) => x.id === id);
+      if (!c || !confirm(`Remove ${c.name}${scope === "series" ? " from the whole series" : ""}?`)) return;
+      list.splice(list.indexOf(c), 1);
+      persist();
+      renderCast();
+    });
+
+    // ---------- "/" character picker in tool notes ----------
+    const menu = document.createElement("div");
+    menu.style.display = "none";
+    menu.className = "fixed z-50 w-60 max-h-64 overflow-auto rounded-2xl bg-white ring-1 ring-black/15 shadow-soft p-1 text-sm";
+    menu.setAttribute("role", "listbox");
+    document.body.appendChild(menu);
+    const slash = { ta: null, start: -1, items: [], active: 0 };
+
+    function closeMenu() {
+      menu.style.display = "none";
+      slash.ta = null;
+    }
+
+    // Where the caret sits inside a textarea, via a hidden mirror element.
+    function caretPoint(ta, pos) {
+      const cs = getComputedStyle(ta);
+      const div = document.createElement("div");
+      ["boxSizing", "width", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "paddingTop", "paddingRight",
+        "paddingBottom", "paddingLeft", "fontStyle", "fontWeight", "fontSize", "lineHeight", "fontFamily", "letterSpacing", "wordSpacing", "tabSize"]
+        .forEach((k) => (div.style[k] = cs[k]));
+      Object.assign(div.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre-wrap", overflowWrap: "break-word", top: "0", left: "-9999px" });
+      div.textContent = ta.value.slice(0, pos);
+      const span = document.createElement("span");
+      span.textContent = "​";
+      div.appendChild(span);
+      document.body.appendChild(div);
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+      const pt = { top: span.offsetTop - ta.scrollTop + lh, left: span.offsetLeft };
+      div.remove();
+      const r = ta.getBoundingClientRect();
+      return { top: r.top + pt.top + 4, left: Math.min(r.left + pt.left, window.innerWidth - 250) };
+    }
+
+    function updateMenu(ta) {
+      const n = current();
+      const pos = ta.selectionStart;
+      if (!n || pos !== ta.selectionEnd) return closeMenu();
+      const before = ta.value.slice(0, pos);
+      const m = before.match(/(^|\s)\/([^\/\n]{0,40})$/);
+      if (!m) return closeMenu();
+      const query = m[2];
+      const q = query.trim().toLowerCase();
+      const cast = castOf(n);
+      const hits = cast.filter((c) => c.name.toLowerCase().includes(q));
+      // A space after "/" with nothing matching means it was just a slash.
+      if (!hits.length && /\s/.test(query)) return closeMenu();
+
+      const items = hits.map((c) => ({ type: "pick", name: c.name, scope: c.scope }));
+      const exact = cast.some((c) => c.name.toLowerCase() === q);
+      if (q && !exact) {
+        const s = seriesOf(n.id);
+        items.push({ type: "add", name: query.trim(), scope: "book", label: s ? "to this book" : "as a character" });
+        if (s) items.push({ type: "add", name: query.trim(), scope: "series", label: "to the series" });
+      }
+      if (!items.length) {
+        items.push({ type: "hint" });
+      }
+
+      slash.ta = ta;
+      slash.start = pos - query.length - 1;
+      slash.items = items;
+      slash.active = Math.min(slash.active, items.length - 1);
+      menu.innerHTML = items
+        .map((it, i) => {
+          if (it.type === "hint")
+            return `<p class="px-3 py-2 opacity-60">No characters yet. Keep typing a name to add one.</p>`;
+          const cls = `w-full text-left rounded-xl px-3 py-2 ${i === slash.active ? "bg-cc-outline" : "hover:bg-black/5"}`;
+          return it.type === "pick"
+            ? `<button type="button" role="option" data-slash-i="${i}" class="${cls}"><span class="font-semibold">${esc(it.name)}</span>${
+                it.scope === "series" ? ` <span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">Series</span>` : ""
+              }</button>`
+            : `<button type="button" role="option" data-slash-i="${i}" class="${cls}">+ Add <span class="font-semibold">“${esc(it.name)}”</span> ${it.label}</button>`;
+        })
+        .join("");
+      const pt = caretPoint(ta, slash.start);
+      menu.style.top = `${pt.top}px`;
+      menu.style.left = `${Math.max(8, pt.left)}px`;
+      menu.style.display = "block";
+    }
+
+    function choose(i) {
+      const it = slash.items[i];
+      const ta = slash.ta;
+      const n = current();
+      if (!it || it.type === "hint" || !ta || !n) return;
+      const c = it.type === "add" ? addCharacter(n, it.name, it.scope) : { name: it.name };
+      if (!c) return;
+      const end = ta.selectionStart;
+      const insert = c.name + " ";
+      ta.value = ta.value.slice(0, slash.start) + insert + ta.value.slice(end);
+      const caret = slash.start + insert.length;
+      ta.setSelectionRange(caret, caret);
+      closeMenu();
+      ta.focus();
+      // Let the tool save the note as if it were typed.
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    panel.addEventListener("input", (e) => {
+      if (e.target.tagName !== "TEXTAREA") return;
+      if (e.inputType && e.inputType.startsWith("insert") && e.data === "/") slash.active = 0;
+      updateMenu(e.target);
+    });
+    panel.addEventListener("keydown", (e) => {
+      if (!slash.ta || e.target !== slash.ta || menu.style.display === "none") return;
+      const count = slash.items.length;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        slash.active = (slash.active + (e.key === "ArrowDown" ? 1 : count - 1)) % count;
+        updateMenu(slash.ta);
+      } else if (e.key === "Enter" || e.key === "Tab") {
+        if (slash.items[slash.active]?.type === "hint") return closeMenu();
+        e.preventDefault();
+        choose(slash.active);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeMenu();
+      }
+    });
+    panel.addEventListener("click", (e) => {
+      if (e.target.tagName === "TEXTAREA") updateMenu(e.target);
+    });
+    panel.addEventListener("focusout", () => setTimeout(() => {
+      if (!menu.contains(document.activeElement)) closeMenu();
+    }, 0));
+    menu.addEventListener("mousedown", (e) => e.preventDefault()); // keep the textarea focused
+    menu.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-slash-i]");
+      if (b) choose(Number(b.dataset.slashI));
+    });
+    window.addEventListener("scroll", closeMenu, { passive: true });
+    window.addEventListener("resize", closeMenu);
+
     // ---------- project ----------
     function renderProject() {
       const n = current();
@@ -476,6 +697,8 @@
         editForm.elements.genre.value = n.genre || "";
         editForm.elements.logline.value = n.logline || "";
       }
+      renderCast();
+      closeMenu();
       panel.innerHTML = renderTool(n);
     }
 
