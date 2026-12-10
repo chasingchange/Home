@@ -383,6 +383,12 @@
               <input type="number" id="longRunInput" class="rp-input" min="0" step="0.5" placeholder="e.g. 5" />
               <p class="rp-hint">Your long runs start here and build toward race-ready, so the first weeks match what your legs can already do.</p>
             </div>
+
+            <div class="rp-row">
+              <p class="rp-field-title">Longest easy run you're willing to do <b id="easyMaxUnitLabel">(mi)</b></p>
+              <input type="number" id="easyMaxInput" class="rp-input" min="0" step="0.5" placeholder="e.g. 4" />
+              <p class="rp-hint">Optional. Easy runs will never go past this distance. Leave blank for no limit.</p>
+            </div>
           </section>
 
           <!-- Schedule -->
@@ -513,7 +519,7 @@
 
         const defaults = () => ({
           unit: "mi", dist: "5k", weeks: 8, raceDate: "", goal: "finish", goalTime: "",
-          prs: { "5k": "", "10k": "", half: "", full: "" }, longRunMi: null, days: DEFAULT_DAYS[4].slice(), liftDays: [],
+          prs: { "5k": "", "10k": "", half: "", full: "" }, longRunMi: null, easyMaxMi: null, days: DEFAULT_DAYS[4].slice(), liftDays: [],
         });
 
         // Whether this device had answers before this visit (checked before the first render saves).
@@ -656,7 +662,8 @@
         const half = (x) => Math.round(x * 2) / 2;
         function easyMi(longMi) {
           const [lo, hi] = EASY_MI[state.dist];
-          return Math.max(lo, Math.min(hi, half(longMi * 0.4)));
+          const ez = Math.max(lo, Math.min(hi, half(longMi * 0.4)));
+          return state.easyMaxMi ? Math.min(ez, state.easyMaxMi) : ez;
         }
 
         // One run's details, kept apart so the plan can show them in columns:
@@ -806,7 +813,7 @@
                 }
               });
               const raceIdx = days.findIndex((x) => x.type === "race");
-              days.forEach((x, idx) => { if (idx > raceIdx && x.type !== "rest") { setDay(x, "easy", { dist: 2, pace: p.easy, note: "Optional recovery shuffle, or rest" }); } });
+              days.forEach((x, idx) => { if (idx > raceIdx && x.type !== "rest") { setDay(x, "easy", { dist: state.easyMaxMi ? Math.min(2, state.easyMaxMi) : 2, pace: p.easy, note: "Optional recovery shuffle, or rest" }); } });
             }
             // strength / other training days: off-days become Strength; run days note it
             const lift = state.liftDays || [];
@@ -856,6 +863,7 @@
           sel.disabled = !!state.raceDate;
 
           $("#longUnitLabel").textContent = `(${unitShort()})`;
+          $("#easyMaxUnitLabel").textContent = `(${unitShort()})`;
           const placeholders = { "5k": "e.g. 24:30", "10k": "e.g. 52:00", half: "e.g. 1:55:00", full: "e.g. 4:10:00" };
           $("#goalTime").placeholder = placeholders[state.dist];
         }
@@ -1098,6 +1106,11 @@
           state.longRunMi = isFinite(v) && v > 0 ? (state.unit === "km" ? v / KM_PER_MI : v) : null;
           render();
         });
+        $("#easyMaxInput").addEventListener("input", (e) => {
+          const v = parseFloat(e.target.value);
+          state.easyMaxMi = isFinite(v) && v > 0 ? (state.unit === "km" ? v / KM_PER_MI : v) : null;
+          render();
+        });
         $$("[data-pr]").forEach((inp) => inp.addEventListener("input", () => { state.prs[inp.dataset.pr] = inp.value; render(); }));
         $("#toggleAllBtn").addEventListener("click", () => {
           const all = $$("#weeksList details");
@@ -1132,6 +1145,8 @@
         function syncLongRun() {
           const mi = state.longRunMi;
           $("#longRunInput").value = mi ? String(Math.round((state.unit === "km" ? mi * KM_PER_MI : mi) * 2) / 2) : "";
+          const em = state.easyMaxMi;
+          $("#easyMaxInput").value = em ? String(Math.round((state.unit === "km" ? em * KM_PER_MI : em) * 2) / 2) : "";
         }
 
         function syncInputs() {
