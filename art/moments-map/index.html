@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Moments Map | Chasing Change</title>
+    <meta
+      name="description"
+      content="Build your novel as a project: map its fifteen moments, lay out a timeline, keep your characters, and pace your word count to a finish date."
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Museo+Moderno:wght@500;700&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../shared.css" />
+    <script src="../../shared-global-nav.js" defer></script>
+    <script src="../../shared-global-footer.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../../shared-supabase-config.js"></script>
+    <script src="../../shared-tool-sync.js"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              cc: { text: "#071f35", bg: "#f5f5f7", outline: "#cceaff", card: "#ffffff" },
+            },
+            fontFamily: {
+              body: ["Muli", "Mulish", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+              heading: ["Raleway", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+              brand: ["Museo Moderno", "Raleway", "sans-serif"],
+            },
+            boxShadow: {
+              soft: "0 10px 30px rgba(7,31,53,0.10)",
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      .mm-input {
+        width: 100%;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(0, 0, 0, 0.15);
+        background: #fff;
+        padding: 0.5rem 0.75rem;
+        outline: none;
+      }
+      .mm-input:focus {
+        box-shadow: 0 0 0 2px #cceaff;
+      }
+      textarea.mm-input {
+        resize: vertical;
+        min-height: 5rem;
+      }
+      .mm-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.75rem;
+        padding: 0.5rem 1rem;
+        font-size: 0.875rem;
+        font-weight: 800;
+        transition: filter 0.15s, opacity 0.15s;
+      }
+      .mm-btn-primary {
+        background: #cceaff;
+        color: #071f35;
+      }
+      .mm-btn-primary:hover {
+        filter: brightness(0.95);
+      }
+      .mm-btn-dark {
+        background: #071f35;
+        color: #fff;
+      }
+      .mm-btn-dark:hover {
+        opacity: 0.9;
+      }
+      .mm-btn-ghost {
+        background: transparent;
+        color: #071f35;
+        border: 1px solid rgba(0, 0, 0, 0.15);
+      }
+      .mm-btn-ghost:hover {
+        background: rgba(0, 0, 0, 0.04);
+      }
+      .mm-icon-btn {
+        border-radius: 0.5rem;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: rgba(7, 31, 53, 0.7);
+      }
+      .mm-icon-btn:hover {
+        background: rgba(0, 0, 0, 0.06);
+        color: #071f35;
+      }
+      .mm-tab[aria-selected="true"] {
+        background: #071f35;
+        color: #fff;
+      }
+      .mm-choice[aria-pressed="true"] {
+        background: #071f35;
+        color: #fff;
+        border-color: #071f35;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-cc-bg text-cc-text font-body cc-page">
+    <div class="relative max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <header class="max-w-3xl mx-auto px-2 sm:px-6 pt-12 pb-6">
+        <h1 class="font-heading text-4xl sm:text-5xl lg:text-6xl font-extrabold text-cc-text">The Moments Map</h1>
+        <p class="mt-6 text-lg sm:text-xl text-cc-text/75">Every novel is a chain of moments. Map them, then write them.</p>
+        <p class="mt-4 max-w-3xl text-base text-cc-text/80">
+          Start a novel as a project, then connect the tools you need: the fifteen-moment map, a timeline, your cast of
+          characters, and a word counter that tells you how much to write each day.
+        </p>
+        <p id="syncStatus" class="mt-3 text-xs text-cc-text/60" aria-live="polite"></p>
+      </header>
+
+      <!-- Library view: all novels -->
+      <main id="libraryView" class="grid lg:grid-cols-[1fr_1.4fr] gap-5">
+        <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6 self-start">
+          <h2 class="text-2xl font-heading font-extrabold">Start a Novel</h2>
+          <p class="mt-2 text-sm opacity-80">Each novel is its own project. You can connect tools to it next.</p>
+          <form id="novelForm" class="mt-5 grid gap-4">
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Title</span>
+              <input id="novelTitle" type="text" required maxlength="120" placeholder="Working title" class="mm-input" />
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Genre <span class="font-normal opacity-60">(optional)</span></span>
+              <input id="novelGenre" type="text" maxlength="80" placeholder="Literary, thriller, fantasy…" class="mm-input" />
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Logline <span class="font-normal opacity-60">(optional)</span></span>
+              <textarea id="novelLogline" maxlength="400" rows="3" placeholder="One or two sentences on what the story is about." class="mm-input"></textarea>
+            </label>
+            <button type="submit" class="mm-btn mm-btn-primary mt-1">Create Novel</button>
+          </form>
+        </section>
+
+        <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6 self-start">
+          <h2 class="text-2xl font-heading font-extrabold">Your Novels</h2>
+          <div id="novelList" class="mt-4 grid gap-3"></div>
+        </section>
+      </main>
+
+      <!-- Project view: one novel -->
+      <main id="projectView" class="hidden">
+        <button id="backBtn" type="button" class="mm-icon-btn mb-3">← All novels</button>
+
+        <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p id="projGenre" class="text-xs font-bold uppercase tracking-wide opacity-60"></p>
+              <h2 id="projTitle" class="font-heading text-3xl sm:text-4xl font-extrabold break-words"></h2>
+              <p id="projLogline" class="mt-2 text-sm opacity-80 max-w-2xl"></p>
+            </div>
+            <div class="flex gap-2">
+              <button id="editNovelBtn" type="button" class="mm-btn mm-btn-ghost">Edit</button>
+              <button id="deleteNovelBtn" type="button" class="mm-btn mm-btn-ghost">Delete</button>
+            </div>
+          </div>
+
+          <form id="editNovelForm" class="hidden mt-4 grid gap-3">
+            <input id="editTitle" type="text" required maxlength="120" class="mm-input" aria-label="Title" />
+            <input id="editGenre" type="text" maxlength="80" placeholder="Genre" class="mm-input" aria-label="Genre" />
+            <textarea id="editLogline" maxlength="400" rows="3" placeholder="Logline" class="mm-input" aria-label="Logline"></textarea>
+            <div class="flex gap-2">
+              <button type="submit" class="mm-btn mm-btn-dark">Save</button>
+              <button id="cancelEditBtn" type="button" class="mm-btn mm-btn-ghost">Cancel</button>
+            </div>
+          </form>
+
+          <div class="mt-5 border-t border-black/10 pt-4">
+            <p class="text-sm font-semibold">Connected tools</p>
+            <div id="toolConnect" class="mt-2 flex flex-wrap gap-2"></div>
+          </div>
+        </section>
+
+        <nav id="toolTabs" class="mt-5 flex flex-wrap gap-2" role="tablist"></nav>
+        <div id="toolPanel" class="mt-4"></div>
+      </main>
+    </div>
+
+    <script>
+      const STORAGE_KEY = "chasing-change-moments-map";
+      const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+      const ACTS = [
+        {
+          name: "Act I — Establishment",
+          moments: [
+            ["Opening Image", "The first impression of the story. Establish tone, atmosphere, and visual identity."],
+            ["Status Quo", "Establish the protagonist's ordinary world, relationships, circumstances, and existing conflicts."],
+            ["Inciting Incident", "The event that disrupts the protagonist's ordinary existence."],
+            ["Main Character Want", "Establish what the protagonist consciously wants to achieve. What is driving them?"],
+            ["New Status Quo", "The protagonist enters a new reality following the inciting incident. The circumstances of the story are now different."],
+          ],
+        },
+        {
+          name: "Act II — Exploration and Escalation",
+          moments: [
+            ["Exploration", "The protagonist explores their new circumstances, tests possibilities, and begins pursuing their objective."],
+            ["Obstacle", "An external or internal force prevents the protagonist from progressing."],
+            ["Tactic", "The protagonist develops or employs a strategy to overcome the obstacle."],
+            ["Defeat / Apparent Victory", "A significant turning point. Either the protagonist suffers a major setback or believes they've achieved success. Both outcomes should change the direction of the story."],
+            ["Response", "The protagonist reacts to the consequences of that turning point. Their emotions, decisions, and behavior reveal their character."],
+            ["Disaster", "A major complication or reversal makes the situation considerably worse. The stakes escalate."],
+            ["The Wall", "The protagonist reaches their ultimate defeat. Their existing beliefs, tactics, and solutions are no longer sufficient. They appear to have nowhere left to go."],
+          ],
+        },
+        {
+          name: "Act III — Resolution",
+          moments: [
+            ["Climax", "The protagonist faces the central conflict in its most consequential form."],
+            ["Solution", "The central problem is resolved. The protagonist applies what they've learned, or demonstrates that they haven't changed."],
+            ["Resolution", "Show the aftermath and the new reality. Establish what has changed and what remains."],
+          ],
+        },
+      ];
+      const MOMENT_COUNT = ACTS.reduce((n, act) => n + act.moments.length, 0);
+      const ENDINGS = [
+        ["birth", "A birth", "Something new comes into being."],
+        ["death", "A death", "Something ends for good."],
+        ["both", "Both", "Something ends so something new can begin."],
+      ];
+
+      const TOOLS = [
+        { key: "moments", label: "Moments Map" },
+        { key: "timeline", label: "Timeline" },
+        { key: "characters", label: "Characters" },
+        { key: "words", label: "Word Counter" },
+      ];
+
+      // ---------- state ----------
+      const state = { view: "library", novelId: null, tab: null, editing: false, editingWords: false };
+
+      const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const fmt = (n) => new Intl.NumberFormat().format(Math.round(n || 0));
+      const todayISO = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const parseDay = (iso) => new Date(`${iso}T00:00:00`);
+      const prettyDate = (iso) =>
+        iso ? parseDay(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+
+      function loadData() {
+        try {
+          const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          if (data && Array.isArray(data.novels)) return data;
+        } catch {}
+        return { novels: [] };
+      }
+      let data = loadData();
+
+      function persist() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        if (toolSync) toolSync.save();
+      }
+
+      const toolSync = window.ToolSync
+        ? window.ToolSync.init("moments-map", {
+            statusEl: document.getElementById("syncStatus"),
+            getData: () => data,
+            setData: (incoming) => {
+              if (incoming && Array.isArray(incoming.novels)) {
+                data = incoming;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                if (state.novelId && !currentNovel()) state.view = "library";
+                render();
+              }
+            },
+          })
+        : null;
+
+      const currentNovel = () => data.novels.find((n) => n.id === state.novelId) || null;
+
+      function newNovel({ title, genre, logline }) {
+        return {
+          id: uid(),
+          title,
+          genre,
+          logline,
+          createdAt: todayISO(),
+          tools: ["moments"],
+          moments: {}, // index -> { notes, done }
+          ending: null, // birth | death | both
+          endingNotes: "",
+          timeline: [], // { id, when, title, notes }
+          characters: [], // { id, name, role, notes }
+          words: null, // { goal, startDate, startWords, mode, dueDate, dueMonth, current, log: [{date, total, added}] }
+        };
+      }
+
+      // ---------- library ----------
+      const libraryView = document.getElementById("libraryView");
+      const projectView = document.getElementById("projectView");
+
+      document.getElementById("novelForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = document.getElementById("novelTitle").value.trim();
+        if (!title) return;
+        const novel = newNovel({
+          title,
+          genre: document.getElementById("novelGenre").value.trim(),
+          logline: document.getElementById("novelLogline").value.trim(),
+        });
+        data.novels.unshift(novel);
+        persist();
+        e.target.reset();
+        openNovel(novel.id);
+      });
+
+      function momentsDone(novel) {
+        return Object.values(novel.moments || {}).filter((m) => m && m.done).length;
+      }
+
+      function renderLibrary() {
+        const list = document.getElementById("novelList");
+        if (!data.novels.length) {
+          list.innerHTML = `<div class="rounded-2xl border border-dashed border-black/20 bg-black/[0.02] p-4 text-sm">No novels yet. Start one to begin mapping.</div>`;
+          return;
+        }
+        list.innerHTML = data.novels
+          .map((n) => {
+            const done = momentsDone(n);
+            const tools = TOOLS.filter((t) => n.tools.includes(t.key)).map((t) => t.label).join(" · ");
+            const words = n.words ? ` · ${fmt(n.words.current)} / ${fmt(n.words.goal)} words` : "";
+            return `
+              <button type="button" data-open="${n.id}" class="text-left rounded-2xl bg-cc-bg ring-1 ring-black/5 p-4 hover:ring-cc-text/30 transition">
+                <p class="font-heading text-xl font-extrabold break-words">${esc(n.title)}</p>
+                ${n.genre ? `<p class="text-xs font-bold uppercase tracking-wide opacity-60 mt-0.5">${esc(n.genre)}</p>` : ""}
+                <p class="mt-2 text-sm opacity-80">${done} of ${MOMENT_COUNT} moments mapped${words}</p>
+                <p class="mt-1 text-xs opacity-60">${esc(tools || "No tools connected")}</p>
+              </button>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("novelList").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-open]");
+        if (btn) openNovel(btn.dataset.open);
+      });
+
+      function openNovel(id) {
+        state.view = "project";
+        state.novelId = id;
+        state.editing = false;
+        state.editingWords = false;
+        const n = currentNovel();
+        state.tab = n && n.tools.length ? n.tools[0] : null;
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      document.getElementById("backBtn").addEventListener("click", () => {
+        state.view = "library";
+        state.novelId = null;
+        render();
+      });
+
+      // ---------- project header ----------
+      document.getElementById("editNovelBtn").addEventListener("click", () => {
+        state.editing = true;
+        render();
+      });
+      document.getElementById("cancelEditBtn").addEventListener("click", () => {
+        state.editing = false;
+        render();
+      });
+      document.getElementById("editNovelForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const n = currentNovel();
+        const title = document.getElementById("editTitle").value.trim();
+        if (!n || !title) return;
+        n.title = title;
+        n.genre = document.getElementById("editGenre").value.trim();
+        n.logline = document.getElementById("editLogline").value.trim();
+        state.editing = false;
+        persist();
+        render();
+      });
+      document.getElementById("deleteNovelBtn").addEventListener("click", () => {
+        const n = currentNovel();
+        if (!n) return;
+        if (!confirm(`Delete "${n.title}" and everything connected to it? This can't be undone.`)) return;
+        data.novels = data.novels.filter((x) => x.id !== n.id);
+        persist();
+        state.view = "library";
+        state.novelId = null;
+        render();
+      });
+
+      document.getElementById("toolConnect").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-toggle-tool]");
+        const n = currentNovel();
+        if (!btn || !n) return;
+        const key = btn.dataset.toggleTool;
+        if (n.tools.includes(key)) {
+          const label = TOOLS.find((t) => t.key === key).label;
+          if (!confirm(`Disconnect ${label}? Its contents are kept and come back if you reconnect it.`)) return;
+          n.tools = n.tools.filter((t) => t !== key);
+          if (state.tab === key) state.tab = n.tools[0] || null;
+        } else {
+          n.tools = TOOLS.map((t) => t.key).filter((k) => k === key || n.tools.includes(k));
+          state.tab = key;
+        }
+        persist();
+        render();
+      });
+
+      document.getElementById("toolTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-tab]");
+        if (!btn) return;
+        state.tab = btn.dataset.tab;
+        render();
+      });
+
+      function renderProject() {
+        const n = currentNovel();
+        if (!n) {
+          state.view = "library";
+          return render();
+        }
+        document.getElementById("projTitle").textContent = n.title;
+        document.getElementById("projGenre").textContent = n.genre || "";
+        document.getElementById("projLogline").textContent = n.logline || "";
+
+        const editForm = document.getElementById("editNovelForm");
+        editForm.classList.toggle("hidden", !state.editing);
+        if (state.editing && !editForm.contains(document.activeElement)) {
+          document.getElementById("editTitle").value = n.title;
+          document.getElementById("editGenre").value = n.genre || "";
+          document.getElementById("editLogline").value = n.logline || "";
+        }
+
+        document.getElementById("toolConnect").innerHTML = TOOLS.map((t) => {
+          const on = n.tools.includes(t.key);
+          return `<button type="button" data-toggle-tool="${t.key}" class="mm-btn ${on ? "mm-btn-primary" : "mm-btn-ghost"}" aria-pressed="${on}">
+              ${on ? "✓" : "+"}&nbsp;${t.label}</button>`;
+        }).join("");
+
+        const tabs = document.getElementById("toolTabs");
+        tabs.innerHTML = n.tools
+          .map((key) => {
+            const t = TOOLS.find((x) => x.key === key);
+            return `<button type="button" role="tab" data-tab="${key}" aria-selected="${state.tab === key}" class="mm-tab mm-btn mm-btn-ghost">${t.label}</button>`;
+          })
+          .join("");
+
+        const panel = document.getElementById("toolPanel");
+        if (!state.tab || !n.tools.includes(state.tab)) {
+          panel.innerHTML = `<div class="rounded-3xl border border-dashed border-black/20 bg-black/[0.02] p-6 text-sm">Connect a tool above to start working on this novel.</div>`;
+          return;
+        }
+        const renderers = { moments: renderMoments, timeline: renderTimeline, characters: renderCharacters, words: renderWords };
+        panel.innerHTML = renderers[state.tab](n);
+      }
+
+      // ---------- moments map ----------
+      function renderMoments(n) {
+        const done = momentsDone(n);
+        let index = 0;
+        const acts = ACTS.map((act) => {
+          const cards = act.moments
+            .map(([name, prompt]) => {
+              const i = index++;
+              const m = n.moments[i] || {};
+              const isResolution = i === MOMENT_COUNT - 1;
+              const ending = isResolution
+                ? `
+                  <div class="mt-4 rounded-2xl bg-cc-bg ring-1 ring-black/5 p-4">
+                    <p class="text-sm font-semibold">Every ending is…</p>
+                    <div class="mt-2 grid sm:grid-cols-3 gap-2">
+                      ${ENDINGS.map(
+                        ([key, label, hint]) => `
+                        <button type="button" data-ending="${key}" aria-pressed="${n.ending === key}" class="mm-choice text-left rounded-xl border border-black/15 bg-white px-3 py-2">
+                          <span class="block text-sm font-extrabold">${label}</span>
+                          <span class="block text-xs opacity-75">${hint}</span>
+                        </button>`
+                      ).join("")}
+                    </div>
+                    <label class="grid gap-1 mt-3">
+                      <span class="text-xs font-semibold opacity-70">What is born, what dies, or both?</span>
+                      <textarea data-field="endingNotes" rows="2" class="mm-input" placeholder="Name it.">${esc(n.endingNotes)}</textarea>
+                    </label>
+                  </div>`
+                : "";
+              return `
+                <article class="rounded-2xl bg-white ring-1 ${m.done ? "ring-cc-text/30" : "ring-black/10"} p-4">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <p class="text-xs font-bold uppercase tracking-wide opacity-50">Moment ${i + 1}</p>
+                      <h4 class="font-heading text-lg font-extrabold">${name}</h4>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-semibold whitespace-nowrap cursor-pointer">
+                      <input type="checkbox" data-done="${i}" ${m.done ? "checked" : ""} class="h-4 w-4 accent-[#071f35]" />
+                      Mapped
+                    </label>
+                  </div>
+                  <p class="mt-1 text-sm opacity-75">${prompt}</p>
+                  <textarea data-moment="${i}" rows="3" class="mm-input mt-3" placeholder="What happens here in your story?">${esc(m.notes)}</textarea>
+                  ${ending}
+                </article>`;
+            })
+            .join("");
+          return `
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <h3 class="font-heading text-2xl font-extrabold">${act.name}</h3>
+              <div class="mt-4 grid gap-3">${cards}</div>
+            </section>`;
+        }).join("");
+
+        return `
+          <div class="grid gap-5">
+            <div class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5">
+              <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wide">
+                <span>Moments mapped</span><span>${done} / ${MOMENT_COUNT}</span>
+              </div>
+              <div class="mt-2 h-2 rounded-full bg-black/10 overflow-hidden">
+                <div class="h-full bg-cc-text/70" style="width:${(done / MOMENT_COUNT) * 100}%"></div>
+              </div>
+            </div>
+            ${acts}
+          </div>`;
+      }
+
+      // ---------- timeline ----------
+      function renderTimeline(n) {
+        const items = n.timeline.length
+          ? n.timeline
+              .map(
+                (ev, i) => `
+              <li class="relative pl-8">
+                <span class="absolute left-0 top-5 h-3 w-3 rounded-full bg-cc-text ring-4 ring-cc-outline"></span>
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      ${ev.when ? `<p class="text-xs font-bold uppercase tracking-wide opacity-60">${esc(ev.when)}</p>` : ""}
+                      <p class="font-heading text-lg font-extrabold break-words">${esc(ev.title)}</p>
+                    </div>
+                    <div class="flex">
+                      <button type="button" class="mm-icon-btn" data-tl-move="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
+                      <button type="button" class="mm-icon-btn" data-tl-move="${i}:1" ${i === n.timeline.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+                      <button type="button" class="mm-icon-btn" data-tl-del="${ev.id}" aria-label="Delete event">✕</button>
+                    </div>
+                  </div>
+                  ${ev.notes ? `<p class="mt-1 text-sm opacity-80 whitespace-pre-line">${esc(ev.notes)}</p>` : ""}
+                </div>
+              </li>`
+              )
+              .join("")
+          : `<li class="rounded-2xl border border-dashed border-black/20 bg-black/[0.02] p-4 text-sm">No events yet. Add the first thing that happens.</li>`;
+
+        return `
+          <div class="grid lg:grid-cols-[1fr_1.4fr] gap-5">
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6 self-start">
+              <h3 class="font-heading text-2xl font-extrabold">Add an Event</h3>
+              <p class="mt-2 text-sm opacity-80">Track the story's chronology. "When" can be a date, a chapter, or "Year 3, winter".</p>
+              <form id="timelineForm" class="mt-4 grid gap-3">
+                <input name="when" type="text" maxlength="80" placeholder="When" class="mm-input" aria-label="When" />
+                <input name="title" type="text" required maxlength="140" placeholder="What happens" class="mm-input" aria-label="What happens" />
+                <textarea name="notes" rows="3" maxlength="2000" placeholder="Details (optional)" class="mm-input" aria-label="Details"></textarea>
+                <button type="submit" class="mm-btn mm-btn-primary">Add to Timeline</button>
+              </form>
+            </section>
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <h3 class="font-heading text-2xl font-extrabold">Timeline</h3>
+              <ol class="mt-4 grid gap-3 relative before:absolute before:left-[5px] before:top-2 before:bottom-2 before:w-0.5 before:bg-black/10">${items}</ol>
+            </section>
+          </div>`;
+      }
+
+      // ---------- characters ----------
+      function renderCharacters(n) {
+        const cards = n.characters.length
+          ? n.characters
+              .map(
+                (c) => `
+              <article class="rounded-2xl bg-white ring-1 ring-black/10 p-4">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="font-heading text-lg font-extrabold break-words">${esc(c.name)}</p>
+                    ${c.role ? `<p class="text-xs font-bold uppercase tracking-wide opacity-60">${esc(c.role)}</p>` : ""}
+                  </div>
+                  <button type="button" class="mm-icon-btn" data-char-del="${c.id}" aria-label="Delete character">✕</button>
+                </div>
+                <textarea data-char-notes="${c.id}" rows="3" class="mm-input mt-3" placeholder="Wants, fears, look, voice…">${esc(c.notes)}</textarea>
+              </article>`
+              )
+              .join("")
+          : `<div class="rounded-2xl border border-dashed border-black/20 bg-black/[0.02] p-4 text-sm">No characters yet.</div>`;
+
+        return `
+          <div class="grid lg:grid-cols-[1fr_1.4fr] gap-5">
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6 self-start">
+              <h3 class="font-heading text-2xl font-extrabold">Add a Character</h3>
+              <form id="characterForm" class="mt-4 grid gap-3">
+                <input name="name" type="text" required maxlength="100" placeholder="Name" class="mm-input" aria-label="Name" />
+                <input name="role" type="text" maxlength="80" placeholder="Role (protagonist, mentor, rival…)" class="mm-input" aria-label="Role" list="roleOptions" />
+                <datalist id="roleOptions">
+                  <option value="Protagonist"></option><option value="Antagonist"></option><option value="Mentor"></option>
+                  <option value="Love interest"></option><option value="Ally"></option><option value="Rival"></option>
+                </datalist>
+                <textarea name="notes" rows="3" maxlength="4000" placeholder="Notes (optional)" class="mm-input" aria-label="Notes"></textarea>
+                <button type="submit" class="mm-btn mm-btn-primary">Add Character</button>
+              </form>
+            </section>
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <h3 class="font-heading text-2xl font-extrabold">Cast <span class="text-base opacity-60">(${n.characters.length})</span></h3>
+              <div class="mt-4 grid sm:grid-cols-2 gap-3">${cards}</div>
+            </section>
+          </div>`;
+      }
+
+      // ---------- word counter ----------
+      function finishDateOf(w) {
+        if (w.mode === "month" && w.dueMonth) {
+          const [y, m] = w.dueMonth.split("-").map(Number);
+          const last = new Date(y, m, 0); // last day of that month
+          return `${y}-${String(m).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
+        }
+        return w.dueDate;
+      }
+
+      function wordStats(w) {
+        const today = todayISO();
+        const finish = finishDateOf(w);
+        const remaining = Math.max(0, w.goal - w.current);
+        // Days left counts today, so on the finish day you still have one day.
+        const daysLeft = Math.max(0, Math.round((parseDay(finish) - parseDay(today)) / MS_PER_DAY) + 1);
+        const todayEntry = w.log.filter((l) => l.date === today).reduce((s, l) => s + l.added, 0);
+        // Today's target is set from where you stood at the start of today, so writing today doesn't move it.
+        const startOfToday = w.current - todayEntry;
+        const perDayToday = daysLeft > 0 ? Math.ceil(Math.max(0, w.goal - startOfToday) / daysLeft) : remaining;
+        const totalDays = Math.max(1, Math.round((parseDay(finish) - parseDay(w.startDate)) / MS_PER_DAY) + 1);
+        const elapsed = Math.min(totalDays, Math.max(0, Math.round((parseDay(today) - parseDay(w.startDate)) / MS_PER_DAY) + 1));
+        const expected = Math.round(w.startWords + ((w.goal - w.startWords) * elapsed) / totalDays);
+        return { today, finish, remaining, daysLeft, todayEntry, perDayToday, expected };
+      }
+
+      function renderWords(n) {
+        const w = n.words;
+        const nowMonth = todayISO().slice(0, 7);
+        const setupForm = (existing) => `
+          <form id="wordSetupForm" class="mt-4 grid gap-4">
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Total word goal</span>
+              <input name="goal" type="number" min="1" step="1" required placeholder="80000" value="${existing ? existing.goal : ""}" class="mm-input" />
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm font-semibold">Words already written</span>
+              <input name="current" type="number" min="0" step="1" value="${existing ? existing.current : 0}" class="mm-input" />
+            </label>
+            <fieldset class="grid gap-2">
+              <legend class="text-sm font-semibold">Finish by</legend>
+              <div class="flex gap-2">
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="date" ${!existing || existing.mode !== "month" ? "checked" : ""} /> A specific day</label>
+                <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="month" ${existing && existing.mode === "month" ? "checked" : ""} /> Sometime in a month</label>
+              </div>
+              <input name="dueDate" type="date" min="${todayISO()}" value="${existing && existing.dueDate ? existing.dueDate : ""}" class="mm-input" aria-label="Finish day" />
+              <input name="dueMonth" type="month" min="${nowMonth}" value="${existing && existing.dueMonth ? existing.dueMonth : ""}" class="mm-input" aria-label="Finish month" />
+              <p class="text-xs opacity-60">Picking a month aims for the last day of that month.</p>
+            </fieldset>
+            <p id="wordSetupError" class="hidden text-sm font-semibold text-red-700"></p>
+            <div class="flex gap-2">
+              <button type="submit" class="mm-btn mm-btn-primary">${existing ? "Save Goal" : "Set My Pace"}</button>
+              ${existing ? `<button type="button" id="cancelWordEdit" class="mm-btn mm-btn-ghost">Cancel</button>` : ""}
+            </div>
+          </form>`;
+
+        if (!w || state.editingWords) {
+          return `
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6 max-w-xl">
+              <h3 class="font-heading text-2xl font-extrabold">${w ? "Edit Your Goal" : "Set Your Word Goal"}</h3>
+              <p class="mt-2 text-sm opacity-80">Tell us how many words you want and when you want to finish. We'll tell you how much to write each day.</p>
+              ${setupForm(w)}
+            </section>`;
+        }
+
+        const s = wordStats(w);
+        const pct = w.goal ? Math.min(100, (w.current / w.goal) * 100) : 0;
+        const expPct = w.goal ? Math.min(100, (s.expected / w.goal) * 100) : 0;
+        const gap = w.current - s.expected;
+        let status;
+        if (s.remaining === 0) status = "You hit your word goal. The draft is done!";
+        else if (s.daysLeft === 0) status = `Your finish date has passed with ${fmt(s.remaining)} words to go. Edit your goal to set a new date.`;
+        else if (s.todayEntry >= s.perDayToday) status = `Today's target is done. ${fmt(s.todayEntry)} words written today.`;
+        else
+          status = `${fmt(s.perDayToday - s.todayEntry)} more words today to stay on pace. You're ${fmt(Math.abs(gap))} words ${gap >= 0 ? "ahead of" : "behind"} schedule.`;
+
+        const log = w.log
+          .slice()
+          .reverse()
+          .slice(0, 30)
+          .map(
+            (l) => `
+            <li class="flex items-center justify-between rounded-xl bg-white ring-1 ring-black/10 px-3 py-2 text-sm">
+              <span>${prettyDate(l.date)}</span>
+              <span><span class="font-extrabold ${l.added < 0 ? "text-red-700" : ""}">${l.added >= 0 ? "+" : ""}${fmt(l.added)}</span> <span class="opacity-60">→ ${fmt(l.total)}</span></span>
+            </li>`
+          )
+          .join("");
+
+        return `
+          <div class="grid lg:grid-cols-2 gap-5">
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-heading text-2xl font-extrabold">Write Today</h3>
+                  <p class="text-sm opacity-75 mt-1">Finish by ${prettyDate(s.finish)} · ${s.daysLeft} day${s.daysLeft === 1 ? "" : "s"} left</p>
+                </div>
+                <button type="button" id="editWordGoal" class="mm-icon-btn">Edit goal</button>
+              </div>
+
+              <div class="mt-4 rounded-2xl bg-cc-text text-white p-5">
+                <p class="text-xs font-bold uppercase tracking-wide opacity-70">Words per day</p>
+                <p class="font-heading text-5xl font-extrabold mt-1">${fmt(s.perDayToday)}</p>
+                <p class="text-sm opacity-80 mt-1">Written today: ${fmt(s.todayEntry)}</p>
+              </div>
+
+              <form id="wordUpdateForm" class="mt-4 grid gap-1">
+                <span class="text-sm font-semibold">Update your total word count</span>
+                <div class="flex gap-2">
+                  <input name="total" type="number" min="0" step="1" required value="${w.current}" class="mm-input" aria-label="Current total word count" />
+                  <button type="submit" class="mm-btn mm-btn-dark">Update</button>
+                </div>
+                <p class="text-xs opacity-60">Enter the full manuscript count. We work out how many words you added.</p>
+              </form>
+              <p id="wordUpdateMsg" class="mt-2 text-sm font-semibold" aria-live="polite"></p>
+
+              <p class="mt-4 rounded-xl border border-black/10 bg-white p-3 text-sm font-semibold">${status}</p>
+            </section>
+
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <h3 class="font-heading text-2xl font-extrabold">Progress</h3>
+              <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-3"><dt class="font-semibold opacity-70">Goal</dt><dd class="mt-1 text-lg font-extrabold">${fmt(w.goal)}</dd></div>
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-3"><dt class="font-semibold opacity-70">Written</dt><dd class="mt-1 text-lg font-extrabold">${fmt(w.current)}</dd></div>
+                <div class="rounded-2xl bg-white ring-1 ring-black/10 p-3"><dt class="font-semibold opacity-70">Left</dt><dd class="mt-1 text-lg font-extrabold">${fmt(s.remaining)}</dd></div>
+              </dl>
+              <div class="mt-4 grid gap-2">
+                <div>
+                  <div class="flex justify-between text-xs font-semibold uppercase tracking-wide"><span>Expected by today</span><span>${Math.round(expPct)}%</span></div>
+                  <div class="mt-1 h-2 rounded-full bg-black/10 overflow-hidden"><div class="h-full bg-cc-text/40" style="width:${expPct}%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold uppercase tracking-wide"><span>Actual</span><span>${Math.round(pct)}%</span></div>
+                  <div class="mt-1 h-2 rounded-full bg-black/10 overflow-hidden"><div class="h-full bg-cc-text" style="width:${pct}%"></div></div>
+                </div>
+              </div>
+              <h4 class="mt-5 text-sm font-semibold">Writing log</h4>
+              <ul class="mt-2 grid gap-2">${log || `<li class="text-sm opacity-60">Updates you make will show here.</li>`}</ul>
+            </section>
+          </div>`;
+      }
+
+      // ---------- panel events (delegated) ----------
+      const panel = document.getElementById("toolPanel");
+
+      panel.addEventListener("input", (e) => {
+        const n = currentNovel();
+        if (!n) return;
+        const t = e.target;
+        if (t.dataset.moment !== undefined) {
+          const i = t.dataset.moment;
+          n.moments[i] = { ...(n.moments[i] || {}), notes: t.value };
+          persist();
+        } else if (t.dataset.field === "endingNotes") {
+          n.endingNotes = t.value;
+          persist();
+        } else if (t.dataset.charNotes) {
+          const c = n.characters.find((x) => x.id === t.dataset.charNotes);
+          if (c) {
+            c.notes = t.value;
+            persist();
+          }
+        }
+      });
+
+      panel.addEventListener("change", (e) => {
+        const n = currentNovel();
+        if (!n) return;
+        const t = e.target;
+        if (t.dataset.done !== undefined) {
+          const i = t.dataset.done;
+          n.moments[i] = { ...(n.moments[i] || {}), done: t.checked };
+          persist();
+          render();
+        }
+        if (t.name === "mode") syncModeInputs();
+      });
+
+      panel.addEventListener("click", (e) => {
+        const n = currentNovel();
+        if (!n) return;
+        const t = e.target.closest("button");
+        if (!t) return;
+        if (t.dataset.ending) {
+          n.ending = n.ending === t.dataset.ending ? null : t.dataset.ending;
+          persist();
+          render();
+        } else if (t.dataset.tlMove) {
+          const [i, dir] = t.dataset.tlMove.split(":").map(Number);
+          const j = i + dir;
+          if (j < 0 || j >= n.timeline.length) return;
+          [n.timeline[i], n.timeline[j]] = [n.timeline[j], n.timeline[i]];
+          persist();
+          render();
+        } else if (t.dataset.tlDel) {
+          n.timeline = n.timeline.filter((x) => x.id !== t.dataset.tlDel);
+          persist();
+          render();
+        } else if (t.dataset.charDel) {
+          const c = n.characters.find((x) => x.id === t.dataset.charDel);
+          if (c && !confirm(`Remove ${c.name}?`)) return;
+          n.characters = n.characters.filter((x) => x.id !== t.dataset.charDel);
+          persist();
+          render();
+        } else if (t.id === "editWordGoal") {
+          state.editingWords = true;
+          render();
+        } else if (t.id === "cancelWordEdit") {
+          state.editingWords = false;
+          render();
+        }
+      });
+
+      panel.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const n = currentNovel();
+        if (!n) return;
+        const f = e.target;
+        const fd = new FormData(f);
+
+        if (f.id === "timelineForm") {
+          const title = String(fd.get("title") || "").trim();
+          if (!title) return;
+          n.timeline.push({ id: uid(), when: String(fd.get("when") || "").trim(), title, notes: String(fd.get("notes") || "").trim() });
+        } else if (f.id === "characterForm") {
+          const name = String(fd.get("name") || "").trim();
+          if (!name) return;
+          n.characters.push({ id: uid(), name, role: String(fd.get("role") || "").trim(), notes: String(fd.get("notes") || "").trim() });
+        } else if (f.id === "wordSetupForm") {
+          const err = document.getElementById("wordSetupError");
+          const goal = Math.floor(Number(fd.get("goal")));
+          const current = Math.max(0, Math.floor(Number(fd.get("current") || 0)));
+          const mode = fd.get("mode") === "month" ? "month" : "date";
+          const dueDate = String(fd.get("dueDate") || "");
+          const dueMonth = String(fd.get("dueMonth") || "");
+          const fail = (msg) => {
+            err.textContent = msg;
+            err.classList.remove("hidden");
+          };
+          if (!goal || goal < 1) return fail("Enter a word goal.");
+          if (mode === "date" && !dueDate) return fail("Pick the day you want to finish.");
+          if (mode === "month" && !dueMonth) return fail("Pick the month you want to finish.");
+          const draft = { mode, dueDate: mode === "date" ? dueDate : "", dueMonth: mode === "month" ? dueMonth : "" };
+          if (finishDateOf(draft) < todayISO()) return fail("Your finish date needs to be today or later.");
+
+          const prev = n.words;
+          const today = todayISO();
+          const log = prev ? prev.log.slice() : [];
+          if (prev && current !== prev.current) {
+            log.push({ date: today, total: current, added: current - prev.current });
+          }
+          n.words = {
+            goal,
+            current,
+            ...draft,
+            // A fresh goal restarts the pace line from today.
+            startDate: prev && prev.goal === goal && prev.startDate <= today ? prev.startDate : today,
+            startWords: prev && prev.goal === goal ? prev.startWords : current,
+            log,
+          };
+          state.editingWords = false;
+        } else if (f.id === "wordUpdateForm") {
+          const w = n.words;
+          const total = Math.max(0, Math.floor(Number(fd.get("total"))));
+          if (!w || Number.isNaN(total)) return;
+          const added = total - w.current;
+          if (added !== 0) {
+            w.log.push({ date: todayISO(), total, added });
+            w.current = total;
+          }
+          persist();
+          render();
+          const msg = document.getElementById("wordUpdateMsg");
+          if (msg)
+            msg.textContent =
+              added > 0 ? `Nice: you wrote ${fmt(added)} words.` : added < 0 ? `Trimmed ${fmt(-added)} words. Editing counts too.` : "No change since your last update.";
+          return;
+        }
+        persist();
+        render();
+      });
+
+      function syncModeInputs() {
+        const form = document.getElementById("wordSetupForm");
+        if (!form) return;
+        const mode = form.querySelector('input[name="mode"]:checked').value;
+        form.querySelector('input[name="dueDate"]').classList.toggle("hidden", mode !== "date");
+        form.querySelector('input[name="dueMonth"]').classList.toggle("hidden", mode !== "month");
+      }
+
+      // ---------- render ----------
+      function render() {
+        const isLibrary = state.view === "library";
+        libraryView.classList.toggle("hidden", !isLibrary);
+        projectView.classList.toggle("hidden", isLibrary);
+        if (isLibrary) {
+          state.editingWords = false;
+          renderLibrary();
+        } else {
+          renderProject();
+          syncModeInputs();
+        }
+      }
+
+      render();
+    </script>
+  </body>
+</html>
