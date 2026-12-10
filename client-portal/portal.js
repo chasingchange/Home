@@ -11474,7 +11474,10 @@
   // Portal column: not invited, invited, opened the invite, active
   // (last active). Dates come from coach_client_logins().
   function agoText(iso){
-    var d = new Date(iso), days = Math.floor((Date.now() - d.getTime()) / 86400000);
+    // Calendar days in the viewer's own time zone, so 8 PM last night reads
+    // "yesterday" rather than "today" (it's under 24 hours ago).
+    var d = new Date(iso), day = new Date(d); day.setHours(0,0,0,0);
+    var days = Math.round((todayStart() - day) / 86400000);
     if (days <= 0) return 'today';
     if (days === 1) return 'yesterday';
     if (days < 14) return days + ' days ago';
