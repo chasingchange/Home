@@ -995,6 +995,7 @@
     var answers = (sub.answers && typeof sub.answers === 'object') ? sub.answers : {};
     var rows = '';
     preCallFields.forEach(function(f){
+      if (f.key === 'coaching_call_objective') return;   // already shown above as "Their focus"
       var v = f.custom ? answers[f.key] : sub[f.key];
       if (v == null || (Array.isArray(v) ? !v.length : !String(v).trim())) return;
       var html;
