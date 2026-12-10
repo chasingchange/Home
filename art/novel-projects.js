@@ -47,6 +47,7 @@
     c = c && typeof c === "object" ? c : {};
     c.id = c.id || uid();
     c.name = String(c.name || "");
+    c.familyName = String(c.familyName || "").trim();
     c.role = c.role || "";
     c.notes = c.notes || "";
     c.status = c.status || "";
@@ -54,6 +55,14 @@
     c.relations = Array.isArray(c.relations) ? c.relations.filter((r) => r && r.to && RELATIONS[r.type]) : [];
     c.events = Array.isArray(c.events) ? c.events.filter((e) => e && (e.when || e.what)) : [];
     return c;
+  }
+
+  // "Arya" + "Stark" -> "Arya Stark" (and "Arya Stark" + "Stark" stays as it is).
+  function fullName(c) {
+    const name = String(c.name || "").trim();
+    const fam = String(c.familyName || "").trim();
+    if (!fam || name.toLowerCase().split(/\s+/).includes(fam.toLowerCase())) return name;
+    return `${name} ${fam}`;
   }
 
   const hashOf = (str) => [...String(str)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -131,6 +140,8 @@
   function mount(opts) {
     const { root, statusEl, toolName, otherTool, renderTool, summary } = opts;
     // opts.noteSources(novel) -> [{ label, text }]: the tool's notes, for character timelines.
+    // opts.showCast === false hides the cast strip (The Character Studio has its own).
+    const otherTools = [].concat(otherTool || []);
 
     let data = normalize(
       (() => {
@@ -223,24 +234,23 @@
             </div>
           </form>
 
-          <div class="mt-5 border-t border-black/10 pt-4">
+          <div class="mt-5 border-t border-black/10 pt-4 ${opts.showCast === false ? "hidden" : ""}">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <p class="text-sm font-semibold">Characters</p>
+              <p class="text-sm font-semibold">Characters <a href="../characters/" class="ml-2 text-xs font-semibold underline underline-offset-2 opacity-70">Open The Character Studio →</a></p>
               <p class="text-xs opacity-60">Type <kbd class="rounded bg-black/5 px-1 font-bold">/</kbd> in any note to drop in a name. Hover a name for their card; click one to edit.</p>
             </div>
             <div data-np="cast" class="mt-2 flex flex-wrap gap-2"></div>
             <form data-np="castForm" class="mt-3 flex flex-wrap gap-2">
               <input name="name" type="text" required maxlength="100" placeholder="Character name" class="mm-input flex-1 min-w-[10rem]" aria-label="Character name" />
-              <select name="scope" class="mm-input w-auto" aria-label="Add to"></select>
               <button type="submit" class="mm-btn mm-btn-primary">Add</button>
             </form>
           </div>
 
           ${
-            otherTool
-              ? `<div class="mt-5 border-t border-black/10 pt-4 text-sm">
-                  <a href="${otherTool.url}" class="font-semibold underline underline-offset-2">Open this novel in ${esc(otherTool.name)} →</a>
-                </div>`
+            otherTools.length
+              ? `<div class="mt-5 border-t border-black/10 pt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">${otherTools
+                  .map((t) => `<a href="${t.url}" class="font-semibold underline underline-offset-2">Open this novel in ${esc(t.name)} →</a>`)
+                  .join("")}</div>`
               : ""
           }
         </section>
@@ -578,30 +588,53 @@
 
 
     // ---------- characters (book + series) ----------
-    // Every character the open novel can use: its own, then its series'.
-    function castOf(n) {
+    // The books of the open novel's series (or just the novel), in order.
+    const booksOf = (n) => {
       const s = seriesOf(n.id);
-      const own = n.characters.map((c) => ({ ...c, scope: "book" }));
-      const shared = s ? s.characters.map((c) => ({ ...c, scope: "series" })) : [];
-      const seen = new Set();
-      return own.concat(shared).filter((c) => {
-        const k = c.name.trim().toLowerCase();
-        if (!k || seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
+      return s ? s.bookIds.map((id) => data.novels.find((x) => x.id === id)).filter(Boolean) : [n];
+    };
+
+    // Where each character lives: the series list, or the book that first had them.
+    // Books in the same series share one cast, so every book's characters show in every book.
+    function holders(n) {
+      const s = seriesOf(n.id);
+      const out = [{ list: n.characters, scope: "book", book: n }];
+      if (s) {
+        out.push({ list: s.characters, scope: "series", book: null });
+        booksOf(n).forEach((b) => b !== n && out.push({ list: b.characters, scope: "book", book: b }));
+      }
+      return out;
     }
 
-    function addCharacter(n, name, scope) {
+    function castOf(n) {
+      const s = seriesOf(n.id);
+      const seen = new Set();
+      const out = [];
+      holders(n).forEach(({ list, scope, book }) =>
+        list.forEach((c) => {
+          const k = fullName(c).toLowerCase();
+          if (!k || seen.has(k)) return;
+          seen.add(k);
+          const from = s && book ? `Book ${s.bookIds.indexOf(book.id) + 1}` : "";
+          out.push({ ...c, scope: s ? "series" : "book", from });
+        })
+      );
+      return out;
+    }
+
+    // In a series, new characters belong to the whole series.
+    function addCharacter(n, name, _scope, extra = {}) {
       name = name.trim().slice(0, 100);
       if (!name) return null;
-      const existing = castOf(n).find((c) => c.name.toLowerCase() === name.toLowerCase());
+      const familyName = String(extra.familyName || "").trim().slice(0, 80);
+      const key = fullName({ name, familyName }).toLowerCase();
+      const existing = castOf(n).find((c) => fullName(c).toLowerCase() === key);
       if (existing) return existing;
       const s = seriesOf(n.id);
       const used = new Set(castOf(n).map((x) => x.color));
       const color = PALETTE.find((p) => !used.has(p)) || PALETTE[hashOf(name.toLowerCase()) % PALETTE.length];
-      const c = normalizeChar({ id: uid(), name, color });
-      (scope === "series" && s ? s.characters : n.characters).push(c);
+      const c = normalizeChar({ id: uid(), name, familyName, color });
+      (s ? s.characters : n.characters).push(c);
       persist();
       renderCast();
       refreshHighlights();
@@ -611,32 +644,26 @@
     function renderCast() {
       const n = current();
       if (!n) return;
-      const s = seriesOf(n.id);
       const cast = castOf(n);
       $("cast").innerHTML = cast.length
         ? cast
             .map(
               (c) => `<span class="inline-flex items-center gap-1 rounded-full ring-1 ring-black/10 pl-1 pr-1 py-1 text-sm font-semibold" style="background:${bubbleColor(c)}">
-                <button type="button" class="rounded-full px-2 hover:bg-black/5" data-char-edit="${c.id}" data-char-hover="${c.id}" title="Edit ${esc(c.name)}">${esc(c.name)}${
+                <button type="button" class="rounded-full px-2 hover:bg-black/5" data-char-edit="${c.id}" data-char-hover="${c.id}" title="Edit ${esc(fullName(c))}">${esc(fullName(c))}${
                   c.status ? ` <span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-60">· ${esc(c.status)}</span>` : ""
-                }${c.scope === "series" ? ` <span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">Series</span>` : ""}</button>
+                }${c.from ? ` <span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">${esc(c.from)}</span>` : ""}</button>
                 <button type="button" class="mm-icon-btn" data-cast-del="${c.scope}:${c.id}" aria-label="Remove ${esc(c.name)}">✕</button>
               </span>`
             )
             .join("")
         : `<p class="text-sm opacity-60">No characters yet.</p>`;
-      const sel = castForm.elements.scope;
-      sel.innerHTML = s
-        ? `<option value="book">This book</option><option value="series">Whole series</option>`
-        : `<option value="book">This book</option>`;
-      sel.classList.toggle("hidden", !s);
     }
 
     castForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const n = current();
       if (!n) return;
-      addCharacter(n, castForm.elements.name.value, castForm.elements.scope.value);
+      addCharacter(n, castForm.elements.name.value);
       castForm.elements.name.value = "";
     });
 
@@ -647,11 +674,9 @@
       const n = current();
       if (!b || !n) return;
       const [scope, id] = b.dataset.castDel.split(":");
-      const s = seriesOf(n.id);
-      const list = scope === "series" && s ? s.characters : n.characters;
-      const c = list.find((x) => x.id === id);
-      if (!c || !confirm(`Remove ${c.name}${scope === "series" ? " from the whole series" : ""}?`)) return;
-      removeChar({ c, list });
+      const f = findChar(id);
+      if (!f || !confirm(`Remove ${fullName(f.c)}${scope === "series" ? " from the whole series" : ""}?`)) return;
+      removeChar(f);
       persist();
       renderCast();
       refreshHighlights();
@@ -700,16 +725,22 @@
       const query = m[2];
       const q = query.trim().toLowerCase();
       const cast = castOf(n);
-      const hits = cast.filter((c) => c.name.toLowerCase().includes(q));
+      const hits = cast.filter((c) => fullName(c).toLowerCase().includes(q) || c.aliases.some((a) => a.toLowerCase().includes(q)));
       // A space after "/" with nothing matching means it was just a slash.
       if (!hits.length && /\s/.test(query)) return closeMenu();
 
-      const items = hits.map((c) => ({ type: "pick", name: c.name, color: c.color, scope: c.scope }));
-      const exact = cast.some((c) => c.name.toLowerCase() === q);
+      // Drop in the first name, or the full name when two characters share a first name.
+      const items = hits.map((c) => ({
+        type: "pick",
+        name: fullName(c),
+        insert: cast.filter((o) => o.name.toLowerCase() === c.name.toLowerCase()).length > 1 ? fullName(c) : c.name,
+        color: c.color,
+        from: c.from,
+      }));
+      const exact = cast.some((c) => c.name.toLowerCase() === q || fullName(c).toLowerCase() === q);
       if (q && !exact) {
         const s = seriesOf(n.id);
-        items.push({ type: "add", name: query.trim(), scope: "book", label: s ? "to this book" : "as a character" });
-        if (s) items.push({ type: "add", name: query.trim(), scope: "series", label: "to the series" });
+        items.push({ type: "add", name: query.trim(), label: s ? "to the series" : "as a character" });
       }
       if (!items.length) {
         items.push({ type: "hint" });
@@ -726,7 +757,7 @@
           const cls = `w-full text-left rounded-xl px-3 py-2 ${i === slash.active ? "bg-cc-outline" : "hover:bg-black/5"}`;
           return it.type === "pick"
             ? `<button type="button" role="option" data-slash-i="${i}" class="${cls}"><span class="font-semibold rounded-md px-1.5 py-0.5" style="background:${bubbleColor(it)}">${esc(it.name)}</span>${
-                it.scope === "series" ? ` <span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">Series</span>` : ""
+                it.from ? ` <span class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">${esc(it.from)}</span>` : ""
               }</button>`
             : `<button type="button" role="option" data-slash-i="${i}" class="${cls}">+ Add <span class="font-semibold">“${esc(it.name)}”</span> ${it.label}</button>`;
         })
@@ -742,7 +773,7 @@
       const ta = slash.ta;
       const n = current();
       if (!it || it.type === "hint" || !ta || !n) return;
-      const c = it.type === "add" ? addCharacter(n, it.name, it.scope) : { name: it.name };
+      const c = it.type === "add" ? addCharacter(n, it.name) : { name: it.insert };
       if (!c) return;
       const end = ta.selectionStart;
       const insert = c.name + " ";
@@ -795,20 +826,19 @@
       const n = current();
       if (!n) return null;
       const s = seriesOf(n.id);
-      let c = n.characters.find((x) => x.id === id);
-      if (c) return { c, list: n.characters, scope: "book" };
-      c = s && s.characters.find((x) => x.id === id);
-      return c ? { c, list: s.characters, scope: "series" } : null;
+      for (const h of holders(n)) {
+        const c = h.list.find((x) => x.id === id);
+        if (c) return { c, list: h.list, scope: s ? "series" : "book", book: h.book };
+      }
+      return null;
     }
 
     // Remove a character, and any ties other characters had to them.
     function removeChar(f) {
       f.list.splice(f.list.indexOf(f.c), 1);
-      const n = current();
-      const s = n && seriesOf(n.id);
       data.novels
         .flatMap((b) => b.characters)
-        .concat(s ? s.characters : [], data.series.flatMap((x) => x.characters))
+        .concat(data.series.flatMap((x) => x.characters))
         .forEach((o) => (o.relations = (o.relations || []).filter((r) => r.to !== f.c.id)));
     }
 
@@ -832,7 +862,7 @@
     function nameMatcher(cast) {
       const terms = new Map();
       cast.forEach((c) =>
-        [c.name, ...(c.aliases || [])].forEach((t) => {
+        [fullName(c), c.name, ...(c.aliases || [])].forEach((t) => {
           t = String(t || "").trim();
           if (t && !terms.has(t.toLowerCase())) terms.set(t.toLowerCase(), c);
         })
@@ -862,7 +892,7 @@
       const n = current();
       if (!n || !opts.noteSources) return [];
       const s = seriesOf(n.id);
-      const books = scope === "series" && s ? s.bookIds.map((id) => data.novels.find((x) => x.id === id)).filter(Boolean) : [n];
+      const books = booksOf(n);
       const m = nameMatcher([c]);
       if (!m) return [];
       const out = [];
@@ -939,7 +969,7 @@
     const hover = { id: null, tab: "overview", timer: 0, anchor: null };
 
     const bubble = (c, extra = "") =>
-      `<button type="button" data-card-go="${c.id}" class="rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-black/10 hover:ring-black/30 ${extra}" style="background:${bubbleColor(c)}">${esc(c.name)}</button>`;
+      `<button type="button" data-card-go="${c.id}" class="rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-black/10 hover:ring-black/30 ${extra}" style="background:${bubbleColor(c)}">${esc(fullName(c))}</button>`;
     const tiny = (t) => `<p class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">${t}</p>`;
 
     function overviewHtml(c, cast, scope) {
@@ -1014,8 +1044,8 @@
         <div class="px-4 pt-4 pb-3" style="background:${bubbleColor(c)}">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <p class="font-heading text-lg font-extrabold leading-tight break-words">${esc(c.name)}</p>
-              <p class="text-xs font-semibold opacity-70">${[c.role, scope === "series" ? "Series character" : "This book"].filter(Boolean).map(esc).join(" · ")}</p>
+              <p class="font-heading text-lg font-extrabold leading-tight break-words">${esc(fullName(c))}</p>
+              <p class="text-xs font-semibold opacity-70">${[c.role, c.familyName ? `${c.familyName} family` : "", scope === "series" ? "Whole series" : ""].filter(Boolean).map(esc).join(" · ")}</p>
             </div>
             ${c.status ? `<span class="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[0.7rem] font-bold uppercase tracking-wide">${esc(c.status)}</span>` : ""}
           </div>
@@ -1118,12 +1148,20 @@
     dlg.addEventListener("click", (e) => e.target === dlg && dlg.close());
 
     function openEditor(id) {
+      if (!editInto(dlg, id, { onDone: () => dlg.close() })) return;
+      dlg.showModal();
+      dlg.querySelector('[name="name"]').focus();
+    }
+
+    // Draw the character form into host (the pop-up, or a page). onDone({ saved | deleted | cancelled }).
+    function editInto(host, id, { onDone = () => {}, inline = false } = {}) {
       const n = current();
       const f = n && findChar(id);
-      if (!f) return;
+      if (!f) return false;
       hideCard(true);
       closeMenu();
       const { c, scope } = f;
+      const families = [...new Set(castOf(n).map((x) => x.familyName).filter(Boolean))].sort((x, y) => x.localeCompare(y));
       const others = castOf(n).filter((x) => x.id !== c.id);
       const color = bubbleColor(c);
       const mirrored = relationsOf(c, castOf(n)).filter((r) => r.mirrored && !c.relations.some((x) => x.to === r.to));
@@ -1131,7 +1169,7 @@
       const relRow = (r = { type: "parent", to: "" }) => `
         <div class="flex flex-wrap items-center gap-2" data-rel-row>
           <select name="relTo" class="mm-input flex-1 min-w-[8rem]" aria-label="Character">${others
-            .map((o) => `<option value="${o.id}" ${o.id === r.to ? "selected" : ""}>${esc(o.name)}</option>`)
+            .map((o) => `<option value="${o.id}" ${o.id === r.to ? "selected" : ""}>${esc(fullName(o))}</option>`)
             .join("")}</select>
           <span class="text-sm opacity-70">is their</span>
           <select name="relType" class="mm-input w-auto" aria-label="Relation">${Object.entries(RELATIONS)
@@ -1146,17 +1184,21 @@
           <button type="button" class="mm-icon-btn" data-row-del aria-label="Remove event">✕</button>
         </div>`;
 
-      dlg.innerHTML = `
-        <form method="dialog" class="grid gap-4 p-5 sm:p-6">
+      const where = scope === "series" ? `Whole series${f.book ? ` · first in ${f.book.title}` : ""}` : "This book";
+      host.innerHTML = `
+        <form ${inline ? "" : 'method="dialog"'} class="grid gap-4 ${inline ? "" : "p-5 sm:p-6"}">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="font-heading text-2xl font-extrabold">Edit character</h2>
-            <span data-preview class="rounded-full px-3 py-1 text-sm font-bold ring-1 ring-black/10" style="background:${color}">${esc(c.name)}</span>
+            <h2 class="font-heading text-2xl font-extrabold">${inline ? "Character" : "Edit character"}</h2>
+            <span data-preview class="rounded-full px-3 py-1 text-sm font-bold ring-1 ring-black/10" style="background:${color}">${esc(fullName(c))}</span>
           </div>
-          <p class="-mt-3 text-xs font-semibold uppercase tracking-wide opacity-50">${scope === "series" ? "Whole series" : "This book"}</p>
+          <p class="-mt-3 text-xs font-semibold uppercase tracking-wide opacity-50">${esc(where)}</p>
 
           <div class="grid sm:grid-cols-2 gap-3">
-            <label class="grid gap-1"><span class="text-sm font-semibold">Name</span>
+            <label class="grid gap-1"><span class="text-sm font-semibold">First name</span>
               <input name="name" required maxlength="100" value="${esc(c.name)}" class="mm-input" /></label>
+            <label class="grid gap-1"><span class="text-sm font-semibold">Family name <span class="font-normal opacity-60">(surname, house, clan)</span></span>
+              <input name="familyName" maxlength="80" value="${esc(c.familyName)}" list="mm-family-list-${c.id}" placeholder="Stark, Okafor, House Vey…" class="mm-input" />
+              <datalist id="mm-family-list-${c.id}">${families.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist></label>
             <label class="grid gap-1"><span class="text-sm font-semibold">Also called <span class="font-normal opacity-60">(comma separated)</span></span>
               <input name="aliases" maxlength="200" value="${esc(c.aliases.join(", "))}" placeholder="Nicknames, titles" class="mm-input" /></label>
             <label class="grid gap-1"><span class="text-sm font-semibold">Role</span>
@@ -1190,7 +1232,7 @@
             ${
               mirrored.length
                 ? `<p class="text-xs opacity-60">Also linked from others: ${mirrored
-                    .map((r) => `${esc(others.find((o) => o.id === r.to)?.name || "")} (${RELATIONS[r.type].label.toLowerCase()})`)
+                    .map((r) => `${esc(fullName(others.find((o) => o.id === r.to) || {}))} (${RELATIONS[r.type].label.toLowerCase()})`)
                     .join(", ")}</p>`
                 : ""
             }
@@ -1210,15 +1252,17 @@
           </div>
         </form>`;
 
-      const form = dlg.querySelector("form");
+      const form = host.querySelector("form");
       const preview = form.querySelector("[data-preview]");
+      const showName = () => (preview.textContent = fullName({ name: form.elements.name.value || c.name, familyName: form.elements.familyName.value }));
       const setColor = (hex) => {
         form.elements.color.value = hex;
         preview.style.background = bubbleColor({ name: c.name, color: hex });
         form.querySelectorAll("[data-swatch]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.swatch === hex)));
       };
       form.elements.custom.addEventListener("input", (e) => setColor(e.target.value));
-      form.elements.name.addEventListener("input", (e) => (preview.textContent = e.target.value || c.name));
+      form.elements.name.addEventListener("input", showName);
+      form.elements.familyName.addEventListener("input", showName);
 
       form.addEventListener("click", (e) => {
         const b = e.target.closest("button");
@@ -1229,26 +1273,29 @@
         else if (b.hasAttribute("data-add-ev")) {
           form.querySelector("[data-evs]").insertAdjacentHTML("beforeend", eventRow());
           form.querySelector("[data-evs] [data-ev-row]:last-child input").focus();
-        } else if (b.hasAttribute("data-ed-cancel")) dlg.close();
+        } else if (b.hasAttribute("data-ed-cancel")) onDone({ cancelled: true });
         else if (b.hasAttribute("data-ed-del")) {
-          if (!confirm(`Remove ${c.name}${scope === "series" ? " from the whole series" : ""}?`)) return;
+          if (!confirm(`Remove ${fullName(c)}${scope === "series" ? " from the whole series" : ""}?`)) return;
           removeChar(f);
-          dlg.close();
           persist();
           renderCast();
           refreshHighlights();
+          onDone({ deleted: true });
         }
       });
 
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         const name = form.elements.name.value.trim().slice(0, 100);
+        const familyName = form.elements.familyName.value.trim().slice(0, 80);
         if (!name) return;
-        if (others.some((o) => o.name.trim().toLowerCase() === name.toLowerCase())) {
-          alert(`There's already a character called ${name}.`);
+        const full = fullName({ name, familyName });
+        if (others.some((o) => fullName(o).toLowerCase() === full.toLowerCase())) {
+          alert(`There's already a character called ${full}.`);
           return;
         }
         c.name = name;
+        c.familyName = familyName;
         c.aliases = form.elements.aliases.value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12);
         c.role = form.elements.role.value.trim();
         c.status = form.elements.status.value.trim();
@@ -1261,14 +1308,12 @@
         c.events = [...form.querySelectorAll("[data-ev-row]")]
           .map((row) => ({ when: row.querySelector('[name="evWhen"]').value.trim(), what: row.querySelector('[name="evWhat"]').value.trim() }))
           .filter((x) => x.when || x.what);
-        dlg.close();
         persist();
         renderCast();
         refreshHighlights();
+        onDone({ saved: true });
       });
-
-      dlg.showModal();
-      form.elements.name.focus();
+      return true;
     }
 
     // ---------- project ----------
@@ -1310,8 +1355,15 @@
 
     resume();
 
-    return { panel, current, persist, render, esc, todayISO };
+    return {
+      panel, current, persist, render, esc, todayISO,
+      // characters, for The Character Studio
+      castOf: () => (current() ? castOf(current()) : []),
+      findChar, addCharacter: (name, extra) => current() && addCharacter(current(), name, null, extra),
+      removeChar, relationsOf, mentionsOf, openEditor, editInto, seriesOf, showCard, hideCard,
+      bubbleColor, fullName, RELATIONS,
+    };
   }
 
-  window.NovelProjects = { mount, esc, todayISO };
+  window.NovelProjects = { mount, esc, todayISO, fullName, bubbleColor, RELATIONS };
 })();

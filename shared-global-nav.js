@@ -76,6 +76,7 @@
     { title: "Meal Prep Matrix", core: "Body", section: "Nutrition", url: `${root}meal-prep-matrix/` },
     { title: "The Word Counter", core: "Art", url: `${root}art/scriptor-system/` },
     { title: "The Moments Map", core: "Art", url: `${root}art/moments-map/` },
+    { title: "The Character Studio", core: "Art", url: `${root}art/characters/` },
     { title: "Gagging the Critic", core: "Mind", url: `${root}gagging-the-critic/` },
     { title: "I AM Worksheet", core: "Mind", url: `${root}i-am-worksheet/` },
     { title: "5 Ps Career Fit Calculator", core: "Career", url: `${root}career-core/` },

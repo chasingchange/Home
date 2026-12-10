@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Character Studio | Chasing Change</title>
+    <meta
+      name="description"
+      content="Build your cast: names, family names, family trees, ties and timelines, shared across every book in a series."
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Museo+Moderno:wght@500;700&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../shared.css" />
+    <script src="../../shared-global-nav.js" defer></script>
+    <script src="../../shared-global-footer.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../../shared-supabase-config.js"></script>
+    <script src="../../shared-tool-sync.js"></script>
+    <link rel="stylesheet" href="../novel-projects.css" />
+    <script src="../moments-acts.js"></script>
+    <script src="../novel-projects.js"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              cc: { text: "#071f35", bg: "#f5f5f7", outline: "#cceaff", card: "#ffffff" },
+            },
+            fontFamily: {
+              body: ["Muli", "Mulish", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+              heading: ["Raleway", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+              brand: ["Museo Moderno", "Raleway", "sans-serif"],
+            },
+            boxShadow: {
+              soft: "0 10px 30px rgba(7,31,53,0.10)",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="min-h-screen bg-cc-bg text-cc-text font-body cc-page">
+    <div class="relative max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <header class="max-w-3xl mx-auto px-2 sm:px-6 pt-12 pb-6">
+        <h1 class="font-heading text-4xl sm:text-5xl lg:text-6xl font-extrabold text-cc-text">The Character Studio</h1>
+        <p class="mt-6 text-lg sm:text-xl text-cc-text/75">Know everyone in your story, and who they belong to.</p>
+        <p class="mt-4 max-w-3xl text-base text-cc-text/80">
+          Build your cast with first and family names, roles, ties and timelines. Group them into families and see each
+          family tree. Books in the same series share one cast, so a character made in Book 1 is there in Book 3.
+        </p>
+        <p id="syncStatus" class="mt-3 text-xs text-cc-text/60" aria-live="polite"></p>
+      </header>
+      <div id="app"></div>
+    </div>
+
+    <script>
+      const { esc, fullName, bubbleColor } = NovelProjects;
+      const ui = { view: "cast", selectedId: null, q: "" };
+      const NO_FAMILY = "";
+
+      // Cast grouped by family name (case-insensitive), families A–Z, then those with none.
+      function familyGroups(cast) {
+        const map = new Map();
+        cast.forEach((c) => {
+          const k = (c.familyName || "").trim().toLowerCase();
+          if (!map.has(k)) map.set(k, { key: k, name: (c.familyName || "").trim(), members: [] });
+          map.get(k).members.push(c);
+        });
+        const groups = [...map.values()];
+        groups.forEach((g) => g.members.sort((a, b) => a.name.localeCompare(b.name)));
+        return groups.sort((a, b) => (!a.key) - (!b.key) || a.name.localeCompare(b.name));
+      }
+
+      const chip = (c, extra = "") =>
+        `<button type="button" data-pick="${c.id}" data-char-hover="${c.id}" class="rounded-full px-3 py-1 text-sm font-bold ring-1 ring-black/10 hover:ring-black/30 ${extra}" style="background:${bubbleColor(c)}">${esc(fullName(c))}</button>`;
+      const tiny = (t) => `<p class="text-[0.65rem] font-bold uppercase tracking-wide opacity-50">${t}</p>`;
+
+      // ---------- Cast view: list on the left, the character on the right ----------
+      function castView(cast, families) {
+        const list = cast.length
+          ? familyGroups(cast)
+              .map(
+                (g) => `
+                <div data-group class="grid gap-1">
+                  ${tiny(g.key ? `${esc(g.name)} family · ${g.members.length}` : "No family name")}
+                  ${g.members
+                    .map(
+                      (c) => `
+                      <button type="button" data-pick="${c.id}" data-search="${esc([fullName(c), c.role, ...c.aliases].join(" ").toLowerCase())}"
+                        class="flex items-center gap-2 rounded-xl px-2 py-1.5 text-left ${c.id === ui.selectedId ? "bg-cc-outline" : "hover:bg-black/5"}">
+                        <span class="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/15" style="background:${bubbleColor(c)}"></span>
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate font-semibold">${esc(fullName(c))}</span>
+                          ${c.role || c.status ? `<span class="block truncate text-xs opacity-60">${esc([c.role, c.status].filter(Boolean).join(" · "))}</span>` : ""}
+                        </span>
+                        ${c.from ? `<span class="shrink-0 text-[0.6rem] font-bold uppercase tracking-wide opacity-40">${esc(c.from)}</span>` : ""}
+                      </button>`
+                    )
+                    .join("")}
+                </div>`
+              )
+              .join("")
+          : `<p class="text-sm opacity-60">No characters yet. Add your first one above.</p>`;
+
+        return `
+          <div class="grid lg:grid-cols-[19rem_1fr] gap-5 items-start">
+            <aside class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-4 grid gap-4">
+              ${addForm(families)}
+              ${cast.length > 6 ? `<input data-search-box type="search" value="${esc(ui.q)}" placeholder="Search the cast" class="mm-input" aria-label="Search the cast" />` : ""}
+              <div class="grid gap-3 max-h-[70vh] overflow-auto pr-1">${list}</div>
+            </aside>
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <div data-editor></div>
+              <div data-appears></div>
+            </section>
+          </div>`;
+      }
+
+      function addForm(families, presetFamily = "") {
+        return `
+          <form data-add-char class="grid gap-2">
+            <p class="text-sm font-semibold">New character</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="name" required maxlength="100" placeholder="First name" class="mm-input" aria-label="First name" />
+              <input name="familyName" maxlength="80" value="${esc(presetFamily)}" list="cs-families" placeholder="Family name" class="mm-input" aria-label="Family name" />
+            </div>
+            <datalist id="cs-families">${families.map((f) => `<option value="${esc(f)}"></option>`).join("")}</datalist>
+            <button type="submit" class="mm-btn mm-btn-primary">Add character</button>
+          </form>`;
+      }
+
+      // ---------- Families view: one card per family, drawn as a tree ----------
+      function familyTree(group, cast) {
+        const byId = new Map(cast.map((c) => [c.id, c]));
+        const inFam = new Set(group.members.map((c) => c.id));
+        const rels = new Map(group.members.map((c) => [c.id, app.relationsOf(c, cast)]));
+        const tied = (c, type) => rels.get(c.id).filter((r) => r.type === type).map((r) => r.to);
+
+        // Generation: one below their lowest-down parent in the family.
+        const gen = new Map();
+        const genOf = (c, seen = new Set()) => {
+          if (gen.has(c.id)) return gen.get(c.id);
+          if (seen.has(c.id)) return 0;
+          seen.add(c.id);
+          const ps = tied(c, "parent").filter((id) => inFam.has(id));
+          const g = ps.length ? 1 + Math.max(...ps.map((id) => genOf(byId.get(id), seen))) : 0;
+          gen.set(c.id, g);
+          return g;
+        };
+        group.members.forEach((c) => genOf(c));
+        // Partners and siblings with no parents listed sit on the same row as their partner or sibling.
+        for (let pass = 0; pass < 3; pass++)
+          group.members.forEach((c) => {
+            if (tied(c, "parent").some((id) => inFam.has(id))) return;
+            const peers = tied(c, "partner").concat(tied(c, "sibling")).filter((id) => inFam.has(id));
+            if (peers.length) gen.set(c.id, Math.max(gen.get(c.id), ...peers.map((id) => gen.get(id))));
+          });
+
+        const rows = [...new Set(gen.values())].sort((a, b) => a - b);
+        const placed = new Set();
+        const rowHtml = rows.map((g) => {
+          const units = [];
+          group.members
+            .filter((c) => gen.get(c.id) === g)
+            .forEach((c) => {
+              if (placed.has(c.id)) return;
+              placed.add(c.id);
+              const partners = tied(c, "partner")
+                .map((id) => byId.get(id))
+                .filter((p) => p && !placed.has(p.id) && (!inFam.has(p.id) || gen.get(p.id) === g));
+              partners.forEach((p) => inFam.has(p.id) && placed.add(p.id));
+              units.push(
+                `<div class="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl ${partners.length ? "bg-white/70 ring-1 ring-black/5 px-2 py-1.5" : ""}">
+                  ${chip(c)}
+                  ${partners
+                    .map((p) => `<span class="opacity-40" aria-hidden="true">♥</span>${chip(p, inFam.has(p.id) ? "" : "opacity-90")}${
+                      inFam.has(p.id) ? "" : `<span class="text-[0.6rem] font-bold uppercase tracking-wide opacity-50">${p.familyName ? `née ${esc(p.familyName)}` : "married in"}</span>`
+                    }`)
+                    .join("")}
+                </div>`
+              );
+            });
+          return `<div class="grid justify-items-center gap-1">${tiny(`Generation ${g + 1}`)}<div class="flex flex-wrap justify-center gap-3">${units.join("")}</div></div>`;
+        });
+
+        // Blood ties that reach outside the family name.
+        const outside = [];
+        group.members.forEach((c) =>
+          rels.get(c.id).forEach((r) => {
+            const o = byId.get(r.to);
+            if (!o || inFam.has(o.id) || !["parent", "child", "sibling"].includes(r.type)) return;
+            outside.push(`<li class="flex flex-wrap items-center gap-1.5">${chip(o)}<span class="text-xs opacity-70">${app.RELATIONS[r.type].label.toLowerCase()} of</span>${chip(c)}</li>`);
+          })
+        );
+
+        return `
+          <div class="rounded-2xl bg-cc-bg p-4 grid gap-1">${rowHtml.join(`<div class="mx-auto h-5 w-px bg-black/25"></div>`)}</div>
+          ${outside.length ? `<div class="mt-3">${tiny("Family outside the name")}<ul class="mt-1 grid gap-1.5">${outside.join("")}</ul></div>` : ""}`;
+      }
+
+      function familiesView(cast, families) {
+        const groups = familyGroups(cast);
+        const named = groups.filter((g) => g.key);
+        const none = groups.find((g) => !g.key);
+        const cards = named
+          .map(
+            (g) => `
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  ${tiny(`${g.members.length} member${g.members.length === 1 ? "" : "s"}`)}
+                  <h3 class="font-heading text-2xl font-extrabold">The ${esc(g.name)} family</h3>
+                </div>
+                <button type="button" class="mm-icon-btn" data-fam-rename="${esc(g.key)}">Rename</button>
+              </div>
+              <div class="mt-3">${familyTree(g, cast)}</div>
+              <form data-add-char class="mt-3 flex flex-wrap gap-2">
+                <input name="name" required maxlength="100" placeholder="Add a ${esc(g.name)}…" class="mm-input flex-1 min-w-[9rem]" aria-label="First name" />
+                <input name="familyName" type="hidden" value="${esc(g.name)}" />
+                <button type="submit" class="mm-btn mm-btn-ghost">Add</button>
+              </form>
+            </section>`
+          )
+          .join("");
+        return `
+          <div class="grid gap-5">
+            <section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+              <h3 class="font-heading text-xl font-extrabold">Start a family</h3>
+              <p class="mt-1 text-sm opacity-75">Add a character with a family name and the family appears here. Link parents, children, siblings and partners in each character's ties to draw the tree.</p>
+              <div class="mt-3 max-w-md">${addForm(families)}</div>
+            </section>
+            ${cards || `<p class="text-sm opacity-60 px-2">No families yet.</p>`}
+            ${
+              none
+                ? `<section class="rounded-3xl bg-cc-card ring-1 ring-black/10 shadow-soft p-5 sm:p-6">
+                    <h3 class="font-heading text-xl font-extrabold">No family name yet</h3>
+                    <p class="mt-1 text-sm opacity-75">Click a character to give them one.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">${none.members.map((c) => chip(c)).join("")}</div>
+                  </section>`
+                : ""
+            }
+          </div>`;
+      }
+
+      function renderStudio() {
+        if (!app) return "";
+        const cast = app.castOf();
+        const families = [...new Set(cast.map((c) => c.familyName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        if (ui.selectedId && !cast.some((c) => c.id === ui.selectedId)) ui.selectedId = null;
+        if (!ui.selectedId && cast.length) ui.selectedId = cast[0].id;
+        const tab = (k, label, count) =>
+          `<button type="button" role="tab" data-view="${k}" aria-selected="${ui.view === k}" class="mm-tab text-sm">${label} <span class="opacity-60">${count}</span></button>`;
+        return `
+          <div class="grid gap-5">
+            <div class="flex items-center gap-2 border-b border-black/10" role="tablist">
+              ${tab("cast", "Cast", cast.length)}
+              ${tab("families", "Families", families.length)}
+            </div>
+            ${ui.view === "families" ? familiesView(cast, families) : castView(cast, families)}
+          </div>`;
+      }
+
+      // Under the editor: every place the character shows up in the Moments Map notes.
+      function appearsHtml(id) {
+        const f = app.findChar(id);
+        if (!f) return "";
+        const seen = app.mentionsOf(f.c, f.scope);
+        return `
+          <div class="mt-6 border-t border-black/10 pt-4">
+            <p class="text-sm font-semibold">On the page</p>
+            ${
+              seen.length
+                ? `<ol class="mt-2 grid gap-2">${seen
+                    .map((x) => `<li class="rounded-xl bg-cc-bg p-3">${tiny(esc([x.book, x.label].filter(Boolean).join(" · ")))}<p class="text-sm opacity-80">${esc(x.snippet)}</p></li>`)
+                    .join("")}</ol>`
+                : `<p class="mt-1 text-sm opacity-60">Not mentioned in your Moments Map notes yet.</p>`
+            }
+          </div>`;
+      }
+
+      function mountEditor() {
+        if (!app) return;
+        const host = app.panel.querySelector("[data-editor]");
+        if (!host) return;
+        const appears = app.panel.querySelector("[data-appears]");
+        if (!ui.selectedId) {
+          host.innerHTML = `<p class="font-heading text-xl font-extrabold">No one here yet</p><p class="mt-1 text-sm opacity-70">Add a character to start your cast.</p>`;
+          appears.innerHTML = "";
+          return;
+        }
+        const ok = app.editInto(host, ui.selectedId, {
+          inline: true,
+          onDone: ({ deleted }) => {
+            if (deleted) ui.selectedId = null;
+            app.render();
+          },
+        });
+        appears.innerHTML = ok ? appearsHtml(ui.selectedId) : "";
+        filterList();
+      }
+
+      function filterList() {
+        const q = ui.q.trim().toLowerCase();
+        app.panel.querySelectorAll("[data-group]").forEach((g) => {
+          let any = false;
+          g.querySelectorAll("[data-search]").forEach((b) => {
+            const show = !q || b.dataset.search.includes(q);
+            b.classList.toggle("hidden", !show);
+            any = any || show;
+          });
+          g.classList.toggle("hidden", !any);
+        });
+      }
+
+      let app = null; // mount draws once before it returns
+      app = NovelProjects.mount({
+        root: document.getElementById("app"),
+        statusEl: document.getElementById("syncStatus"),
+        toolName: "The Character Studio",
+        otherTool: [
+          { name: "The Moments Map", url: "../moments-map/" },
+          { name: "The Word Counter", url: "../scriptor-system/" },
+        ],
+        showCast: false,
+        renderTool: renderStudio,
+        summary: () => "",
+        noteSources: MomentActs.noteSources,
+        afterRender: mountEditor,
+      });
+      app.render();
+
+      app.panel.addEventListener("click", (e) => {
+        const t = e.target.closest("button");
+        if (!t) return;
+        if (t.dataset.view) {
+          ui.view = t.dataset.view;
+          app.render();
+        } else if (t.dataset.pick) {
+          ui.selectedId = t.dataset.pick;
+          ui.view = "cast";
+          app.hideCard(true);
+          app.render();
+          app.panel.querySelector("[data-editor]")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } else if (t.dataset.famRename !== undefined) {
+          const key = t.dataset.famRename;
+          const members = app.castOf().filter((c) => (c.familyName || "").trim().toLowerCase() === key);
+          const name = members.length && prompt("Rename this family", members[0].familyName);
+          if (!name || !name.trim()) return;
+          members.forEach((m) => {
+            const f = app.findChar(m.id);
+            if (f) f.c.familyName = name.trim().slice(0, 80);
+          });
+          app.persist();
+          app.render();
+        }
+      });
+
+      app.panel.addEventListener("submit", (e) => {
+        const form = e.target.closest("[data-add-char]");
+        if (!form) return;
+        e.preventDefault();
+        const c = app.addCharacter(form.elements.name.value, { familyName: form.elements.familyName.value });
+        if (!c) return;
+        if (ui.view === "cast") ui.selectedId = c.id;
+        app.render();
+      });
+
+      app.panel.addEventListener("input", (e) => {
+        if (!e.target.matches("[data-search-box]")) return;
+        ui.q = e.target.value;
+        filterList();
+      });
+    </script>
+  </body>
+</html>
