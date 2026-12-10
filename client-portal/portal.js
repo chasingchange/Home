@@ -5235,12 +5235,41 @@
     return (String(name || 'file').replace(/[^\w.\-]+/g, '_').slice(-100)) || 'file';
   }
 
-  async function uploadClientFile(clientId, folder, file){
+  async function uploadClientFile(clientId, folder, file, onProgress){
     if (file.size > MAX_UPLOAD_BYTES) throw new Error('"' + file.name + '" is over 50MB.');
     var path = clientId + '/' + folder + '/' + Date.now() + '-' + safeFileName(file.name);
-    var { error } = await sb.storage.from(UPLOAD_BUCKET).upload(path, file, { contentType: file.type || undefined });
-    if (error) throw new Error('Upload failed for "' + file.name + '": ' + error.message);
+    if (onProgress) {
+      await uploadWithProgress(path, file, onProgress);
+    } else {
+      var { error } = await sb.storage.from(UPLOAD_BUCKET).upload(path, file, { contentType: file.type || undefined });
+      if (error) throw new Error('Upload failed for "' + file.name + '": ' + error.message);
+    }
     return { name: file.name, path: path, size: file.size, uploaded_at: new Date().toISOString() };
+  }
+
+  // supabase-js doesn't report upload progress, so this posts straight to
+  // the Storage endpoint with XHR and calls onProgress(bytesSent).
+  async function uploadWithProgress(path, file, onProgress){
+    var session = null;
+    try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+    var url = SUPABASE_URL + '/storage/v1/object/' + UPLOAD_BUCKET + '/' + path.split('/').map(encodeURIComponent).join('/');
+    await new Promise(function(resolve, reject){
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.setRequestHeader('apikey', SUPABASE_KEY);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + (session ? session.access_token : SUPABASE_KEY));
+      xhr.setRequestHeader('x-upsert', 'false');
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.upload.onprogress = function(e){ if (e.lengthComputable) onProgress(e.loaded); };
+      xhr.onload = function(){
+        if (xhr.status >= 200 && xhr.status < 300) { onProgress(file.size); resolve(); return; }
+        var msg = xhr.statusText || ('HTTP ' + xhr.status);
+        try { var j = JSON.parse(xhr.responseText); msg = j.message || j.error || msg; } catch (e) {}
+        reject(new Error('Upload failed for "' + file.name + '": ' + msg));
+      };
+      xhr.onerror = function(){ reject(new Error('Upload failed for "' + file.name + '": network error')); };
+      xhr.send(file);
+    });
   }
 
   function removeStoredFiles(files){
@@ -6257,7 +6286,9 @@
       h += a.clientNote ? '<div class="cp-hw-instructions" style="font-size:15px;">'+linkify(a.clientNote)+'</div>' : '<p class="cp-caption" style="margin:0;">Nothing written yet.</p>';
     }
     h += '<div class="cp-file-list">'+fileRowsHtml(a.files, 'hw', canUpload, canUpload && hwIsVisionBoard(a))+'</div>';
-    if (canUpload) h += '<div class="cp-btn-row" style="margin-top:10px;"><button type="button" class="cp-btn-sm" data-hw-action="upload">+ Upload files</button><span class="cp-caption" style="margin:0;">Up to 50MB each</span></div>';
+    var uploading = hwUpload && hwUpload.id === a.id;
+    if (canUpload) h += '<div class="cp-btn-row" style="margin-top:10px;"><button type="button" class="cp-btn-sm" data-hw-action="upload"'+(uploading ? ' disabled' : '')+'>+ Upload files</button><span class="cp-caption" style="margin:0;">Up to 50MB each</span></div>';
+    if (uploading) h += hwUploadBarHtml();
     h += '</div>';
 
     h += '<div class="cp-hw-section"><h4>Coach feedback</h4>';
@@ -6537,18 +6568,50 @@
     if (saved && hwDash && (action === 'complete' || action === 'revise')) setTimeout(function(){ if (hwDash) closeHwSheet(); }, 450);
   });
 
+  // Upload bar under "+ Upload files": one bar for the whole batch,
+  // filled by bytes sent. Kept in hwUpload so a re-render redraws it.
+  var hwUpload = null;
+  function hwUploadBarHtml(){
+    var u = hwUpload, pct = u.total ? Math.min(100, Math.round(u.sent / u.total * 100)) : 0;
+    var label = u.count > 1 ? 'Uploading ' + Math.min(u.index + 1, u.count) + ' of ' + u.count : 'Uploading ' + u.name;
+    return '<div class="cp-upload-bar" id="cpHwUploadBar" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'">'
+      + '<div class="cp-upload-bar-text"><span class="cp-upload-bar-label">'+esc(label)+'</span><span class="cp-upload-bar-pct">'+pct+'%</span></div>'
+      + '<div class="cp-upload-bar-track"><div class="cp-upload-bar-fill" style="width:'+pct+'%"></div></div></div>';
+  }
+  function paintHwUploadBar(){
+    var el = $('cpHwUploadBar');
+    if (!el || !hwUpload) return;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = hwUploadBarHtml();
+    el.replaceWith(tmp.firstChild);
+  }
+
   $('cpHwFileInput').addEventListener('change', async function(){
     var files = Array.prototype.slice.call(this.files || []);
     this.value = '';
     var a = currentHw();
-    if (!a || !files.length || !hwClientId()) return;
+    if (!a || !files.length || !hwClientId() || hwUpload) return;
     var clientId = hwClientId();
     var uploaded = [], failure = null;
-    setNote('cpHwSaveNote', 'Uploading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…');
+    setNote('cpHwSaveNote', '');
+    var total = files.reduce(function(n, f){ return n + (f.size || 0); }, 0);
+    hwUpload = { id: a.id, count: files.length, index: 0, name: files[0].name, sent: 0, total: total };
+    if ($('cpHwSheet').getAttribute('data-for') === a.id) renderHwSheet();
+    var done = 0;
     for (var i = 0; i < files.length; i++) {
-      try { uploaded.push(await uploadClientFile(clientId, 'homework/' + a.id, files[i])); }
+      hwUpload.index = i; hwUpload.name = files[i].name;
+      paintHwUploadBar();
+      try {
+        uploaded.push(await uploadClientFile(clientId, 'homework/' + a.id, files[i], function(sent){
+          hwUpload.sent = done + sent; paintHwUploadBar();
+        }));
+      }
       catch (err) { failure = err; }
+      done += files[i].size || 0;
+      hwUpload.sent = done; paintHwUploadBar();
     }
+    hwUpload = null;
+    if (!uploaded.length && $('cpHwSheet').getAttribute('data-for') === a.id) renderHwSheet();
     if (uploaded.length) {
       // Save any typed-but-unsaved note/feedback along with the files.
       var patch = hwFormPatch();
