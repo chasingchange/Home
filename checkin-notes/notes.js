@@ -132,6 +132,7 @@
   }
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var dash = {};        // client_id -> client_dashboard row (onboard_date / offboard_date / week_now / week_total)
+  var pauseRow = {};    // client_id -> client_status row (paused_at / pauses, scripts/client_pause.sql)
   var timers = {};      // client_id -> debounce timer
   var pending = {};     // client_id -> true while unsaved
   var loadSeq = 0;
@@ -210,7 +211,8 @@
 
     var res = await Promise.all([
       sb.from('profiles').select('id, full_name, preferred_name, email, role'),
-      sb.from('client_status').select('client_id, status'),
+      // '*' so pause columns (client_pause.sql) come along when they exist.
+      sb.from('client_status').select('*'),
       sb.from('client_calendar_connections').select('client_id, connected, synced_at'),
       sb.from('client_notion_bridge').select('client_id, on_notion'),
       sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle(),
@@ -222,7 +224,7 @@
     if (window.CC_PRECALL && res[4].data && res[4].data.fields) preCallFields = window.CC_PRECALL.normalize(res[4].data.fields);
     (res[3].data || []).forEach(function(r){ if (r.on_notion) onNotion[r.client_id] = true; });
     var statusBy = {};
-    (res[1].data || []).forEach(function(r){ statusBy[r.client_id] = r.status || ''; });
+    (res[1].data || []).forEach(function(r){ statusBy[r.client_id] = r.status || ''; pauseRow[r.client_id] = r; });
     (res[2].data || []).forEach(function(r){
       if (!r.connected) return;
       var c = clientCals[r.client_id] || (clientCals[r.client_id] = { connected:true, synced_at:null });
@@ -867,15 +869,32 @@
   // meeting. Same math as the portal's programTimeline(), so the numbers
   // match what the client sees. → { label, short, state } or null.
   function dateOnly(s){ return s && /^\d{4}-\d{2}-\d{2}/.test(String(s)) ? parseKey(String(s).slice(0, 10)) : null; }
+  // Days paused between two dates (scripts/client_pause.sql): paused weeks
+  // don't count, same as the portal's pausedDaysIn().
+  function pausedDaysIn(st, from, to, openToo){
+    if (!st || !from || !to) return 0;
+    var list = (Array.isArray(st.pauses) ? st.pauses : []).slice();
+    if (openToo && st.paused_at) list.push({ from: st.paused_at, to: null });
+    var n = 0;
+    list.forEach(function(p){
+      var a = dateOnly(p.from), b = p.to ? dateOnly(p.to) : to;
+      if (!a || !b) return;
+      if (a < from) a = from;
+      if (b > to) b = to;
+      if (b > a) n += Math.round((b - a) / 864e5);
+    });
+    return n;
+  }
   function programWeek(id){
     var d = dash[id]; if (!d) return null;
     var on = dateOnly(d.onboard_date), off = dateOnly(d.offboard_date);
     if (on && off && off > on) {
-      var total = Math.max(1, Math.ceil(Math.round((off - on) / 864e5) / 7));
+      var st = pauseRow[id];
+      var total = Math.max(1, Math.ceil((Math.round((off - on) / 864e5) - pausedDaysIn(st, on, off, false)) / 7));
       var t = meetingTime(id);
       var day = t ? new Date(t.at) : parseKey(week);
       day.setHours(0, 0, 0, 0);
-      var elapsed = Math.round((day - on) / 864e5);
+      var elapsed = Math.round((day - on) / 864e5) - pausedDaysIn(st, on, day, true);
       if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', frac: 'Pre', state: 'pre' };
       var w = Math.floor(elapsed / 7) + 1;
       if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', frac: 'Done', state: 'post' };
