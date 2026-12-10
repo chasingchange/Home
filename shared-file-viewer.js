@@ -206,5 +206,36 @@
   }
   if (document.body) startPdfWatch(); else document.addEventListener('DOMContentLoaded', startPdfWatch);
 
-  window.CCFileViewer = { show: show, close: close, kindOf: kindOf };
+  // PDF (File/Blob) → one PNG Blob per page, rendered at least minWidth px
+  // wide (default 2400, so a page used as a full-width banner stays sharp).
+  // maxPages limits how many pages are drawn (default: all).
+  function pdfToPngs(file, opts){
+    opts = opts || {};
+    var minWidth = opts.minWidth || 2400, maxPages = opts.maxPages || Infinity;
+    return Promise.all([loadPdfLib(), file.arrayBuffer()]).then(function(r){
+      return r[0].getDocument({ data: new Uint8Array(r[1]) }).promise;
+    }).then(function(doc){
+      var out = [], chain = Promise.resolve(), last = Math.min(doc.numPages, maxPages);
+      for (var n = 1; n <= last; n++) (function(n){
+        chain = chain.then(function(){ return doc.getPage(n); }).then(function(page){
+          var vp1 = page.getViewport({ scale: 1 });
+          // Browsers cap canvases around 16k px a side; stay well under.
+          var scale = Math.min(Math.max(minWidth / vp1.width, 2), 8000 / Math.max(vp1.width, vp1.height));
+          var vp = page.getViewport({ scale: scale });
+          var c = document.createElement('canvas');
+          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){
+            return new Promise(function(res, rej){
+              c.toBlob(function(b){ if (b) { out.push(b); res(); } else rej(new Error('could not convert page ' + n + ' to PNG')); }, 'image/png');
+            });
+          });
+        });
+      })(n);
+      return chain.then(function(){ return out; });
+    });
+  }
+
+  window.CCFileViewer = { show: show, close: close, kindOf: kindOf, pdfToPngs: pdfToPngs };
 })();

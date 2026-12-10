@@ -5300,7 +5300,7 @@
       return '<div class="cp-file-row"><span aria-hidden="true">📎</span>'
         + '<button type="button" class="cp-file-open" data-file-ctx="'+esc(ctx)+'" data-file-idx="'+i+'">'+esc(f.name || 'File')+'</button>'
         + (f.size ? '<span class="cp-file-size">'+fmtBytes(f.size)+'</span>' : '')
-        + (visionBtn && filePreviewKind(f) === 'img' ? '<button type="button" class="cp-btn-sm" data-hw-vision="'+i+'">Set as vision board</button>' : '')
+        + (visionBtn && (filePreviewKind(f) === 'img' || filePreviewKind(f) === 'pdf') ? '<button type="button" class="cp-btn-sm" data-hw-vision="'+i+'">Set as cover photo</button>' : '')
         + (canRemove ? '<button type="button" class="cp-file-remove" data-file-remove-ctx="'+esc(ctx)+'" data-file-idx="'+i+'" aria-label="Remove '+esc(f.name || 'file')+'">×</button>' : '')
         + '</div>'
         + (ctx === 'hw' && filePreviewKind(f) ? '<div class="cp-file-preview cp-file-preview--'+filePreviewKind(f)+'" data-preview-ctx="'+esc(ctx)+'" data-file-idx="'+i+'"></div>' : '');
@@ -6103,23 +6103,40 @@
   var hwDash = null; // { clientId, clientName, list: [assignment] }
   function hwClientId(){ return hwDash ? hwDash.clientId : viewingClientId; }
 
-  // The Vision board assignment: each uploaded image gets a "Set as vision
-  // board" button that copies it into that client's dashboard banner
-  // (scripts/client_vision_board.sql), the same as uploading it there.
+  // The Vision board assignment: each uploaded image gets a "Set as cover
+  // photo" button (for the client and the coach) that copies it into that
+  // client's dashboard banner (scripts/client_vision_board.sql), the same as
+  // uploading it there. PDFs uploaded to it are converted to PNGs first.
   function hwIsVisionBoard(a){ return /vision\s*board/i.test((a && a.title) || ''); }
+  function isPdfFile(f){ return !!f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')); }
+  // PDF File/Blob → [PNG File], one per page (or just the first maxPages).
+  async function pdfToPngFiles(file, name, maxPages){
+    if (!window.CCFileViewer || !window.CCFileViewer.pdfToPngs) throw new Error('the PDF converter did not load — refresh and try again');
+    var blobs = await window.CCFileViewer.pdfToPngs(file, { maxPages: maxPages });
+    if (!blobs.length) throw new Error('the PDF has no pages');
+    var base = String(name || 'vision-board').replace(/\.pdf$/i, '');
+    return blobs.map(function(b, i){
+      return new File([b], base + (blobs.length > 1 ? '-page-' + (i + 1) : '') + '.png', { type: 'image/png' });
+    });
+  }
 
   async function setVisionFromHwFile(f){
     // Always the client this assignment belongs to, even in the coach's
     // quick view over the dashboard, where viewingClientId isn't them.
     var clientId = hwClientId();
     if (!clientId) return;
-    setNote('cpHwSaveNote', 'Setting as vision board…');
+    setNote('cpHwSaveNote', 'Setting as cover photo…');
     try {
       var src = await storedFileUrl(f);
       if (!src) throw new Error('could not open the file');
       var resp = await fetch(src);
       if (!resp.ok) throw new Error('could not download the file (' + resp.status + ')');
       var blob = await resp.blob();
+      // A PDF uploaded before conversion existed: use its first page.
+      if (isPdfFile(f) || blob.type === 'application/pdf') {
+        setNote('cpHwSaveNote', 'Converting PDF to PNG…');
+        blob = (await pdfToPngFiles(blob, f.name, 1))[0];
+      }
       var ext = String(f.name || '').split('.').pop().toLowerCase();
       var type = /^image\//.test(blob.type) ? blob.type
         : ({ png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[ext] || 'image/jpeg');
@@ -6135,9 +6152,9 @@
       var res = await sb.from('client_dashboard').upsert({ client_id: clientId, vision_board_url: url }, { onConflict: 'client_id' });
       if (res.error) throw new Error('the image uploaded, but saving it to the dashboard failed: ' + res.error.message);
       if (portalData && viewingClientId === clientId) { portalData.visionBoardUrl = url; renderVisionBand(); }
-      setNote('cpHwSaveNote', 'Vision board updated' + (hwDash && hwDash.clientName ? ' for ' + hwDash.clientName : '') + ' ✓');
+      setNote('cpHwSaveNote', 'Cover photo updated' + (hwDash && hwDash.clientName ? ' for ' + hwDash.clientName : '') + ' ✓');
     } catch (err) {
-      setNote('cpHwSaveNote', 'Could not set vision board: ' + err.message, true);
+      setNote('cpHwSaveNote', 'Could not set cover photo: ' + err.message, true);
     }
   }
   function hwPut(updated){
@@ -6592,6 +6609,24 @@
     var a = currentHw();
     if (!a || !files.length || !hwClientId() || hwUpload) return;
     var clientId = hwClientId();
+    // Vision board assignment: PDFs become PNGs (one per page) so they show
+    // as images and can be set as the cover photo.
+    if (hwIsVisionBoard(a) && files.some(isPdfFile)) {
+      hwUpload = { id: a.id, count: 0, index: 0, name: '', sent: 0, total: 0 }; // block re-entry while converting
+      setNote('cpHwSaveNote', 'Converting PDF to PNG…');
+      var converted = [];
+      try {
+        for (var k = 0; k < files.length; k++) {
+          converted = converted.concat(isPdfFile(files[k]) ? await pdfToPngFiles(files[k], files[k].name) : [files[k]]);
+        }
+      } catch (err) {
+        hwUpload = null;
+        setNote('cpHwSaveNote', 'Could not convert the PDF to PNG: ' + err.message, true);
+        return;
+      }
+      hwUpload = null;
+      files = converted;
+    }
     var uploaded = [], failure = null;
     setNote('cpHwSaveNote', '');
     var total = files.reduce(function(n, f){ return n + (f.size || 0); }, 0);
@@ -11411,7 +11446,13 @@
     var file = this.files && this.files[0];
     this.value = '';
     if (!file || !viewingClientId) return;
-    if (!/^image\//.test(file.type)) { alert('Please choose an image file.'); return; }
+    if (isPdfFile(file)) {
+      setVisionBusy(true);
+      try { file = (await pdfToPngFiles(file, file.name, 1))[0]; }
+      catch (err) { setVisionBusy(false); alert('Could not convert that PDF to an image: ' + err.message); return; }
+      setVisionBusy(false);
+    }
+    if (!/^image\//.test(file.type)) { alert('Please choose an image or PDF file.'); return; }
     if (file.size > 50 * 1024 * 1024) { alert('That image is too large — please choose one under 50MB.'); return; }
     // The banner spans the whole screen, so a small photo would have to be
     // blown up to fill it and turn soft or pixelated.
