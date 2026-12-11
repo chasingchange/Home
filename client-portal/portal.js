@@ -7741,6 +7741,7 @@
   var pfEditing = {};   // form key → client is editing answers already sent
   var pfOpenKeys = {};  // form key → folded card is open
   var pfOpenFor = null;
+  var pfUnsaved = {};   // form key → answers typed but not saved yet (kept across re-renders)
 
   function pfCurrentStates(){
     return pfStates(portalData, portalData.programForms || []);
@@ -7772,9 +7773,15 @@
 
   function renderPfSection(){
     var el = $('cpPfSection'); if (!el) return;
-    if (pfOpenFor !== viewingClientId) { pfOpenKeys = {}; pfEditing = {}; pfOpenFor = viewingClientId; }
+    if (pfOpenFor !== viewingClientId) { pfOpenKeys = {}; pfEditing = {}; pfUnsaved = {}; pfOpenFor = viewingClientId; }
     // Don't wipe a form the client is typing into.
     if (el.contains(document.activeElement) && document.activeElement.matches('textarea, input[type="text"]')) return;
+    // Something else re-drew the tab (e.g. the weekly check-in was sent):
+    // keep whatever's typed into a milestone form so it isn't lost.
+    Array.prototype.forEach.call(el.querySelectorAll('[data-pf-form]'), function(form){
+      var k = form.getAttribute('data-pf-form'), m = PF_FIELDS[k] && pfStateFor(k);
+      if (m) pfUnsaved[k] = pfCollect(form, PF_FIELDS[k], m.row ? m.row.answers : {}).answers;
+    });
     var own = isOwnPortal();
     var ms = pfCurrentStates();
     if (!ms.length) {
@@ -7847,7 +7854,7 @@
         + '<div class="cp-pf-card-head">' + pfChip(p, m.thisWeek ? 'This week' : (sent ? 'Week ' + m.dueWeek + ' of ' + portalData.weekTotal : 'Carried over from week ' + m.dueWeek), true)
         + '<h3 class="cp-card-title" style="margin:0;">' + esc(p.label) + '</h3></div>'
         + '<p class="cp-body-text" style="margin:8px 0 22px;">' + esc(p.lede) + '</p>'
-        + pfFormHtml(p.key, PF_FIELDS[p.key], row ? row.answers : {}, { sent: sent, editing: !!pfEditing[p.key] })
+        + pfFormHtml(p.key, PF_FIELDS[p.key], pfUnsaved[p.key] || (row ? row.answers : {}), { sent: sent, editing: !!pfEditing[p.key] })
         + '</div>';
     }
     var open = !!pfOpenKeys[p.key];
@@ -8018,11 +8025,12 @@
     }
     pfStore(clientId, res.data);
     if (viewingClientId !== clientId) return;
-    if (status === 'draft') { setNote(noteId, 'Draft saved.'); Array.prototype.forEach.call(form.querySelectorAll('button'), function(b){ b.disabled = false; }); return; }
+    if (status === 'draft') { delete pfUnsaved[key]; setNote(noteId, 'Draft saved.'); Array.prototype.forEach.call(form.querySelectorAll('button'), function(b){ b.disabled = false; }); return; }
     pfEditing[key] = false;
     pfOpenKeys[key] = false;
     if (document.activeElement) document.activeElement.blur();
     renderCheckinsTab();
+    delete pfUnsaved[key];
   }
 
   async function pfSetStatus(key, status){
@@ -8054,7 +8062,7 @@
     var key = btn.getAttribute('data-pf-key'), act = btn.getAttribute('data-pf-act');
     if (act === 'draft') { pfSaveAnswers(key, 'draft'); return; }
     if (act === 'edit') { pfEditing[key] = true; renderPfSection(); return; }
-    if (act === 'cancel') { pfEditing[key] = false; if (document.activeElement) document.activeElement.blur(); renderPfSection(); return; }
+    if (act === 'cancel') { pfEditing[key] = false; if (document.activeElement) document.activeElement.blur(); renderPfSection(); delete pfUnsaved[key]; return; }
     if (act === 'review') { btn.disabled = true; pfSetStatus(key, 'reviewed'); return; }
     if (act === 'unreview') { btn.disabled = true; pfSetStatus(key, 'submitted'); return; }
     if (act === 'editq') openFormEditor(key);
