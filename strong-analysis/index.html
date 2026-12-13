@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chasing Change — Strong Analysis Tool</title>
+    <meta
+      name="description"
+      content="Chasing Change Strong Analysis Tool: upload your Strong app export and see every lift charted over time — estimated 1RM, PRs, volume, trends and goal dates."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="strong.css?v=20261213a" />
+    <script src="../shared-global-nav.js" defer></script>
+    <script src="../shared-global-footer.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../shared-supabase-config.js"></script>
+    <script src="../shared-tool-sync.js"></script>
+    <script src="../shared-client-picker.js"></script>
+    <script src="strong.js?v=20261213a"></script>
+
+    <style>
+      body.cc-page {
+        margin: 0;
+        background: #eaeaee;
+        color: #071f35;
+        font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      [hidden] { display: none !important; }
+      .sx-page * { box-sizing: border-box; }
+
+      .sx-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
+      .sx-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
+      .sx-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
+      .sx-dots span { width: 8px; height: 8px; border-radius: 999px; }
+      .sx-kicker {
+        display: flex; align-items: center; gap: 9px; margin: 0;
+        font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+        color: rgba(7, 31, 53, 0.45);
+      }
+      .sx-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
+      .sx-lede { max-width: 640px; margin: 18px 0 0; font-size: 17px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
+
+      .sx-shell {
+        max-width: 1240px; margin: 0 auto; padding: 24px 44px 20px;
+        display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start;
+      }
+      .sx-card {
+        background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 24px;
+        box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07); padding: 28px 30px;
+      }
+      .sx-card-title { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em; margin: 0; }
+      .sx-card-sub { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: rgba(7, 31, 53, 0.55); }
+
+      .sx-drop {
+        margin-top: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+        min-height: 180px; padding: 28px 20px; border-radius: 20px; border: 2px dashed rgba(7, 31, 53, 0.18);
+        background: rgba(7, 31, 53, 0.02); cursor: pointer; transition: border-color 160ms ease, background 160ms ease;
+      }
+      .sx-drop:hover, .sx-drop.is-over { border-color: #071f35; background: rgba(42, 157, 240, 0.06); }
+      .sx-drop b { font-family: "Raleway", sans-serif; font-size: 18px; font-weight: 800; }
+      .sx-drop small { font-size: 13px; color: rgba(7, 31, 53, 0.5); }
+      .sx-drop-btn {
+        display: inline-flex; align-items: center; height: 44px; padding: 0 22px; border-radius: 22px;
+        background: #071f35; color: #fff; font-size: 15px; font-weight: 700;
+      }
+      .sx-unit { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: rgba(7, 31, 53, 0.6); }
+      .sx-unit select { height: 36px; border-radius: 10px; border: 1px solid rgba(7, 31, 53, 0.15); padding: 0 10px; font: inherit; color: #071f35; background: #fff; }
+      .sx-msg { margin: 14px 0 0; font-size: 14px; font-weight: 700; line-height: 1.5; min-height: 21px; }
+      .sx-msg.is-ok { color: #2b8a3e; }
+      .sx-msg.is-error { color: #c92a2a; }
+
+      .sx-steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; }
+      .sx-steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.55; color: rgba(7, 31, 53, 0.7); }
+      .sx-steps li::before {
+        content: counter(s); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px;
+        background: rgba(7, 31, 53, 0.07); color: #071f35; font-size: 12px; font-weight: 800;
+      }
+      .sx-steps b { color: #071f35; }
+
+      .sx-aside { display: flex; flex-direction: column; gap: 16px; }
+      .sx-side-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .sx-side-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
+      .sx-side-note a { color: #071f35; font-weight: 800; }
+      .sx-side-note.is-ok { color: #2b8a3e; font-weight: 700; }
+      .sx-side-note.is-error { color: #c92a2a; font-weight: 700; }
+      .sx-actions { margin-top: 16px; display: grid; gap: 10px; }
+      .sx-btn {
+        all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+        height: 46px; border-radius: 23px; background: #071f35; color: #fff; font-size: 15px; font-weight: 700; text-align: center; text-decoration: none;
+      }
+      .sx-btn--ghost { background: #fff; color: #071f35; border: 1px solid rgba(7, 31, 53, 0.14); }
+      .sx-btn--quiet { height: 36px; background: none; color: rgba(7, 31, 53, 0.55); font-size: 13px; }
+      .sx-btn--quiet:hover { color: #c92a2a; }
+      .sx-for { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
+      .sx-for small { display: block; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+      .sx-picker:empty { display: none; }
+      .sx-picker { margin-bottom: 14px; }
+
+      .sx-results { max-width: 1240px; margin: 0 auto; padding: 4px 44px 100px; }
+
+      @media (max-width: 980px) {
+        .sx-shell { grid-template-columns: 1fr; padding: 20px 20px 16px; }
+        .sx-aside { position: static; }
+        .sx-header { padding: 40px 20px 8px; }
+        .sx-h1 { font-size: 40px; }
+        .sx-results { padding: 4px 20px 80px; }
+      }
+      @media (max-width: 640px) {
+        .sx-card { padding: 22px 18px; }
+        .sx-h1 { font-size: 34px; }
+        .sx-lede { font-size: 15px; }
+      }
+    </style>
+  </head>
+  <body class="cc-page">
+    <div class="sx-page">
+      <header class="sx-header">
+        <h1 class="sx-h1">Strong Analysis Tool</h1>
+        <div class="sx-dots">
+          <span style="background:#77d770"></span>
+          <span style="background:#ffbd59"></span>
+          <span style="background:#2a9df0"></span>
+          <span style="background:#aa70d7"></span>
+          <span style="background:#f02348"></span>
+          <span style="background:#f58b1c"></span>
+        </div>
+        <p class="sx-kicker"><span></span>Body</p>
+        <p class="sx-lede">Upload your Strong workout export and see every lift over time: estimated 1RM, heaviest sets, volume, PRs, and when you’ll hit your next goal at the pace you’re on.</p>
+      </header>
+
+      <div class="sx-shell">
+        <section class="sx-card">
+          <h2 class="sx-card-title">Upload your Strong export</h2>
+          <p class="sx-card-sub">Your full history comes in one file. Upload a newer export any time and it adds the new workouts.</p>
+          <label class="sx-drop" id="sxDrop">
+            <b>Drop your CSV here</b>
+            <small>strong_workouts.csv · Hevy and other set-log CSVs work too</small>
+            <span class="sx-drop-btn">Choose file</span>
+            <input type="file" id="sxFile" accept=".csv,text/csv" hidden />
+          </label>
+          <div class="sx-unit">
+            <span>Weights in the file are</span>
+            <select id="sxUnit" aria-label="Weight unit in the file">
+              <option value="auto">Detect automatically</option>
+              <option value="lb">Pounds (lb)</option>
+              <option value="kg">Kilograms (kg)</option>
+            </select>
+          </div>
+          <p class="sx-msg" id="sxMsg" role="status"></p>
+
+          <h3 class="sx-card-title" style="font-size:17px;margin-top:26px;">How to export from Strong</h3>
+          <ol class="sx-steps">
+            <li><span>Open the <b>Strong</b> app and go to <b>Profile</b> → the gear icon (<b>Settings</b>).</span></li>
+            <li><span>Scroll down and tap <b>Export Strong Data</b>.</span></li>
+            <li><span>Save the CSV to your phone or email it to yourself, then upload it here.</span></li>
+          </ol>
+        </section>
+
+        <aside class="sx-aside">
+          <section class="sx-card">
+            <div class="sx-picker" id="sxPicker"></div>
+            <p class="sx-for" id="sxForClient" hidden></p>
+            <p class="sx-side-kicker">Your data</p>
+            <p class="sx-side-note" id="sxSaveStatus">Checking…</p>
+            <div class="sx-actions">
+              <a class="sx-btn sx-btn--ghost" id="sxBodyLink" href="../client-portal/body/#fitness/strong" hidden>Open my Body page</a>
+              <button type="button" class="sx-btn sx-btn--quiet" id="sxClear" hidden>Remove saved workouts</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="sx-results">
+        <div id="sxView"></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const $ = (s) => document.querySelector(s);
+        const LOCAL = "ccStrong.data.v1";
+        const esc = CCStrong.esc;
+        const forClientId = new URLSearchParams(location.search).get("client");
+
+        let data = null;
+        try { data = JSON.parse(localStorage.getItem(LOCAL) || "null"); } catch (e) { data = null; }
+        const HAD_LOCAL = !!(data && data.sessions && Object.keys(data.sessions).length);
+
+        const view = CCStrong.mount($("#sxView"), {
+          data: null,
+          emptyHtml: '<h3 class="sa-h3">Your analysis shows up here</h3><p class="sa-sub">Upload a Strong export above to chart every lift you’ve logged.</p>',
+        });
+
+        const sb = window.ToolSync && window.ToolSync.getClient ? window.ToolSync.getClient() : null;
+        const who = { user: null, isCoach: false, name: "" };
+        let target = forClientId || null; // client a coach is looking at (null = their own)
+        const forThem = () => who.isCoach && !!target;
+        const rowId = () => (forThem() ? target : who.user && who.user.id);
+
+        function msg(html, kind) {
+          const el = $("#sxMsg");
+          el.innerHTML = html;
+          el.classList.toggle("is-ok", kind === "ok");
+          el.classList.toggle("is-error", kind === "error");
+        }
+        function status(html, kind) {
+          const el = $("#sxSaveStatus");
+          el.innerHTML = html;
+          el.classList.toggle("is-ok", kind === "ok");
+          el.classList.toggle("is-error", kind === "error");
+        }
+        const savedOn = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } };
+        const bodyUrl = () => "../client-portal/body/" + (forThem() ? "?client=" + encodeURIComponent(target) : "") + "#fitness/strong";
+        function summary(d) {
+          const s = CCStrong.stats(d);
+          return s.workouts ? `${s.workouts.toLocaleString()} workouts, ${s.exercises} exercises` : "no workouts";
+        }
+
+        function show(d) { data = d; view.setData(d); $("#sxClear").hidden = !(d && d.sessions && Object.keys(d.sessions).length); }
+        function keepLocal(d) {
+          if (forThem()) return; // a coach's view of a client never lands in their own browser copy
+          try { d ? localStorage.setItem(LOCAL, JSON.stringify(d)) : localStorage.removeItem(LOCAL); } catch (e) {}
+        }
+
+        async function saveRemote(d) {
+          const { error } = await sb.from("client_strong_logs").upsert({
+            client_id: rowId(),
+            data: d,
+            sets: CCStrong.stats(d).sets,
+            source: "Strong Analysis Tool",
+            updated_by: who.user.id,
+          }, { onConflict: "client_id" });
+          if (error) {
+            status(/relation|does not exist|schema cache/i.test(error.message)
+              ? "Saving to the Body page isn’t switched on yet (run scripts/client_strong_logs.sql in Supabase). Your workouts are still saved on this device."
+              : "Couldn’t save to the Body page: " + esc(error.message), "error");
+            return false;
+          }
+          return true;
+        }
+
+        function signedOutStatus() {
+          status(sb
+            ? 'Saved on this device only. <a href="../client-portal/">Sign in to the client portal</a> to save your workouts to your profile — they’ll show on your Body page under Fitness → Strong.'
+            : "Saved on this device.");
+        }
+
+        async function handleFile(file) {
+          if (!file) return;
+          if (who.user === undefined) return;
+          msg("Reading " + esc(file.name) + "…");
+          let text;
+          try { text = await file.text(); } catch (e) { msg("Couldn’t read that file.", "error"); return; }
+          const res = CCStrong.parse(text, { unit: $("#sxUnit").value });
+          if (res.error) { msg(CCStrong.importMessage(res), "error"); return; }
+          const next = CCStrong.merge(data, res, file.name);
+          show(next);
+          keepLocal(next);
+          msg(CCStrong.importMessage(res), "ok");
+          if (sb && who.user) {
+            status("Saving…");
+            if (await saveRemote(next)) {
+              const whose = forThem() ? (who.name.split(" ")[0] || "their") + "’s" : "your";
+              status(`Saved to ${esc(whose)} profile · ${esc(summary(next))}. <a href="${bodyUrl()}">Open Fitness → Strong</a>`, "ok");
+            }
+          } else signedOutStatus();
+          document.getElementById("sxView").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        // Upload: click or drag and drop
+        $("#sxFile").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; handleFile(f); });
+        const drop = $("#sxDrop");
+        ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
+        ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("is-over"); }));
+        drop.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; handleFile(f); });
+
+        $("#sxClear").addEventListener("click", async () => {
+          const whose = forThem() ? (who.name || "this client") + "’s" : "your";
+          if (!confirm(`Remove ${whose} saved workouts${who.user ? " from the Body page" : ""}? You can upload the file again any time.`)) return;
+          if (sb && who.user) {
+            const { error } = await sb.from("client_strong_logs").delete().eq("client_id", rowId());
+            if (error) { status("Couldn’t remove them: " + esc(error.message), "error"); return; }
+          }
+          keepLocal(null);
+          show(null);
+          msg("");
+          status(who.user ? "Removed. Upload a Strong export to start again." : "Removed from this device.");
+        });
+
+        // Which profile the upload saves to, and what's already there.
+        let seq = 0;
+        async function loadTarget() {
+          const mine = ++seq;
+          const box = $("#sxForClient");
+          const first = (who.name || "").split(" ")[0] || "their";
+          $("#sxBodyLink").hidden = false;
+          $("#sxBodyLink").href = bodyUrl();
+          $("#sxBodyLink").textContent = forThem() ? "Open their Body page" : "Open my Body page";
+          if (forThem()) {
+            box.hidden = false;
+            box.innerHTML = "Looking at " + esc(who.name) + "<small>An upload saves to their Body page, under Fitness → Strong.</small>";
+          } else box.hidden = true;
+          status("Loading…");
+          const { data: row, error } = await sb.from("client_strong_logs").select("data, updated_at").eq("client_id", rowId()).maybeSingle();
+          if (mine !== seq) return;
+          if (error) {
+            show(forThem() ? null : data);
+            status(/relation|does not exist|schema cache/i.test(error.message)
+              ? "Saving to the Body page isn’t switched on yet (run scripts/client_strong_logs.sql in Supabase). Uploads are saved on this device."
+              : "Couldn’t load saved workouts: " + esc(error.message), "error");
+            return;
+          }
+          if (row && row.data && row.data.sessions) {
+            show(row.data);
+            keepLocal(row.data);
+            status(`On ${forThem() ? "their" : "your"} profile: ${esc(summary(row.data))}, updated ${savedOn(row.updated_at)}. Upload a newer export to add recent workouts.`);
+            return;
+          }
+          if (!forThem() && HAD_LOCAL) {
+            // Uploaded before signing in: move this device's copy onto their profile.
+            show(data);
+            status("Saving the workouts on this device to your profile…");
+            if (await saveRemote(data)) status(`Saved to your profile · ${esc(summary(data))}. <a href="${bodyUrl()}">Open Fitness → Strong</a>`, "ok");
+            return;
+          }
+          show(null);
+          status(forThem()
+            ? `No Strong data saved for ${esc(first)} yet. Upload their export to put it on their Body page.`
+            : "Upload your Strong export and it saves to your profile — you’ll find it on your Body page under Fitness → Strong.");
+        }
+
+        async function init() {
+          if (!sb) { show(data); signedOutStatus(); return; }
+          who.user = undefined; // block uploads until we know who's here
+          const { data: s } = await sb.auth.getSession();
+          const user = s && s.session && s.session.user;
+          who.user = user || null;
+          if (!user) { show(data); signedOutStatus(); return; }
+          const { data: prof } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+          who.isCoach = !!(prof && prof.role === "coach");
+          if (!who.isCoach) target = null;
+          if (forThem()) {
+            const { data: c } = await sb.from("profiles").select("full_name, preferred_name, email").eq("id", target).maybeSingle();
+            who.name = (c && (c.preferred_name || c.full_name || c.email)) || "this client";
+          }
+          if (who.isCoach && window.CCClientPicker) {
+            window.CCClientPicker.mount(sb, {
+              el: $("#sxPicker"),
+              selected: target || "",
+              onChange: (id, name) => { target = id || null; who.name = name || ""; msg(""); loadTarget(); },
+            });
+          }
+          await loadTarget();
+        }
+        init();
+      })();
+    </script>
+  </body>
+</html>
