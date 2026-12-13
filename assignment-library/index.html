@@ -130,8 +130,8 @@
       .al-ed-preview .hw-embed--pdf a{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;}
       .al-ed-section-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 8px;font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#071f35;}
       .al-ed-section-h small{font-family:"Muli","Mulish",system-ui,sans-serif;font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;color:rgba(7,31,53,.5);}
-      .al-ed-section textarea.al-input{min-height:84px;}
-      .al-ed-section--article textarea.al-input{min-height:340px;}
+      .al-ed-section textarea.al-input{min-height:240px;}
+      .al-ed-section--article textarea.al-input{min-height:max(560px,65vh);}
       .al-ed-preview .hw-list{margin:6px 0 10px;padding-left:24px;font-size:16px;line-height:1.7;color:rgba(7,31,53,.8);overflow-wrap:anywhere;}
       .al-ed-preview ul.hw-list{list-style:disc;}
       .al-ed-preview ol.hw-list{list-style:decimal;}
@@ -143,7 +143,7 @@
       .al-ed-preview .hw-table th,.al-ed-preview .hw-table td{border:1px solid rgba(7,31,53,.12);padding:6px 9px;text-align:left;vertical-align:top;}
       .al-ed-preview .hw-table th{background:rgba(7,31,53,.04);font-weight:700;color:#071f35;}
       .al-ed-preview .hw-block--article .hw-text{font-size:17px;line-height:1.75;}
-      .al-ed-section--main textarea.al-input{min-height:180px;}
+      .al-ed-section--main textarea.al-input{min-height:400px;}
       .al-sources{margin-bottom:14px;}
       .al-sources .al-tab{padding:6px 14px;font-size:13px;}
       textarea.al-input.al-paste{min-height:180px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;}
@@ -357,7 +357,7 @@
     <!-- Editor -->
     <div class="al-modal" id="alEditor" hidden role="dialog" aria-modal="true" aria-labelledby="alEdHeading">
       <div class="al-modal-backdrop" data-close="alEditor"></div>
-      <div class="al-sheet">
+      <div class="al-sheet al-sheet--wide">
         <button type="button" class="al-x" data-close="alEditor" aria-label="Close">✕</button>
         <p class="al-kicker">Assignment library</p>
         <div class="al-audit-bar" id="alEdAudit" hidden aria-live="polite"></div>
