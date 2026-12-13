@@ -208,6 +208,16 @@
         "I have more confidence, feel more positive about where I’m headed, and have a much better outlook on myself and what I’m capable of. This experience has given me a reason to keep showing up for myself and continue chasing the change I want to see in my life.",
       ],
     },
+    {
+      name: "Eduardo",
+      year: "2026",
+      quote: "Coming to Tyler was one of the best investments I could have made in myself.",
+      paragraphs: [
+        "Before working with Tyler, I had been going to the gym consistently for a few years. However, I hadn’t cultivated the healthiest relationship with my fitness regime or my habits, and therefore I hadn’t achieved my fullest potential. Coming to Tyler was one of the best investments I could have made in myself.",
+        "He set me up for success by giving me the tools and language to perfect my gym knowledge, as well as hold me accountable and push me when I needed to be pushed. He also gave me tools to better my relationship with food, the body’s natural fluctuations and life’s general unexpected twists and turns.",
+        "By approaching fitness through a holistic lens, Tyler really shows that he cares about his clients’ self-development. He was always available, ready to help, and genuinely kind. Will forever be grateful for his guidance!",
+      ],
+    },
   ];
 
   const normalizeKey = (item) => `${item?.name || ""}::${item?.year || ""}`.toLowerCase();
