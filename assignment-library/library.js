@@ -87,6 +87,15 @@
   // "EC" (BEC, BNEC.2).
   function isArticle(category){ return /^articles?$/i.test(String(category || '').trim()); }
   function isExtraCredit(category){ return /^extra[\s-]*credits?$/i.test(String(category || '').trim()); }
+  // Type: the `category` column now only says Assignment / Article / Extra
+  // Credit (the separate Category field is retired). Anything else reads as
+  // an Assignment.
+  var TYPES = [{ value: 'Assignment', label: 'Assignment' }, { value: 'Article', label: 'Article' }, { value: 'Extra Credit', label: 'Extra Credit' }];
+  function typeOf(category){ return isArticle(category) ? 'Article' : isExtraCredit(category) ? 'Extra Credit' : 'Assignment'; }
+  // Status: whether it is ready to share with clients. Changed in the editor
+  // (and while auditing). Needs scripts/assignment_library_status.sql.
+  var STATUSES = [{ value: 'concept', label: 'Concept' }, { value: 'not_complete', label: 'Not complete' }, { value: 'complete', label: 'Complete' }];
+  function statusLabel(v){ var s = STATUSES.filter(function(x){ return x.value === v; })[0]; return s ? s.label : ''; }
   // Required vs optional: the `required` column when set, else assignments are
   // required and Extra Credit / Articles are optional.
   function isRequired(i){
@@ -268,6 +277,7 @@
     hasCover = items.length ? 'cover_url' in items[0] : !(await sb.from('assignment_library').select('cover_url').limit(1)).error;
     // Component / required columns (scripts/assignment_library_components.sql).
     hasComponents = items.length ? 'component' in items[0] : !(await sb.from('assignment_library').select('component').limit(1)).error;
+    hasStatus = items.length ? 'status' in items[0] : !(await sb.from('assignment_library').select('status').limit(1)).error;
     await cleanTitleCodes();
     clients = (res[1].data || []).filter(function(p){ return p.role !== 'coach' && p.email !== COACH_EMAIL; }).map(function(p){
       return { id: p.id, name: p.preferred_name || p.full_name || p.email || 'Client', email: p.email || '' };
@@ -334,19 +344,12 @@
   }
 
   // ─── list ───────────────────────────────────────────────────────────────
-  function categories(){
-    var s = {};
-    items.forEach(function(i){ if (i.category) s[i.category] = true; });
-    return Object.keys(s).sort();
-  }
-
   function renderFilters(){
     var core = $('alCoreFilter').value, cat = $('alCatFilter').value;
     $('alCoreFilter').innerHTML = '<option value="">All cores</option>' + '<option value="none">General</option>' + CORE_DEFS.map(function(c){ return '<option value="'+c.key+'">'+c.label+'</option>'; }).join('');
     $('alCoreFilter').value = core;
-    var cats = categories();
-    $('alCatFilter').innerHTML = '<option value="">All categories</option>' + cats.map(function(c){ return '<option>'+esc(c)+'</option>'; }).join('');
-    $('alCatFilter').value = cats.indexOf(cat) === -1 ? '' : cat;
+    $('alCatFilter').innerHTML = '<option value="">All types</option>' + TYPES.map(function(t){ return '<option>'+esc(t.value)+'</option>'; }).join('');
+    $('alCatFilter').value = cat;
     // Components of the core picked in the core filter (or every component).
     var comp = $('alCompFilter').value;
     var comps = [];
@@ -357,7 +360,6 @@
       + (hasComponents ? '<option value="none">No component</option>' : '');
     $('alCompFilter').value = comps.indexOf(comp) === -1 && comp !== 'none' ? '' : comp;
     $('alCompFilter').hidden = !hasComponents;
-    $('alCatFilter').hidden = !cats.length;
   }
 
   function renderWeeks(){
@@ -390,7 +392,7 @@
       if (!!i.archived_at !== showArchived) return false;
       if (weekFilter === 'none' ? i.week != null : (weekFilter && String(i.week) !== weekFilter)) return false;
       if (core === 'none' ? i.core_key : (core && i.core_key !== core)) return false;
-      if (cat && i.category !== cat) return false;
+      if (cat && typeOf(i.category) !== cat) return false;
       if (comp === 'none' ? String(i.component || '').trim() : (comp && String(i.component || '').trim() !== comp)) return false;
       if (req && (req === 'required') !== isRequired(i)) return false;
       if (q) {
@@ -430,7 +432,7 @@
       $('alList').innerHTML = list.map(function(i){
         var n = useCount(i.id);
         // Preview line: just what kind of item it is.
-        var sub = isArticle(i.category) ? 'Article' : isExtraCredit(i.category) ? 'Extra Credit' : (String(i.category || '').trim() || 'Assignment');
+        var sub = typeOf(i.category) + (hasStatus && statusLabel(i.status) ? ' · ' + statusLabel(i.status) : '');
         return '<div class="al-row'+(selected[i.id] ? ' is-selected' : '')+(i.archived_at ? ' is-archived' : '')+'" data-id="'+i.id+'">'
           + '<input type="checkbox" data-sel="'+i.id+'"'+(selected[i.id] ? ' checked' : '')+' aria-label="Select '+esc(i.title)+'" />'
           + '<div class="al-col-code">'+(itemCode(i) ? '<span class="al-code">'+esc(itemCode(i))+'</span>' : '<span class="al-code al-code--none">—</span>')+'</div>'
@@ -538,6 +540,7 @@
     return '<span class="al-chip al-chip--core" style="--core:' + color + '">' + esc(label) + '</span>';
   }
   function makePicker(fieldId, opt){
+    var chip = opt.plain ? function(label){ return '<span class="al-sel-text">' + esc(label) + '</span>'; } : pickChip;
     var field = $(fieldId), host = document.querySelector('[data-pick="' + fieldId + '"]');
     var proto = Object.getPrototypeOf(field), desc = Object.getOwnPropertyDescriptor(proto, 'value');
     Object.defineProperty(field, 'value', {
@@ -558,7 +561,7 @@
     }
     function render(){
       var cur = find(field.value);
-      btn.innerHTML = cur ? pickChip(cur.label, cur.color)
+      btn.innerHTML = cur ? chip(cur.label, cur.color)
         : '<span class="al-sel-empty">' + esc(typeof opt.placeholder === 'function' ? opt.placeholder() : opt.placeholder) + '</span>';
     }
     function renderList(){
@@ -573,7 +576,7 @@
       list.innerHTML = shown.length ? shown.map(function(x, i){
         var cls = 'al-sel-opt' + (i === active ? ' is-active' : '') + (!x.add && !x.clear && x.value.toLowerCase() === curL ? ' is-current' : '');
         return '<button type="button" role="option" class="' + cls + '" data-i="' + i + '" tabindex="-1">'
-          + (x.add ? 'Add ' : '') + (x.clear ? esc(x.label) : pickChip(x.label, x.color)) + '</button>';
+          + (x.add ? 'Add ' : '') + (x.clear ? esc(x.label) : chip(x.label, x.color)) + '</button>';
       }).join('') : '<div class="al-sel-none">Type to add one</div>';
       var a = list.querySelector('.is-active'); if (a) a.scrollIntoView({ block: 'nearest' });
     }
@@ -642,23 +645,18 @@
       return componentsFor($('alEdCore').value).map(function(c){ return { value: c, label: c, color: nameColor(c) }; });
     }
   });
-  makePicker('alEdCategory', {
-    create: true,
-    placeholder: 'e.g. Onboarding',
-    options: function(){
-      var cats = categories();
-      ['Article', 'Extra Credit'].forEach(function(c){ if (cats.indexOf(c) === -1) cats.push(c); });
-      return cats.map(function(c){ return { value: c, label: c, color: nameColor(c) }; });
-    }
-  });
-
   makePicker('alEdKind', {
+    plain: true,
     placeholder: 'Assignment',
-    options: function(){
-      return [{ value: 'assignment', label: 'Assignment', color: '#2a9df0' }, { value: 'article', label: 'Article', color: '#aa70d7' }];
-    }
+    options: function(){ return TYPES; }
+  });
+  makePicker('alEdStatus', {
+    plain: true,
+    placeholder: 'Concept',
+    options: function(){ return STATUSES; }
   });
   makePicker('alEdReq', {
+    plain: true,
     placeholder: 'Required',
     options: function(){
       return [{ value: 'required', label: 'Required', color: '#77d770' }, { value: 'extra', label: 'Extra Credit', color: '#ffbd59' }];
@@ -685,7 +683,7 @@
   function edIsArticle(){ return isArticle($('alEdCategory').value); }
   function renderEdKind(){
     var art = edIsArticle();
-    $('alEdKind').value = art ? 'article' : 'assignment';
+    $('alEdKind').value = typeOf($('alEdCategory').value);
     // Required / Extra Credit. For an assignment, Extra Credit = category
     // "Extra Credit" (EC code, e.g. GEC.2). An article is extra credit unless
     // set to Required (needs the `required` column).
@@ -700,23 +698,22 @@
       box.hidden = !filled && (art ? !x.article : !!x.article);
     });
   }
-  function setEdKind(article){
-    var cat = $('alEdCategory');
-    if (article && !isArticle(cat.value)) cat.value = 'Article';
-    if (!article && isArticle(cat.value)) cat.value = '';
+  function setEdKind(type){
+    var article = type === 'Article';
+    $('alEdCategory').value = type;
+    edRequired = null;   // back to the new type's default
     renderEdCode(); renderEdKind();
     if (!$('alEdPreview').hidden) renderEdPreview();
     else if (article) secEl('article').focus();
   }
-  $('alEdKind').addEventListener('change', function(){ setEdKind($('alEdKind').value === 'article'); });
+  $('alEdKind').addEventListener('change', function(){ setEdKind($('alEdKind').value); });
   function edIsRequired(){ return isRequired({ category: $('alEdCategory').value, required: edRequired }); }
   function setEdRequired(extra){
     var cat = $('alEdCategory');
     if (edIsArticle()) {
       edRequired = extra ? null : true;   // articles default to extra credit
     } else {
-      if (extra && !isExtraCredit(cat.value)) cat.value = 'Extra Credit';
-      if (!extra && isExtraCredit(cat.value)) cat.value = '';
+      cat.value = extra ? 'Extra Credit' : 'Assignment';
       edRequired = null;                  // the category says it
     }
     renderEdCode(); renderEdKind();
@@ -730,7 +727,6 @@
     }
     setEdRequired(extra);
   });
-  $('alEdCategory').addEventListener('input', renderEdKind);
 
   // ─── Cover image ────────────────────────────────────────────────────────
   // A banner across the top of the assignment, like a Notion page cover.
@@ -738,6 +734,7 @@
   // embedded files. Copied onto the client's to-do when assigned.
   var hasCover = false;
   var hasComponents = false;
+  var hasStatus = false;
   var edRequired = null;   // editor: null = default for its type, true / false = set by hand
   var edCover = '';
   var COVER_MAX_ZOOM = 300; // %
@@ -987,7 +984,10 @@
     $('alEdCore').value = src.core_key || '';
     $('alEdWeek').value = src.week == null ? '' : src.week;
     renderEdCode();
-    $('alEdCategory').value = src.category || '';
+    $('alEdCategory').value = typeOf(src.category);
+    $('alEdStatus').value = src.status || 'concept';
+    $('alEdStatusWrap').hidden = !hasStatus;
+    renderEdCode();
     edRequired = src.required === true || src.required === false ? src.required : null;
     $('alEdComponent').value = src.component || '';
     renderEdComponents();
@@ -1026,7 +1026,8 @@
       examples: secEl('examples').value.replace(/\s+$/, ''),
       article: secEl('article').value.replace(/\s+$/, '')
     }, hasCover ? { cover_url: edCover } : {},
-    hasComponents ? { component: $('alEdComponent').value.trim(), required: edRequiredToSave() } : {});
+    hasComponents ? { component: $('alEdComponent').value.trim(), required: edRequiredToSave() } : {},
+    hasStatus ? { status: $('alEdStatus').value || 'concept' } : {});
   }
   // Only store `required` when it differs from the type's default.
   function edRequiredToSave(){
@@ -1289,14 +1290,13 @@
   }
   function setEdView(view){
     var preview = view === 'preview';
-    $('alEdTabWrite').setAttribute('aria-selected', String(!preview));
-    $('alEdTabPreview').setAttribute('aria-selected', String(preview));
+    $('alEdPreviewBtn').setAttribute('aria-pressed', String(preview));
+    $('alEdPreviewBtn').textContent = preview ? 'Back to editing' : 'Preview';
     $('alEdSections').hidden = $('alEdHint').hidden = preview;
     $('alEdPreview').hidden = !preview;
     if (preview) renderEdPreview();
   }
-  $('alEdTabWrite').addEventListener('click', function(){ setEdView('write'); });
-  $('alEdTabPreview').addEventListener('click', function(){ setEdView('preview'); });
+  $('alEdPreviewBtn').addEventListener('click', function(){ setEdView($('alEdPreview').hidden ? 'preview' : 'write'); });
   $('alEdTitle').addEventListener('input', function(){ if (!$('alEdPreview').hidden) renderEdPreview(); });
 
   function renderEdCode(){
@@ -1306,7 +1306,6 @@
   }
   $('alEdCore').addEventListener('change', renderEdCode);
   $('alEdWeek').addEventListener('input', renderEdCode);
-  $('alEdCategory').addEventListener('input', renderEdCode);
 
   // New assignments start in the week you're looking at.
   // ─── Audit assignments ──────────────────────────────────────────────────
@@ -1337,7 +1336,6 @@
       var code = itemCode(i);
       if (code && others.some(function(o){ return itemCode(o) === code; })) g.push('Code ' + code + ' is used twice');
     }
-    if (!has('category')) g.push('No category');
     if (hasComponents && CORE_COMPONENTS[i.core_key] && !has('component')) g.push('No component');
     if (isArticle(i.category)) {
       if (!has('article') && !has('relevance')) g.push('Article is empty');
@@ -1377,6 +1375,9 @@
       + '<button type="button" class="al-btn al-btn-sm al-audit-end" data-au-end>End audit</button></div>'
       + (gaps.length ? '<ul class="al-audit-gaps">' + gaps.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
         : '<p class="al-audit-ok">Nothing missing. Read it through, then mark it reviewed.</p>')
+      + (hasStatus ? '<div class="al-audit-status"><span>Status</span>' + STATUSES.map(function(x){
+          return '<button type="button" class="al-btn al-btn-sm' + ((live.status || 'concept') === x.value ? ' is-on' : '') + '" data-au-status="' + x.value + '">' + esc(x.label) + '</button>';
+        }).join('') + '</div>' : '')
       + '<div class="al-audit-nav">'
       + '<button type="button" class="al-btn al-btn-sm" data-au-go="-1"' + (audit.pos ? '' : ' disabled') + '>‹ Back</button>'
       + '<button type="button" class="al-btn al-btn-sm" data-au-go="1">Skip ›</button>'
@@ -1421,6 +1422,8 @@
     if (!audit) return;
     var t = e.target;
     if (t.closest('[data-au-end]')) { await auditSettle(); auditEnd(); return; }
+    var st = t.closest('[data-au-status]');
+    if (st) { $('alEdStatus').value = st.getAttribute('data-au-status'); $('alEdStatus').dispatchEvent(new Event('change', { bubbles: true })); renderAuditBar(); return; }
     var go = t.closest('[data-au-go]');
     if (go) { auditGo(audit.pos + Number(go.getAttribute('data-au-go'))); return; }
     if (t.closest('[data-au-ok]')) {
@@ -1464,16 +1467,10 @@
     if (edDirty() || !editingId) { var row = await saveEditor(); if (!row) return; }
     closeModal('alEditor');
   });
-  $('alEdSaveAssign').addEventListener('click', async function(){
-    clearTimeout(autoTimer);
-    if (autoRunning) await autoRunning;
-    var row = edDirty() || !editingId ? await saveEditor() : byId(editingId); if (!row) return;
-    closeModal('alEditor'); openAssign([row.id]);
-  });
   $('alEdDuplicate').addEventListener('click', function(){
     var item = byId(editingId); if (!item) return;
     closeModal('alEditor');
-    openEditor(null, Object.assign({}, editorFields(), { title: editorFields().title + ' (copy)' }));
+    openEditor(null, Object.assign({}, editorFields(), { title: editorFields().title + ' (copy)', status: 'concept' }));
   });
   $('alEdArchive').addEventListener('click', async function(){
     var item = byId(editingId); if (!item) return;
@@ -2186,7 +2183,7 @@
     var mode = $('alImDupe').value;
     var inserts = [], updates = [], skipped = 0;
     importRows.filter(function(r){ return r.include; }).forEach(function(r){
-      var f = Object.assign(sectionFields(articleBody(r)), { title: r.title, week: r.week == null ? null : r.week, core_key: r.core_key || '', category: r.category || '', tags: r.tags || [], default_due_days: r.default_due_days });
+      var f = Object.assign(sectionFields(articleBody(r)), { title: r.title, week: r.week == null ? null : r.week, core_key: r.core_key || '', category: typeOf(r.category), tags: r.tags || [], default_due_days: r.default_due_days });
       if (hasCover && r.cover_url) f.cover_url = r.cover_url;
       // Article column not added yet (SQL not re-run): keep the text in To Do.
       if (items.length && !items.some(function(x){ return 'article' in x; })) { if (f.article && !f.instructions) f.instructions = f.article; delete f.article; }

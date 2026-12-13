@@ -158,6 +158,11 @@
       /* Colored pick-lists (Core / Component / Category), like a Notion select. */
       .al-sel{position:relative;}
       .al-sel-btn{display:flex;align-items:center;gap:8px;width:100%;height:44px;box-sizing:border-box;border-radius:12px;border:1px solid rgba(7,31,53,.16);background:#fff;padding:0 10px 0 10px;font:inherit;font-size:15px;color:#071f35;cursor:pointer;text-align:left;}
+      .al-sel-text{font-size:15px;color:#071f35;}
+      .al-sel-opt .al-sel-text{font-size:14px;}
+      .al-audit-status{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 4px;}
+      .al-audit-status span{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.5);margin-right:4px;}
+      .al-audit-status .al-btn.is-on{background:#071f35;color:#fff;border-color:#071f35;}
       .al-sel-btn:focus{outline:none;border-color:rgba(7,31,53,.4);}
       .al-sel-btn::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:2px solid rgba(7,31,53,.4);border-bottom:2px solid rgba(7,31,53,.4);transform:translateY(-2px) rotate(45deg);}
       .al-sel-btn .al-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;}
@@ -327,7 +332,7 @@
               <option value="required">Required</option>
               <option value="optional">Extra Credit</option>
             </select>
-            <select class="al-select" id="alCatFilter" aria-label="Filter by category"></select>
+            <select class="al-select" id="alCatFilter" aria-label="Filter by type"></select>
             <select class="al-select" id="alSort" aria-label="Sort">
               <option value="code">By code (week, core)</option>
               <option value="title">A → Z</option>
@@ -382,25 +387,20 @@
           <div class="al-field"><label for="alEdCorePick">Core</label><select id="alEdCore" hidden></select><div class="al-sel" data-pick="alEdCore"></div></div>
           <div class="al-field" id="alEdCompWrap"><label for="alEdComponentPick">Component</label><input type="hidden" id="alEdComponent" /><div class="al-sel" data-pick="alEdComponent"></div></div>
           <div class="al-field"><label for="alEdWeek">Week <span class="al-code-preview" id="alEdCode" hidden></span></label><input type="number" class="al-input" id="alEdWeek" min="1" max="99" placeholder="—" /></div>
-          <div class="al-field"><label for="alEdCategoryPick">Category</label><input type="hidden" id="alEdCategory" /><div class="al-sel" data-pick="alEdCategory"></div></div>
+          <!-- Category is retired from the UI: it now only stores the Type (Assignment / Article / Extra Credit). -->
+          <input type="hidden" id="alEdCategory" />
+          <div class="al-field" aria-hidden="true"></div>
         </div>
         <div class="al-grid4">
           <div class="al-field"><label for="alEdKindPick">Type</label><input type="hidden" id="alEdKind" /><div class="al-sel" data-pick="alEdKind"></div></div>
           <div class="al-field" id="alEdReqWrap"><label for="alEdReqPick">Counts as</label><input type="hidden" id="alEdReq" /><div class="al-sel" data-pick="alEdReq"></div></div>
           <div class="al-field"><label for="alEdDue">Due after (days)</label><input type="number" class="al-input" id="alEdDue" min="0" max="365" placeholder="—" /></div>
-          <div class="al-field" aria-hidden="true"></div>
+          <div class="al-field" id="alEdStatusWrap"><label for="alEdStatusPick">Status</label><input type="hidden" id="alEdStatus" /><div class="al-sel" data-pick="alEdStatus"></div></div>
         </div>
         <!-- Tags are retired from the UI; the field stays hidden so saving keeps any old tags. -->
         <div class="al-field" hidden>
           <label for="alEdTags">Tags</label>
           <input type="text" class="al-input" id="alEdTags" placeholder="Comma separated, e.g. journaling, week 1" />
-        </div>
-        <div class="al-ed-view">
-          <span class="al-ed-view-label">Content</span>
-          <div class="al-ed-tabs" role="tablist" aria-label="Content view">
-            <button type="button" class="al-ed-tab" role="tab" id="alEdTabWrite" aria-selected="true" aria-controls="alEdSections">Write</button>
-            <button type="button" class="al-ed-tab" role="tab" id="alEdTabPreview" aria-selected="false" aria-controls="alEdPreview">Preview</button>
-          </div>
         </div>
         <div id="alEdSections"></div>
         <div class="al-ed-preview" id="alEdPreview" role="tabpanel" aria-label="Preview of what the client sees" hidden></div>
@@ -410,10 +410,10 @@
             <button type="button" class="al-btn al-btn--danger al-btn-sm" id="alEdDelete">Delete</button>
             <button type="button" class="al-btn al-btn-sm" id="alEdArchive">Archive</button>
             <button type="button" class="al-btn al-btn-sm" id="alEdDuplicate">Duplicate</button>
+            <button type="button" class="al-btn al-btn-sm" id="alEdPreviewBtn" aria-pressed="false" title="See it the way the client will">Preview</button>
           </div>
           <div class="al-sheet-foot-right">
             <span class="al-note" id="alEdNote"></span>
-            <button type="button" class="al-btn" id="alEdSaveAssign">Assign</button>
             <button type="button" class="al-btn al-btn--primary" id="alEdSave" title="Changes save on their own when you click out of a box">Done</button>
           </div>
         </div>
@@ -589,6 +589,6 @@
     <script src="../shared-file-viewer.js?v=20261210b"></script>
     <script src="../shared-tools.js?v=20261213a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="library.js?v=20261213b"></script>
+    <script src="library.js?v=20261213c"></script>
   </body>
 </html>
