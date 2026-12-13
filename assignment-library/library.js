@@ -661,6 +661,8 @@
       + '<textarea class="al-input" id="'+id+'" data-section="'+x.key+'"></textarea></section>';
   }).join('');
   function secEl(k){ return $(k === 'instructions' ? 'alEdInstructions' : 'alEd_' + k); }
+  // To-do / bullet / indent buttons over each box (shared-text-toolbar.js).
+  if (window.TextToolbar) SECTION_KEYS.forEach(function(k){ TextToolbar.attach(secEl(k)); });
 
   // ─── Assignment / Article ───────────────────────────────────────────────
   // An Article is one body of text — no Relevance, no To Do. Picking Article
@@ -1160,12 +1162,31 @@
   var HW_ROW_RE = /^\s*\|.*\|\s*$/;
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
   // "- / * / •" lines become a bulleted list, "1." / "1)" lines a numbered one.
-  var HW_LIST_RE = /^\s*(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/;
+  // Two spaces (or a tab) in front = one level of indent; indented items
+  // nest under the item above them. Mirrors hwListHtml in client-portal/portal.js.
+  var HW_LIST_RE = /^([ \t]*)(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/;
+  function hwLevel(ws){ return Math.min(6, Math.floor(String(ws || '').replace(/\t/g, '  ').length / 2)); }
+  function hwListHtml(items){
+    var out = '', stack = [];
+    items.forEach(function(it){
+      var top;
+      while ((top = stack[stack.length - 1]) && top.level > it.level) { out += '</li></' + top.tag + '>'; stack.pop(); }
+      top = stack[stack.length - 1];
+      if (top && top.level === it.level && top.tag !== it.tag) { out += '</li></' + top.tag + '>'; stack.pop(); top = stack[stack.length - 1]; }
+      if (!top || top.level < it.level) {
+        var pad = !top && it.level ? ' style="margin-left:' + (it.level * 24) + 'px"' : '';
+        out += '<' + it.tag + ' class="hw-list"' + pad + '>'; stack.push({ tag: it.tag, level: it.level });
+      } else out += '</li>';
+      out += '<li>' + hwLinkify(it.text);
+    });
+    while (stack.length) out += '</li></' + stack.pop().tag + '>';
+    return out;
+  }
   function hwProse(text){
     var out = '', buf = [], rows = [], list = null;
     function flushList(){
       if (!list) return;
-      out += '<' + list.tag + ' class="hw-list">' + list.items.map(function(t){ return '<li>' + hwLinkify(t) + '</li>'; }).join('') + '</' + list.tag + '>';
+      out += hwListHtml(list.items);
       list = null;
     }
     function flushText(){ flushList(); var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="hw-text">' + hwLinkify(t) + '</div>'; buf = []; }
@@ -1186,9 +1207,9 @@
       if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="hw-hr" />'; return; }
       var lm = l.match(HW_LIST_RE);
       if (lm) {
-        var tag = lm[1] ? 'ul' : 'ol';
-        if (!list || list.tag !== tag) { flushText(); list = { tag: tag, items: [] }; }
-        list.items.push(lm[3]); return;
+        var tag = lm[2] ? 'ul' : 'ol';
+        if (!list) { flushText(); list = { items: [] }; }
+        list.items.push({ tag: tag, level: hwLevel(lm[1]), text: lm[4] }); return;
       }
       if (list && !l.trim()) return;  // a blank line between items keeps one list
       flushList();
@@ -1216,8 +1237,8 @@
         var em = l.match(HW_EMBED_RE);
         if (em) return { embed: true, name: em[1], url: em[2] };
         var m = stepsOk ? l.match(HW_STEP_RE) : null;
-        if (m) return { step: true, done: /x/i.test(m[2] || ''), text: m[3] };
-        if (everyLine && l.trim()) return { step: true, done: false, text: l.trim() };
+        if (m) return { step: true, done: /x/i.test(m[2] || ''), text: m[3], level: hwLevel(m[1]) };
+        if (everyLine && l.trim()) return { step: true, done: false, text: l.trim(), level: hwLevel(l.match(/^[ \t]*/)[0]) };
         return { step: false, text: l };
       });
       var steps = its.filter(function(it){ return it.step; });
@@ -1235,7 +1256,7 @@
         if (it.embed) { flush(); h += hwEmbedHtml(it.name, it.url); return; }
         if (!it.step) { para.push(it.text); return; }
         flush();
-        h += '<label class="hw-step"><input type="checkbox" disabled /><span>' + hwLinkify(it.text) + '</span></label>';
+        h += '<label class="hw-step"' + (it.level ? ' style="margin-left:' + (it.level * 30 - 12) + 'px"' : '') + '><input type="checkbox" disabled /><span>' + hwLinkify(it.text) + '</span></label>';
       });
       flush();
       // Two or more images in a row sit side by side, like Notion columns.

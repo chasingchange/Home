@@ -6385,8 +6385,8 @@
         var em = l.text.match(HW_EMBED_RE);
         if (em) return { embed: true, name: em[1], url: em[2], idx: l.idx };
         var m = stepsOk ? l.text.match(HW_STEP_RE) : null;
-        if (m) return { step: true, done: /x/i.test(m[2] || ''), text: m[3], idx: l.idx };
-        if (everyLine && l.text.trim()) return { step: true, done: false, text: l.text.trim(), idx: l.idx };
+        if (m) return { step: true, done: /x/i.test(m[2] || ''), text: m[3], idx: l.idx, level: hwLevel(m[1]) };
+        if (everyLine && l.text.trim()) return { step: true, done: false, text: l.text.trim(), idx: l.idx, level: hwLevel(l.text.match(/^[ \t]*/)[0]) };
         return { step: false, text: l.text, idx: l.idx };
       });
       return x;
@@ -6405,12 +6405,31 @@
   }
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
   // "- / * / •" lines become a bulleted list, "1." / "1)" lines a numbered one.
-  var HW_LIST_RE = /^\s*(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/;
+  // Two spaces (or a tab) in front = one level of indent; indented items
+  // nest under the item above them. Mirrors hwListHtml in assignment-library/library.js.
+  var HW_LIST_RE = /^([ \t]*)(?:([-*•])|(\d{1,2})[.)])\s+(.*)$/;
+  function hwLevel(ws){ return Math.min(6, Math.floor(String(ws || '').replace(/\t/g, '  ').length / 2)); }
+  function hwListHtml(items){
+    var out = '', stack = [];
+    items.forEach(function(it){
+      var top;
+      while ((top = stack[stack.length - 1]) && top.level > it.level) { out += '</li></' + top.tag + '>'; stack.pop(); }
+      top = stack[stack.length - 1];
+      if (top && top.level === it.level && top.tag !== it.tag) { out += '</li></' + top.tag + '>'; stack.pop(); top = stack[stack.length - 1]; }
+      if (!top || top.level < it.level) {
+        var pad = !top && it.level ? ' style="margin-left:' + (it.level * 24) + 'px"' : '';
+        out += '<' + it.tag + ' class="cp-hw-list"' + pad + '>'; stack.push({ tag: it.tag, level: it.level });
+      } else out += '</li>';
+      out += '<li>' + hwInline(it.text);
+    });
+    while (stack.length) out += '</li></' + stack.pop().tag + '>';
+    return out;
+  }
   function hwProse(text){
     var out = '', buf = [], rows = [], list = null;
     function flushList(){
       if (!list) return;
-      out += '<' + list.tag + ' class="cp-hw-list">' + list.items.map(function(t){ return '<li>' + hwInline(t) + '</li>'; }).join('') + '</' + list.tag + '>';
+      out += hwListHtml(list.items);
       list = null;
     }
     function flushText(){ flushList(); var t = buf.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out += '<div class="cp-hw-instructions">' + hwInline(t) + '</div>'; buf = []; }
@@ -6431,9 +6450,9 @@
       if (/^\s*-{3,}\s*$/.test(l)) { flushText(); out += '<hr class="cp-hw-hr" />'; return; }
       var lm = l.match(HW_LIST_RE);
       if (lm) {
-        var tag = lm[1] ? 'ul' : 'ol';
-        if (!list || list.tag !== tag) { flushText(); list = { tag: tag, items: [] }; }
-        list.items.push(lm[3]); return;
+        var tag = lm[2] ? 'ul' : 'ol';
+        if (!list) { flushText(); list = { items: [] }; }
+        list.items.push({ tag: tag, level: hwLevel(lm[1]), text: lm[4] }); return;
       }
       if (list && !l.trim()) return;  // a blank line between items keeps one list
       flushList();
@@ -6461,7 +6480,7 @@
         if (it.embed) { flush(); h += hwEmbedHtml(it.name, it.url); return; }
         if (!it.step) { para.push(it.text); return; }
         flush();
-        h += '<label class="cp-hw-step' + (it.done ? ' is-done' : '') + '">'
+        h += '<label class="cp-hw-step' + (it.done ? ' is-done' : '') + '"' + (it.level ? ' style="margin-left:' + (it.level * 30 - 12) + 'px"' : '') + '>'
           + '<input type="checkbox" data-hw-step="' + it.idx + '"' + (it.done ? ' checked' : '') + (canTick ? '' : ' disabled') + ' />'
           + '<span>' + hwInline(it.text) + '</span></label>';
       });
@@ -6790,6 +6809,8 @@
     $('cpHwTabWrite').setAttribute('aria-selected', String(!preview));
     $('cpHwTabPreview').setAttribute('aria-selected', String(preview));
     $('cpHwInstructions').hidden = preview;
+    var bar = $('cpHwInstructions').previousElementSibling;
+    if (bar && bar.classList.contains('ttb')) bar.hidden = preview;
     $('cpHwPreview').hidden = !preview;
     if (preview) renderHwFormPreview();
   }
@@ -6801,6 +6822,8 @@
       + '<p class="cp-hw-ed-preview-note">This is how it will look to the client.</p>'
       + (text ? hwInstructionsHtml(text, false) : '<div class="cp-hw-instructions"><span style="color:rgba(7,31,53,.45)">No written instructions.</span></div>');
   }
+  // To-do / bullet / indent buttons over the box (shared-text-toolbar.js).
+  if (window.TextToolbar) TextToolbar.attach($('cpHwInstructions'));
   $('cpHwTabWrite').addEventListener('click', function(){ setHwFormView('write'); $('cpHwInstructions').focus(); });
   $('cpHwTabPreview').addEventListener('click', function(){ setHwFormView('preview'); });
   $('cpHwTitle').addEventListener('input', function(){ if (!$('cpHwPreview').hidden) renderHwFormPreview(); });
