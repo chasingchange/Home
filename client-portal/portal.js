@@ -5419,9 +5419,12 @@
     return '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">Due '+esc(shortDate(d))+'</span>';
   }
 
-  // Due and submitted dates share one chip: "Due Nov 20 · Submitted Nov 18".
+  // Assigned, due and submitted share one chip:
+  // "Assigned Nov 10, 3:42 PM · Due Nov 20 · Submitted Nov 18".
   function hwDatesChip(a){
     var parts = [], overdue = false;
+    var at = a.createdAt ? new Date(a.createdAt) : null;
+    if (at && !isNaN(at)) parts.push('Assigned ' + shortDate(at) + ', ' + shortTime(at));
     if (a.dueDate) {
       var d = parseLocalDate(a.dueDate);
       overdue = isHwPastDue(a);
