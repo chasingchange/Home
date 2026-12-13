@@ -652,6 +652,19 @@
     }
   });
 
+  makePicker('alEdKind', {
+    placeholder: 'Assignment',
+    options: function(){
+      return [{ value: 'assignment', label: 'Assignment', color: '#2a9df0' }, { value: 'article', label: 'Article', color: '#aa70d7' }];
+    }
+  });
+  makePicker('alEdReq', {
+    placeholder: 'Required',
+    options: function(){
+      return [{ value: 'required', label: 'Required', color: '#77d770' }, { value: 'extra', label: 'Extra Credit', color: '#ffbd59' }];
+    }
+  });
+
   $('alEdSections').innerHTML = SECTIONS.map(function(x){
     var id = x.key === 'instructions' ? 'alEdInstructions' : 'alEd_' + x.key;
     return '<section class="al-ed-section'+(x.main ? ' al-ed-section--main' : '')+(x.article ? ' al-ed-section--article' : '')+'" data-sec="'+x.key+'">'
@@ -672,8 +685,7 @@
   function edIsArticle(){ return isArticle($('alEdCategory').value); }
   function renderEdKind(){
     var art = edIsArticle();
-    $('alEdKindAssignment').setAttribute('aria-checked', String(!art));
-    $('alEdKindArticle').setAttribute('aria-checked', String(art));
+    $('alEdKind').value = art ? 'article' : 'assignment';
     // Required / Extra Credit. For an assignment, Extra Credit = category
     // "Extra Credit" (EC code, e.g. GEC.2). An article is extra credit unless
     // set to Required (needs the `required` column).
@@ -681,11 +693,7 @@
     // Articles get the same Required / Extra Credit choice as assignments
     // (saved in the `required` column: scripts/assignment_library_components.sql).
     $('alEdReqWrap').hidden = false;
-    $('alEdReqRequired').disabled = art && !hasComponents;
-    $('alEdReqRequired').title = art && !hasComponents ? 'Run scripts/assignment_library_components.sql in Supabase to make articles required' : '';
-    $('alEdReqRequired').setAttribute('aria-checked', String(req));
-    $('alEdReqExtra').setAttribute('aria-checked', String(!req));
-    $('alEdReqExtra').textContent = 'Extra Credit';
+    $('alEdReq').value = req ? 'required' : 'extra';
     SECTIONS.forEach(function(x){
       var box = document.querySelector('[data-sec="' + x.key + '"]');
       var filled = !!secEl(x.key).value.trim();
@@ -700,8 +708,7 @@
     if (!$('alEdPreview').hidden) renderEdPreview();
     else if (article) secEl('article').focus();
   }
-  $('alEdKindAssignment').addEventListener('click', function(){ setEdKind(false); });
-  $('alEdKindArticle').addEventListener('click', function(){ setEdKind(true); });
+  $('alEdKind').addEventListener('change', function(){ setEdKind($('alEdKind').value === 'article'); });
   function edIsRequired(){ return isRequired({ category: $('alEdCategory').value, required: edRequired }); }
   function setEdRequired(extra){
     var cat = $('alEdCategory');
@@ -715,8 +722,14 @@
     renderEdCode(); renderEdKind();
     if (!$('alEdPreview').hidden) renderEdPreview();
   }
-  $('alEdReqRequired').addEventListener('click', function(){ setEdRequired(false); });
-  $('alEdReqExtra').addEventListener('click', function(){ setEdRequired(true); });
+  $('alEdReq').addEventListener('change', function(){
+    var extra = $('alEdReq').value === 'extra';
+    if (!extra && edIsArticle() && !hasComponents) {
+      note('alEdNote', 'Run scripts/assignment_library_components.sql in Supabase to make articles required.', true);
+      renderEdKind(); return;
+    }
+    setEdRequired(extra);
+  });
   $('alEdCategory').addEventListener('input', renderEdKind);
 
   // ─── Cover image ────────────────────────────────────────────────────────
@@ -987,12 +1000,7 @@
     $('alEdDelete').hidden = $('alEdArchive').hidden = $('alEdDuplicate').hidden = !item;
     $('alEdArchive').textContent = item && item.archived_at ? 'Restore' : 'Archive';
     var meta = [];
-    if (item) {
-      var n = useCount(item.id);
-      meta.push(n ? 'Assigned to ' + plural(n, 'client') : 'Not assigned yet');
-      if (item.notion_url) meta.push('<a href="'+esc(item.notion_url)+'" target="_blank" rel="noopener">Open in Notion ↗</a>');
-      if (item.archived_at) meta.push('Archived');
-    }
+    if (item && item.archived_at) meta.push('Archived');
     $('alEdMeta').innerHTML = meta.join(' · ');
     $('alEdMeta').hidden = !meta.length;
     if (refresh) { if (!$('alEdPreview').hidden) renderEdPreview(); }
@@ -1134,7 +1142,9 @@
   // Mirrors hwParse / hwInstructionsHtml in client-portal/portal.js so the
   // preview matches the client's To Do sheet. Keep the two in step.
   var HW_HEADINGS = { 'ARTICLE':1, 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
-  var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
+  // "- / * / •" lines are bullets, never checkboxes: only "[ ]" and "1." are steps.
+  var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|\d{1,2}[.)])\s+(.*)$/;
+  var HW_BULLET_RE = /^\s*[-*•]\s+/;
   function hwLinkify(text){
     // Links, plus Markdown **bold** within a line (Notion bold comes over as **…**).
     var h = esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -1232,7 +1242,8 @@
       var stepsOk = !art && (x.heading === 'TO DO' || !hasHeadings);
       var marked = x.lines.filter(function(l){ return HW_STEP_RE.test(l); }).length;
       var nonEmpty = x.lines.filter(function(l){ return l.trim() && !HW_EMBED_RE.test(l); });
-      var everyLine = stepsOk && x.heading === 'TO DO' && !marked && nonEmpty.length > 1;
+      var everyLine = stepsOk && x.heading === 'TO DO' && !marked && nonEmpty.length > 1
+        && !x.lines.some(function(l){ return HW_BULLET_RE.test(l); });
       var its = x.lines.map(function(l){
         var em = l.match(HW_EMBED_RE);
         if (em) return { embed: true, name: em[1], url: em[2] };

@@ -383,26 +383,17 @@
           <div class="al-field" id="alEdCompWrap"><label for="alEdComponentPick">Component</label><input type="hidden" id="alEdComponent" /><div class="al-sel" data-pick="alEdComponent"></div></div>
           <div class="al-field"><label for="alEdWeek">Week <span class="al-code-preview" id="alEdCode" hidden></span></label><input type="number" class="al-input" id="alEdWeek" min="1" max="99" placeholder="—" /></div>
           <div class="al-field"><label for="alEdCategoryPick">Category</label><input type="hidden" id="alEdCategory" /><div class="al-sel" data-pick="alEdCategory"></div></div>
+        </div>
+        <div class="al-grid4">
+          <div class="al-field"><label for="alEdKindPick">Type</label><input type="hidden" id="alEdKind" /><div class="al-sel" data-pick="alEdKind"></div></div>
+          <div class="al-field" id="alEdReqWrap"><label for="alEdReqPick">Counts as</label><input type="hidden" id="alEdReq" /><div class="al-sel" data-pick="alEdReq"></div></div>
           <div class="al-field"><label for="alEdDue">Due after (days)</label><input type="number" class="al-input" id="alEdDue" min="0" max="365" placeholder="—" /></div>
+          <div class="al-field" aria-hidden="true"></div>
         </div>
         <!-- Tags are retired from the UI; the field stays hidden so saving keeps any old tags. -->
         <div class="al-field" hidden>
           <label for="alEdTags">Tags</label>
           <input type="text" class="al-input" id="alEdTags" placeholder="Comma separated, e.g. journaling, week 1" />
-        </div>
-        <div class="al-ed-view">
-          <span class="al-ed-view-label">Type</span>
-          <div class="al-ed-tabs" role="radiogroup" aria-label="Assignment or article">
-            <button type="button" class="al-ed-tab" role="radio" id="alEdKindAssignment" aria-checked="true">Assignment</button>
-            <button type="button" class="al-ed-tab" role="radio" id="alEdKindArticle" aria-checked="false">Article</button>
-          </div>
-        </div>
-        <div class="al-ed-view" id="alEdReqWrap">
-          <span class="al-ed-view-label">Counts as</span>
-          <div class="al-ed-tabs" role="radiogroup" aria-label="Required or extra credit">
-            <button type="button" class="al-ed-tab" role="radio" id="alEdReqRequired" aria-checked="true">Required</button>
-            <button type="button" class="al-ed-tab" role="radio" id="alEdReqExtra" aria-checked="false">Extra Credit</button>
-          </div>
         </div>
         <div class="al-ed-view">
           <span class="al-ed-view-label">Content</span>

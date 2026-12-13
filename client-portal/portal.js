@@ -6348,7 +6348,9 @@
   // text has no sections) are checkboxes the client can tick. Ticks are saved
   // back into this client's own copy of the text as [x] / [ ].
   var HW_HEADINGS = { 'ARTICLE':1, 'RELEVANCE':1, 'OUTCOME':1, 'TO DO':1, 'TODO':1, 'TO-DO':1, 'IMPLEMENTATION':1, 'ALTERNATIVE':1, 'EXAMPLES':1 };
-  var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
+  // "- / * / •" lines are bullets, never checkboxes: only "[ ]" and "1." are steps.
+  var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|\d{1,2}[.)])\s+(.*)$/;
+  var HW_BULLET_RE = /^\s*[-*•]\s+/;
   function hwHeading(line){
     var t = String(line).trim().replace(/^#{1,3}\s*/, '').replace(/\s*[:|]\s*$/, '').toUpperCase();
     return HW_HEADINGS[t] ? (t === 'TODO' || t === 'TO-DO' ? 'TO DO' : t) : '';
@@ -6380,7 +6382,8 @@
       var marked = x.lines.filter(function(l){ return HW_STEP_RE.test(l.text); }).length;
       var nonEmpty = x.lines.filter(function(l){ return l.text.trim() && !HW_EMBED_RE.test(l.text); });
       // A To Do with no markers but several lines → one step per line.
-      var everyLine = stepsOk && x.heading === 'TO DO' && !marked && nonEmpty.length > 1;
+      var everyLine = stepsOk && x.heading === 'TO DO' && !marked && nonEmpty.length > 1
+        && !x.lines.some(function(l){ return HW_BULLET_RE.test(l.text); });
       x.items = x.lines.map(function(l){
         var em = l.text.match(HW_EMBED_RE);
         if (em) return { embed: true, name: em[1], url: em[2], idx: l.idx };
