@@ -96,6 +96,11 @@
   // (and while auditing). Needs scripts/assignment_library_status.sql.
   var STATUSES = [{ value: 'concept', label: 'Concept' }, { value: 'not_complete', label: 'Not complete' }, { value: 'complete', label: 'Complete' }];
   function statusLabel(v){ var s = STATUSES.filter(function(x){ return x.value === v; })[0]; return s ? s.label : ''; }
+  // Colour-coded pill: purple = Concept, amber = Not complete, green = Complete.
+  function statusPill(v){
+    v = statusLabel(v) ? v : 'concept';
+    return '<span class="al-status al-status--' + v + '">' + esc(statusLabel(v)) + '</span>';
+  }
   // Required vs optional: the `required` column when set, else assignments are
   // required and Extra Credit / Articles are optional.
   function isRequired(i){
@@ -278,6 +283,7 @@
     // Component / required columns (scripts/assignment_library_components.sql).
     hasComponents = items.length ? 'component' in items[0] : !(await sb.from('assignment_library').select('component').limit(1)).error;
     hasStatus = items.length ? 'status' in items[0] : !(await sb.from('assignment_library').select('status').limit(1)).error;
+    $('alStatusFilter').hidden = !hasStatus;
     await cleanTitleCodes();
     clients = (res[1].data || []).filter(function(p){ return p.role !== 'coach' && p.email !== COACH_EMAIL; }).map(function(p){
       return { id: p.id, name: p.preferred_name || p.full_name || p.email || 'Client', email: p.email || '' };
@@ -386,7 +392,7 @@
 
   function visibleItems(){
     var q = norm($('alSearch').value), core = $('alCoreFilter').value, cat = $('alCatFilter').value;
-    var comp = $('alCompFilter').value, req = $('alReqFilter').value;
+    var comp = $('alCompFilter').value, req = $('alReqFilter').value, st = $('alStatusFilter').value;
     var showArchived = $('alShowArchived').checked;
     var list = items.filter(function(i){
       if (!!i.archived_at !== showArchived) return false;
@@ -395,6 +401,7 @@
       if (cat && typeOf(i.category) !== cat) return false;
       if (comp === 'none' ? String(i.component || '').trim() : (comp && String(i.component || '').trim() !== comp)) return false;
       if (req && (req === 'required') !== isRequired(i)) return false;
+      if (st && hasStatus && (i.status || 'concept') !== st) return false;
       if (q) {
         var hay = norm([itemCode(i), i.title, i.category, i.component || '', (i.tags || []).join(' ')].concat(SECTION_KEYS.map(function(k){ return i[k]; })).join(' '));
         if (q.split(' ').some(function(w){ return hay.indexOf(w) === -1; })) return false;
@@ -432,7 +439,7 @@
       $('alList').innerHTML = list.map(function(i){
         var n = useCount(i.id);
         // Preview line: just what kind of item it is.
-        var sub = typeOf(i.category) + (hasStatus && statusLabel(i.status) ? ' · ' + statusLabel(i.status) : '');
+        var sub = typeOf(i.category);
         return '<div class="al-row'+(selected[i.id] ? ' is-selected' : '')+(i.archived_at ? ' is-archived' : '')+'" data-id="'+i.id+'">'
           + '<input type="checkbox" data-sel="'+i.id+'"'+(selected[i.id] ? ' checked' : '')+' aria-label="Select '+esc(i.title)+'" />'
           + '<div class="al-col-code">'+(itemCode(i) ? '<span class="al-code">'+esc(itemCode(i))+'</span>' : '<span class="al-code al-code--none">—</span>')+'</div>'
@@ -441,6 +448,7 @@
           + (i.source === 'notion' || i.notion_page_id ? '<span class="al-src">Notion</span>' : '') + '</p>'
           + (sub ? '<p class="al-row-sub">'+esc(sub)+'</p>' : '')
           + '</div>'
+          + '<div class="al-col-status">'+(hasStatus ? statusPill(i.status) : '<span class="al-row-meta">—</span>')+'</div>'
           + '<div class="al-col-req">'+(isRequired(i) ? '<span class="al-req al-req--required">Required</span>' : '<span class="al-req al-req--optional">Extra Credit</span>')+'</div>'
           + '<div class="al-col-due al-row-meta">'+(i.default_due_days != null ? plural(i.default_due_days, 'day') : '—')+'</div>'
           + '<div class="al-col-core">'+coreChip(i.core_key)+'</div>'
@@ -472,7 +480,7 @@
 
   function renderAll(){ renderFilters(); renderStats(); renderWeeks(); renderList(); }
 
-  ['alSearch','alCatFilter','alCompFilter','alReqFilter','alSort'].forEach(function(id){
+  ['alSearch','alCatFilter','alCompFilter','alReqFilter','alStatusFilter','alSort'].forEach(function(id){
     $(id).addEventListener(id === 'alSearch' ? 'input' : 'change', renderList);
   });
   // A new core changes which components the component filter offers.
@@ -540,7 +548,7 @@
     return '<span class="al-chip al-chip--core" style="--core:' + color + '">' + esc(label) + '</span>';
   }
   function makePicker(fieldId, opt){
-    var chip = opt.plain ? function(label){ return '<span class="al-sel-text">' + esc(label) + '</span>'; } : pickChip;
+    var chip = opt.chip || (opt.plain ? function(label){ return '<span class="al-sel-text">' + esc(label) + '</span>'; } : pickChip);
     var field = $(fieldId), host = document.querySelector('[data-pick="' + fieldId + '"]');
     var proto = Object.getPrototypeOf(field), desc = Object.getOwnPropertyDescriptor(proto, 'value');
     Object.defineProperty(field, 'value', {
@@ -651,7 +659,7 @@
     options: function(){ return TYPES; }
   });
   makePicker('alEdStatus', {
-    plain: true,
+    chip: function(label){ var o = STATUSES.filter(function(x){ return x.label === label; })[0]; return statusPill(o ? o.value : 'concept'); },
     placeholder: 'Concept',
     options: function(){ return STATUSES; }
   });
