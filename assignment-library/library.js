@@ -656,7 +656,8 @@
     var id = x.key === 'instructions' ? 'alEdInstructions' : 'alEd_' + x.key;
     return '<section class="al-ed-section'+(x.main ? ' al-ed-section--main' : '')+(x.article ? ' al-ed-section--article' : '')+'" data-sec="'+x.key+'">'
       + '<h3 class="al-ed-section-h"><label for="'+id+'">'+esc(x.label)+'</label>'
-      + '<button type="button" class="al-ed-attach" data-attach="'+x.key+'" title="Upload a PNG, JPG or PDF into this section">+ Image / PDF</button></h3>'
+      + '<button type="button" class="al-ed-attach" data-tool-link="'+x.key+'" title="Link to a tool on the site (Race Planner, Macro Calculator…)">+ Tool link</button>'
+      + '<button type="button" class="al-ed-attach al-ed-attach--next" data-attach="'+x.key+'" title="Upload a PNG, JPG or PDF into this section">+ Image / PDF</button></h3>'
       + '<textarea class="al-input" id="'+id+'" data-section="'+x.key+'"></textarea></section>';
   }).join('');
   function secEl(k){ return $(k === 'instructions' ? 'alEdInstructions' : 'alEd_' + k); }
@@ -919,6 +920,24 @@
     toast('Embedded ' + plural(lines.length, 'file') + '. Check Preview to see it.');
   }
 
+  // ─── Tool links ─────────────────────────────────────────────────────────
+  // "+ Tool link" puts  [Race Planner](tool:race-planner)  at the cursor. The
+  // link stores the tool's id, not its URL: shared-tools.js looks the page up
+  // each time it's shown, so moving a tool never breaks old assignments.
+  $('alEdSections').addEventListener('click', function(e){
+    var b = e.target.closest('[data-tool-link]'); if (!b) return;
+    if (!window.CC_TOOLS) { toast('The tool list did not load — refresh the page.', true); return; }
+    var ta = secEl(b.getAttribute('data-tool-link'));
+    var s = ta.selectionStart, en = ta.selectionEnd;
+    window.CC_TOOLS.pick(b, function(t){
+      try { ta.setSelectionRange(s, en); } catch (err) {}
+      window.CC_TOOLS.insertInto(ta, t);
+      scheduleAutosave();
+      toast('Linked ' + t.title + '. Select text first to use it as the link\'s words.');
+    });
+  });
+  function brokenToolLinks(text){ return window.CC_TOOLS ? window.CC_TOOLS.broken(text) : []; }
+
   $('alEdSections').addEventListener('click', function(e){
     var b = e.target.closest('[data-attach]'); if (!b) return;
     attachTarget = secEl(b.getAttribute('data-attach'));
@@ -1116,8 +1135,9 @@
   var HW_STEP_RE = /^(\s*)(?:\[( |x|X)?\]|[-*•]|\d{1,2}[.)])\s+(.*)$/;
   function hwLinkify(text){
     // Links, plus Markdown **bold** within a line (Notion bold comes over as **…**).
-    return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
-      .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
+    var h = esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    if (window.CC_TOOLS) h = window.CC_TOOLS.linkify(h);  // [Label](tool:id)
+    return h.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
   }
   function hwHeading(line){
     var t = String(line).trim().replace(/^#{1,3}\s*/, '').replace(/\s*[:|]\s*$/, '').toUpperCase();
@@ -1228,6 +1248,11 @@
     $('alEdPreview').innerHTML = coverHtml(edCover, 'hw-cover') + '<p class="al-kicker">' + (isArticle(f.category) ? 'Article' : 'To Do\'s') + '</p>'
       + '<h3 class="al-ed-preview-title">' + (f.title ? esc(f.title) : '<span style="color:rgba(7,31,53,.35)">Untitled assignment</span>') + '</h3>'
       + '<p class="al-ed-preview-note">This is how it will look to the client.</p>'
+      + (function(){
+        var bad = brokenToolLinks(text);
+        return bad.length ? '<p class="al-ed-preview-note" style="color:#c01a38;font-weight:700;">'
+          + esc(plural(bad.length, 'tool link') + ' point' + (bad.length === 1 ? 's' : '') + ' to a tool that is no longer on the site: ' + bad.map(function(x){ return x.label; }).join(', ') + '. Replace with + Tool link.') + '</p>' : '';
+      })()
       + (text ? hwHtml(text) : '<p class="al-ed-preview-note">Nothing written yet — empty sections don\'t show up for the client.</p>');
   }
   function setEdView(view){

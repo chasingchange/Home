@@ -67,23 +67,19 @@
 
   document.body.prepend(nav);
 
-  const resources = [
-    { title: "Strength Calculator", core: "Body", section: "Fitness", url: `${root}1RM Calculator/Index.html` },
-    { title: "Split Sculptor", core: "Body", section: "Fitness", url: `${root}split-sculptor/` },
-    { title: "Exercise Matrix", core: "Body", section: "Fitness", url: `${root}exercise-matrix/` },
-    { title: "Race Planner", core: "Body", section: "Fitness", url: `${root}race-planner/` },
-    { title: "Macro Calculator", core: "Body", section: "Nutrition", url: `${root}macro/` },
-    { title: "Meal Prep Matrix", core: "Body", section: "Nutrition", url: `${root}meal-prep-matrix/` },
-    { title: "The Word Counter", core: "Art", url: `${root}art/scriptor-system/` },
-    { title: "The Moments Map", core: "Art", url: `${root}art/moments-map/` },
-    { title: "The Character Studio", core: "Art", url: `${root}art/characters/` },
-    { title: "Gagging the Critic", core: "Mind", url: `${root}gagging-the-critic/` },
-    { title: "I AM Worksheet", core: "Mind", url: `${root}i-am-worksheet/` },
-    { title: "5 Ps Career Fit Calculator", core: "Career", url: `${root}career-core/` },
-    { title: "The Proletariat (Career Search)", core: "Career", url: `${root}career-core/proletariat/` },
-    { title: "Founder’s Calendar", core: "Life", section: "Environment", url: `${root}founders-calendar/` },
-    { title: "The Companion Chart", core: "Life", section: "Relationships", url: `${root}companion-chart/` },
-  ];
+  // The tools in each core menu come from shared-tools.js — the one list of
+  // tools (the Assignment Library's tool links use it too). Add, move or
+  // rename a tool there, not here. Pages that don't load it get it here.
+  if (!window.CC_TOOLS) {
+    const toolsScript = document.createElement("script");
+    toolsScript.src = `${root}shared-tools.js?v=20261213a`;
+    toolsScript.addEventListener("load", () => {
+      const open = nav.querySelector(".cc-global-nav-core.is-active");
+      if (open && open.dataset.core) renderCoreMegaMenu(open.dataset.core);
+    });
+    document.head.appendChild(toolsScript);
+  }
+  const toolList = () => (window.CC_TOOLS ? window.CC_TOOLS.list() : []);
 
   const coreTopBar = nav.querySelector("#ccGlobalNav");
   const mobileBackdrop = nav.querySelector("#ccGlobalNavBackdrop");
@@ -246,7 +242,7 @@
   }
 
   function renderCoreMegaMenu(activeCore) {
-    const coreMatches = resources
+    const coreMatches = toolList()
       .filter((resource) => resource.core.toLowerCase() === activeCore.toLowerCase())
       .sort((a, b) => a.title.localeCompare(b.title));
 
