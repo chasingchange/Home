@@ -1,0 +1,139 @@
+/* Strong Analysis Tool view (strong.js). Used on /strong-analysis/ and on the
+   client's Body page (Fitness → Strong). Everything is under .sa-root. */
+.sa-root { color: #071f35; font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.sa-root * { box-sizing: border-box; }
+.sa-root button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.sa-root button:focus { outline: none; }
+.sa-root button:focus-visible, .sa-root select:focus-visible, .sa-root input:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+.sa-root > div { display: flex; flex-direction: column; gap: 20px; }
+
+.sa-card {
+  background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 24px;
+  box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07); padding: 26px 28px; min-width: 0;
+}
+.sa-empty { text-align: center; padding: 44px 28px; }
+.sa-h3 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -0.01em; margin: 0; }
+.sa-sub { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: rgba(7, 31, 53, 0.55); }
+
+/* Overview tiles */
+.sa-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.sa-tile { background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 20px; padding: 18px 20px; min-width: 0; }
+.sa-tile-label { margin: 0; font-family: "Raleway", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+.sa-tile-value { margin: 8px 0 0; font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif; font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-tile-sub { margin: 4px 0 0; font-size: 12.5px; color: rgba(7, 31, 53, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Controls */
+.sa-controls { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+.sa-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sa-label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(7, 31, 53, 0.5); }
+.sa-field .sa-label { margin: 0; }
+.sa-input {
+  width: 100%; height: 48px; border-radius: 14px; border: 1px solid rgba(7, 31, 53, 0.14); background: #fff;
+  padding: 0 14px; font: inherit; font-size: 15px; font-weight: 600; color: #071f35; outline: none; min-width: 0;
+}
+.sa-input:focus { border-color: rgba(7, 31, 53, 0.4); }
+.sa-toolbar { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end; margin-top: 18px; }
+.sa-seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: 999px; background: rgba(7, 31, 53, 0.05); }
+.sa-seg-btn {
+  cursor: pointer; border: none; appearance: none; border-radius: 999px; padding: 8px 13px; background: transparent;
+  font-family: "Raleway", sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.04em; color: rgba(7, 31, 53, 0.55);
+  transition: background 160ms ease, color 160ms ease; white-space: nowrap;
+}
+.sa-seg-btn:hover { color: #071f35; }
+.sa-seg-btn.is-active { background: #071f35; color: #fff; }
+.sa-check { display: inline-flex; align-items: center; gap: 8px; height: 40px; font-size: 14px; font-weight: 700; color: rgba(7, 31, 53, 0.7); cursor: pointer; }
+.sa-check input { width: 17px; height: 17px; accent-color: #071f35; }
+
+/* Chart */
+.sa-chart { position: relative; margin-top: 22px; min-height: 200px; }
+.sa-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.sa-grid-line { stroke: rgba(7, 31, 53, 0.08); stroke-width: 1; }
+.sa-axis { font-size: 11px; font-weight: 700; fill: rgba(7, 31, 53, 0.45); font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif; }
+.sa-axis--bar { fill: rgba(42, 157, 240, 0.7); }
+.sa-bar { fill: rgba(42, 157, 240, 0.22); }
+.sa-line { fill: none; stroke: #071f35; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.sa-dot { fill: #fff; stroke: #071f35; stroke-width: 2; }
+.sa-trend { fill: none; stroke: #aa70d7; stroke-width: 2; stroke-dasharray: 6 5; }
+.sa-goal-line { stroke: #77d770; stroke-width: 2; stroke-dasharray: 3 4; }
+.sa-hover-line { stroke: rgba(7, 31, 53, 0.25); stroke-width: 1; }
+.sa-tip {
+  position: absolute; z-index: 5; pointer-events: none; min-width: 150px; max-width: 240px;
+  background: #071f35; color: #fff; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5;
+  box-shadow: 0 12px 30px rgba(7, 31, 53, 0.25);
+}
+.sa-tip b { font-weight: 800; }
+.sa-tip > b { display: block; font-family: "Raleway", sans-serif; font-size: 13px; }
+.sa-tip small { display: block; color: rgba(255, 255, 255, 0.55); margin-bottom: 4px; }
+.sa-tip span { display: block; color: rgba(255, 255, 255, 0.85); }
+.sa-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13px; font-weight: 700; color: rgba(7, 31, 53, 0.6); }
+.sa-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sa-key { display: inline-block; width: 18px; height: 0; }
+.sa-key--line { border-top: 3px solid #071f35; }
+.sa-key--bar { height: 10px; width: 12px; border-radius: 3px; background: rgba(42, 157, 240, 0.35); }
+.sa-key--trend { border-top: 2px dashed #aa70d7; }
+.sa-key--goal { border-top: 2px dotted #77d770; }
+.sa-note { margin: 16px 0 0; padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 1.55; background: rgba(255, 189, 89, 0.18); color: #6b4a00; }
+.sa-note.is-warn { background: rgba(240, 35, 72, 0.08); color: #a61b35; }
+.sa-note.is-ok { background: rgba(119, 215, 112, 0.18); color: #2b6b27; }
+
+/* Lift summary */
+.sa-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; flex-direction: row !important; }
+.sa-hero { background: #071f35; color: #fff; border-color: #071f35; box-shadow: 0 24px 60px rgba(7, 31, 53, 0.24); }
+.sa-hero-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+.sa-hero-big { margin: 12px 0 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 40px; line-height: 1.02; letter-spacing: -0.02em; }
+.sa-hero-pr { margin: 12px 0 0; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 26px; line-height: 1.15; color: #ffbd59; }
+.sa-hero-pr-sub { margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.6); }
+.sa-hero-stats { display: flex; flex-wrap: wrap; gap: 26px; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.sa-hero-stats dt { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); }
+.sa-hero-stats dd { margin: 5px 0 0; font-family: -apple-system, BlinkMacSystemFont, system-ui, Arial, sans-serif; font-variant-numeric: tabular-nums; font-size: 19px; font-weight: 600; }
+.sa-kv { margin: 14px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.sa-kv > div { padding: 11px 0; border-top: 1px solid rgba(7, 31, 53, 0.08); }
+.sa-kv dt { font-size: 12px; font-weight: 700; color: rgba(7, 31, 53, 0.5); }
+.sa-kv dd { margin: 3px 0 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sa-up { color: #2b8a3e; }
+.sa-down { color: #c92a2a; }
+
+/* Sessions table */
+.sa-table-wrap { margin-top: 14px; overflow-x: auto; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 16px; }
+.sa-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sa-table th { text-align: left; padding: 10px 14px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); background: rgba(7, 31, 53, 0.03); white-space: nowrap; }
+.sa-table td { padding: 10px 14px; border-top: 1px solid rgba(7, 31, 53, 0.06); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sa-table td:nth-child(2) { white-space: normal; color: rgba(7, 31, 53, 0.65); min-width: 120px; }
+.sa-table tr.is-pr td { background: rgba(255, 189, 89, 0.12); }
+.sa-badge { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: #ffbd59; color: #071f35; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; }
+
+/* Lift list */
+.sa-lifts { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sa-lift {
+  cursor: pointer; appearance: none; text-align: left; border: 1px solid rgba(7, 31, 53, 0.1); background: #fff; color: #071f35;
+  border-radius: 16px; padding: 13px 16px; transition: border-color 160ms ease, background 160ms ease; min-width: 0;
+}
+.sa-lift:hover { border-color: rgba(7, 31, 53, 0.35); }
+.sa-lift.is-active { border-color: #071f35; background: rgba(7, 31, 53, 0.04); }
+.sa-lift b { display: block; font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-lift span { display: block; margin-top: 3px; font-size: 12.5px; color: rgba(7, 31, 53, 0.55); }
+
+/* Buttons */
+.sa-btn {
+  all: unset; cursor: pointer; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 46px; padding: 0 22px; border-radius: 23px; font-size: 15px; font-weight: 700; text-align: center;
+  background: #fff; color: #071f35; border: 1px solid rgba(7, 31, 53, 0.15); text-decoration: none;
+}
+.sa-btn--primary { background: #071f35; color: #fff; border-color: #071f35; }
+.sa-btn[disabled] { opacity: 0.55; cursor: default; }
+
+@media (max-width: 900px) {
+  .sa-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-controls { grid-template-columns: 1fr 1fr; }
+  .sa-field--wide { grid-column: 1 / -1; }
+  .sa-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .sa-card { padding: 20px 16px; border-radius: 20px; }
+  .sa-tile { padding: 14px 14px; }
+  .sa-tile-value { font-size: 20px; }
+  .sa-controls { grid-template-columns: 1fr; }
+  .sa-lifts { grid-template-columns: 1fr; }
+  .sa-hero-big { font-size: 32px; }
+  .sa-seg-btn { padding: 7px 10px; font-size: 11.5px; }
+}

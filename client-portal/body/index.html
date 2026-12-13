@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../shared.css" />
     <link rel="stylesheet" href="../core-lists.css" />
+    <link rel="stylesheet" href="../../strong-analysis/strong.css?v=20261213a" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
       // footer or back link (see openCorePopup in ../portal.js).
@@ -487,7 +488,7 @@
       </div>
 
       <!-- Two top-level navigators, each with its own sub-tabs:
-             Fitness   → Training Week, Trainerize (opens Trainerize)
+             Fitness   → Training Week, Cardio, Strong, Trainerize (opens Trainerize)
              Nutrition → Meal Plans, Cook Book, Grocery List
            The choice is kept in the URL hash (#fitness, #nutrition/cookbook…). -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
@@ -499,6 +500,7 @@
       <nav class="bd-sub" role="tablist" aria-label="Fitness">
         <button type="button" class="bd-subtab is-active" data-body-sub="training" role="tab" aria-selected="true">Training Week</button>
         <button type="button" class="bd-subtab" data-body-sub="cardio" role="tab" aria-selected="false">Cardio</button>
+        <button type="button" class="bd-subtab" data-body-sub="strong" role="tab" aria-selected="false">Strong</button>
         <a class="bd-subtab" href="https://chasingchange.trainerize.com/app/overview" target="_blank" rel="noopener">Trainerize <small aria-hidden="true">↗</small></a>
       </nav>
       <div class="bd-subpanel" data-sub-panel="training">
@@ -551,6 +553,27 @@
         </div>
         <div id="rcBody"><p class="rt-gate" style="margin-top:16px;">Loading…</p></div>
       </section>
+      </div>
+      <div class="bd-subpanel" data-sub-panel="strong" hidden>
+      <!-- STRONG: the client's lifting history from their Strong app export
+           (client_strong_logs: scripts/client_strong_logs.sql), uploaded here
+           or with the Strong Analysis Tool (/strong-analysis/). -->
+      <section class="rt-section" id="saSection">
+        <div class="rt-head">
+          <div>
+            <p class="cp-kicker">Fitness · Strong</p>
+            <h2 class="cp-card-title" style="margin-top:6px;">Strong Analysis</h2>
+            <p class="rt-sub" id="saSub">Every lift from your Strong app, charted over time.</p>
+          </div>
+          <div class="rc-actions">
+            <button type="button" class="rt-btn rt-btn--primary" id="saUpload" hidden>Upload Strong CSV</button>
+            <a class="rt-btn" id="saTool" href="../../strong-analysis/">Open the full tool</a>
+          </div>
+        </div>
+        <p class="rt-status" id="saStatus" role="status" style="margin-top:12px;"></p>
+        <p class="rt-gate" id="saGate" style="margin-top:16px;">Loading…</p>
+      </section>
+      <div id="saView"></div>
       </div>
       </div>
 
@@ -653,7 +676,7 @@
       // the URL hash (#nutrition/cookbook) so a refresh or a shared link lands
       // on the same place. Old single-tab hashes (#mealplans, #grocery,
       // #cookbook) still work.
-      var SUBS = { fitness:['training','cardio'], nutrition:['mealplans','cookbook','grocery'] };
+      var SUBS = { fitness:['training','cardio','strong'], nutrition:['mealplans','cookbook','grocery'] };
       var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
       var last = { fitness:'training', nutrition:'mealplans' };
       function parse(h){
@@ -1432,6 +1455,72 @@
     })();
     </script>
     <script src="../core-lists.js"></script>
+    <script src="../../strong-analysis/strong.js?v=20261213a"></script>
+    <script>
+    (async function(){
+      // Strong → the client's lifting history (client_strong_logs), from the
+      // Strong app's CSV export. Uploaded here or from the Strong Analysis
+      // Tool (/strong-analysis/); both save the same row. Drawn by
+      // CCStrong.mount (../../strong-analysis/strong.js).
+      var gate = document.getElementById('saGate');
+      var statusEl = document.getElementById('saStatus');
+      var uploadBtn = document.getElementById('saUpload');
+      var esc = CCStrong.esc;
+      function status(t, bad){ statusEl.textContent = t || ''; statusEl.style.color = bad ? '#c92a2a' : ''; }
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        gate.innerHTML = ctx.gate === 'signin'
+          ? '<a href="../" style="color:#071f35;font-weight:800;">Sign in to the client portal</a> to see your Strong workouts.'
+          : 'Open a client’s Body page from their portal to see their Strong workouts.';
+        return;
+      }
+      var toolUrl = '../../strong-analysis/' + (ctx.isCoach ? '?client=' + encodeURIComponent(ctx.clientId) : '');
+      document.getElementById('saTool').href = toolUrl;
+      var res = await ctx.sb.from('client_strong_logs').select('data, updated_at').eq('client_id', ctx.clientId).maybeSingle();
+      if (res.error) {
+        gate.textContent = ctx.isCoach
+          ? 'Run scripts/client_strong_logs.sql in Supabase to turn on Strong analysis.'
+          : 'Couldn’t load your Strong workouts. Try again in a bit.';
+        return;
+      }
+      var data = res.data && res.data.data && res.data.data.sessions ? res.data.data : null;
+      gate.hidden = true;
+      uploadBtn.hidden = false;
+      var who = ctx.isCoach ? (ctx.name || 'this client') : 'you';
+      function sub(){
+        var s = CCStrong.stats(data);
+        document.getElementById('saSub').textContent = s.workouts
+          ? s.workouts.toLocaleString() + ' workouts and ' + s.exercises + ' exercises, ' + (s.first ? s.first.slice(0,4) : '') + (s.first && s.last && s.first.slice(0,4) !== s.last.slice(0,4) ? '–' + s.last.slice(0,4) : '') + '. Upload a newer export to add recent workouts.'
+          : (ctx.isCoach ? 'No Strong data saved for ' + who + ' yet. Upload their Strong export to chart it.' : 'Upload your Strong export to see every lift charted over time.');
+      }
+      var view = CCStrong.mount(document.getElementById('saView'), {
+        data: data,
+        importLabel: 'Upload Strong CSV',
+        emptyHtml: '<h3 class="sa-h3">' + (ctx.isCoach ? 'No Strong data for ' + esc(who) + ' yet' : 'No Strong workouts yet') + '</h3>' +
+          '<p class="sa-sub">In the Strong app: Profile → Settings → <b>Export Strong Data</b>. Upload that CSV and every lift shows up here.</p>',
+        onImport: async function(file){
+          status('Reading ' + file.name + '…');
+          var text;
+          try { text = await file.text(); } catch (e) { status('Couldn’t read that file.', true); return; }
+          var parsed = CCStrong.parse(text, {});
+          if (parsed.error) { status(CCStrong.importMessage(parsed), true); return; }
+          var next = CCStrong.merge(data, parsed, file.name);
+          status('Saving…');
+          var up = await ctx.sb.from('client_strong_logs').upsert({
+            client_id: ctx.clientId, data: next, sets: CCStrong.stats(next).sets,
+            source: 'Body page', updated_by: ctx.userId
+          }, { onConflict: 'client_id' });
+          if (up.error) { status('Couldn’t save: ' + up.error.message, true); return; }
+          data = next;
+          view.setData(data);
+          sub();
+          status(CCStrong.importMessage(parsed) + ' Saved.');
+        }
+      });
+      uploadBtn.addEventListener('click', function(){ view.pickFile(); });
+      sub();
+    })();
+    </script>
     <script>
     (async function(){
       // Cardio → the client's race plan (client_race_plans), saved from the
