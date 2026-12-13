@@ -438,7 +438,7 @@
 
       sortedYears.forEach((year, index) => {
         const items = testimonialsByYear.get(year);
-        const isExpanded = index === 0; // newest cohort open, older ones collapsed
+        const isExpanded = true; // all cohorts open by default (2026 and 2025)
         const listId = `tst-list-${year}`;
 
         const section = document.createElement("section");

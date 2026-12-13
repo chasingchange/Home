@@ -181,8 +181,10 @@
         { key:"plan_around",      label:"Anything coming up (travel, schedule, life changes) we should plan around?", type:"textarea" },
         { key:"questions",        label:"Any questions about next steps?", type:"textarea" }
       ] },
-    { key:"offboarding", label:"Program reflection", short:"Reflection", color:"#f02348",
-      lede:"A few questions to look back on everything you’ve built so far. Answer whenever you’re ready, your coach sees your responses.",
+    // coachFills: the coach fills it in with the client on the final call, so
+    // clients never see it (their final week is a regular check-in).
+    { key:"offboarding", label:"Program reflection", short:"Reflection", color:"#f02348", coachFills:true,
+      lede:"Fill this in with the client during their final call. They don’t see this form; their final week is a regular check-in.",
       due:{ mode:"before_end", weeks:0 },
       defaults:[
         { key:"hoped_for",              label:"When you started, what were you hoping would change most?", type:"textarea" },
@@ -371,7 +373,8 @@
   // Milestone forms that fall in program week `week` of `total`.
   function pfFormsForWeek(week, total){
     if (!week || !total) return [];
-    return PROGRAM_FORMS.filter(function(p){ return pfDueWeek(p.key, total) === week; });
+    var own = isOwnPortal();
+    return PROGRAM_FORMS.filter(function(p){ return pfDueWeek(p.key, total) === week && !(own && p.coachFills); });
   }
   function pfChip(p, text, solid){
     return '<span class="cp-pf-chip' + (solid ? ' cp-pf-chip--solid' : '') + '" style="--pf:' + p.color + '">' + esc(text || p.short) + '</span>';
@@ -2433,7 +2436,7 @@
       .sort(function(a, b){ return String(when(b)).localeCompare(String(when(a))); });
     var h = '<div class="cp-crm-head"><p>Onboarding &amp; Offboarding</p><div class="cp-crm-meta"><span>Read only</span></div></div>'
       + sec('Onboarding', onb, 'No onboarding answers yet.');
-    if (!offs.length) h += sec('Offboarding', null, 'Their end-of-program reflection shows here once they fill it in, in their final week.');
+    if (!offs.length) h += sec('Offboarding', null, 'Their end-of-program reflection shows here once you fill it in on their final call (Check-ins tab).');
     else offs.forEach(function(r){
       h += sec(offs.length > 1 && r.programStart ? 'Offboarding · program from ' + shortDate(parseDay(r.programStart)) : 'Offboarding', r, 'No answers yet.');
     });
@@ -5416,9 +5419,12 @@
     return '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">Due '+esc(shortDate(d))+'</span>';
   }
 
-  // Due and submitted dates share one chip: "Due Nov 20 · Submitted Nov 18".
+  // Assigned, due and submitted share one chip:
+  // "Assigned Nov 10, 3:42 PM · Due Nov 20 · Submitted Nov 18".
   function hwDatesChip(a){
     var parts = [], overdue = false;
+    var at = a.createdAt ? new Date(a.createdAt) : null;
+    if (at && !isNaN(at)) parts.push('Assigned ' + shortDate(at) + ', ' + shortTime(at));
     if (a.dueDate) {
       var d = parseLocalDate(a.dueDate);
       overdue = isHwPastDue(a);
@@ -7743,8 +7749,10 @@
   var pfOpenFor = null;
   var pfUnsaved = {};   // form key → answers typed but not saved yet (kept across re-renders)
 
+  // Clients never see forms the coach fills in on the call (coachFills).
   function pfCurrentStates(){
-    return pfStates(portalData, portalData.programForms || []);
+    var ms = pfStates(portalData, portalData.programForms || []);
+    return isOwnPortal() ? ms.filter(function(m){ return !m.p.coachFills; }) : ms;
   }
 
   // Program week (1…total) a date falls in, or 0 outside the program.
@@ -7827,7 +7835,8 @@
 
   function pfCoachRowHtml(m){
     var p = m.p, row = m.row;
-    var open = m.p.key in pfOpenKeys ? pfOpenKeys[p.key] : m.state === 'submitted';
+    var open = m.p.key in pfOpenKeys ? pfOpenKeys[p.key] : (m.state === 'submitted' || (p.coachFills && m.state === 'due'));
+    if (p.coachFills) return pfCoachFillRowHtml(m, open);
     var body = pfHasAnswers(row)
       ? pfAnswersHtml(PF_FIELDS[p.key], row.answers)
       : '<p class="cp-body-text" style="margin:0;">' + (row && row.status === 'draft' ? 'They’ve started it but haven’t sent it yet.' : (m.state === 'upcoming' ? 'Opens for them in week ' + m.dueWeek + '.' : 'Not filled in yet.')) + '</p>';
@@ -7844,6 +7853,32 @@
       + '</summary><div class="cp-ci-body cp-pf-body">' + body
       + '<div class="cp-btn-row" style="margin-top:16px;">' + btns + '<span class="cp-save-note" id="cpPfNote_' + p.key + '"></span></div>'
       + '</div></details>';
+  }
+
+  // A form the coach fills in on the call (the final-call reflection): the
+  // questions are fillable right here, and saving marks it done.
+  function pfCoachFillRowHtml(m, open){
+    var p = m.p, row = m.row;
+    var sent = !!(row && (row.status === 'submitted' || row.status === 'reviewed'));
+    var body;
+    if (!sent || pfEditing[p.key]) {
+      body = '<p class="cp-body-text" style="margin:0 0 18px;">' + esc(p.lede) + '</p>'
+        + pfFormHtml(p.key, PF_FIELDS[p.key], pfUnsaved[p.key] || (row ? row.answers : {}), { sent: sent, editing: !!pfEditing[p.key], submitLabel: 'Save reflection' })
+        + '<div class="cp-btn-row" style="margin-top:12px;"><button type="button" class="cp-btn-sm" data-pf-act="editq" data-pf-key="' + p.key + '">Edit questions</button></div>';
+    } else {
+      body = pfAnswersHtml(PF_FIELDS[p.key], row.answers)
+        + '<div class="cp-btn-row" style="margin-top:16px;">'
+        + '<button type="button" class="cp-btn-sm" data-pf-act="edit" data-pf-key="' + p.key + '">Edit answers</button>'
+        + '<button type="button" class="cp-btn-sm" data-pf-act="editq" data-pf-key="' + p.key + '">Edit questions</button>'
+        + '<span class="cp-save-note" id="cpPfNote_' + p.key + '"></span></div>';
+    }
+    var stateText = sent ? 'Filled in' : (m.state === 'upcoming' ? 'Final call · week ' + m.dueWeek : 'Fill in on the call');
+    return '<details class="cp-ci-item cp-pf-item" style="--pf:' + p.color + '" data-pf-item="' + p.key + '"' + (open ? ' open' : '') + '><summary>'
+      + pfChip(p, p.label, m.state === 'due')
+      + '<span class="cp-pf-weekchip">Week ' + m.dueWeek + ' of ' + portalData.weekTotal + '</span>'
+      + statusPill(stateText, sent ? '#3d9b37' : pfPillColor(m))
+      + (row && row.submittedAt ? '<span class="cp-ci-date cp-pf-sent">' + esc(ciDate(new Date(row.submittedAt))) + '</span>' : '')
+      + '</summary><div class="cp-ci-body cp-pf-body">' + body + '</div></details>';
   }
 
   function pfClientCardHtml(m){
@@ -8003,18 +8038,21 @@
   async function pfSaveAnswers(key, status){
     var form = document.querySelector('#cpPfSection [data-pf-form="' + key + '"]');
     var m = pfStateFor(key);
-    if (!form || !m || !isOwnPortal()) return;
+    var coachFill = !!(m && m.p.coachFills && isCoachUser && !isOwnPortal());
+    if (!form || !m || !(isOwnPortal() || coachFill)) return;
     var clientId = viewingClientId;
     var noteId = 'cpPfNote_' + key;
     var got = pfCollect(form, PF_FIELDS[key], m.row ? m.row.answers : {});
     var sent = m.row && (m.row.status === 'submitted' || m.row.status === 'reviewed');
     if (sent) status = m.row.status;
-    if (status === 'submitted' && got.missing) {
+    // The coach filled it in on the call: nothing left to review.
+    if (coachFill && status === 'submitted') status = 'reviewed';
+    if (status !== 'draft' && got.missing) {
       setNote(noteId, 'Please answer: ' + got.missing.label, true);
       return;
     }
     var patch = { answers: got.answers, status: status };
-    if (status === 'submitted' && !(m.row && m.row.submittedAt)) patch.submitted_at = new Date().toISOString();
+    if (status !== 'draft' && !(m.row && m.row.submittedAt)) patch.submitted_at = new Date().toISOString();
     Array.prototype.forEach.call(form.querySelectorAll('button'), function(b){ b.disabled = true; });
     setNote(noteId, 'Saving…');
     var res = await pfWrite(clientId, m, patch);
@@ -8105,7 +8143,7 @@
     pre_call: 'Every client fills this out before their call. Reword, reorder or add questions, and use “Only show when” to ask a question based on an earlier answer. Nothing changes for clients until you save.',
     midpoint: 'Shows up on a client’s Check-ins tab at the halfway point of their program, on top of that week’s check-in. Nothing changes for clients until you save.',
     renewal: 'Shows up near the end of a client’s program (clients see it as “Next phase planning”) so you can plan what’s next: continuing, their split, cut or bulk. Nothing changes for clients until you save.',
-    offboarding: 'The end-of-program reflection, in the client’s final week (clients see it as “Program reflection”). Nothing changes for clients until you save.',
+    offboarding: 'The end-of-program reflection. You fill it in with the client on their final call; clients don’t see it.',
     onboarding: 'New clients fill this in right after they first sign in and set their password, before they see the rest of their portal (it was the Notion “Chasing Change Audit”). Use “Only show when” on the cores question to ask core-specific questions. Nothing changes for clients until you save.'
   };
 
@@ -11926,7 +11964,7 @@
     onboarding: 'New clients fill this in right after they first sign in, before they see the rest of their portal.',
     midpoint: 'Shows up on a client’s Check-ins tab halfway through their program.',
     renewal: 'Near the end of a program, to plan what’s next (clients see it as “Next phase planning”).',
-    offboarding: 'The end-of-program reflection (clients see it as “Program reflection”).'
+    offboarding: 'The end-of-program reflection, filled in by you on the final call (clients don’t see it).'
   };
   function formsTabKeys(){ return ['pre_call', 'onboarding'].concat(PROGRAM_FORMS.map(function(p){ return p.key; })); }
   function renderFormsList(reload){
