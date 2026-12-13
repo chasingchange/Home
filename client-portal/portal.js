@@ -5419,20 +5419,19 @@
     return '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">Due '+esc(shortDate(d))+'</span>';
   }
 
-  // Assigned, due and submitted share one chip:
-  // "Assigned Nov 10, 3:42 PM · Due Nov 20 · Submitted Nov 18".
+  // Assigned, due and submitted each get their own bubble:
+  // [Assigned Nov 10, 3:42 PM] [Due Nov 20] [Submitted Nov 18, 9:05 AM].
   function hwDatesChip(a){
-    var parts = [], overdue = false;
+    var h = '';
     var at = a.createdAt ? new Date(a.createdAt) : null;
-    if (at && !isNaN(at)) parts.push('Assigned ' + shortDate(at) + ', ' + shortTime(at));
+    if (at && !isNaN(at)) h += '<span class="cp-due-chip">'+esc('Assigned ' + shortDate(at) + ', ' + shortTime(at))+'</span>';
     if (a.dueDate) {
       var d = parseLocalDate(a.dueDate);
-      overdue = isHwPastDue(a);
-      parts.push('Due ' + shortDate(d));
+      h += '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">'+esc('Due ' + shortDate(d))+'</span>';
     }
-    if (a.submittedAt) parts.push('Submitted ' + shortDate(new Date(a.submittedAt)));
-    if (!parts.length) return '';
-    return '<span class="cp-due-chip'+(overdue?' is-overdue':'')+'">'+esc(parts.join(' · '))+'</span>';
+    var st = a.submittedAt ? new Date(a.submittedAt) : null;
+    if (st && !isNaN(st)) h += '<span class="cp-due-chip">'+esc('Submitted ' + shortDate(st) + ', ' + shortTime(st))+'</span>';
+    return h;
   }
 
   // Cards show no preview of the content: just the title, the core (with its
@@ -6398,8 +6397,11 @@
   // Mirrors hwProse in assignment-library/library.js.
   var HW_ROW_RE = /^\s*\|.*\|\s*$/;
   // linkify + Markdown **bold** within a line (Notion bold comes over as **…**).
+  // [Label](tool:id) links to a site tool (shared-tools.js).
   function hwInline(text){
-    return linkify(text).replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
+    var h = linkify(text);
+    if (window.CC_TOOLS) h = window.CC_TOOLS.linkify(h);
+    return h.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
   }
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }
   // "- / * / •" lines become a bulleted list, "1." / "1)" lines a numbered one.
