@@ -24,6 +24,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-tool-sync.js"></script>
     <script src="../shared-client-picker.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <style>
       body.cc-page {
@@ -206,6 +207,10 @@
       .rp-for { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
       .rp-for small { display: block; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
       .rp-lift.is-active { background: #5b6b7b; border-color: #5b6b7b; color: #fff; }
+
+      .rp-gcal-field { margin-top: 14px; }
+      .rp-gcal-field .rp-input { height: 48px; font-size: 15px; }
+      .rp-gcal-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: rgba(7, 31, 53, 0.5); }
 
       /* Print sheet: run days only, built on demand (see buildSheet) */
       #printSheet { display: none; }
@@ -468,6 +473,20 @@
               <button type="button" class="rp-btn rp-btn--ghost" id="resetBtn">Start over</button>
             </div>
           </section>
+
+          <section class="rp-side-card" id="gcalCard">
+            <p class="rp-side-kicker">Google Calendar</p>
+            <p class="rp-side-note" id="gcalStatus">Put every run on Google Calendar — type, distance, pace and how long it should take.</p>
+            <label class="rp-gcal-field">
+              <p class="rp-field-title">Start my runs at</p>
+              <select id="gcalTime" class="rp-input"></select>
+            </label>
+            <p class="rp-gcal-note" id="gcalTimeNote"></p>
+            <div class="rp-actions">
+              <button type="button" class="rp-btn" id="gcalBtn">Add runs to Google Calendar</button>
+              <button type="button" class="rp-btn rp-btn--ghost" id="gcalRemoveBtn" hidden>Remove plan from Google Calendar</button>
+            </div>
+          </section>
         </aside>
       </div>
 
@@ -522,6 +541,7 @@
         const defaults = () => ({
           unit: "mi", dist: "5k", weeks: 8, raceDate: "", goal: "finish", goalTime: "",
           prs: { "5k": "", "10k": "", half: "", full: "" }, longRunMi: null, easyMaxMi: null, days: DEFAULT_DAYS[4].slice(), liftDays: [],
+          calTime: "06:00", // Google Calendar start time ("HH:MM"), or "" for an all-day event
         });
 
         // Whether this device had answers before this visit (checked before the first render saves).
@@ -761,6 +781,15 @@
           const pre = x.approx ? "~" : "";
           if (Math.round(a / 60) === Math.round(b / 60)) return pre + fmtDur(a) + unitOf(a);
           return pre + (unitOf(a) === unitOf(b) ? fmtDur(a) : fmtDur(a) + unitOf(a)) + "–" + fmtDur(b) + unitOf(b);
+        }
+        // Minutes to block out for a run (Google Calendar): the slow end of the estimated pace,
+        // or ~10:00/mi when there's only an effort cue. Rounded up to 5 min, never under 20.
+        function runMinutes(x) {
+          const dn = distNum(x);
+          if (dn == null || x.type === "rest" || x.type === "strength") return null;
+          const perUnit = state.unit === "mi" ? KM_PER_MI : 1;
+          const hi = x.pace ? (Array.isArray(x.pace) ? x.pace[1] : x.pace) : 600 / KM_PER_MI;
+          return Math.max(20, Math.ceil((dn * hi * perUnit) / 60 / 5) * 5);
         }
         // The one-line version (print sheet, copy as text, older Body pages).
         function descOf(x) {
@@ -1030,7 +1059,7 @@
               key: weekKey(w),
               days: w.days.map((d) => ({
                 day: d.day, type: d.type, label: TYPE_LABEL[d.type], color: COLORS[d.type], desc: d.desc,
-                dist: distNum(d), distLabel: distText(d), approx: d.approx, pace: paceText(d), time: timeText(d), note: d.note,
+                dist: distNum(d), distLabel: distText(d), approx: d.approx, pace: paceText(d), time: timeText(d), note: d.note, mins: runMinutes(d),
               })),
             })),
           };
@@ -1099,6 +1128,22 @@
           render();
         }));
 
+        // Google Calendar start time: 4:00 AM – 9:00 PM every 30 min, or all day.
+        {
+          const opts = ['<option value="">All day (no set time)</option>'];
+          for (let m = 4 * 60; m <= 21 * 60; m += 30) {
+            const h = Math.floor(m / 60), mm = m % 60;
+            const v = `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+            opts.push(`<option value="${v}">${(h % 12) || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}</option>`);
+          }
+          $("#gcalTime").innerHTML = opts.join("");
+          $("#gcalTime").addEventListener("change", (e) => { state.calTime = e.target.value; save(); gcalTimeNote(); });
+        }
+        function gcalTimeNote() {
+          $("#gcalTimeNote").textContent = state.calTime
+            ? "Each run is booked from this time for as long as it should take at your estimated pace."
+            : "Each run shows as an all-day event on its day, with the details inside.";
+        }
         $$("[data-unit]").forEach((b) => b.addEventListener("click", () => { state.unit = b.dataset.unit; syncLongRun(); render(); }));
         $$("[data-dist]").forEach((b) => b.addEventListener("click", () => {
           state.dist = b.dataset.dist;
@@ -1174,6 +1219,9 @@
           $("#raceDate").value = state.raceDate || "";
           $("#goalTime").value = state.goalTime || "";
           $$("[data-pr]").forEach((inp) => (inp.value = state.prs[inp.dataset.pr] || ""));
+          $("#gcalTime").value = state.calTime == null ? "06:00" : state.calTime;
+          if ($("#gcalTime").value !== (state.calTime == null ? "06:00" : state.calTime)) $("#gcalTime").value = "06:00";
+          gcalTimeNote();
         }
 
         // Don't allow past dates
@@ -1290,6 +1338,7 @@
         async function showTarget(loadSaved) {
           const seq = ++showSeq;
           who.clientId = forThem() ? target : who.user.id;
+          gcalReset();
           localOff = forThem();
           const box = $("#rpForClient");
           const first = (who.name || "").split(" ")[0] || "their";
@@ -1391,6 +1440,215 @@
           const whose = forThem() ? who.name.split(" ")[0] + "’s" : "your";
           setStatus(`Saved to ${whose} Body page. <a href="${bodyUrl()}">Open Fitness → Cardio</a>`, "ok");
         });
+
+
+        // ─── Google Calendar: copy the plan's runs onto the runner's calendar ───
+        // Uses the same Google connection as the client portal's Calendar tab
+        // (google-calendar-token Edge Function, see supabase/functions). A coach
+        // working on a client's plan writes to that client's calendar. With no
+        // portal connection, the runner signs in to Google in a popup instead.
+        // Every event is tagged ccRacePlan=1, so adding again replaces the
+        // upcoming ones instead of doubling them, and Remove clears them.
+        const GOOGLE_CLIENT_ID = "976458437286-ufpguk5m0aoa3ob8ghjhf1bvqih747h0.apps.googleusercontent.com"; // keep in step with CALENDAR_CONFIG in ../client-portal/portal.js
+        const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events email";
+        const GCAL = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+        // Google's event colours: 10 basil, 3 grape, 7 peacock, 5 banana, 11 tomato, 6 tangerine, 8 graphite.
+        const GCAL_COLOR = { long: "10", medium: "3", easy: "7", tempo: "5", speed: "11", hills: "6", race: "8" };
+        const gcalBtn = $("#gcalBtn"), gcalRemoveBtn = $("#gcalRemoveBtn");
+        let gcalToken = null, gcalTokenFor = null, gcalTokenExp = 0, gcalEmail = "", gcalPopupClient = null;
+
+        function gcalStatus(html, kind) {
+          const el = $("#gcalStatus");
+          el.innerHTML = html;
+          el.classList.toggle("is-ok", kind === "ok");
+          el.classList.toggle("is-error", kind === "error");
+        }
+        const gcalWho = () => (forThem() ? target : (who.user && who.user.id) || "me");
+
+        function gcalPopupToken() {
+          return new Promise((resolve, reject) => {
+            if (!window.google || !google.accounts || !google.accounts.oauth2) { reject(new Error("Google sign-in is still loading — try again in a second.")); return; }
+            if (!gcalPopupClient) gcalPopupClient = google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: GOOGLE_SCOPE, callback: () => {} });
+            gcalPopupClient.callback = (resp) => {
+              if (resp && resp.access_token) { gcalTokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000; resolve(resp.access_token); }
+              else reject(new Error((resp && (resp.error_description || resp.error)) || "Google didn’t give access."));
+            };
+            gcalPopupClient.error_callback = (err) => reject(new Error((err && err.message) || "Google sign-in was closed."));
+            gcalPopupClient.requestAccessToken({ prompt: "" });
+          });
+        }
+
+        // A Google access token for whoever's calendar this plan belongs to.
+        async function gcalGetToken() {
+          const forId = gcalWho();
+          if (gcalToken && gcalTokenFor === forId && gcalTokenExp - Date.now() > 60000) return gcalToken;
+          gcalToken = null; gcalEmail = "";
+          if (sb && who.user) {
+            try {
+              const r = await sb.functions.invoke("google-calendar-token", { body: forThem() ? { action: "token", client_id: target } : { action: "token" } });
+              const d = r && r.data;
+              if (d && d.access_token) {
+                gcalToken = d.access_token; gcalTokenFor = forId; gcalEmail = d.email || "";
+                gcalTokenExp = Date.now() + (Number(d.expires_in) || 3600) * 1000;
+                return gcalToken;
+              }
+            } catch (e) { /* not deployed / offline: fall through */ }
+          }
+          if (forThem()) {
+            const first = (who.name || "").split(" ")[0] || "This client";
+            throw new Error(`${escHtml(first)} hasn’t connected Google Calendar yet. Once they connect it in the Calendar tab of their client portal, you can add their runs from here.`);
+          }
+          gcalToken = await gcalPopupToken();
+          gcalTokenFor = forId;
+          return gcalToken;
+        }
+
+        async function gcalFetch(url, opts = {}, tries = 0) {
+          const res = await fetch(url, { ...opts, headers: { Authorization: "Bearer " + gcalToken, "Content-Type": "application/json", ...(opts.headers || {}) } });
+          if ((res.status === 403 || res.status === 429 || res.status >= 500) && tries < 4) {
+            await new Promise((r) => setTimeout(r, 600 * Math.pow(2, tries) + Math.random() * 300));
+            return gcalFetch(url, opts, tries + 1);
+          }
+          if (res.status === 401) { gcalToken = null; throw new Error("Google Calendar needs you to sign in again — tap the button once more."); }
+          if (!res.ok && !(opts.method === "DELETE" && (res.status === 404 || res.status === 410))) {
+            let msg = "";
+            try { const b = await res.json(); msg = (b && b.error && b.error.message) || ""; } catch (e) {}
+            throw new Error("Google Calendar said no (" + res.status + ")" + (msg ? ": " + escHtml(msg) : "."));
+          }
+          return res;
+        }
+
+        // Upcoming events this planner put on the calendar (today onward), plus the calendar's time zone.
+        async function gcalExisting() {
+          const today = new Date(); today.setHours(0, 0, 0, 0);
+          const out = []; let tz = ""; let page = "";
+          do {
+            const url = `${GCAL}?privateExtendedProperty=${encodeURIComponent("ccRacePlan=1")}&timeMin=${encodeURIComponent(today.toISOString())}&singleEvents=true&maxResults=250&showDeleted=false${page ? "&pageToken=" + encodeURIComponent(page) : ""}`;
+            const data = await (await gcalFetch(url)).json();
+            tz = tz || data.timeZone || "";
+            (data.items || []).forEach((ev) => { if (ev.status !== "cancelled") out.push(ev.id); });
+            page = data.nextPageToken || "";
+          } while (page);
+          return { ids: out, tz };
+        }
+
+        // Run a list of jobs a few at a time (Google rate-limits bursts).
+        async function inBatches(items, fn, onStep) {
+          let done = 0;
+          for (let i = 0; i < items.length; i += 4) {
+            await Promise.all(items.slice(i, i + 4).map(fn));
+            done = Math.min(items.length, i + 4);
+            if (onStep) onStep(done, items.length);
+          }
+        }
+
+        function gcalEvents(tz) {
+          if (!lastBuilt) return [];
+          const start = new Date(startDate() + "T00:00:00");
+          const today = new Date(); today.setHours(0, 0, 0, 0);
+          const tzName = tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+          const total = lastBuilt.weeks.length;
+          const portal = location.origin + "/client-portal/body/#fitness/cardio";
+          const out = [];
+          lastBuilt.weeks.forEach((w, wi) => {
+            w.days.forEach((d) => {
+              if (d.type === "rest" || d.type === "strength") return;
+              const date = new Date(start); date.setDate(date.getDate() + wi * 7 + d.day);
+              if (date < today) return;
+              const day = ymd(date);
+              const title = d.type === "race"
+                ? `Race day · ${RACE_NAME[lastBuilt.raceLabel] || lastBuilt.raceLabel}`
+                : `${d.label}${d.distLabel ? " · " + d.distLabel : ""}`;
+              const kind = d.type === "long" ? "Long run" : d.type === "easy" || d.type === "medium" ? "Easy run" : d.type === "race" ? "Race" : "Workout";
+              const typeLine = d.type === "medium" ? "Easy run (medium-long)" : kind === "Workout" ? `Workout — ${d.label}` : kind;
+              const numericPace = /\d/.test(d.pace || "");
+              const desc = [
+                `Run type: ${typeLine}`,
+                d.distLabel ? `Distance: ${d.distLabel}` : "",
+                d.pace ? `${numericPace ? (d.type === "race" ? "Goal pace" : "Pace") : "Effort"}: ${d.pace}` : "",
+                d.time ? `Est. time: ${d.time}` : "",
+                d.note && d.type !== "race" ? `\n${d.note}` : "",
+                `\nWeek ${wi + 1} of ${total} · ${w.phase === "race" ? "race week" : w.phase}${w.isCut ? " (easier week)" : ""}`,
+                `Your ${lastBuilt.raceLabel} plan from Chasing Change: ${portal}`,
+              ].filter(Boolean).join("\n");
+              const ev = {
+                summary: title,
+                description: desc,
+                colorId: GCAL_COLOR[d.type] || "7",
+                transparency: "opaque",
+                extendedProperties: { private: { ccRacePlan: "1", ccRunType: d.type, ccRunKind: kind } },
+              };
+              if (state.calTime) {
+                const [h, m] = state.calTime.split(":").map(Number);
+                const end = new Date(date); end.setHours(h, m + (d.mins || 45), 0, 0);
+                const fmt = (x) => `${ymd(x)}T${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}:00`;
+                const st = new Date(date); st.setHours(h, m, 0, 0);
+                ev.start = { dateTime: fmt(st), timeZone: tzName };
+                ev.end = { dateTime: fmt(end), timeZone: tzName };
+              } else {
+                const next = new Date(date); next.setDate(next.getDate() + 1);
+                ev.start = { date: day };
+                ev.end = { date: ymd(next) };
+                ev.transparency = "transparent"; // all-day: don't show as busy
+              }
+              out.push(ev);
+            });
+          });
+          return out;
+        }
+
+        async function gcalAdd() {
+          if (!lastBuilt) return;
+          if (state.goal === "time" && !parseTime(state.goalTime)) { gcalStatus("Add a goal time, or switch to Finish strong, first.", "error"); return; }
+          gcalBtn.disabled = true; gcalRemoveBtn.disabled = true;
+          try {
+            gcalStatus("Connecting to Google Calendar…");
+            await gcalGetToken();
+            gcalStatus("Checking for runs already added…");
+            const { ids, tz } = await gcalExisting();
+            const events = gcalEvents(tz);
+            if (!events.length) { gcalStatus("No upcoming runs to add — every run in this plan is already behind you.", "error"); return; }
+            if (ids.length) await inBatches(ids, (id) => gcalFetch(`${GCAL}/${encodeURIComponent(id)}`, { method: "DELETE" }), (n, t) => gcalStatus(`Clearing the old plan… ${n}/${t}`));
+            await inBatches(events, (ev) => gcalFetch(GCAL, { method: "POST", body: JSON.stringify(ev) }), (n, t) => gcalStatus(`Adding runs… ${n}/${t}`));
+            const whose = forThem() ? `${escHtml((who.name || "").split(" ")[0] || "their")}’s` : "your";
+            const when = state.calTime ? `at ${escHtml($("#gcalTime").selectedOptions[0].textContent)}` : "as all-day events";
+            gcalStatus(`Added ${events.length} runs to ${whose} Google Calendar${gcalEmail ? " (" + escHtml(gcalEmail) + ")" : ""}, ${when}.${ids.length ? " The earlier copy was replaced." : ""} Change the plan or time and add again to update them.`, "ok");
+            gcalRemoveBtn.hidden = false;
+          } catch (e) {
+            gcalStatus(e && e.message ? e.message : "Couldn’t reach Google Calendar — try again.", "error");
+          } finally {
+            gcalBtn.disabled = false; gcalRemoveBtn.disabled = false;
+          }
+        }
+
+        async function gcalRemove() {
+          gcalBtn.disabled = true; gcalRemoveBtn.disabled = true;
+          try {
+            gcalStatus("Connecting to Google Calendar…");
+            await gcalGetToken();
+            const { ids } = await gcalExisting();
+            if (!ids.length) { gcalStatus("No upcoming race-plan runs on this Google Calendar."); gcalRemoveBtn.hidden = true; return; }
+            await inBatches(ids, (id) => gcalFetch(`${GCAL}/${encodeURIComponent(id)}`, { method: "DELETE" }), (n, t) => gcalStatus(`Removing runs… ${n}/${t}`));
+            gcalStatus(`Removed ${ids.length} upcoming runs from Google Calendar. Past runs were left in place.`, "ok");
+            gcalRemoveBtn.hidden = true;
+          } catch (e) {
+            gcalStatus(e && e.message ? e.message : "Couldn’t reach Google Calendar — try again.", "error");
+          } finally {
+            gcalBtn.disabled = false; gcalRemoveBtn.disabled = false;
+          }
+        }
+
+        function gcalReset() {
+          const first = (who.name || "").split(" ")[0] || "their";
+          $("#gcalBtn").textContent = forThem() ? `Add runs to ${first}’s Google Calendar` : "Add runs to Google Calendar";
+          $("#gcalRemoveBtn").hidden = true;
+          gcalStatus(forThem()
+            ? `Puts each run on ${escHtml(first)}’s Google Calendar (the one they connected in the client portal) — type, distance, pace and how long it should take.`
+            : "Put every run on Google Calendar — type, distance, pace and how long it should take.");
+        }
+
+        gcalBtn.addEventListener("click", gcalAdd);
+        gcalRemoveBtn.addEventListener("click", gcalRemove);
 
         initSave();
       })();
