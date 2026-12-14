@@ -24,6 +24,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-tool-sync.js"></script>
     <script src="../shared-client-picker.js"></script>
+    <script src="../shared-race-log.js?v=20261214a"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <style>
@@ -213,6 +214,25 @@
       .rp-gcal-field { margin-top: 14px; }
       .rp-gcal-field .rp-input { height: 48px; font-size: 15px; }
       .rp-gcal-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: rgba(7, 31, 53, 0.5); }
+      .rp-btn--danger { background: #fff; color: #c92a2a; border: 1px solid rgba(201, 42, 42, 0.35); }
+      .rp-btn--danger-solid { background: #c92a2a; color: #fff; }
+
+      /* "Are you sure?" pop-up for erasing / syncing calendar runs */
+      .rp-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(7, 31, 53, 0.55); }
+      .rp-modal[hidden] { display: none; }
+      .rp-modal-box { width: 100%; max-width: 480px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; background: #fff; border-radius: 22px; box-shadow: 0 24px 60px rgba(7, 31, 53, 0.35); overflow: hidden; }
+      .rp-modal-head { padding: 22px 24px 0; }
+      .rp-modal-title { margin: 0; font-family: Raleway, sans-serif; font-size: 20px; font-weight: 800; color: #071f35; text-transform: none; letter-spacing: 0; }
+      .rp-modal-text { margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: rgba(7, 31, 53, 0.7); }
+      .rp-modal-list { margin: 14px 24px 0; padding: 0; overflow-y: auto; border: 1px solid rgba(7, 31, 53, 0.1); border-radius: 14px; }
+      .rp-modal-list:empty { display: none; }
+      .rp-modal-group { padding: 10px 14px 4px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .rp-modal-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 14px; font-size: 13.5px; line-height: 1.4; color: #071f35; cursor: pointer; }
+      .rp-modal-row + .rp-modal-group { border-top: 1px solid rgba(7, 31, 53, 0.08); margin-top: 4px; }
+      .rp-modal-row input { flex: 0 0 auto; width: 16px; height: 16px; margin: 2px 0 0; padding: 0; accent-color: #c92a2a; }
+      .rp-modal-row span { flex: 1 1 auto; min-width: 0; text-align: left; }
+      .rp-modal-row small { display: block; color: rgba(7, 31, 53, 0.5); }
+      .rp-modal-actions { padding: 18px 24px 22px; display: grid; gap: 10px; }
 
       /* Print sheet: run days only, built on demand (see buildSheet) */
       #printSheet { display: none; }
@@ -492,8 +512,10 @@
             <p class="rp-gcal-note" id="gcalTimeNote"></p>
             <div class="rp-actions">
               <button type="button" class="rp-btn" id="gcalBtn">Add runs to Google Calendar</button>
-              <button type="button" class="rp-btn rp-btn--ghost" id="gcalRemoveBtn" hidden>Remove plan from Google Calendar</button>
+              <button type="button" class="rp-btn rp-btn--ghost" id="gcalSyncBtn">Sync calendar</button>
+              <button type="button" class="rp-btn rp-btn--danger" id="gcalRemoveBtn">Erase runs from calendar…</button>
             </div>
+            <p class="rp-gcal-note" id="gcalSyncNote">Sync calendar matches your calendar to your saved plan: runs you skipped come off, moved runs go to their new day, and distances and times are corrected. Duplicates are cleared.</p>
           </section>
         </aside>
       </div>
@@ -518,6 +540,17 @@
     </div>
 
     <div id="printSheet" aria-hidden="true"></div>
+
+    <div class="rp-modal" id="rpModal" role="dialog" aria-modal="true" aria-labelledby="rpModalTitle" hidden>
+      <div class="rp-modal-box">
+        <div class="rp-modal-head">
+          <h2 class="rp-modal-title" id="rpModalTitle"></h2>
+          <p class="rp-modal-text" id="rpModalText"></p>
+        </div>
+        <div class="rp-modal-list" id="rpModalList"></div>
+        <div class="rp-modal-actions" id="rpModalActions"></div>
+      </div>
+    </div>
 
     <footer class="w-full px-5 pb-5 sm:px-8">
       <p class="text-center text-xs text-cc-text/70 sm:text-sm">© 2026 Chasing Change — 1% better every day.</p>
@@ -1475,7 +1508,8 @@
         // working on a client's plan writes to that client's calendar. With no
         // portal connection, the runner signs in to Google in a popup instead.
         // Every event is tagged ccRacePlan=1, so adding again replaces the
-        // upcoming ones instead of doubling them, and Remove clears them.
+        // upcoming ones instead of doubling them, Erase clears them (after an
+        // are-you-sure pop-up), and Sync matches them to the saved plan.
         const GOOGLE_CLIENT_ID = "976458437286-ufpguk5m0aoa3ob8ghjhf1bvqih747h0.apps.googleusercontent.com"; // keep in step with CALENDAR_CONFIG in ../client-portal/portal.js
         const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events email";
         const GCAL = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
@@ -1545,18 +1579,41 @@
           return res;
         }
 
-        // Upcoming events this planner put on the calendar (today onward), plus the calendar's time zone.
-        async function gcalExisting() {
-          const today = new Date(); today.setHours(0, 0, 0, 0);
+        // ─── Calendar reads ───
+        const DAY_MS = 86400000;
+        const todayStart = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+        const evDay = (ev) => (ev.start && (ev.start.date || (ev.start.dateTime || "").slice(0, 10))) || "";
+        // Where an event sits, as this planner writes it: "YYYY-MM-DD" (all day) or "YYYY-MM-DDTHH:MM".
+        const evAt = (ev) => (ev.start && (ev.start.date || (ev.start.dateTime || "").slice(0, 16))) || "";
+        const isPlanEv = (ev) => !!(ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.ccRacePlan === "1");
+        const evProp = (ev, k) => (ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private[k]) || "";
+
+        // Every event from today on (a year out), as full objects, plus the calendar's time zone.
+        async function gcalList(extra) {
           const out = []; let tz = ""; let page = "";
+          const until = new Date(todayStart().getTime() + 400 * DAY_MS);
           do {
-            const url = `${GCAL}?privateExtendedProperty=${encodeURIComponent("ccRacePlan=1")}&timeMin=${encodeURIComponent(today.toISOString())}&singleEvents=true&maxResults=250&showDeleted=false${page ? "&pageToken=" + encodeURIComponent(page) : ""}`;
+            const url = `${GCAL}?timeMin=${encodeURIComponent(todayStart().toISOString())}&timeMax=${encodeURIComponent(until.toISOString())}&singleEvents=true&maxResults=250&showDeleted=false${extra || ""}${page ? "&pageToken=" + encodeURIComponent(page) : ""}`;
             const data = await (await gcalFetch(url)).json();
             tz = tz || data.timeZone || "";
-            (data.items || []).forEach((ev) => { if (ev.status !== "cancelled") out.push(ev.id); });
+            (data.items || []).forEach((ev) => { if (ev.status !== "cancelled") out.push(ev); });
             page = data.nextPageToken || "";
           } while (page);
-          return { ids: out, tz };
+          return { events: out, tz };
+        }
+        // Upcoming events this planner put on the calendar.
+        async function gcalExisting() {
+          const { events, tz } = await gcalList("&privateExtendedProperty=" + encodeURIComponent("ccRacePlan=1"));
+          return { events, ids: events.map((ev) => ev.id), tz };
+        }
+        // Upcoming events NOT from this planner that look like runs (added by hand, another app,
+        // or an older plan): the likely duplicates. Only ones you own, so they can be deleted.
+        const RUNNY = /\b(runs?|running|jog|jogging|long run|easy run|recovery run|tempo|intervals?|fartlek|strides|hill repeats|track workout|race day|5k|10k|half[\s-]?marathon|marathon)\b|\b\d+(\.\d+)?\s?(mi|miles?|km)\b/i;
+        const NOT_RUNNY = /\b(run[\s-]?through|run (the )?(meeting|numbers|errands?)|errands?|dry run|runway)\b/i;
+        async function gcalOtherRuns() {
+          const { events } = await gcalList("");
+          return events.filter((ev) => !isPlanEv(ev) && (!ev.organizer || ev.organizer.self)
+            && RUNNY.test(ev.summary || "") && !NOT_RUNNY.test(ev.summary || ""));
         }
 
         // Run a list of jobs a few at a time (Google rate-limits bursts).
@@ -1568,107 +1625,338 @@
             if (onStep) onStep(done, items.length);
           }
         }
+        const gcalDelete = (ids, label) => inBatches(ids, (id) => gcalFetch(`${GCAL}/${encodeURIComponent(id)}`, { method: "DELETE" }), (n, t) => gcalStatus(`${label}… ${n}/${t}`));
 
+        // ─── "Are you sure?" pop-up ───
+        // ask({ title, text, groups:[{ label, items:[{ id, title, sub }] }], buttons:[{ value, label, kind, counts }] })
+        // resolves with { value, ids } (ids = the boxes left ticked), or { value:null } on cancel.
+        function ask(opts) {
+          const modal = $("#rpModal"), list = $("#rpModalList"), acts = $("#rpModalActions");
+          $("#rpModalTitle").textContent = opts.title;
+          $("#rpModalText").innerHTML = opts.text || "";
+          list.innerHTML = (opts.groups || []).filter((g) => g.items.length).map((g) =>
+            `<div class="rp-modal-group">${escHtml(g.label)}</div>` + g.items.map((it) =>
+              `<label class="rp-modal-row"><input type="checkbox" value="${escHtml(it.id)}" checked /><span>${escHtml(it.title)}${it.sub ? `<small>${escHtml(it.sub)}</small>` : ""}</span></label>`).join("")).join("");
+          const btns = (opts.buttons || []).concat([{ value: null, label: "Cancel", kind: "ghost" }]);
+          acts.innerHTML = btns.map((b, i) => `<button type="button" class="rp-btn${b.kind ? " rp-btn--" + b.kind : ""}" data-i="${i}"></button>`).join("");
+          const ticked = () => $$("#rpModalList input:checked").map((x) => x.value);
+          const paint = () => btns.forEach((b, i) => {
+            const el = acts.querySelector(`[data-i="${i}"]`);
+            const n = ticked().length;
+            el.textContent = typeof b.label === "function" ? b.label(n) : b.label;
+            el.disabled = !!b.counts && !n;
+          });
+          paint();
+          list.onchange = paint;
+          modal.hidden = false;
+          const prevFocus = document.activeElement;
+          acts.querySelector("button").focus();
+          return new Promise((resolve) => {
+            const close = (value) => {
+              modal.hidden = true; acts.onclick = null; modal.onclick = null; document.removeEventListener("keydown", onKey);
+              if (prevFocus && prevFocus.focus) prevFocus.focus();
+              resolve(value == null ? { value: null, ids: [] } : { value, ids: ticked() });
+            };
+            const onKey = (e) => { if (e.key === "Escape") close(null); };
+            document.addEventListener("keydown", onKey);
+            acts.onclick = (e) => { const b = e.target.closest("button[data-i]"); if (b && !b.disabled) close(btns[+b.dataset.i].value); };
+            modal.onclick = (e) => { if (e.target === modal) close(null); };
+          });
+        }
+        const whenOf = (ev) => {
+          const d = ev.start && (ev.start.dateTime ? new Date(ev.start.dateTime) : ev.start.date ? new Date(ev.start.date + "T00:00:00") : null);
+          if (!d) return "";
+          return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + (ev.start.dateTime ? " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : " · all day");
+        };
+        const evRow = (ev) => ({ id: ev.id, title: ev.summary || "(no title)", sub: whenOf(ev) });
+        const byStart = (a, b) => evAt(a).localeCompare(evAt(b));
+
+        // ─── Building events ───
+        const fmtAt = (x) => `${ymd(x)}T${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}:00`;
+        // One run → one calendar event. r: { date, key, type, label, distLabel, pace, time, note, mins, wi, total, phase, isCut, raceLabel, extra }
+        // at: "YYYY-MM-DD" for all day, or "YYYY-MM-DDTHH:MM" for a set start.
+        function runEvent(r, at, tzName) {
+          const portal = location.origin + "/client-portal/body/#fitness/cardio";
+          const title = r.type === "race"
+            ? `Race day · ${RACE_NAME[r.raceLabel] || r.raceLabel}`
+            : `${r.label}${r.distLabel ? " · " + r.distLabel : ""}${r.makeup ? " (make-up)" : ""}`;
+          const kind = r.type === "long" ? "Long run" : r.type === "easy" || r.type === "medium" ? "Easy run" : r.type === "race" ? "Race" : "Workout";
+          const typeLine = r.type === "medium" ? "Easy run (medium-long)" : kind === "Workout" ? `Workout — ${r.label}` : kind;
+          const numericPace = /\d/.test(r.pace || "");
+          const desc = [
+            `Run type: ${typeLine}`,
+            r.distLabel ? `Distance: ${r.distLabel}` : "",
+            r.pace ? `${numericPace ? (r.type === "race" ? "Goal pace" : "Pace") : "Effort"}: ${r.pace}` : "",
+            r.time ? `Est. time: ${r.time}` : "",
+            r.extra ? `\n${r.extra}` : "",
+            r.note && r.type !== "race" ? `\n${r.note}` : "",
+            `\nWeek ${r.wi + 1} of ${r.total} · ${r.phase === "race" ? "race week" : r.phase}${r.isCut ? " (easier week)" : ""}`,
+            `Your ${r.raceLabel} plan from Chasing Change: ${portal}`,
+          ].filter(Boolean).join("\n");
+          const ev = {
+            summary: title,
+            description: desc,
+            colorId: GCAL_COLOR[r.type] || "7",
+            transparency: "opaque",
+            extendedProperties: { private: { ccRacePlan: "1", ccRunType: r.type, ccRunKind: kind, ccKey: r.key, ccAt: at, ccPlan: at } },
+          };
+          if (at.length > 10) {
+            const st = new Date(at + ":00");
+            const end = new Date(st.getTime() + (r.mins || 45) * 60000);
+            ev.start = { dateTime: fmtAt(st), timeZone: tzName };
+            ev.end = { dateTime: fmtAt(end), timeZone: tzName };
+          } else {
+            const next = new Date(at + "T00:00:00"); next.setDate(next.getDate() + 1);
+            ev.start = { date: at };
+            ev.end = { date: ymd(next) };
+            ev.transparency = "transparent"; // all-day: don't show as busy
+          }
+          return ev;
+        }
+        const tzOf = (tz) => tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const atFor = (day) => (state.calTime ? `${day}T${state.calTime}` : day);
+
+        // The plan on screen, as events (today onward).
         function gcalEvents(tz) {
           if (!lastBuilt) return [];
           const start = new Date(startDate() + "T00:00:00");
-          const today = new Date(); today.setHours(0, 0, 0, 0);
-          const tzName = tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+          const today = todayStart();
           const total = lastBuilt.weeks.length;
-          const portal = location.origin + "/client-portal/body/#fitness/cardio";
           const out = [];
           lastBuilt.weeks.forEach((w, wi) => {
             w.days.forEach((d) => {
               if (d.type === "rest" || d.type === "strength") return;
               const date = new Date(start); date.setDate(date.getDate() + wi * 7 + d.day);
               if (date < today) return;
-              const day = ymd(date);
-              const title = d.type === "race"
-                ? `Race day · ${RACE_NAME[lastBuilt.raceLabel] || lastBuilt.raceLabel}`
-                : `${d.label}${d.distLabel ? " · " + d.distLabel : ""}`;
-              const kind = d.type === "long" ? "Long run" : d.type === "easy" || d.type === "medium" ? "Easy run" : d.type === "race" ? "Race" : "Workout";
-              const typeLine = d.type === "medium" ? "Easy run (medium-long)" : kind === "Workout" ? `Workout — ${d.label}` : kind;
-              const numericPace = /\d/.test(d.pace || "");
-              const desc = [
-                `Run type: ${typeLine}`,
-                d.distLabel ? `Distance: ${d.distLabel}` : "",
-                d.pace ? `${numericPace ? (d.type === "race" ? "Goal pace" : "Pace") : "Effort"}: ${d.pace}` : "",
-                d.time ? `Est. time: ${d.time}` : "",
-                d.note && d.type !== "race" ? `\n${d.note}` : "",
-                `\nWeek ${wi + 1} of ${total} · ${w.phase === "race" ? "race week" : w.phase}${w.isCut ? " (easier week)" : ""}`,
-                `Your ${lastBuilt.raceLabel} plan from Chasing Change: ${portal}`,
-              ].filter(Boolean).join("\n");
-              const ev = {
-                summary: title,
-                description: desc,
-                colorId: GCAL_COLOR[d.type] || "7",
-                transparency: "opaque",
-                extendedProperties: { private: { ccRacePlan: "1", ccRunType: d.type, ccRunKind: kind } },
-              };
-              if (state.calTime) {
-                const [h, m] = state.calTime.split(":").map(Number);
-                const end = new Date(date); end.setHours(h, m + (d.mins || 45), 0, 0);
-                const fmt = (x) => `${ymd(x)}T${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}:00`;
-                const st = new Date(date); st.setHours(h, m, 0, 0);
-                ev.start = { dateTime: fmt(st), timeZone: tzName };
-                ev.end = { dateTime: fmt(end), timeZone: tzName };
-              } else {
-                const next = new Date(date); next.setDate(next.getDate() + 1);
-                ev.start = { date: day };
-                ev.end = { date: ymd(next) };
-                ev.transparency = "transparent"; // all-day: don't show as busy
-              }
-              out.push(ev);
+              out.push(runEvent({ ...d, key: String(wi * 7 + d.day), wi, total, phase: w.phase, isCut: w.isCut, raceLabel: lastBuilt.raceLabel }, atFor(ymd(date)), tzOf(tz)));
             });
           });
           return out;
         }
 
+        // ─── Add runs ───
         async function gcalAdd() {
           if (!lastBuilt) return;
           if (state.goal === "time" && !parseTime(state.goalTime)) { gcalStatus("Add a goal time, or switch to Finish strong, first.", "error"); return; }
-          gcalBtn.disabled = true; gcalRemoveBtn.disabled = true;
+          gcalBusy(true);
           try {
             gcalStatus("Connecting to Google Calendar…");
             await gcalGetToken();
-            gcalStatus("Checking for runs already added…");
+            gcalStatus("Checking for runs already on the calendar…");
             const { ids, tz } = await gcalExisting();
             const events = gcalEvents(tz);
             if (!events.length) { gcalStatus("No upcoming runs to add — every run in this plan is already behind you.", "error"); return; }
-            if (ids.length) await inBatches(ids, (id) => gcalFetch(`${GCAL}/${encodeURIComponent(id)}`, { method: "DELETE" }), (n, t) => gcalStatus(`Clearing the old plan… ${n}/${t}`));
+            // Other runs on the calendar (not from this planner) would double up with the plan: offer to erase them.
+            let others = await gcalOtherRuns();
+            let erased = 0;
+            if (others.length) {
+              others.sort(byStart);
+              const a = await ask({
+                title: "You already have runs on your calendar",
+                text: `Found <b>${others.length}</b> upcoming event${others.length === 1 ? "" : "s"} that look${others.length === 1 ? "s" : ""} like run${others.length === 1 ? "" : "s"} but didn’t come from this plan. Erase them so the plan isn’t doubled up? Untick any you want to keep. Erased events can’t be brought back.`,
+                groups: [{ label: "Other runs on your calendar", items: others.map(evRow) }],
+                buttons: [
+                  { value: "erase", label: (n) => (n ? `Yes, erase ${n} and add my plan` : "Tick a run to erase"), kind: "danger-solid", counts: true },
+                  { value: "keep", label: "Keep them and add my plan", kind: "ghost" },
+                ],
+              });
+              if (!a.value) { gcalStatus("Nothing changed on your calendar."); return; }
+              if (a.value === "erase") { await gcalDelete(a.ids, "Erasing other runs"); erased = a.ids.length; }
+            }
+            if (ids.length) await gcalDelete(ids, "Clearing the old plan");
             await inBatches(events, (ev) => gcalFetch(GCAL, { method: "POST", body: JSON.stringify(ev) }), (n, t) => gcalStatus(`Adding runs… ${n}/${t}`));
             const whose = forThem() ? `${escHtml((who.name || "").split(" ")[0] || "their")}’s` : "your";
             const when = state.calTime ? `at ${escHtml($("#gcalTime").selectedOptions[0].textContent)}` : "as all-day events";
-            gcalStatus(`Added ${events.length} runs to ${whose} Google Calendar${gcalEmail ? " (" + escHtml(gcalEmail) + ")" : ""}, ${when}.${ids.length ? " The earlier copy was replaced." : ""} Change the plan or time and add again to update them.`, "ok");
-            gcalRemoveBtn.hidden = false;
+            gcalStatus(`Added ${events.length} runs to ${whose} Google Calendar${gcalEmail ? " (" + escHtml(gcalEmail) + ")" : ""}, ${when}.${ids.length ? " The earlier copy was replaced." : ""}${erased ? ` Erased ${erased} other run${erased === 1 ? "" : "s"}.` : ""} Skip or move a run later? Tap Sync calendar.`, "ok");
           } catch (e) {
             gcalStatus(e && e.message ? e.message : "Couldn’t reach Google Calendar — try again.", "error");
           } finally {
-            gcalBtn.disabled = false; gcalRemoveBtn.disabled = false;
+            gcalBusy(false);
           }
         }
 
+        // ─── Erase runs (with an are-you-sure pop-up) ───
         async function gcalRemove() {
-          gcalBtn.disabled = true; gcalRemoveBtn.disabled = true;
+          gcalBusy(true);
           try {
             gcalStatus("Connecting to Google Calendar…");
             await gcalGetToken();
-            const { ids } = await gcalExisting();
-            if (!ids.length) { gcalStatus("No upcoming race-plan runs on this Google Calendar."); gcalRemoveBtn.hidden = true; return; }
-            await inBatches(ids, (id) => gcalFetch(`${GCAL}/${encodeURIComponent(id)}`, { method: "DELETE" }), (n, t) => gcalStatus(`Removing runs… ${n}/${t}`));
-            gcalStatus(`Removed ${ids.length} upcoming runs from Google Calendar. Past runs were left in place.`, "ok");
-            gcalRemoveBtn.hidden = true;
+            gcalStatus("Looking for runs on the calendar…");
+            const { events: mine } = await gcalExisting();
+            const others = await gcalOtherRuns();
+            if (!mine.length && !others.length) { gcalStatus("No upcoming runs on this Google Calendar — nothing to erase."); return; }
+            mine.sort(byStart); others.sort(byStart);
+            const whose = forThem() ? `${escHtml((who.name || "").split(" ")[0] || "their")}’s` : "your";
+            const a = await ask({
+              title: "Erase runs from the calendar?",
+              text: `This deletes the ticked runs from ${whose} Google Calendar${gcalEmail ? " (" + escHtml(gcalEmail) + ")" : ""}, today onward. Past runs stay. <b>This can’t be undone.</b> Untick anything you want to keep.`,
+              groups: [
+                { label: `From the race planner (${mine.length})`, items: mine.map(evRow) },
+                { label: `Other events that look like runs (${others.length})`, items: others.map(evRow) },
+              ],
+              buttons: [{ value: "erase", label: (n) => (n ? `Yes, erase ${n} run${n === 1 ? "" : "s"}` : "Tick a run to erase"), kind: "danger-solid", counts: true }],
+            });
+            if (!a.value) { gcalStatus("Nothing was erased."); return; }
+            await gcalDelete(a.ids, "Erasing runs");
+            gcalStatus(`Erased ${a.ids.length} run${a.ids.length === 1 ? "" : "s"} from Google Calendar. Past runs were left in place.`, "ok");
           } catch (e) {
             gcalStatus(e && e.message ? e.message : "Couldn’t reach Google Calendar — try again.", "error");
           } finally {
-            gcalBtn.disabled = false; gcalRemoveBtn.disabled = false;
+            gcalBusy(false);
           }
         }
+
+        // ─── Sync calendar ───
+        // Matches the calendar to the plan as it stands now: the saved plan with every run checked
+        // off, moved, skipped, made up or edited on the Body page (CCRaceLog.derive), or the plan on
+        // screen when there's no saved one. Skipped runs come off, moved and make-up runs go to their
+        // day, distances, paces and est. times are corrected, duplicates are cleared and missing runs
+        // added. A run you dragged to another day or time in Google Calendar stays where you put it
+        // (its details are still corrected), unless the plan itself moved it since.
+        async function syncSource() {
+          if (sb && who.user && who.clientId) {
+            const { data } = await sb.from("client_race_plans").select("start_date, plan").eq("client_id", who.clientId).maybeSingle();
+            if (data && data.plan && data.plan.weeks && data.start_date) return { plan: data.plan, start: data.start_date, log: data.plan.log || {}, saved: true };
+          }
+          return lastBuilt ? { plan: lastBuilt, start: startDate(), log: {}, saved: false } : null;
+        }
+        function syncWanted(src, tz) {
+          const RL = window.CCRaceLog.create(src.plan);
+          const D = RL.derive(src.log && typeof src.log === "object" && !Array.isArray(src.log) ? src.log : {});
+          const start = new Date(src.start + "T00:00:00");
+          const today = todayStart();
+          const total = src.plan.weeks.length;
+          const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+          const perUnit = RL.unit === "km" ? 375 : 600; // ~10:00/mi when there's only an effort cue
+          const out = [];
+          D.items.forEach((x) => {
+            if (!x.run || x.status === "skip" || x.replaced) return;
+            const date = new Date(start); date.setDate(date.getDate() + x.pos);
+            if (date < today) return;
+            const w = src.plan.weeks[x.wi] || {};
+            const pr = RL.paceRange(x.pace);
+            const mins = x.dist > 0 ? Math.max(20, Math.ceil((x.dist * (pr ? pr[1] : perUnit)) / 60 / 5) * 5) : 45;
+            const extra = [
+              x.makeup ? `Make-up for the ${String(x.label).toLowerCase()} skipped ${DOW[x.of.pos % 7]}.` : "",
+              x.moved || x.swapped ? `Moved from ${DOW[x.o0 % 7]}.` : "",
+              x.edited && x.planned ? `Planned ${x.planned}.` : "",
+              x.was && x.why ? `Was ${x.was} — ${x.why}.` : "",
+            ].filter(Boolean).join(" ");
+            out.push(runEvent({
+              key: x.key, type: x.type, label: x.label, distLabel: x.distLabel, pace: x.pace, time: RL.timeOf(x), note: x.note,
+              mins, wi: x.wi, total, phase: w.phase, isCut: w.isCut, raceLabel: src.plan.raceLabel, makeup: !!x.makeup, extra,
+            }, atFor(ymd(date)), tzOf(tz)));
+          });
+          return out;
+        }
+        // Keep a run where the runner put it in Google Calendar, at the run's new length.
+        function keepPlace(want, ev, tzName) {
+          const at = evAt(ev);
+          const ext = { ...want.extendedProperties.private, ccAt: at };
+          const out = { ...want, extendedProperties: { private: ext } };
+          if (ev.start.dateTime) {
+            const st = new Date(at + ":00");
+            const mins = want.start.dateTime ? (new Date(want.end.dateTime) - new Date(want.start.dateTime)) / 60000 : 45;
+            out.start = { dateTime: fmtAt(st), timeZone: (ev.start.timeZone || tzName) };
+            out.end = { dateTime: fmtAt(new Date(st.getTime() + mins * 60000)), timeZone: (ev.start.timeZone || tzName) };
+            out.transparency = "opaque";
+          } else {
+            const next = new Date(at + "T00:00:00"); next.setDate(next.getDate() + 1);
+            out.start = { date: at }; out.end = { date: ymd(next) }; out.transparency = "transparent";
+          }
+          return out;
+        }
+        const sameEv = (a, b) => a.summary === b.summary && (a.description || "") === (b.description || "") && (a.colorId || "") === (b.colorId || "")
+          && evAt(a) === evAt(b) && ((a.end && (a.end.date || (a.end.dateTime || "").slice(0, 16))) || "") === ((b.end && (b.end.date || (b.end.dateTime || "").slice(0, 16))) || "")
+          && evProp(a, "ccAt") === evProp(b, "ccAt") && evProp(a, "ccPlan") === evProp(b, "ccPlan") && evProp(a, "ccKey") === evProp(b, "ccKey");
+        // PATCH keeps the runner's own reminders, notes and guests; clear the other kind of start/end when it flips all-day ↔ timed.
+        const patchBody = (ev) => ({ ...ev,
+          start: ev.start.date ? { date: ev.start.date, dateTime: null, timeZone: null } : { ...ev.start, date: null },
+          end: ev.end.date ? { date: ev.end.date, dateTime: null, timeZone: null } : { ...ev.end, date: null } });
+
+        async function gcalSync() {
+          gcalBusy(true);
+          try {
+            gcalStatus("Loading your plan…");
+            const src = await syncSource();
+            if (!src) { gcalStatus("Build a plan first.", "error"); return; }
+            gcalStatus("Connecting to Google Calendar…");
+            await gcalGetToken();
+            gcalStatus("Reading the calendar…");
+            const { events: have, tz } = await gcalExisting();
+            const want = syncWanted(src, tz);
+            const tzName = tzOf(tz);
+            const byKey = {};
+            have.slice().sort(byStart).forEach((ev) => { const k = evProp(ev, "ccKey"); (byKey[k] = byKey[k] || []).push(ev); });
+            const dels = [], patches = [], adds = [];
+            let dupes = 0, kept = 0, dropped = 0, keptMoved = 0, refreshed = 0;
+            want.forEach((w) => {
+              const k = evProp(w, "ccKey");
+              const list = byKey[k] || [];
+              delete byKey[k];
+              if (!list.length) { adds.push(w); return; }
+              // one copy per run: the first is updated, any others are duplicates
+              const ev = list[0];
+              list.slice(1).forEach((d) => { dels.push(d.id); dupes++; });
+              // ccPlan: where the plan put this run last time. If the event isn't there now, it was moved
+              // in Google Calendar: keep it there, unless the plan itself has moved the run since.
+              const planWas = evProp(ev, "ccPlan") || evProp(ev, "ccAt");
+              const userMoved = !!planWas && evAt(ev) !== planWas;
+              const planMoved = !!planWas && planWas !== evProp(w, "ccPlan");
+              const next = userMoved && !planMoved ? keepPlace(w, ev, tzName) : w;
+              if (userMoved && !planMoved) keptMoved++;
+              if (sameEv(next, ev)) { kept++; return; }
+              patches.push({ id: ev.id, body: next });
+            });
+            // planner events with no run behind them any more: skipped, replaced by a make-up, or from an older plan
+            Object.keys(byKey).forEach((k) => byKey[k].forEach((ev) => { dels.push(ev.id); if (k) dropped++; else refreshed++; }));
+
+            // Other runs (not from the planner) that would double up: ask before touching them.
+            const others = (await gcalOtherRuns()).sort(byStart);
+            let erased = 0;
+            if (others.length) {
+              const a = await ask({
+                title: "Erase other runs too?",
+                text: `Found <b>${others.length}</b> upcoming event${others.length === 1 ? "" : "s"} that look${others.length === 1 ? "s" : ""} like run${others.length === 1 ? "" : "s"} but aren’t part of this plan. Erase them so nothing’s doubled up? Untick any you want to keep. <b>Erased events can’t be brought back.</b>`,
+                groups: [{ label: "Other runs on your calendar", items: others.map(evRow) }],
+                buttons: [
+                  { value: "erase", label: (n) => (n ? `Yes, erase ${n} and sync` : "Tick a run to erase"), kind: "danger-solid", counts: true },
+                  { value: "keep", label: "Keep them, just sync", kind: "ghost" },
+                ],
+              });
+              if (!a.value) { gcalStatus("Sync cancelled — nothing changed on your calendar."); return; }
+              if (a.value === "erase") { dels.push(...a.ids); erased = a.ids.length; }
+            }
+
+            if (dels.length) await gcalDelete(dels, "Removing runs");
+            if (patches.length) await inBatches(patches, (p) => gcalFetch(`${GCAL}/${encodeURIComponent(p.id)}`, { method: "PATCH", body: JSON.stringify(patchBody(p.body)) }), (n, t) => gcalStatus(`Updating runs… ${n}/${t}`));
+            if (adds.length) await inBatches(adds, (ev) => gcalFetch(GCAL, { method: "POST", body: JSON.stringify(ev) }), (n, t) => gcalStatus(`Adding runs… ${n}/${t}`));
+
+            const bits = [];
+            if (patches.length) bits.push(`${patches.length} updated`);
+            if (adds.length) bits.push(`${adds.length} added`);
+            if (refreshed) bits.push(`${refreshed} older entr${refreshed === 1 ? "y" : "ies"} replaced`);
+            if (dropped) bits.push(`${dropped} skipped or removed run${dropped === 1 ? "" : "s"} taken off`);
+            if (dupes) bits.push(`${dupes} duplicate${dupes === 1 ? "" : "s"} cleared`);
+            if (erased) bits.push(`${erased} other run${erased === 1 ? "" : "s"} erased`);
+            const from = src.saved ? "your saved plan (with your skips, moves and edits)" : "the plan on screen — save it to the Body page to sync skips and moves too";
+            gcalStatus(bits.length
+              ? `Calendar synced to ${from}: ${bits.join(", ")}.${keptMoved ? ` ${keptMoved} run${keptMoved === 1 ? "" : "s"} you moved in Google Calendar stayed where you put ${keptMoved === 1 ? "it" : "them"}.` : ""}`
+              : `Calendar already matches ${from} — ${kept} upcoming run${kept === 1 ? "" : "s"}, nothing to change.`, "ok");
+          } catch (e) {
+            gcalStatus(e && e.message ? e.message : "Couldn’t reach Google Calendar — try again.", "error");
+          } finally {
+            gcalBusy(false);
+          }
+        }
+
+        const gcalSyncBtn = $("#gcalSyncBtn");
+        function gcalBusy(on) { gcalBtn.disabled = on; gcalRemoveBtn.disabled = on; gcalSyncBtn.disabled = on; }
 
         function gcalReset() {
           const first = (who.name || "").split(" ")[0] || "their";
           $("#gcalBtn").textContent = forThem() ? `Add runs to ${first}’s Google Calendar` : "Add runs to Google Calendar";
-          $("#gcalRemoveBtn").hidden = true;
+          $("#gcalSyncBtn").textContent = forThem() ? `Sync ${first}’s calendar` : "Sync calendar";
           gcalStatus(forThem()
             ? `Puts each run on ${escHtml(first)}’s Google Calendar (the one they connected in the client portal) — type, distance, pace and how long it should take.`
             : "Put every run on Google Calendar — type, distance, pace and how long it should take.");
@@ -1676,6 +1964,7 @@
 
         gcalBtn.addEventListener("click", gcalAdd);
         gcalRemoveBtn.addEventListener("click", gcalRemove);
+        gcalSyncBtn.addEventListener("click", gcalSync);
 
         initSave();
       })();
