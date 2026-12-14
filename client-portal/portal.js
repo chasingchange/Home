@@ -2152,8 +2152,55 @@
     profMissing = !!(r.missing || r.error);
     profRow = profMissing ? null : r;
     profLoaded = true;
+    // No contact email on the profile yet: use the one they sign in with.
+    if (profRow && !profRow.email && profRow.login_email) {
+      profRow.email = profRow.login_email;
+      saveProfile(clientId, { email: profRow.login_email });
+    }
     renderProfileCard();
+    maybeAskMissingProfile(clientId);
   }
+
+  // A client missing their birthday, emergency contact or address is asked
+  // for them once each time they sign in (Later waits until the next
+  // sign-in). Only on their own portal, never for the coach.
+  var PF_ASK = ['birthday', 'emergency_contact', 'address'];
+  var pfAskClient = null;
+  function maybeAskMissingProfile(clientId){
+    if (!profRow || isCoachSession || clientMode || ownPortal || !isOwnPortal() || viewingClientId !== clientId) return;
+    var missing = PF_ASK.filter(function(k){ return !profRow[k]; });
+    if (!missing.length) return;
+    var key = 'cc_pf_ask_' + clientId;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) {}
+    pfAskClient = clientId;
+    $('cpPfAskError').textContent = '';
+    $('cpPfAskFields').innerHTML = missing.map(function(k){
+      var f = PROF_FIELDS[k], id = 'cpPfAsk_' + k;
+      var input = f.type === 'date'
+        ? '<input type="date" class="cp-goal-form-input" id="' + id + '" data-pf-ask="' + k + '" max="' + todayKeyPf() + '" />'
+        : '<textarea class="cp-goal-form-input cp-goal-form-input--ta" id="' + id + '" data-pf-ask="' + k + '" maxlength="' + f.max + '" placeholder="' + esc(f.placeholder || '') + '"></textarea>';
+      return '<div class="cp-goal-form-field"><label for="' + id + '">' + esc(f.label) + '</label>' + input + '</div>';
+    }).join('');
+    openModal('cpPfAskOverlay');
+  }
+  document.addEventListener('click', function(e){
+    if (e.target.closest('[data-pf-ask-later]')) closeModal('cpPfAskOverlay');
+  });
+  $('cpPfAskSave').addEventListener('click', async function(){
+    var cid = pfAskClient; if (!cid || !profRow) return;
+    var patch = {};
+    $('cpPfAskFields').querySelectorAll('[data-pf-ask]').forEach(function(el){
+      var v = el.value.trim(); if (v) patch[el.getAttribute('data-pf-ask')] = v;
+    });
+    if (!Object.keys(patch).length) { $('cpPfAskError').textContent = 'Fill in at least one, or tap Later.'; return; }
+    if (patch.address && window.CCProfile) { var tz = window.CCProfile.tzFromAddress(patch.address); if (tz) patch.time_zone = tz; }
+    var btn = this; btn.disabled = true; btn.textContent = 'Saving…';
+    var out = await saveProfile(cid, patch);
+    btn.disabled = false; btn.textContent = 'Save';
+    if (out.error) { $('cpPfAskError').textContent = 'Couldn’t save: ' + out.error; return; }
+    closeModal('cpPfAskOverlay');
+    if (viewingClientId === cid) renderProfileCard();
+  });
 
   function profSetStatus(kind, text){
     var el = $('cpProfSaveState'); if (!el) return;
@@ -2203,7 +2250,7 @@
 
     el.innerHTML = '<div class="cp-crm-head"><p>' + who + ' profile</p><div class="cp-crm-meta"><span id="cpProfSaveState" class="cp-crm-save"></span>'
       + (p.updated_at ? '<span>Updated ' + esc(shortDate(new Date(p.updated_at))) + '</span>' : '') + '</div></div>'
-      + section('About', field('full_name') + field('email', '', p.login_email && p.login_email !== p.email ? '<small class="cp-prof-note">Signs in with ' + esc(p.login_email) + '</small>' : '')
+      + section('About', field('full_name') + field('email')
           + field('birthday', '', '<small class="cp-prof-note">' + (age != null ? age + ' years old' : '&nbsp;') + '</small>')
           + field('emergency_contact', 'cp-crm-wide'))
       + section('Address', field('address', 'cp-crm-wide') + tzHtml)
@@ -2878,7 +2925,15 @@
     var profShown = profLoaded && (!profMissing || coachHere);
     $('cpTabDetails').hidden = !(here && (profShown || (coachHere && crmLoaded)));
     $('cpTabOnboarding').hidden = !coachHere;
+    $('cpTabReminders').hidden = !canSeeReminders();
     if (state.portalTab === 'onboarding' && here && (clientMode || !isCoachSession)) setPortalTab('portal');
+    if (state.portalTab === 'reminders' && here && !canSeeReminders()) setPortalTab('portal');
+  }
+
+  // Reminders (the coach's private /reminders page) is a tab in the coach's
+  // own portal ("My portal") only, never on a client's portal.
+  function canSeeReminders(){
+    return ownPortal && !!coachUser && state.view === 'client' && viewingClientId === coachUser.id;
   }
 
   // ─── Coach: client mode ───────────────────────────────────────────────
@@ -3425,7 +3480,7 @@
   var PORTAL_TABS = {
     portal:'cpClientView', homework:'cpHomeworkView', goals:'cpGoalsView', habits:'cpHabitsView',
     checkins:'cpCheckinsView', uploads:'cpUploadsView', education:'cpEducationView', calendar:'cpCalendarView',
-    details:'cpDetailsView', onboarding:'cpOnboardingView'
+    details:'cpDetailsView', onboarding:'cpOnboardingView', reminders:'cpRemindersView'
   };
   var COACH_TABS = { onboarding: true }; // coach only, never in client mode
 
@@ -3445,6 +3500,8 @@
   function setPortalTab(tab){
     if (!PORTAL_TABS[tab]) tab = 'portal';
     if (COACH_TABS[tab] && !isCoachUser) tab = 'portal';
+    if (tab === 'reminders' && !canSeeReminders()) tab = 'portal';
+    if (tab === 'reminders' && !$('cpRemindersFrame').getAttribute('src')) $('cpRemindersFrame').setAttribute('src', '../reminders/?embed=1');
     state.portalTab = tab;
     writeTabHash(tab);
     $('cpPortalTabs').querySelectorAll('[data-portal-tab]').forEach(function(btn){

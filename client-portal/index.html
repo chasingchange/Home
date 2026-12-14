@@ -304,13 +304,14 @@
       .cp-client-mode-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:12px 16px;border-radius:14px;background:#fff6d6;border:1px solid #f0d27a;color:#4a3a06;font-size:14px;line-height:1.4;}
       .cp-client-mode-banner[hidden]{display:none;}
       .cp-client-mode-banner button{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:6px 12px;border-radius:980px;background:#4a3a06;color:#fff;white-space:nowrap;}
-      .cp-portal-tabs{display:flex;gap:6px;margin-bottom:20px;}
-      .cp-portal-tab{all:unset;cursor:pointer;padding:10px 20px;border-radius:12px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);}
+      .cp-portal-tabs{display:flex;gap:2px;margin-bottom:20px;}
+      .cp-portal-tab{all:unset;cursor:pointer;padding:9px 13px;border-radius:12px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);}
       .cp-portal-tab:hover{color:rgba(7,31,53,.8);}
       .cp-portal-tab.is-active{background:#071f35;color:#fff;}
       /* Coach view adds Profile + Onboarding & Offboarding: tighter tabs so the last one fits. */
-      .cp-portal-tabs:has(#cpTabOnboarding:not([hidden])){gap:2px;}
-      .cp-portal-tabs:has(#cpTabOnboarding:not([hidden])) .cp-portal-tab{padding:9px 11px;font-size:13.5px;}
+      .cp-portal-tabs:has(#cpTabOnboarding:not([hidden])) .cp-portal-tab{padding:9px 10px;font-size:13.5px;}
+      /* Reminders tab (coach's own portal only): the /reminders page, embedded. */
+      .cp-reminders-frame{display:block;width:100%;height:calc(100vh - 170px);height:calc(100dvh - 170px);min-height:560px;border:0;border-radius:18px;background:#fff;box-shadow:0 1px 3px rgba(7,31,53,.06),0 8px 28px rgba(7,31,53,.06);}
 
       /* ── Goals tab ───────────────────────────────────────────── */
       .cp-goals-view{width:100%;}
@@ -2104,6 +2105,7 @@
           <div class="cp-portal-tab-list" id="cpPortalTabList">
           <button type="button" class="cp-portal-tab is-active" data-portal-tab="portal">Start Line</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="homework">To Do List<span class="cp-tab-badge" id="cpTabBadgeHomework" hidden></span></button>
+          <button type="button" class="cp-portal-tab" data-portal-tab="reminders" id="cpTabReminders" hidden>Reminders</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="goals">Goals</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="habits">Habits</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="checkins">Check-ins<span class="cp-tab-badge" id="cpTabBadgeCheckins" hidden></span></button>
@@ -2311,6 +2313,10 @@
 
         <!-- PROFILE TAB: the client's own profile (everyone; get/save_client_profile),
              then the coach-only card (client_crm, filled by Import from Notion). -->
+        <div class="cp-goals-view" id="cpRemindersView" hidden>
+          <iframe class="cp-reminders-frame" id="cpRemindersFrame" title="Reminders"></iframe>
+        </div>
+
         <div class="cp-goals-view" id="cpDetailsView" hidden>
           <div class="cp-goals-header">
             <div><h2 class="cp-goals-title">Profile</h2></div>
@@ -2380,6 +2386,21 @@
 
         <!-- CALENDAR ADD EVENT FORM -->
         <!-- INVITE CLIENT (coach) — sends the portal invitation email -->
+        <div class="cp-modal-overlay" id="cpPfAskOverlay" hidden>
+          <div class="cp-goal-form-backdrop" data-pf-ask-later></div>
+          <div class="cp-goal-form-sheet cp-pf-ask" role="dialog" aria-modal="true" aria-labelledby="cpPfAskTitle">
+            <div class="cp-goal-form-handle"></div>
+            <p class="cp-goal-form-title" id="cpPfAskTitle">A few details missing</p>
+            <p class="cp-goal-form-subtitle">Help us keep your profile complete. You can change these anytime on your Profile tab.</p>
+            <div id="cpPfAskFields"></div>
+            <div class="cp-auth-error" id="cpPfAskError"></div>
+            <div class="cp-goal-form-actions">
+              <button type="button" class="cp-goal-form-cancel" data-pf-ask-later>Later</button>
+              <button type="button" class="cp-goal-form-save" id="cpPfAskSave">Save</button>
+            </div>
+          </div>
+        </div>
+
         <div class="cp-modal-overlay" id="cpInviteOverlay" hidden>
           <div class="cp-goal-form-backdrop" data-close-modal="cpInviteOverlay"></div>
           <div class="cp-goal-form-sheet">
@@ -2979,7 +3000,7 @@
     <script src="../shared-tools.js?v=20261213a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261214b"></script>
+    <script src="portal.js?v=20261214c"></script>
     <script src="tour.js?v=20261214b"></script>
   </body>
 </html>

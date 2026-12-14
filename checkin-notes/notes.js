@@ -770,12 +770,17 @@
     el.innerHTML = h;
   }
 
+  // Paused with nothing booked this week: they're not meeting, so they stay
+  // out of the list and Jump to (search their name to find them anyway).
+  function isPausedIdle(c){ return c.status === 'Paused' && !meetingTime(c.id); }
+
   function visibleClients(){
     var q = $('cnSearch').value.trim().toLowerCase();
     var f = $('cnFilter').value;
     var showInactive = $('cnShowInactive').checked;
     return clients.filter(function(c){
       if (!showInactive && INACTIVE[c.status]) return false;
+      if (!q && isPausedIdle(c)) return false;
       if (q && c.name.toLowerCase().indexOf(q) === -1) return false;
       if (f === 'todo' && hasNote(notes[c.id])) return false;
       if (f === 'in' && !subs[c.id]) return false;
@@ -792,7 +797,7 @@
   }
 
   function renderStats(){
-    var active = clients.filter(function(c){ return !INACTIVE[c.status]; });
+    var active = clients.filter(function(c){ return !INACTIVE[c.status] && !isPausedIdle(c); });
     var written = active.filter(function(c){ return hasNote(notes[c.id]); }).length;
     var checkedIn = active.filter(function(c){ return subs[c.id]; }).length;
     var reviewed = active.filter(function(c){ return isReviewed(c.id); }).length;
