@@ -3448,8 +3448,11 @@
     state.portalTab = tab;
     writeTabHash(tab);
     $('cpPortalTabs').querySelectorAll('[data-portal-tab]').forEach(function(btn){
-      btn.classList.toggle('is-active', btn.getAttribute('data-portal-tab') === tab);
+      var on = btn.getAttribute('data-portal-tab') === tab;
+      btn.classList.toggle('is-active', on);
+      if (on) $('cpPortalMenuLabel').textContent = btn.firstChild.textContent;
     });
+    setPortalMenuOpen(false);
     Object.keys(PORTAL_TABS).forEach(function(k){ $(PORTAL_TABS[k]).hidden = k !== tab; });
     if (tab === 'goals') renderGoalsTab(); // the timeline measures its width once visible
     if (tab === 'uploads') renderUploadsTab();
@@ -3461,6 +3464,26 @@
     Object.keys(PORTAL_TABS).forEach(function(k){ $(PORTAL_TABS[k]).hidden = true; });
     $('cpVisionBand').hidden = true;
   }
+
+  // Phones: the tabs fold into a hamburger menu (CSS shows it under 640px).
+  function setPortalMenuOpen(open){
+    $('cpPortalTabs').classList.toggle('is-menu-open', open);
+    $('cpPortalMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  $('cpPortalMenuBtn').addEventListener('click', function(){
+    setPortalMenuOpen(!$('cpPortalTabs').classList.contains('is-menu-open'));
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setPortalMenuOpen(false); });
+
+  // Touch screens: the cover photo's Reposition/Change/Remove buttons show only
+  // after the photo is tapped, and hide again on a tap anywhere else.
+  document.addEventListener('click', function(e){
+    if (!e.target.closest('#cpPortalTabs')) setPortalMenuOpen(false);
+    var band = $('cpVisionBand');
+    if (e.target.closest('#cpVisionControls')) return;
+    var onPhoto = !!e.target.closest('#cpVisionFrame') && band.classList.contains('has-image') && !band.classList.contains('is-repositioning');
+    band.classList.toggle('show-controls', onPhoto && !band.classList.contains('show-controls'));
+  });
 
   $('cpPortalTabs').addEventListener('click', function(e){
     var btn = e.target.closest('[data-portal-tab]'); if (!btn) return;
@@ -11379,6 +11402,7 @@
 
     var editing = !!visionEdit;
     band.classList.toggle('is-repositioning', editing);
+    if (editing || !url) band.classList.remove('show-controls');
     band.classList.toggle('has-image', !!url);
     $('cpVisionHint').hidden = !editing;
     $('cpVisionEmptyBtn').hidden = !(isOwner && !url);
