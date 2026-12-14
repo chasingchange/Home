@@ -3513,6 +3513,7 @@
     Object.keys(PORTAL_TABS).forEach(function(k){ $(PORTAL_TABS[k]).hidden = k !== tab; });
     if (tab === 'goals') renderGoalsTab(); // the timeline measures its width once visible
     if (tab === 'uploads') renderUploadsTab();
+    if (tab === 'homework') loadRunsDue(true); // pick up runs logged on the Body page
     renderVisionBand(); // the vision board stays up on every tab
   }
 
@@ -5713,9 +5714,13 @@
     var sum = [];
     if (todos.length) sum.push(todosLeft + ' of ' + todos.length + ' to-dos left');
     if (list.length) sum.push(open.length + ' open · ' + submitted.length + ' submitted · ' + complete.length + ' complete');
+    var runsLeft = runsDueCount();
+    if (runsLeft) sum.unshift(runsLeft + ' run' + (runsLeft === 1 ? '' : 's') + ' to log');
     $('cpHwSummary').textContent = sum.join(' · ');
-    setBadge('cpTabBadgeHomework', isCoachUser ? submitted.length : open.length + todosLeft);
+    setBadge('cpTabBadgeHomework', isCoachUser ? submitted.length : open.length + todosLeft + runsLeft);
     renderHwTrack();
+    renderRunsDue();
+    loadRunsDue();
     renderTodoList();
 
     var groups = [
@@ -5723,7 +5728,7 @@
       { label: isCoachUser ? 'Waiting on your review' : 'Submitted · waiting on your coach', items: submitted }
     ];
     var h = '';
-    if (!list.length && !todos.length) {
+    if (!list.length && !todos.length && !runsLeft) {
       h = '<div class="cp-goal-empty">' + (isCoachUser ? 'Nothing assigned yet — add a quick “To-do” or a full “New assignment”.' : 'Nothing to do yet. Your coach will add to-dos and assignments here.') + '</div>';
     }
     groups.forEach(function(g){
@@ -5972,6 +5977,152 @@
     }
     $('cpTodoList').innerHTML = h + '</div>';
   }
+
+  // ─── Runs to log (race plan) ──────────────────────────────────────────
+  // A run from the client's race plan (client_race_plans) that's today, or
+  // was missed in the last week, and isn't checked off or skipped sits at the
+  // top of the To Do List until it's dealt with: Done, Move (to another day
+  // this week) or Skip (the plan finds a make-up day). It writes plan.log the
+  // same way the Body page's Cardio tab does (shared-race-log.js), so both
+  // pages always agree.
+  var RUNS_LOOKBACK = 6; // days back a missed run still shows here
+  var runsUi = { forId: null, row: null, loading: false, loadedAt: 0, moving: null, msg: '', saving: false };
+
+  function runsDayOff(row){
+    var s = new Date(row.start_date + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.round((t - s) / 86400000);
+  }
+  function runsDate(row, o){ var d = new Date(row.start_date + 'T00:00:00'); d.setDate(d.getDate() + o); return d; }
+  function runsLongDate(row, o){ return runsDate(row, o).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }); }
+  function runsLog(plan){ return (plan.log && typeof plan.log === 'object' && !Array.isArray(plan.log)) ? plan.log : {}; }
+  function runsState(row){
+    if (!row || !row.plan || !row.plan.weeks || !row.start_date || !window.CCRaceLog) return null;
+    var RL = CCRaceLog.create(row.plan), log = JSON.parse(JSON.stringify(runsLog(row.plan)));
+    return { RL: RL, log: log, d: RL.derive(log), todayOff: runsDayOff(row) };
+  }
+  function runsDueList(x){
+    if (!x) return [];
+    return x.d.items.filter(function(it){
+      return it.run && !it.replaced && !it.status && it.pos <= x.todayOff && it.pos >= x.todayOff - RUNS_LOOKBACK;
+    }).sort(function(a, b){ return a.pos - b.pos; });
+  }
+  function runsDueCount(){ return runsUi && runsUi.forId === viewingClientId ? runsDueList(runsState(runsUi.row)).length : 0; }
+  // Days this week, from today on, a run can move to (the Body page's rule).
+  function runsMoveDays(x, it){
+    var out = [];
+    for (var c = Math.max(it.wi * 7, x.todayOff); c <= it.wi * 7 + 6; c++) {
+      if (c === it.pos || c >= x.d.raceOff) continue;
+      var there = x.d.items.filter(function(y){ return y.run && y.pos === c && y !== it && !y.makeup && y.status !== 'skip'; })[0];
+      out.push({ c: c, there: there });
+    }
+    return out;
+  }
+
+  async function loadRunsDue(force){
+    var cid = viewingClientId;
+    if (!cid || !runsUi) return;
+    if (runsUi.forId === cid && (runsUi.loading || (!force && Date.now() - runsUi.loadedAt < 60000))) return;
+    if (runsUi.forId !== cid) { runsUi.row = null; runsUi.moving = null; runsUi.msg = ''; }
+    runsUi.forId = cid; runsUi.loading = true;
+    var r = await sb.from('client_race_plans').select('client_id, start_date, plan').eq('client_id', cid).maybeSingle();
+    if (runsUi.forId !== cid) return;
+    runsUi.loading = false; runsUi.loadedAt = Date.now();
+    runsUi.row = r.error ? null : r.data; // no table / no plan: nothing shows
+    if (viewingClientId === cid) renderHomeworkTab();
+  }
+
+  function runRowHtml(it, x, canAct){
+    var row = runsUi.row, late = it.pos < x.todayOff;
+    var label = it.label + (it.makeup ? ' (make-up)' : '') + (it.distLabel ? ' · ' + it.distLabel : '');
+    var tags = '<span class="cp-run-tag" style="--c:' + esc(it.color || '#2a9df0') + '">Race plan</span>'
+      + '<span class="cp-run-when' + (late ? ' is-late' : '') + '">' + (late ? 'Missed · ' : 'Today · ') + esc(runsLongDate(row, it.pos)) + '</span>';
+    var acts = '';
+    if (canAct) {
+      var dis = runsUi.saving ? ' disabled' : '';
+      if (runsUi.moving === it.key) {
+        var opts = '<option value="">Move to…</option>' + runsMoveDays(x, it).map(function(m){
+          return '<option value="' + m.c + '">' + esc(runsLongDate(row, m.c)) + (m.c === it.o0 ? ' (planned day)' : m.there ? ' · swap with ' + esc(m.there.label.toLowerCase()) : '') + '</option>';
+        }).join('');
+        acts = '<select class="cp-run-move" data-run-move="' + esc(it.key) + '" aria-label="Move this run to"' + dis + '>' + opts + '</select>'
+          + '<button type="button" class="cp-todo-habit-btn" data-run-act="cancel">Cancel</button>';
+      } else {
+        if (it.type !== 'race' && !it.makeup && runsMoveDays(x, it).length) acts += '<button type="button" class="cp-todo-habit-btn" data-run-act="move" data-run-key="' + esc(it.key) + '"' + dis + '>Move</button>';
+        if (it.type !== 'race') acts += '<button type="button" class="cp-todo-habit-btn" data-run-act="skip" data-run-key="' + esc(it.key) + '"' + dis + '>Skip</button>';
+      }
+    }
+    return '<div class="cp-todo-row cp-run-row">'
+      + '<button type="button" class="cp-task-check" data-run-act="done" data-run-key="' + esc(it.key) + '" role="checkbox" aria-checked="false" aria-label="Done: ' + esc(label) + '"' + (canAct && !runsUi.saving ? '' : ' disabled') + '></button>'
+      + '<span class="cp-todo-label">' + esc(label) + (it.note ? '<span class="cp-run-note">' + esc(it.note) + '</span>' : '') + '</span>'
+      + '<span class="cp-todo-tags">' + tags + '</span>'
+      + '<span class="cp-todo-actions">' + acts + '</span></div>';
+  }
+
+  function renderRunsDue(){
+    var el = $('cpRunsDue');
+    if (!runsUi) return;
+    var x = runsUi.forId === viewingClientId ? runsState(runsUi.row) : null;
+    var due = runsDueList(x);
+    if (!x || (!due.length && !runsUi.msg)) { el.innerHTML = ''; return; }
+    var canAct = isOwnPortal() || isCoachUser;
+    var h = '<div class="cp-run-head"><p class="cp-goals-section-label">Runs to log</p>'
+      + '<a class="cp-run-plan-link" href="' + esc(coreHref('body', viewingClientId)) + '#fitness/cardio">Race plan →</a></div>';
+    if (runsUi.msg) h += '<p class="cp-run-msg" role="status">' + esc(runsUi.msg) + '</p>';
+    if (due.length) h += '<div class="cp-todo-list cp-run-list">' + due.map(function(it){ return runRowHtml(it, x, canAct); }).join('') + '</div>';
+    el.innerHTML = h;
+  }
+
+  // Done / Move / Skip, written against the latest saved plan so an edit made
+  // on the Body page in the meantime isn't lost.
+  async function runAct(kind, key, value){
+    var cid = viewingClientId;
+    if (!cid || runsUi.saving) return;
+    runsUi.saving = true; runsUi.moving = null; renderRunsDue();
+    var r = await sb.from('client_race_plans').select('client_id, start_date, plan').eq('client_id', cid).maybeSingle();
+    var x = !r.error && runsState(r.data);
+    var it = x && x.d.items.filter(function(y){ return y.key === key; })[0];
+    if (!it) { runsUi.saving = false; runsUi.msg = 'Couldn’t find that run. Refresh and try again.'; renderRunsDue(); return; }
+    var row = r.data, log = x.log, e = log[key] = log[key] || {}, msg = '', when = runsLongDate(row, it.pos);
+    if (kind === 'done') {
+      e.done = true;
+      msg = it.label + ' on ' + when + ' checked off.';
+    } else if (kind === 'move') {
+      var t = +value;
+      e.to = t === it.o0 ? null : t;
+      var other = x.d.items.filter(function(y){ return y.run && y !== it && y.pos === t && !y.makeup && y.status !== 'skip'; })[0];
+      msg = it.label + ' moved to ' + runsLongDate(row, t) + (other ? '; the ' + other.label.toLowerCase() + ' moved to ' + runsLongDate(row, it.pos) : '') + '.';
+    } else if (kind === 'skip') {
+      e.dist = null; e.done = null; e.skip = true;
+      if (it.makeup) msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.';
+      else {
+        var mk = x.RL.findMakeup(x.d, it, x.todayOff);
+        e.makeup = mk;
+        msg = it.label + ' skipped.' + (mk != null ? ' Made up on ' + runsLongDate(row, mk) + '.' : x.RL.MAKEUP[it.type] ? ' No open day left this week to make it up.' : '');
+      }
+    }
+    Object.keys(e).forEach(function(f){ if (e[f] == null || e[f] === false) delete e[f]; });
+    if (!Object.keys(e).length) delete log[key];
+    var next = Object.assign({}, row.plan, { log: log });
+    var u = await sb.from('client_race_plans').update({ plan: next, updated_by: currentUser && currentUser.id }).eq('client_id', cid);
+    if (runsUi.forId !== cid) return;
+    runsUi.saving = false;
+    if (u.error) { runsUi.msg = 'Couldn’t save that. Try again.'; renderRunsDue(); return; }
+    runsUi.row = Object.assign({}, row, { plan: next });
+    runsUi.msg = msg;
+    renderHomeworkTab();
+  }
+
+  $('cpRunsDue').addEventListener('click', function(e){
+    var b = e.target.closest('[data-run-act]');
+    if (!b || b.disabled) return;
+    var kind = b.getAttribute('data-run-act'), key = b.getAttribute('data-run-key');
+    if (kind === 'move') { runsUi.moving = key; renderRunsDue(); var s = $('cpRunsDue').querySelector('.cp-run-move'); if (s) s.focus(); return; }
+    if (kind === 'cancel') { runsUi.moving = null; renderRunsDue(); return; }
+    runAct(kind, key);
+  });
+  $('cpRunsDue').addEventListener('change', function(e){
+    var s = e.target.closest('.cp-run-move');
+    if (s && s.value !== '') runAct('move', s.getAttribute('data-run-move'), s.value);
+  });
 
   function findTodo(id){ return hwTodos().filter(function(t){ return t.id === id; })[0] || null; }
 

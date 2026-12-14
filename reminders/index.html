@@ -90,6 +90,7 @@
       .rm-main{min-width:0;min-height:0;display:flex;flex-direction:column;}
       .rm-main-head{padding:22px 28px 6px;display:flex;align-items:flex-end;gap:12px;}
       .rm-title{font-family:"Raleway",sans-serif;font-weight:800;font-size:30px;letter-spacing:-.02em;margin:0;flex:1;min-width:0;}
+      .rm-list-nav{display:flex;align-items:center;gap:4px;padding-bottom:4px;}
       .rm-sub{margin:2px 0 0;color:var(--muted);font-size:14px;font-weight:600;}
       .rm-quick{margin:12px 28px 4px;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(7,31,53,.08);padding:4px 6px 4px 14px;display:flex;align-items:center;gap:10px;border:2px solid transparent;}
       .rm-quick:focus-within{border-color:var(--accent);}
@@ -285,6 +286,11 @@
             <h1 class="rm-title" id="rmViewTitle">Today</h1>
             <p class="rm-sub" id="rmViewSub"></p>
           </div>
+          <div class="rm-list-nav" id="rmListNav">
+            <button type="button" class="rm-icon-btn" id="rmListPrev" aria-label="Previous day"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button type="button" class="rm-btn rm-btn--sm" id="rmListToday" hidden>Today</button>
+            <button type="button" class="rm-icon-btn" id="rmListNext" aria-label="Next day"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+          </div>
         </div>
         <form class="rm-quick" id="rmQuick" autocomplete="off">
           <span class="rm-quick-plus" aria-hidden="true">+</span>
@@ -367,6 +373,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="../shared-supabase-config.js"></script>
-    <script src="reminders.js?v=20261214a"></script>
+    <script src="reminders.js?v=20261214b"></script>
   </body>
 </html>

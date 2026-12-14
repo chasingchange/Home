@@ -33,7 +33,7 @@
     { target: '[data-portal-tab="goals"]', tab: true, title: 'Goals',
       text: 'Your goals across the six cores, with deadlines laid out on a timeline.' },
     { target: '[data-portal-tab="homework"]', tab: true, title: 'To Do List',
-      text: 'Assignments from your coach plus your own to-dos. Check things off as you go.' },
+      text: 'Assignments, to-dos and any race-plan runs you haven’t logged. Check off, move or skip each one.' },
     { target: '#cpSessionCard', title: 'Next Session',
       text: 'When your next call is, what we’ll cover, and the button to join.' },
     { target: '#cpPreCallCard', title: 'Weekly Check-in',
