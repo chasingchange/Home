@@ -227,8 +227,31 @@
       return { items:items, byKey:byKey, eased:eased, raceOff:raceOff };
     }
 
+    // The best day this week (from todayOff on) to make up a skipped key run: never the day
+    // before or after another hard run; an empty day first, then in place of an easy run.
+    // d is derive(log) as it stands before the skip. Returns a plan day, or null.
+    function findMakeup(d, it, todayOff){
+      var w = plan.weeks[it.wi];
+      if (!MAKEUP[it.type] || !w || w.isRace) return null;
+      var live = d.items.filter(function(x){ return x.run && x !== it && x.status !== 'skip' && !x.replaced; });
+      var at = function(o){ return live.filter(function(x){ return x.pos === o; }); };
+      var hardAt = function(o){ return at(o).some(function(x){ return HARD[x.type]; }); };
+      var best = null;
+      for (var c = Math.max(it.wi * 7, todayOff); c <= it.wi * 7 + 6 && c < d.raceOff - 1; c++) {
+        if (c === it.pos) continue;
+        var here = at(c), score;
+        if (!here.length) score = 0;
+        else if (here.length === 1 && here[0].type === 'easy' && !here[0].makeup) score = 1;
+        else continue;
+        if (hardAt(c - 1) || hardAt(c + 1)) continue;
+        var dist = Math.abs(c - it.pos);
+        if (!best || score < best.score || (score === best.score && dist < best.dist)) best = { c:c, score:score, dist:dist };
+      }
+      return best ? best.c : null;
+    }
+
     return {
-      unit:unit, n:n, RUN:RUN, HARD:HARD, MAKEUP:MAKEUP, CUT:CUT,
+      unit:unit, n:n, RUN:RUN, HARD:HARD, MAKEUP:MAKEUP, CUT:CUT, findMakeup:findMakeup,
       cleanDesc:cleanDesc, cols:cols, paceSec:paceSec, paceRange:paceRange, timeOf:timeOf,
       fmtExact:fmtExact, fmtD:fmtD, parseDist:parseDist, cutShort:cutShort, derive:derive
     };

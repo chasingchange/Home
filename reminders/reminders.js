@@ -313,7 +313,7 @@
     if (out.end != null && out.end <= out.start) out.end += 24 * 60;
     out.title = s.replace(/\s+/g, ' ').trim().replace(/\s+(at|on|from|by|for)$/i, '').trim() || text.trim();
     out.kind = out.start != null ? (out.end != null ? 'block' : 'reminder') : 'todo';
-    if ((out.kind !== 'todo' || out.repeat) && !out.date) out.date = todayKey();
+    if ((out.kind !== 'todo' || out.repeat) && !out.date) out.date = listDay();
     return out;
   }
   function parsedToRow(p){
@@ -540,6 +540,9 @@
   // ─── state & rendering ──────────────────────────────────────────────────
   var view = { type: 'smart', key: 'today' };
   var dayKey = todayKey();
+  // The Today list follows the day shown on the calendar: arrow to another
+  // day and the list becomes that day's list. New things typed there land on it.
+  function listDay(){ return view.type === 'smart' && view.key === 'today' ? dayKey : todayKey(); }
 
   var SMART = [
     { key: 'today', label: 'Today', color: '#2a9df0', icon: ICON.sun },
@@ -628,16 +631,17 @@
       if (!mine.length) html = emptyState('Nothing in ' + view.key, ' Add something above.');
       if (doneHere) html += '<p class="rm-hint" style="margin:16px 4px">' + doneHere + ' completed · see Done</p>';
     } else if (view.key === 'today') {
-      title = 'Today'; sub = fmtDayLong(t);
-      var overdue = open.filter(function(it){ var d = dayOf(it); return d && d < t; });
-      var today = open.filter(function(it){ return dayOf(it) === t; });
+      var k = dayKey, isToday = k === t;
+      title = isToday ? 'Today' : fmtDayShort(k); sub = fmtDayLong(k);
+      var overdue = isToday ? open.filter(function(it){ var d = dayOf(it); return d && d < t; }) : [];
+      var today = open.filter(function(it){ return dayOf(it) === k; });
       var timed = today.filter(isTimed), loose = today.filter(function(it){ return !isTimed(it); });
-      var doneToday = items.filter(function(it){ return it.done && it.done_at && keyOf(new Date(it.done_at)) === t; });
+      var doneToday = items.filter(function(it){ return it.done && (it.done_at && keyOf(new Date(it.done_at)) === k || (!isToday && dayOf(it) === k)); });
       html = group('Overdue', overdue, { overdue: true })
-        + group('Schedule', timed, { groupDay: t, day: t })
-        + group('To-dos', loose, { groupDay: t, sub: loose.length ? 'drag onto the day to block time' : '' });
-      if (!overdue.length && !today.length) html = emptyState('All clear for today', ' Add something above, or pull a to-do from Anytime.');
-      html += group('Done today', doneToday, { groupDay: t });
+        + group('Schedule', timed, { groupDay: k })
+        + group('To-dos', loose, { groupDay: k, sub: loose.length ? 'drag onto the day to block time' : '' });
+      if (!overdue.length && !today.length) html = emptyState(isToday ? 'All clear for today' : 'Nothing on ' + fmtDayShort(k), isToday ? ' Add something above, or pull a to-do from Anytime.' : ' Add something above and it lands on this day.');
+      html += group(isToday ? 'Done today' : 'Done', doneToday, { groupDay: k });
     } else if (view.key === 'upcoming') {
       title = 'Upcoming';
       var up = open.filter(function(it){ var d = dayOf(it); return d && d > t; });
@@ -667,6 +671,8 @@
       sub = dn.length + ' completed';
       html = dn.length ? group('', dn) : emptyState('Nothing completed yet', '');
     }
+    $('rmListNav').hidden = !(view.type === 'smart' && view.key === 'today');
+    $('rmListToday').hidden = dayKey === t;
     $('rmViewTitle').textContent = title;
     $('rmViewSub').textContent = sub;
     $('rmScroll').innerHTML = html;
@@ -793,7 +799,7 @@
     if (!v) return;
     var p = parseQuick(v), row = parsedToRow(p);
     if (!row.list) row.list = view.type === 'list' ? view.key : 'Personal';
-    if (view.type === 'smart' && view.key === 'today' && row.kind === 'todo' && !row.due_date) row.due_date = todayKey();
+    if (view.type === 'smart' && view.key === 'today' && row.kind === 'todo' && !row.due_date) row.due_date = listDay();
     if (view.type === 'smart' && view.key === 'flagged') row.flagged = true;
     input.value = ''; $('rmChips').innerHTML = HINT;
     var saved = await createItem(row);
@@ -918,7 +924,11 @@
   // ─── list interactions ──────────────────────────────────────────────────
   document.addEventListener('click', function(e){
     var t = e.target, b;
-    if ((b = t.closest('[data-smart]'))) { view = { type: 'smart', key: b.getAttribute('data-smart') }; setPane('list'); renderAll(); return; }
+    if ((b = t.closest('[data-smart]'))) {
+      view = { type: 'smart', key: b.getAttribute('data-smart') };
+      if (view.key === 'today' && dayKey !== todayKey()) { dayKey = todayKey(); scrollDayToNow(); refreshDayEvents(); }
+      setPane('list'); renderAll(); return;
+    }
     if ((b = t.closest('[data-list]'))) { view = { type: 'list', key: b.getAttribute('data-list') }; setPane('list'); renderAll(); return; }
     if (t.closest('#rmAddList')) {
       var name = (prompt('Name the new list') || '').trim();
@@ -940,7 +950,10 @@
     if ((b = t.closest('[data-showday]'))) { showDay(b.getAttribute('data-showday')); setPane('day'); return; }
   });
 
-  function showDay(k){ dayKey = k; renderDay(); scrollDayToNow(); refreshDayEvents(); }
+  function showDay(k){ dayKey = k; renderDay(); scrollDayToNow(); refreshDayEvents(); if (listDay() === k) renderMain(); }
+  $('rmListPrev').addEventListener('click', function(){ showDay(addDays(dayKey, -1)); });
+  $('rmListNext').addEventListener('click', function(){ showDay(addDays(dayKey, 1)); });
+  $('rmListToday').addEventListener('click', function(){ showDay(todayKey()); });
   $('rmDayPrev').addEventListener('click', function(){ showDay(addDays(dayKey, -1)); });
   $('rmDayNext').addEventListener('click', function(){ showDay(addDays(dayKey, 1)); });
   $('rmDayToday').addEventListener('click', function(){ showDay(todayKey()); });

@@ -1465,7 +1465,7 @@
     })();
     </script>
     <script src="../core-lists.js"></script>
-    <script src="../../shared-race-log.js?v=20261214a"></script>
+    <script src="../../shared-race-log.js?v=20261214b"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
     <script>
@@ -1617,27 +1617,8 @@
 
       function derive(){ return RL.derive(log); }
 
-      // The best day this week (from today on) to make up a skipped key run: never the day
-      // before or after another hard run; an empty day first, then in place of an easy run.
-      function findMakeup(d, it){
-        var w = plan.weeks[it.wi];
-        if (!MAKEUP[it.type] || !w || w.isRace) return null;
-        var live = d.items.filter(function(x){ return x.run && x !== it && x.status !== 'skip' && !x.replaced; });
-        var at = function(o){ return live.filter(function(x){ return x.pos === o; }); };
-        var hardAt = function(o){ return at(o).some(function(x){ return HARD[x.type]; }); };
-        var best = null;
-        for (var c = Math.max(it.wi * 7, todayOff); c <= it.wi * 7 + 6 && c < d.raceOff - 1; c++) {
-          if (c === it.pos) continue;
-          var here = at(c), score;
-          if (!here.length) score = 0;
-          else if (here.length === 1 && here[0].type === 'easy' && !here[0].makeup) score = 1;
-          else continue;
-          if (hardAt(c - 1) || hardAt(c + 1)) continue;
-          var dist = Math.abs(c - it.pos);
-          if (!best || score < best.score || (score === best.score && dist < best.dist)) best = { c:c, score:score, dist:dist };
-        }
-        return best ? best.c : null;
-      }
+      // The best day this week (from today on) to make up a skipped key run (shared-race-log.js).
+      function findMakeup(d, it){ return RL.findMakeup(d, it, todayOff); }
 
       function rowHtml(it, o, first, ghost){
         var date = dateOf(o);

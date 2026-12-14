@@ -412,6 +412,19 @@
       .cp-todo-form-due .cp-goal-form-input{width:190px;height:42px;}
       .cp-todo-form-actions{display:flex;align-items:center;gap:10px;margin-left:auto;}
       @media(max-width:520px){.cp-todo-form{padding:18px 16px;}.cp-todo-form-due,.cp-todo-form-due .cp-goal-form-input{width:100%;}.cp-todo-form-actions{width:100%;justify-content:flex-end;}}
+      /* To Do List: race-plan runs not logged yet (Done / Move / Skip) */
+      .cp-run-head{display:flex;align-items:baseline;gap:12px;}
+      .cp-run-head .cp-goals-section-label{flex:1;}
+      .cp-run-plan-link{font-size:12.5px;font-weight:800;color:#2a9df0;text-decoration:none;}
+      .cp-run-plan-link:hover{text-decoration:underline;}
+      .cp-run-list{margin-bottom:20px;}
+      .cp-run-note{display:block;font-size:13px;font-weight:500;color:rgba(7,31,53,.55);margin-top:2px;}
+      .cp-run-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(7,31,53,.06);font-size:12px;font-weight:800;color:rgba(7,31,53,.65);white-space:nowrap;}
+      .cp-run-tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);}
+      .cp-run-when{font-size:12px;font-weight:800;color:rgba(7,31,53,.5);white-space:nowrap;}
+      .cp-run-when.is-late{color:#c01a38;}
+      .cp-run-move{height:30px;border-radius:99px;border:1px solid rgba(7,31,53,.18);padding:0 10px;font:inherit;font-size:12.5px;font-weight:700;color:#071f35;background:#fff;}
+      .cp-run-msg{margin:-4px 0 10px;font-size:13.5px;font-weight:700;color:#2f6b2b;}
       .cp-todo-list{background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:4px 18px;margin-bottom:32px;}
       .cp-todo-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(7,31,53,.08);flex-wrap:wrap;}
       .cp-todo-row:first-child{border-top:0;}
@@ -2105,13 +2118,13 @@
           <div class="cp-portal-tab-list" id="cpPortalTabList">
           <button type="button" class="cp-portal-tab is-active" data-portal-tab="portal">Start Line</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="homework">To Do List<span class="cp-tab-badge" id="cpTabBadgeHomework" hidden></span></button>
-          <button type="button" class="cp-portal-tab" data-portal-tab="reminders" id="cpTabReminders" hidden>Reminders</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="goals">Goals</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="habits">Habits</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="checkins">Check-ins<span class="cp-tab-badge" id="cpTabBadgeCheckins" hidden></span></button>
           <button type="button" class="cp-portal-tab" data-portal-tab="uploads">Uploads</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="education">Education</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="calendar" id="cpTabCalendar" hidden>Calendar</button>
+          <button type="button" class="cp-portal-tab" data-portal-tab="reminders" id="cpTabReminders" hidden>Reminders</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="details" id="cpTabDetails" hidden>Profile</button>
           <button type="button" class="cp-portal-tab" data-portal-tab="onboarding" id="cpTabOnboarding" hidden>Onboarding &amp; Offboarding</button>
           </div>
@@ -2268,6 +2281,7 @@
           </form>
           <!-- Coach only (never rendered for clients or in client mode): their B.1, B.2… assignment track -->
           <section class="cp-hw-track" id="cpHwTrack" aria-label="Assignment track" hidden></section>
+          <div id="cpRunsDue"></div>
           <div id="cpTodoList"></div>
           <div id="cpHwGroups"></div>
         </div>
@@ -2993,6 +3007,7 @@
     <script src="../shared-coach-nav.js?v=20261214b"></script>
     <script src="../shared-precall-form.js?v=20261119a"></script>
     <script src="../shared-trainerize.js?v=20261201a"></script>
+    <script src="../shared-race-log.js?v=20261214b"></script>
     <script src="notion-import.js?v=20261201c"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-todo-box.js?v=20261203a"></script>
@@ -3000,7 +3015,7 @@
     <script src="../shared-tools.js?v=20261213a"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261214c"></script>
-    <script src="tour.js?v=20261214b"></script>
+    <script src="portal.js?v=20261214d"></script>
+    <script src="tour.js?v=20261214c"></script>
   </body>
 </html>
