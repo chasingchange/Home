@@ -66,7 +66,7 @@
     microsoftClientId: 'YOUR_MICROSOFT_ENTRA_APPLICATION_CLIENT_ID',
     microsoftScopes:   ['Calendars.ReadWrite']
   };
-  var CAL_WINDOW_DAYS = 14;
+  var CAL_WINDOW_DAYS = 365;   // a year ahead, so far-off events show up too
 
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -9424,15 +9424,21 @@
 
   async function calFetchGoogleEvents(token){
     var win = calWindow();
-    var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+    var base = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
       + '?timeMin=' + encodeURIComponent(win.start.toISOString())
       + '&timeMax=' + encodeURIComponent(win.end.toISOString())
-      + '&singleEvents=true&orderBy=startTime&maxResults=250';
-    var res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
-    if (res.status === 401) throw calReconnectError('google');
-    if (!res.ok) throw new Error(await calGoogleErrorText(res));
-    var data = await res.json();
-    return (data.items || []).filter(function(ev){ return ev.status !== 'cancelled'; }).map(calMapGoogleEvent);
+      + '&singleEvents=true&orderBy=startTime&maxResults=2500';
+    // A year of events can run past one page: follow Google's page tokens.
+    var items = [], page = '', guard = 0;
+    do {
+      var res = await fetch(base + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + token } });
+      if (res.status === 401) throw calReconnectError('google');
+      if (!res.ok) throw new Error(await calGoogleErrorText(res));
+      var data = await res.json();
+      items = items.concat(data.items || []);
+      page = data.nextPageToken || '';
+    } while (page && ++guard < 10);
+    return items.filter(function(ev){ return ev.status !== 'cancelled'; }).map(calMapGoogleEvent);
   }
 
   // Google's own reason (e.g. "Calendar API has not been used in project…")
@@ -9562,11 +9568,16 @@
     var url = 'https://graph.microsoft.com/v1.0/me/calendarview'
       + '?startDateTime=' + encodeURIComponent(win.start.toISOString())
       + '&endDateTime=' + encodeURIComponent(win.end.toISOString())
-      + '&$orderby=start/dateTime&$top=250';
-    var res = await fetch(url, { headers: { Authorization: 'Bearer ' + token, Prefer: 'outlook.timezone="UTC"' } });
-    if (!res.ok) throw new Error('Outlook Calendar API error (' + res.status + ')');
-    var data = await res.json();
-    return (data.value || []).map(calMapOutlookEvent);
+      + '&$orderby=start/dateTime&$top=500';
+    var items = [], guard = 0;
+    while (url && guard++ < 10) {
+      var res = await fetch(url, { headers: { Authorization: 'Bearer ' + token, Prefer: 'outlook.timezone="UTC"' } });
+      if (!res.ok) throw new Error('Outlook Calendar API error (' + res.status + ')');
+      var data = await res.json();
+      items = items.concat(data.value || []);
+      url = data['@odata.nextLink'] || '';
+    }
+    return items.map(calMapOutlookEvent);
   }
 
   function calOutlookJoinUrl(ev){
@@ -10110,8 +10121,12 @@
   // for the coach, their queued edits layered on top.
   function calEvents(){
     var evs = calState.google.events.concat(calState.outlook.events).map(function(e){
-      var m = calState.meta[e.id] || (e.seriesId && calState.meta[e.seriesId]) || {};
-      return Object.assign({}, e, { core:m.core === 'none' ? null : (m.core || null), suggestedCore:m.core ? null : calSuggestCore(e.title), createdBy:m.createdBy || null });
+      // A repeating event's core is saved on its series, so every
+      // occurrence keeps the color; an occurrence's own core (older saves)
+      // only counts when the series has none.
+      var om = calState.meta[e.id] || {}, sm = (e.seriesId && calState.meta[e.seriesId]) || {};
+      var core = sm.core || om.core || null;
+      return Object.assign({}, e, { core:core === 'none' ? null : core, suggestedCore:core ? null : calSuggestCore(e.title), createdBy:om.createdBy || sm.createdBy || null });
     });
     if (isCoachSession) {
       calState.ops.forEach(function(op){
@@ -10149,8 +10164,12 @@
 
   function calRangeTitle(){
     var c = calUi.cursor;
-    if (calUi.view === 'agenda') return 'Next ' + CAL_WINDOW_DAYS + ' days';
+    if (calUi.view === 'agenda') return 'Next 12 months';
     if (calUi.view === 'month') return c.toLocaleDateString(undefined, { month:'long', year:'numeric' });
+    if (calUi.view === 'day') {
+      var d = calUi.weekLeft ? calAddDays(calUi.weekLeft, calUi.weekFrac > 0.5 ? 1 : 0) : c;
+      return d.toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+    }
     var ws = calUi.weekLeft ? calAddDays(calUi.weekLeft, calUi.weekFrac > 0.5 ? 1 : 0) : startOfWeek(c);
     var we = calAddDays(ws, (calUi.weekLeft ? calVisibleDays() : 7) - 1);
     var m1 = ws.toLocaleDateString(undefined, { month:'short' }), m2 = we.toLocaleDateString(undefined, { month:'short' });
@@ -10213,8 +10232,11 @@
   // most clients' sessions sit, rather than at midnight.
   var CAL_FOCUS_HOUR = 16.5;
   function calDayDiff(a, b){ return Math.round((calMidnight(a) - calMidnight(b)) / 86400000); }
+  // Week and Day share the scrolling strip; Day just makes one day fill it.
+  function calStrip(){ return calUi.view === 'week' || calUi.view === 'day'; }
   function calDayWidth(){
     var w = ($('cpCalBody').clientWidth || 760) - CAL_GUTTER;
+    if (calUi.view === 'day') return Math.max(CAL_DAY_MIN, w);
     return Math.max(CAL_DAY_MIN, w / 7);
   }
   function calVisibleDays(){ return Math.max(1, Math.round((($('cpCalBody').clientWidth || 760) - CAL_GUTTER) / calDayWidth())); }
@@ -10264,7 +10286,7 @@
     }
     gutter += '</div>';
 
-    return '<div class="cp-cal-scroll cp-cal-scroll--strip"><div class="cp-cal-week cp-cal-week--strip" style="--cal-n:' + n + ';--cal-day:' + dayW + 'px;width:' + (CAL_GUTTER + n * dayW) + 'px" data-cal-n="' + n + '">' + head
+    return '<div class="cp-cal-scroll cp-cal-scroll--strip' + (calUi.view === 'day' ? ' cp-cal-scroll--day' : '') + '"><div class="cp-cal-week cp-cal-week--strip" style="--cal-n:' + n + ';--cal-day:' + dayW + 'px;width:' + (CAL_GUTTER + n * dayW) + 'px" data-cal-n="' + n + '">' + head
       + (anyAllDay ? '<div class="cp-cal-week-row cp-cal-week-row--allday"><div class="cp-cal-allday-label cp-cal-stick">All day</div>' + allDay + '</div>' : '')
       + '<div class="cp-cal-week-body"><div class="cp-cal-week-row">' + gutter + cols + '</div></div></div></div>';
   }
@@ -10310,7 +10332,7 @@
       });
       h += '</div></div>';
     }
-    return '<div class="cp-cal-agenda">' + (h || '<p class="cp-cal-empty" style="padding:22px 0 10px;">Nothing in the next ' + CAL_WINDOW_DAYS + ' days.</p>') + '</div>';
+    return '<div class="cp-cal-agenda">' + (h || '<p class="cp-cal-empty" style="padding:22px 0 10px;">Nothing in the next 12 months.</p>') + '</div>';
   }
 
   function calCoreChipsHtml(cur, attr, suggested){
@@ -10413,8 +10435,9 @@
     var view = calUi.view, today = calMidnight(new Date());
     document.querySelectorAll('[data-cal-view]').forEach(function(b){ b.classList.toggle('is-active', b.getAttribute('data-cal-view') === view); });
     $('cpCalRange').textContent = calRangeTitle();
+    $('cpCalArrows').hidden = view === 'agenda';
     $('cpCalLegend').innerHTML = CORE_DEFS.map(function(c){ return '<span><span class="cp-cal-dot" style="background:' + c.color + '"></span>' + esc(c.label) + '</span>'; }).join('');
-    $('cpCalWindowNote').textContent = 'Synced through ' + calAddDays(today, CAL_WINDOW_DAYS - 1).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+    $('cpCalWindowNote').textContent = 'Synced through ' + calAddDays(today, CAL_WINDOW_DAYS - 1).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
 
     var evs = calEvents();
     if (calUi.selId && !evs.some(function(e){ return e.id === calUi.selId; })) calUi.selId = null;
@@ -10424,7 +10447,7 @@
     }
     $('cpCalBody').innerHTML = body;   // also drops any paging ghost
     if (calPager) calPager.ghostDir = 0;
-    if (view === 'week') calWeekRestoreScroll();
+    if (calStrip()) calWeekRestoreScroll();
     calRenderPop(evs);
   }
 
@@ -10482,11 +10505,19 @@
     if (viewingClientId === clientId) calRenderCard();
   }
 
+  // On a repeating event the core goes on the whole series, so the color
+  // stays on every occurrence (and on ones synced later).
+  function calSaveCore(clientId, ev, core){
+    if (!ev.seriesId) return calSaveMeta(clientId, ev.id, { core:core });
+    var own = calState.meta[ev.id];
+    if (own && own.core) calSaveMeta(clientId, ev.id, { core:null });   // drop an older one-off core
+    return calSaveMeta(clientId, ev.seriesId, { core:core });
+  }
   function calSetCore(id, core){
     var ev = calFindEvent(id); if (!ev) return;
     var saving = ev.pendingOp
       ? calUpdateOp(ev.pendingOp, Object.assign({}, ev.pendingOp.payload, { core:core }))
-      : calSaveMeta(viewingClientId, id, { core:core });
+      : calSaveCore(viewingClientId, ev, core);
     Promise.resolve(saving).then(function(res){ if (res && res.error) throw res.error; })
       .catch(function(e){ calSetStatus('Couldn\'t save that core: ' + (e.message || 'try again.'), true); });
     calRenderCalendar();
@@ -10877,11 +10908,11 @@
     var today = calMidnight(new Date());
     if (a === 'today') {
       calUi.cursor = today; calUi.selId = null;
-      if (calUi.view === 'week' && calWeekScrollTo(calWeekLeftFor(today), true)) { calRenderPop(calEvents()); return; }
+      if (calStrip() && calWeekScrollTo(calWeekLeftFor(today), true)) { calRenderPop(calEvents()); return; }
     }
     else if (a === 'prev' || a === 'next') {
       if (calUi.view === 'agenda') return;
-      if (calUi.view === 'week') { calWeekStep(a === 'next' ? 1 : -1); return; }
+      if (calStrip()) { calWeekStep(a === 'next' ? 1 : -1); return; }
       calSettle(a === 'next' ? 1 : -1); return;
     }
     else if (a === 'add') { calOpenForm(calUi.cursor < today ? today : calUi.cursor, 9); return; }
@@ -10893,11 +10924,20 @@
 
   $('cpCalendarCard').addEventListener('click', function(e){
     var t;
-    if ((t = e.target.closest('[data-cal-view]'))) { calUi.view = t.getAttribute('data-cal-view'); calUi.selId = null; calRenderCalendar(); return; }
+    if ((t = e.target.closest('[data-cal-view]'))) {
+      var nextView = t.getAttribute('data-cal-view'), today0 = calMidnight(new Date());
+      // Week → Day lands on today when today is on screen, else the week's first day.
+      if (nextView === 'day' && calUi.view === 'week' && calUi.cursor) {
+        var off0 = calDayDiff(today0, calUi.cursor);
+        if (off0 >= 0 && off0 < 7) calUi.cursor = today0;
+      }
+      if (nextView !== calUi.view) calUi.weekLeft = null;
+      calUi.view = nextView; calUi.selId = null; calRenderCalendar(); return;
+    }
     if ((t = e.target.closest('[data-cal-action]'))) { calAction(t.getAttribute('data-cal-action')); return; }
     if ((t = e.target.closest('[data-cal-setcore]'))) { calSetCore(calUi.selId, t.getAttribute('data-cal-setcore') || 'none'); return; }
     if ((t = e.target.closest('[data-cal-openday]'))) {
-      calUi.view = 'week'; calUi.cursor = parseLocalDate(t.getAttribute('data-cal-openday')); calUi.selId = null;
+      calUi.view = 'day'; calUi.weekLeft = null; calUi.cursor = parseLocalDate(t.getAttribute('data-cal-openday')); calUi.selId = null;
       calRenderCalendar(); return;
     }
     if (e.target.closest('a') || e.target.closest('.cp-cal-pop')) return;
@@ -10952,7 +10992,7 @@
   var calRecenterTimer = null;
   $('cpCalBody').addEventListener('scroll', function(e){
     var sc = e.target;
-    if (calUi.view !== 'week' || !sc.classList || !sc.classList.contains('cp-cal-scroll--strip') || !calUi.stripStart) return;
+    if (!calStrip() || !sc.classList || !sc.classList.contains('cp-cal-scroll--strip') || !calUi.stripStart) return;
     if (sc.clientHeight) calUi.weekTop = sc.scrollTop;
     if (!sc.clientWidth || $('cpCalBody').clientWidth !== calLastW) return;
     var dayW = calDayWidth(), idx = sc.scrollLeft / dayW, base = Math.floor(idx + 0.001);
@@ -10966,7 +11006,7 @@
     if (room >= 14) return;
     clearTimeout(calRecenterTimer);
     if (room <= 2) { calRenderCalendar(); return; }
-    calRecenterTimer = setTimeout(function(){ if (calUi.view === 'week' && !calUi.drag) calRenderCalendar(); }, 160);
+    calRecenterTimer = setTimeout(function(){ if (calStrip() && !calUi.drag) calRenderCalendar(); }, 160);
   }, true);
   // The day width follows the calendar's width — and the strip is only
   // positioned once it's actually on screen (a hidden tab has no width).
@@ -10975,7 +11015,7 @@
     var w = $('cpCalBody').clientWidth;
     if (!w || w === calLastW) return;
     calLastW = w;
-    if (calUi.view === 'week' && calWeekScroller()) calRenderCalendar();
+    if (calStrip() && calWeekScroller()) calRenderCalendar();
   }
   if (window.ResizeObserver) new ResizeObserver(function(){ requestAnimationFrame(calOnBodyResize); }).observe($('cpCalBody'));
   else window.addEventListener('resize', calOnBodyResize);
@@ -11066,7 +11106,7 @@
 
   // Left / right arrow keys while the calendar has focus.
   $('cpCalendarCard').addEventListener('keydown', function(e){
-    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || (calUi.view !== 'week' && !calCanFlip())) return;
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || (!calStrip() && !calCanFlip())) return;
     if (e.target.closest('input,textarea,select,[contenteditable]')) return;
     e.preventDefault();
     calAction(e.key === 'ArrowRight' ? 'next' : 'prev');
