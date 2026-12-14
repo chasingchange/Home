@@ -102,6 +102,11 @@
 
       /* ─── Cardio: race plan (client_race_plans, saved from the race planner) ─── */
       .rc-actions{display:flex;gap:8px;flex-wrap:wrap;}
+      .rt-btn--danger{color:#c92a2a;border-color:rgba(201,42,42,.35);}
+      .rt-btn--danger:hover{border-color:#c92a2a;}
+      .rc-cal-status{margin-top:12px;color:rgba(7,31,53,.6);font-weight:600;line-height:1.5;}
+      .rc-cal-status.is-ok{color:#2b8a3e;}
+      .rc-cal-status a{color:inherit;}
       .rc-top{margin-top:20px;}
       .rc-hero{background:#071f35;color:#fff;border-radius:16px;padding:20px 22px;}
       .rc-hero-kicker{margin:0;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);}
@@ -549,8 +554,13 @@
             <h2 class="cp-card-title" style="margin-top:6px;" id="rcTitle">Race plan</h2>
             <p class="rt-sub" id="rcSub">Your running plan, week by week.</p>
           </div>
-          <div class="rc-actions"><a class="rt-btn" id="rcEdit" href="../../race-planner/" hidden>Edit in Race Planner</a></div>
+          <div class="rc-actions">
+            <button type="button" class="rt-btn rt-btn--primary" id="rcCalSync" hidden>Sync calendar</button>
+            <button type="button" class="rt-btn rt-btn--danger" id="rcCalErase" hidden>Erase runs…</button>
+            <a class="rt-btn" id="rcEdit" href="../../race-planner/" hidden>Edit in Race Planner</a>
+          </div>
         </div>
+        <p class="rt-status rc-cal-status" id="rcCalStatus" role="status" hidden></p>
         <div id="rcBody"><p class="rt-gate" style="margin-top:16px;">Loading…</p></div>
       </section>
       </div>
@@ -1456,6 +1466,7 @@
     </script>
     <script src="../core-lists.js"></script>
     <script src="../../shared-race-log.js?v=20261214a"></script>
+    <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
     <script>
     (async function(){
@@ -1557,6 +1568,27 @@
       }
       edit.hidden = false;
       var plan = row.plan;
+
+      // Google Calendar: sync the plan (adds missing runs, moves/corrects changed
+      // ones, takes skipped runs off, clears duplicates) or erase runs, right
+      // here instead of in the race planner (shared-race-calendar.js).
+      var calStatus = document.getElementById('rcCalStatus');
+      var calSync = document.getElementById('rcCalSync'), calErase = document.getElementById('rcCalErase');
+      var cal = CCRaceCalendar.create({
+        sb: ctx.sb, clientId: ctx.clientId, isCoach: ctx.isCoach, name: ctx.name,
+        source: function(){ return { plan: plan, start: row.start_date, log: log }; },
+        status: function(html, kind){
+          calStatus.hidden = false;
+          calStatus.innerHTML = html;
+          calStatus.classList.toggle('is-ok', kind === 'ok');
+          calStatus.classList.toggle('is-error', kind === 'error');
+        },
+        busy: function(on){ calSync.disabled = on; calErase.disabled = on; }
+      });
+      calSync.textContent = ctx.isCoach ? 'Sync ' + ((ctx.name || '').split(' ')[0] || 'their') + '’s calendar' : 'Sync calendar';
+      calSync.hidden = false; calErase.hidden = false;
+      calSync.addEventListener('click', cal.sync);
+      calErase.addEventListener('click', cal.erase);
       function day0(iso){ var d = new Date(iso + 'T00:00:00'); d.setHours(0,0,0,0); return d; }
       function addDays(d, n){ var x = new Date(d); x.setDate(x.getDate() + n); return x; }
       function short(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
