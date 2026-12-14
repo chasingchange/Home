@@ -206,6 +206,8 @@
       .rp-side-note.is-error { color: #c92a2a; font-weight: 700; }
       .rp-for { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
       .rp-for small { display: block; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+      .rp-long.is-active { background: #77d770; border-color: #77d770; color: #071f35; }
+      .rp-long[disabled] { opacity: 0.35; cursor: default; border-style: dashed; }
       .rp-lift.is-active { background: #5b6b7b; border-color: #5b6b7b; color: #fff; }
 
       .rp-gcal-field { margin-top: 14px; }
@@ -421,6 +423,12 @@
             </div>
 
             <div class="rp-row">
+              <p class="rp-field-title">Long run day</p>
+              <div class="rp-days" id="longGroup"></div>
+              <p class="rp-hint" id="longHint"></p>
+            </div>
+
+            <div class="rp-row">
               <p class="rp-field-title">Strength training days <b>(optional)</b></p>
               <div class="rp-days" id="liftGroup"></div>
               <p class="rp-hint" id="liftHint">Lifting or doing other training? Mark those days so the plan works around them.</p>
@@ -541,6 +549,7 @@
         const defaults = () => ({
           unit: "mi", dist: "5k", weeks: 8, raceDate: "", goal: "finish", goalTime: "",
           prs: { "5k": "", "10k": "", half: "", full: "" }, longRunMi: null, easyMaxMi: null, days: DEFAULT_DAYS[4].slice(), liftDays: [],
+          longDay: null, // 0–6 (Mon–Sun) to pin the long run, null = pick automatically (Sun, else Sat)
           calTime: "06:00", // Google Calendar start time ("HH:MM"), or "" for an all-day event
         });
 
@@ -631,7 +640,7 @@
           const sel = days.slice().sort((a, b) => a - b);
           const slots = {};
           if (!sel.length) return slots;
-          const longDay = sel.includes(6) ? 6 : sel.includes(5) ? 5 : sel[sel.length - 1];
+          const longDay = sel.includes(state.longDay) ? state.longDay : sel.includes(6) ? 6 : sel.includes(5) ? 5 : sel[sel.length - 1];
           slots[longDay] = "long";
           const hard = [longDay];
           const dist = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 7 - d); };
@@ -895,6 +904,11 @@
           $$("[data-goal]").forEach((b) => b.classList.toggle("is-active", b.dataset.goal === state.goal));
           $$("[data-count]").forEach((b) => b.classList.toggle("is-active", +b.dataset.count === state.days.length));
           $$("#dayGroup .rp-day").forEach((b) => b.classList.toggle("is-active", state.days.includes(+b.dataset.day)));
+          $$("#longGroup .rp-day").forEach((b) => {
+            const d = +b.dataset.long;
+            b.disabled = !state.days.includes(d);
+            b.classList.toggle("is-active", state.days.includes(state.longDay) && state.longDay === d);
+          });
           $$("#liftGroup .rp-day").forEach((b) => {
             b.classList.toggle("is-active", (state.liftDays || []).includes(+b.dataset.lift));
           });
@@ -1092,8 +1106,14 @@
           updateToggleLabel();
 
           // day hint
+          {
+            const ld = Object.keys(plan.slots).find((k) => plan.slots[k] === "long");
+            $("#longHint").textContent = state.days.includes(state.longDay)
+              ? `Long runs on ${DAYS[state.longDay]}. Tap it again to let the plan choose.`
+              : ld != null ? `Picked for you: ${DAYS[ld]}. Tap one of your run days to choose your own.` : "Pick your run days first.";
+          }
           $("#dayHint").textContent = state.days.length
-            ? `${state.days.length} day${state.days.length === 1 ? "" : "s"} a week. Your long run lands on ${DAYS[Object.keys(plan.slots).find((k) => plan.slots[k] === "long")]}.`
+            ? `${state.days.length} day${state.days.length === 1 ? "" : "s"} a week.`
             : "Tap the days you can run.";
 
           save();
@@ -1121,6 +1141,13 @@
         // ---------- wire up ----------
         $("#dayGroup").innerHTML = DAYS.map((d, i) => `<button type="button" class="rp-day" data-day="${i}" aria-label="${d}">${d}</button>`).join("");
         $("#liftGroup").innerHTML = DAYS.map((d, i) => `<button type="button" class="rp-day rp-lift" data-lift="${i}" aria-label="Strength on ${d}">${d}</button>`).join("");
+        $("#longGroup").innerHTML = DAYS.map((d, i) => `<button type="button" class="rp-day rp-long" data-long="${i}" aria-label="Long run on ${d}">${d}</button>`).join("");
+        $$("#longGroup .rp-day").forEach((b) => b.addEventListener("click", () => {
+          const d = +b.dataset.long;
+          if (!state.days.includes(d)) return;
+          state.longDay = state.longDay === d ? null : d;
+          render();
+        }));
         $$("#liftGroup .rp-day").forEach((b) => b.addEventListener("click", () => {
           const d = +b.dataset.lift;
           const cur = state.liftDays || [];
