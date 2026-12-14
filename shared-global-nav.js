@@ -369,4 +369,13 @@
     }
     unlockBodyScroll();
   });
+
+  // "Take a tour" button on tool pages (it shows only on pages that have a
+  // tour). Bump ?v= whenever shared-tool-tour.js changes.
+  if (!document.getElementById("ccToolTourJs")) {
+    const tourScript = document.createElement("script");
+    tourScript.id = "ccToolTourJs";
+    tourScript.src = `${root}shared-tool-tour.js?v=20261214a`;
+    document.head.appendChild(tourScript);
+  }
 })();
