@@ -99,13 +99,16 @@
   // ─── Start Line card ─────────────────────────────────────────────────────
   var card = null;
   function renderCard(){
+    // Sits in the left rail, right under the Next Session card.
+    var session = $('cpSessionCard');
     var grid = document.querySelector('#cpClientView .cp-card-grid');
-    if (!grid) return;
+    if (!session && !grid) return;
     if (!card) {
       card = document.createElement('div');
-      card.className = 'cp-card cp-card--wide cp-tour-card';
+      card.className = 'cp-card cp-tour-card';
       card.id = 'cpTourCard';
-      grid.insertBefore(card, grid.firstChild);
+      if (session) session.parentNode.insertBefore(card, session.nextSibling);
+      else grid.insertBefore(card, grid.firstChild);
     }
     var seen = doneVersion();
     var done = seen >= TOUR_VERSION;
