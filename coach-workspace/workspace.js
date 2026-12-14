@@ -15,6 +15,7 @@
     { label: 'Dashboard',            url: '../client-portal/' },
     { label: 'Check-ins',            url: '../checkin-notes/' },
     { label: 'Assignment Library',   url: '../assignment-library/' },
+    { label: 'Reminders',            url: '../reminders/' },
     { label: 'Forms',                url: '../client-portal/?open=forms' },
     { label: 'Competencies', url: '../client-portal/?open=curriculum' },
     { label: 'Client Database',      url: '../client-portal/?open=database' },

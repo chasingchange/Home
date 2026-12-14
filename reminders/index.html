@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="../Logo.png" />
+    <link rel="apple-touch-icon" href="../Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Reminders" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <title>Reminders | Chasing Change</title>
+    <meta name="description" content="Private to-dos, reminders and time blocks, synced with Google Calendar." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Muli:wght@400;600;700;800&family=Raleway:wght@700;800&display=swap" rel="stylesheet" />
+    <style>
+      /* Reminders: a private to-do list where any item can be a plain to-do,
+         a reminder at a time, or a time block. The right-hand day view shows
+         blocks and reminders beside your Google Calendar; drag a to-do onto
+         it to block time for it. Logic lives in reminders.js. */
+      :root{
+        --navy:#071f35;--bg:#f5f5f7;--card:#fff;--line:rgba(7,31,53,.1);--muted:rgba(7,31,53,.55);--faint:rgba(7,31,53,.35);
+        --accent:#2a9df0;--red:#f02348;--amber:#f5a524;--hour:56px;
+      }
+      *{box-sizing:border-box;}
+      [hidden]{display:none !important;}
+      html,body{height:100%;}
+      body{margin:0;background:var(--bg);color:var(--navy);font-family:"Muli","Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;-webkit-font-smoothing:antialiased;}
+      button,input,select,textarea{font:inherit;color:inherit;}
+      .rm-btn{all:unset;box-sizing:border-box;cursor:pointer;height:36px;padding:0 14px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:14px;background:rgba(7,31,53,.06);white-space:nowrap;}
+      .rm-btn:hover{background:rgba(7,31,53,.1);}
+      .rm-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+      .rm-btn--primary{background:var(--navy);color:#fff;}
+      .rm-btn--primary:hover{background:#0d3255;}
+      .rm-btn--danger{background:none;color:var(--red);}
+      .rm-btn--danger:hover{background:rgba(240,35,72,.08);}
+      .rm-btn--sm{height:30px;padding:0 10px;font-size:13px;border-radius:8px;}
+      .rm-icon-btn{all:unset;box-sizing:border-box;cursor:pointer;width:32px;height:32px;border-radius:9px;display:inline-grid;place-items:center;color:var(--muted);}
+      .rm-icon-btn:hover{background:rgba(7,31,53,.07);color:var(--navy);}
+      .rm-icon-btn:focus-visible{outline:2px solid var(--accent);}
+      svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+      /* gate / loading */
+      .rm-center{min-height:100%;display:grid;place-items:center;padding:24px;}
+      .rm-gate{max-width:420px;text-align:center;background:#fff;border-radius:22px;padding:32px 28px;box-shadow:0 14px 40px rgba(7,31,53,.1);}
+      .rm-gate h1{font-family:"Raleway",sans-serif;font-weight:800;font-size:22px;margin:0 0 8px;}
+      .rm-gate p{margin:0 0 20px;color:var(--muted);line-height:1.5;}
+      .rm-gate-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+
+      /* layout */
+      .rm-app{height:100%;display:grid;grid-template-columns:232px minmax(0,1fr) minmax(320px,400px);}
+      .rm-side{background:#ececf0;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:16px 12px calc(12px + env(safe-area-inset-bottom));overflow-y:auto;}
+      .rm-brand{display:flex;align-items:center;gap:9px;padding:2px 8px 14px;font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;text-decoration:none;color:var(--navy);}
+      .rm-brand img{width:24px;height:24px;border-radius:7px;}
+      .rm-smart{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;}
+      .rm-smart-btn{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border-radius:12px;padding:10px 11px 9px;display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 2px rgba(7,31,53,.06);}
+      .rm-smart-btn:hover{box-shadow:0 2px 8px rgba(7,31,53,.1);}
+      .rm-smart-btn:focus-visible{outline:2px solid var(--accent);}
+      .rm-smart-btn.is-active{background:var(--navy);color:#fff;}
+      .rm-smart-top{display:flex;align-items:center;justify-content:space-between;}
+      .rm-smart-dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;}
+      .rm-smart-dot svg{width:14px;height:14px;}
+      .rm-smart-count{font-family:"Raleway",sans-serif;font-weight:800;font-size:20px;}
+      .rm-smart-label{font-size:13px;font-weight:800;opacity:.7;}
+      .rm-smart-btn.is-active .rm-smart-label{opacity:.85;}
+      .rm-side-label{margin:0 8px 6px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);}
+      .rm-lists{display:flex;flex-direction:column;gap:2px;}
+      .rm-list-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-weight:700;font-size:14px;}
+      .rm-list-btn:hover{background:rgba(7,31,53,.06);}
+      .rm-list-btn:focus-visible{outline:2px solid var(--accent);}
+      .rm-list-btn.is-active{background:#fff;box-shadow:0 1px 2px rgba(7,31,53,.08);}
+      .rm-list-dot{width:10px;height:10px;border-radius:50%;flex:none;}
+      .rm-list-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .rm-list-count{font-size:12px;color:var(--faint);font-weight:800;}
+      .rm-add-list{all:unset;cursor:pointer;margin:4px 0 0;padding:8px 10px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:8px;}
+      .rm-add-list:hover{background:rgba(7,31,53,.06);color:var(--navy);}
+      .rm-side-foot{margin-top:auto;padding-top:18px;display:flex;flex-direction:column;gap:8px;}
+      .rm-gcal{background:#fff;border-radius:12px;padding:12px;font-size:13px;line-height:1.4;}
+      .rm-gcal-head{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:4px;}
+      .rm-gcal-status{color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere;}
+      .rm-gcal-btns{display:flex;gap:6px;flex-wrap:wrap;}
+      .rm-gdot{width:8px;height:8px;border-radius:50%;background:var(--faint);}
+      .rm-gdot.is-on{background:#2bb673;}
+      .rm-demo-note{font-size:12px;color:var(--muted);padding:0 8px;line-height:1.45;}
+
+      /* main list */
+      .rm-main{min-width:0;min-height:0;display:flex;flex-direction:column;}
+      .rm-main-head{padding:22px 28px 6px;display:flex;align-items:flex-end;gap:12px;}
+      .rm-title{font-family:"Raleway",sans-serif;font-weight:800;font-size:30px;letter-spacing:-.02em;margin:0;flex:1;min-width:0;}
+      .rm-sub{margin:2px 0 0;color:var(--muted);font-size:14px;font-weight:600;}
+      .rm-quick{margin:12px 28px 4px;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(7,31,53,.08);padding:4px 6px 4px 14px;display:flex;align-items:center;gap:10px;border:2px solid transparent;}
+      .rm-quick:focus-within{border-color:var(--accent);}
+      .rm-quick-plus{color:var(--accent);font-size:22px;font-weight:700;line-height:1;}
+      .rm-quick input{flex:1;min-width:0;border:0;outline:0;background:none;height:44px;font-size:16px;font-weight:600;}
+      .rm-quick input::placeholder{color:var(--faint);font-weight:600;}
+      .rm-chips{margin:6px 28px 0;min-height:24px;display:flex;flex-wrap:wrap;gap:6px;}
+      .rm-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;background:rgba(42,157,240,.12);color:#0b6aaf;font-size:12px;font-weight:800;}
+      .rm-chip svg{width:12px;height:12px;}
+      .rm-chip--block{background:rgba(124,92,250,.13);color:#5b3fd6;}
+      .rm-chip--rem{background:rgba(245,165,36,.16);color:#a86a00;}
+      .rm-hint{color:var(--faint);font-size:12.5px;font-weight:600;}
+      .rm-scroll{flex:1;min-height:0;overflow-y:auto;padding:8px 28px 60px;}
+      .rm-group{margin-top:18px;}
+      .rm-group-head{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;padding:0 2px;}
+      .rm-group-title{font-family:"Raleway",sans-serif;font-weight:800;font-size:15px;margin:0;}
+      .rm-group-title.is-overdue{color:var(--red);}
+      .rm-group-sub{font-size:12.5px;color:var(--faint);font-weight:700;}
+      .rm-group-link{all:unset;cursor:pointer;margin-left:auto;font-size:12px;font-weight:800;color:var(--accent);}
+      .rm-group-link:hover{text-decoration:underline;}
+      .rm-items{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(7,31,53,.07);padding:2px 0;}
+      .rm-item{display:flex;align-items:flex-start;gap:12px;padding:11px 10px 11px 14px;border-top:1px solid var(--line);position:relative;}
+      .rm-item:first-child{border-top:0;}
+      .rm-item[draggable="true"]{cursor:grab;}
+      .rm-item.is-dragging{opacity:.4;}
+      .rm-item:hover .rm-item-actions{opacity:1;}
+      .rm-check{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;border:2px solid var(--c, rgba(7,31,53,.3));display:grid;place-items:center;transition:background .15s;}
+      .rm-check:hover{background:color-mix(in srgb, var(--c, #071f35) 12%, transparent);}
+      .rm-check:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+      .rm-check svg{width:12px;height:12px;stroke:#fff;stroke-width:3.2;opacity:0;}
+      .rm-item.is-done .rm-check,.rm-check.is-ticking{background:var(--c, var(--navy));}
+      .rm-item.is-done .rm-check svg,.rm-check.is-ticking svg{opacity:1;}
+      .rm-item-body{flex:1;min-width:0;cursor:pointer;}
+      .rm-item-title{font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+      .rm-item.is-done .rm-item-title{color:var(--faint);text-decoration:line-through;}
+      .rm-item-notes{font-size:13px;color:var(--muted);margin-top:2px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+      .rm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px;font-size:12.5px;font-weight:700;color:var(--muted);}
+      .rm-meta span{display:inline-flex;align-items:center;gap:4px;}
+      .rm-meta svg{width:13px;height:13px;}
+      .rm-meta .is-late{color:var(--red);}
+      .rm-meta .is-block{color:#5b3fd6;}
+      .rm-meta .is-rem{color:#a86a00;}
+      .rm-flag{color:var(--amber);}
+      .rm-item-actions{display:flex;gap:2px;opacity:.0;transition:opacity .12s;}
+      .rm-item:focus-within .rm-item-actions{opacity:1;}
+      @media (hover:none){.rm-item-actions{opacity:1;}}
+      .rm-empty{text-align:center;color:var(--muted);padding:48px 20px;}
+      .rm-empty b{display:block;font-family:"Raleway",sans-serif;font-size:18px;color:var(--navy);margin-bottom:6px;}
+
+      /* day view */
+      .rm-day{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;}
+      .rm-day-head{display:flex;align-items:center;gap:6px;padding:16px 14px 10px;border-bottom:1px solid var(--line);}
+      .rm-day-title{flex:1;min-width:0;}
+      .rm-day-title b{display:block;font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;}
+      .rm-day-title span{font-size:12.5px;font-weight:700;color:var(--muted);}
+      .rm-day-tip{padding:8px 14px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);background:#fafafb;}
+      .rm-tl-scroll{flex:1;min-height:0;overflow-y:auto;position:relative;}
+      .rm-tl{position:relative;margin:8px 10px 24px 54px;}
+      .rm-tl-hour{position:relative;height:var(--hour);border-top:1px solid var(--line);}
+      .rm-tl-hour:first-child{border-top-color:transparent;}
+      .rm-tl-hour::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed rgba(7,31,53,.05);}
+      .rm-tl-label{position:absolute;left:-50px;top:-8px;width:42px;text-align:right;font-size:11px;font-weight:800;color:var(--faint);}
+      .rm-tl-now{position:absolute;left:-6px;right:0;height:0;border-top:2px solid var(--red);z-index:5;pointer-events:none;}
+      .rm-tl-now::before{content:"";position:absolute;left:-4px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red);}
+      .rm-tl-drop{position:absolute;left:0;right:0;border-radius:10px;background:rgba(42,157,240,.15);border:2px dashed var(--accent);z-index:6;pointer-events:none;font-size:12px;font-weight:800;color:#0b6aaf;padding:4px 8px;}
+      .rm-ev{position:absolute;border-radius:9px;padding:4px 8px;overflow:hidden;font-size:12.5px;line-height:1.25;z-index:3;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;}
+      .rm-ev:focus-visible{outline:2px solid var(--navy);outline-offset:1px;}
+      .rm-ev-title{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .rm-ev-time{font-weight:700;opacity:.75;font-size:11.5px;}
+      .rm-ev--block{background:color-mix(in srgb, var(--c) 16%, #fff);border-left:4px solid var(--c);color:var(--navy);}
+      .rm-ev--block.is-done{opacity:.5;}
+      .rm-ev--block.is-done .rm-ev-title{text-decoration:line-through;}
+      .rm-ev--rem{height:24px !important;padding:3px 8px;display:flex;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--c);color:var(--navy);border-radius:999px;z-index:4;}
+      .rm-ev--rem svg{width:12px;height:12px;color:var(--c);}
+      .rm-ev--rem .rm-ev-title{font-size:12px;}
+      .rm-ev--g{background:repeating-linear-gradient(135deg,#f1f2f5 0 6px,#e9ebef 6px 12px);color:var(--muted);cursor:default;z-index:2;border-left:4px solid #c3c8d2;}
+      .rm-ev-resize{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize;}
+      .rm-ev.is-moving{box-shadow:0 8px 20px rgba(7,31,53,.2);z-index:7;}
+      .rm-allday{display:flex;flex-wrap:wrap;gap:4px;padding:6px 14px;border-bottom:1px solid var(--line);}
+      .rm-allday:empty{display:none;}
+      .rm-allday span{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:#f1f2f5;color:var(--muted);}
+
+      /* mobile */
+      .rm-mobile-bar{display:none;}
+      @media (max-width:1100px){
+        .rm-app{grid-template-columns:210px minmax(0,1fr) 320px;}
+      }
+      @media (max-width:880px){
+        body{overflow:hidden;}
+        .rm-app{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;}
+        .rm-side{border-right:0;padding:10px 12px 6px;overflow:visible;}
+        .rm-brand{padding:4px 4px 8px;}
+        .rm-smart{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;}
+        .rm-smart-btn{padding:7px 9px;gap:3px;}
+        .rm-smart-dot{width:22px;height:22px;}
+        .rm-smart-count{font-size:16px;}
+        .rm-side-label,.rm-side-foot{display:none;}
+        .rm-lists{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:4px;}
+        .rm-lists::-webkit-scrollbar{display:none;}
+        .rm-list-btn{flex:none;padding:6px 10px;background:rgba(255,255,255,.6);}
+        .rm-list-count{display:none;}
+        .rm-add-list{flex:none;margin:0;padding:6px 10px;}
+        .rm-main,.rm-day{grid-row:2;grid-column:1;min-height:0;}
+        .rm-app[data-pane="list"] .rm-day{display:none;}
+        .rm-app[data-pane="day"] .rm-main{display:none;}
+        .rm-day{border-left:0;}
+        .rm-main-head{padding:14px 16px 2px;}
+        .rm-title{font-size:24px;}
+        .rm-quick{margin:8px 16px 2px;}
+        .rm-chips{margin:4px 16px 0;}
+        .rm-scroll{padding:4px 16px 40px;}
+        .rm-mobile-bar{grid-row:3;display:flex;gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);}
+        .rm-mobile-bar button{all:unset;flex:1;text-align:center;cursor:pointer;padding:9px 0;border-radius:10px;font-weight:800;font-size:14px;color:var(--muted);}
+        .rm-mobile-bar button[aria-pressed="true"]{background:var(--navy);color:#fff;}
+      }
+
+      /* editor */
+      .rm-modal{position:fixed;inset:0;z-index:50;background:rgba(7,31,53,.38);display:flex;align-items:center;justify-content:center;padding:20px;}
+      .rm-sheet{width:100%;max-width:520px;max-height:100%;overflow-y:auto;background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(7,31,53,.3);padding:20px 22px 18px;}
+      .rm-sheet-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+      .rm-sheet-head h2{flex:1;margin:0;font-family:"Raleway",sans-serif;font-weight:800;font-size:18px;}
+      .rm-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+      .rm-label{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);}
+      .rm-input{width:100%;height:42px;padding:0 12px;border-radius:10px;border:1px solid rgba(7,31,53,.15);background:#fafafb;font-size:15px;font-weight:600;}
+      .rm-input:focus{outline:2px solid var(--accent);outline-offset:-1px;background:#fff;}
+      textarea.rm-input{height:auto;min-height:70px;padding:10px 12px;resize:vertical;line-height:1.45;font-weight:500;}
+      .rm-title-input{font-size:18px;font-weight:800;height:48px;}
+      .rm-seg{display:grid;grid-template-columns:repeat(3,1fr);background:rgba(7,31,53,.06);border-radius:12px;padding:3px;gap:3px;}
+      .rm-seg button{all:unset;cursor:pointer;text-align:center;padding:9px 4px;border-radius:9px;font-weight:800;font-size:13.5px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;}
+      .rm-seg button[aria-pressed="true"]{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(7,31,53,.12);}
+      .rm-seg button:focus-visible{outline:2px solid var(--accent);}
+      .rm-seg-help{font-size:12.5px;color:var(--muted);margin:2px 2px 0;}
+      .rm-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+      .rm-row3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;}
+      .rm-durs{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}
+      .rm-durs button{all:unset;cursor:pointer;height:28px;padding:0 10px;border-radius:999px;background:rgba(7,31,53,.06);font-size:12.5px;font-weight:800;}
+      .rm-durs button:hover{background:rgba(7,31,53,.1);}
+      .rm-durs button[aria-pressed="true"]{background:var(--navy);color:#fff;}
+      .rm-toggle{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;cursor:pointer;}
+      .rm-toggle input{width:18px;height:18px;accent-color:var(--amber);}
+      .rm-sheet-foot{display:flex;align-items:center;gap:8px;margin-top:6px;padding-top:14px;border-top:1px solid var(--line);}
+      .rm-sheet-foot .rm-spacer{flex:1;}
+      .rm-cal-note{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;margin:-4px 0 12px;}
+      @media (max-width:520px){
+        .rm-modal{align-items:flex-end;padding:0;}
+        .rm-sheet{border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom));}
+        .rm-row3{grid-template-columns:1fr 1fr;}
+        .rm-row3 > :first-child{grid-column:1 / -1;}
+      }
+
+      .rm-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--navy);color:#fff;border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:14px;box-shadow:0 12px 30px rgba(7,31,53,.3);max-width:calc(100% - 32px);}
+      .rm-toast button{all:unset;cursor:pointer;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.15);font-weight:800;font-size:13px;}
+      @media (max-width:880px){.rm-toast{bottom:calc(76px + env(safe-area-inset-bottom));}}
+    </style>
+  </head>
+  <body>
+    <div class="rm-center" id="rmLoading"><p class="rm-sub">Loading…</p></div>
+
+    <div class="rm-center" id="rmGate" hidden>
+      <div class="rm-gate">
+        <h1 id="rmGateTitle">Sign in to continue</h1>
+        <p id="rmGateBody">Reminders is private. Sign in through the client portal, then come back here.</p>
+        <div class="rm-gate-actions">
+          <a class="rm-btn rm-btn--primary" href="../client-portal/" id="rmGateSignIn">Sign in</a>
+          <a class="rm-btn" href="?demo=1">Look around (preview)</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="rm-app" id="rmApp" data-pane="list" hidden>
+      <aside class="rm-side">
+        <a class="rm-brand" href="../coach-workspace/"><img src="../Logo.png" alt="" />Reminders</a>
+        <div class="rm-smart" id="rmSmart"></div>
+        <p class="rm-side-label">My lists</p>
+        <div class="rm-lists" id="rmLists"></div>
+        <div class="rm-side-foot">
+          <div class="rm-gcal">
+            <div class="rm-gcal-head"><span class="rm-gdot" id="rmGDot"></span>Google Calendar</div>
+            <p class="rm-gcal-status" id="rmGStatus">Not connected. Reminders and time blocks stay on this page only.</p>
+            <div class="rm-gcal-btns">
+              <button type="button" class="rm-btn rm-btn--sm rm-btn--primary" id="rmGConnect">Connect</button>
+              <button type="button" class="rm-btn rm-btn--sm" id="rmGSync" hidden>Sync now</button>
+              <button type="button" class="rm-btn rm-btn--sm" id="rmGDisconnect" hidden>Disconnect</button>
+            </div>
+          </div>
+          <p class="rm-demo-note" id="rmDemoNote" hidden>Preview mode: changes are saved in this browser only, and Google Calendar is off.</p>
+        </div>
+      </aside>
+
+      <main class="rm-main">
+        <div class="rm-main-head">
+          <div style="flex:1;min-width:0">
+            <h1 class="rm-title" id="rmViewTitle">Today</h1>
+            <p class="rm-sub" id="rmViewSub"></p>
+          </div>
+        </div>
+        <form class="rm-quick" id="rmQuick" autocomplete="off">
+          <span class="rm-quick-plus" aria-hidden="true">+</span>
+          <input id="rmQuickInput" aria-label="Add a reminder" placeholder="Add… try “Write programs tomorrow 2-3:30pm” or “Call Mike fri 3pm”" />
+          <button type="submit" class="rm-btn rm-btn--sm rm-btn--primary">Add</button>
+        </form>
+        <div class="rm-chips" id="rmChips"><span class="rm-hint">Times make a reminder. A start and end makes a time block. Add #list, ! to flag, or “every week”.</span></div>
+        <div class="rm-scroll" id="rmScroll"></div>
+      </main>
+
+      <section class="rm-day" aria-label="Day view">
+        <div class="rm-day-head">
+          <button type="button" class="rm-icon-btn" id="rmDayPrev" aria-label="Previous day"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="rm-day-title"><b id="rmDayTitle">Today</b><span id="rmDaySub"></span></div>
+          <button type="button" class="rm-btn rm-btn--sm" id="rmDayToday">Today</button>
+          <button type="button" class="rm-icon-btn" id="rmDayNext" aria-label="Next day"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+        <div class="rm-allday" id="rmAllDay"></div>
+        <div class="rm-day-tip" id="rmDayTip">Drag a to-do here to block time for it. Click an empty spot to add a block. Drag a block to move it, or its bottom edge to resize.</div>
+        <div class="rm-tl-scroll" id="rmTlScroll"><div class="rm-tl" id="rmTl"></div></div>
+      </section>
+
+      <nav class="rm-mobile-bar" aria-label="Switch view">
+        <button type="button" data-pane="list" aria-pressed="true">List</button>
+        <button type="button" data-pane="day" aria-pressed="false">Day</button>
+      </nav>
+    </div>
+
+    <div class="rm-modal" id="rmEditor" hidden role="dialog" aria-modal="true" aria-labelledby="rmEdHeading">
+      <form class="rm-sheet" id="rmEdForm" autocomplete="off">
+        <div class="rm-sheet-head">
+          <h2 id="rmEdHeading">Edit</h2>
+          <button type="button" class="rm-icon-btn" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="rm-field">
+          <input class="rm-input rm-title-input" id="rmEdTitle" placeholder="Title" required />
+        </div>
+        <div class="rm-field">
+          <div class="rm-seg" id="rmEdKind" role="group" aria-label="Type">
+            <button type="button" data-kind="todo" aria-pressed="true">To-do</button>
+            <button type="button" data-kind="reminder" aria-pressed="false">Reminder</button>
+            <button type="button" data-kind="block" aria-pressed="false">Time block</button>
+          </div>
+          <p class="rm-seg-help" id="rmEdKindHelp"></p>
+        </div>
+        <div class="rm-row3" id="rmEdWhen">
+          <label class="rm-field"><span class="rm-label">Date</span><input type="date" class="rm-input" id="rmEdDate" /></label>
+          <label class="rm-field" id="rmEdStartWrap"><span class="rm-label" id="rmEdStartLabel">Start</span><input type="time" class="rm-input" id="rmEdStart" step="300" /></label>
+          <label class="rm-field" id="rmEdEndWrap"><span class="rm-label">End</span><input type="time" class="rm-input" id="rmEdEnd" step="300" /></label>
+        </div>
+        <div class="rm-field" id="rmEdDurWrap" style="margin-top:-6px">
+          <div class="rm-durs" id="rmEdDurs"></div>
+        </div>
+        <p class="rm-cal-note" id="rmEdCalNote"></p>
+        <div class="rm-row">
+          <label class="rm-field"><span class="rm-label">List</span><select class="rm-input" id="rmEdList"></select></label>
+          <label class="rm-field"><span class="rm-label">Repeat</span>
+            <select class="rm-input" id="rmEdRepeat">
+              <option value="">Never</option>
+              <option value="daily">Every day</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Every week</option>
+              <option value="monthly">Every month</option>
+            </select>
+          </label>
+        </div>
+        <label class="rm-field"><span class="rm-label">Notes</span><textarea class="rm-input" id="rmEdNotes" rows="3" placeholder="Anything to remember"></textarea></label>
+        <label class="rm-toggle"><input type="checkbox" id="rmEdFlag" /> Flag it</label>
+        <div class="rm-sheet-foot">
+          <button type="button" class="rm-btn rm-btn--danger" id="rmEdDelete">Delete</button>
+          <span class="rm-spacer"></span>
+          <button type="button" class="rm-btn" data-close>Cancel</button>
+          <button type="submit" class="rm-btn rm-btn--primary">Save</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="rm-toast" id="rmToast" hidden role="status"><span id="rmToastMsg"></span><button type="button" id="rmToastUndo" hidden>Undo</button></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="../shared-supabase-config.js"></script>
+    <script src="reminders.js?v=20261214a"></script>
+  </body>
+</html>
