@@ -5,7 +5,7 @@
 //   - each line is one item with a checkbox you tick off during the call;
 //   - type in the "Add" line and press Enter to add an item (focus stays
 //     there, ready for the next one); Enter inside an item adds one below it;
-//   - Backspace on an empty item removes it;
+//   - Backspace on an empty item removes it; long items wrap onto more lines;
 //   - drag an item by its ⋮⋮ handle (mouse or touch), or press Alt+↑ / Alt+↓
 //     in it, to change the order.
 // The list is still saved as plain text in the textarea, one item per line,
@@ -47,8 +47,32 @@
     return '<li class="cc-todo-item' + (it.done ? ' is-done' : '') + '">'
       + '<span class="cc-todo-grip" aria-hidden="true" title="Drag to reorder">⋮⋮</span>'
       + '<input type="checkbox" class="cc-todo-check" aria-label="Done"' + (it.done ? ' checked' : '') + ' />'
-      + '<input type="text" class="cc-todo-text" maxlength="500" value="' + esc(it.text) + '" />'
+      + '<textarea class="cc-todo-text" rows="1" maxlength="500">' + esc(it.text) + '</textarea>'
       + '<button type="button" class="cc-todo-del" aria-label="Remove" title="Remove">×</button></li>';
+  }
+
+  // Item text wraps onto more lines instead of being cut off at the edge.
+  function fit(el){
+    if (!el || !el.matches || !el.matches('textarea.cc-todo-text')) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+  function fitAll(box){ Array.prototype.forEach.call(box.querySelectorAll('textarea.cc-todo-text'), fit); }
+  // On one line of a wrapped item? (so Up / Down only leave it from its
+  // first / last line).
+  function onEdgeLine(el, up){
+    var lh = parseFloat(getComputedStyle(el).lineHeight) || 22;
+    if (el.scrollHeight < lh * 1.8) return true;
+    var pos = el.selectionStart, v = el.value;
+    if (el.selectionStart !== el.selectionEnd) return false;
+    var probe = document.createElement('div'), cs = getComputedStyle(el);
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;'
+      + 'width:' + el.clientWidth + 'px;font:' + cs.font + ';line-height:' + cs.lineHeight + ';padding:' + cs.padding + ';box-sizing:border-box;';
+    probe.textContent = v.slice(0, pos) + '\u200b';
+    document.body.appendChild(probe);
+    var h = probe.scrollHeight;
+    probe.remove();
+    return up ? h < lh * 1.8 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : h >= el.scrollHeight - lh * 0.5;
   }
 
   function render(ta){
@@ -60,6 +84,7 @@
       + '<input type="text" class="cc-todo-new" maxlength="500" placeholder="' + esc(items.length ? 'Add another, press Enter' : ph + ' Press Enter to add.') + '" /></div>';
     var done = items.filter(function(i){ return i.done; }).length;
     box.setAttribute('data-count', items.length ? done + '/' + items.length : '');
+    requestAnimationFrame(function(){ fitAll(box); });
   }
 
   function readItems(box){
@@ -88,6 +113,7 @@
     var li = tmp.firstChild;
     var list = box.querySelector('.cc-todo-list');
     if (after && after.nextSibling) list.insertBefore(li, after.nextSibling); else list.appendChild(li);
+    fit(li.querySelector('.cc-todo-text'));
     return li;
   }
 
@@ -101,7 +127,16 @@
     render(ta);
 
     // Native events stay inside the list: the page only hears the textarea.
-    box.addEventListener('input', function(e){ e.stopPropagation(); if (e.target.matches('.cc-todo-text')) write(ta); });
+    box.addEventListener('input', function(e){ e.stopPropagation(); if (e.target.matches('.cc-todo-text')) {
+      // One item is one line of the saved text: a pasted line break becomes a space.
+      if (/\n/.test(e.target.value)) { var at = e.target.selectionStart; e.target.value = e.target.value.replace(/\s*\n+\s*/g, ' '); e.target.setSelectionRange(Math.min(at, e.target.value.length), Math.min(at, e.target.value.length)); }
+      fit(e.target); write(ta);
+    } });
+    // Refit wrapped items when the box changes width or comes out of a folded row.
+    if (window.ResizeObserver) {
+      var lastW = 0;
+      new ResizeObserver(function(){ var w = box.clientWidth; if (w && w !== lastW) { lastW = w; fitAll(box); } }).observe(box);
+    }
     box.addEventListener('change', function(e){
       e.stopPropagation();
       if (e.target.matches('.cc-todo-check')) {
@@ -189,6 +224,7 @@
         // Split at the cursor, like a normal list.
         var rest = inp.value.slice(inp.selectionEnd);
         inp.value = inp.value.slice(0, inp.selectionStart);
+        fit(inp);
         var fresh = newItem(box, li, rest).querySelector('.cc-todo-text');
         fresh.focus(); fresh.setSelectionRange(0, 0);
         write(ta);
@@ -200,13 +236,13 @@
         li.remove();
         if (prev) {
           var p = prev.querySelector('.cc-todo-text'), at = p.value.length;
-          p.value += keep; p.focus(); p.setSelectionRange(at, at);
+          p.value += keep; fit(p); p.focus(); p.setSelectionRange(at, at);
         } else {
           var nx = box.querySelector('.cc-todo-text') || box.querySelector('.cc-todo-new');
           nx.focus();
         }
         write(ta);
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && onEdgeLine(inp, e.key === 'ArrowUp')) {
         var sib = e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
         var to = sib ? sib.querySelector('.cc-todo-text') : (e.key === 'ArrowDown' ? box.querySelector('.cc-todo-new') : null);
         if (to) { e.preventDefault(); to.focus(); }
@@ -224,24 +260,26 @@
   function start(){
     var st = document.createElement('style');
     st.textContent = ''
-      + '.cc-todo{border:1px solid rgba(7,31,53,.16);border-radius:12px;background:#fff;padding:6px 8px;position:relative;}'
+      + '.cc-todo{border:1px solid rgba(7,31,53,.16);border-radius:12px;background:#fff;padding:10px 14px 10px 10px;position:relative;}'
       + '.cc-todo:focus-within{border-color:rgba(7,31,53,.45);}'
       + '.cc-todo-list{list-style:none;margin:0;padding:0;}'
-      + '.cc-todo-item,.cc-todo-add{display:flex;align-items:center;gap:8px;padding:2px 0;}'
-      + '.cc-todo-grip{flex:none;width:12px;margin-right:-4px;text-align:center;font-size:13px;letter-spacing:-3px;line-height:1;color:rgba(7,31,53,.3);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;}'
+      + '.cc-todo-item,.cc-todo-add{display:flex;align-items:flex-start;gap:10px;padding:3px 0;}'
+      + '.cc-todo-item+.cc-todo-item{border-top:1px solid rgba(7,31,53,.05);}'
+      + '.cc-todo-grip{flex:none;width:12px;margin:9px -4px 0 0;text-align:center;font-size:13px;letter-spacing:-3px;line-height:1;color:rgba(7,31,53,.3);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;}'
       + '.cc-todo-item:hover .cc-todo-grip,.cc-todo-item:focus-within .cc-todo-grip,.cc-todo-item.is-dragging .cc-todo-grip{opacity:1;}'
       + '@media (hover:none){.cc-todo-grip{opacity:1;}}'
       + '.cc-todo-grip:hover{color:rgba(7,31,53,.6);}'
       + '.cc-todo.is-sorting,.cc-todo.is-sorting *{cursor:grabbing !important;user-select:none;}'
       + '.cc-todo-item.is-dragging{background:rgba(7,31,53,.06);border-radius:8px;box-shadow:0 2px 8px rgba(7,31,53,.12);}'
       + '.cc-todo-add .cc-todo-plus{margin-left:16px;}'
-      + '.cc-todo-check{flex:none;width:18px;height:18px;margin:0;cursor:pointer;accent-color:#071f35;}'
-      + '.cc-todo-text,.cc-todo-new{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:15px;line-height:1.5;color:#071f35;padding:4px 2px;}'
+      + '.cc-todo-check{flex:none;width:18px;height:18px;margin:7px 0 0;cursor:pointer;accent-color:#071f35;}'
+      + '.cc-todo-text,.cc-todo-new{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:15px;line-height:1.5;color:#071f35;padding:4px 2px;margin:0;}'
+      + 'textarea.cc-todo-text{display:block;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;box-sizing:border-box;}'
       + '.cc-todo-item.is-done .cc-todo-text{text-decoration:line-through;color:rgba(7,31,53,.45);}'
-      + '.cc-todo-del{flex:none;border:0;background:transparent;color:rgba(7,31,53,.35);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px;visibility:hidden;}'
+      + '.cc-todo-del{flex:none;margin-top:3px;border:0;background:transparent;color:rgba(7,31,53,.35);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px;visibility:hidden;}'
       + '.cc-todo-item:hover .cc-todo-del,.cc-todo-item:focus-within .cc-todo-del{visibility:visible;}'
       + '.cc-todo-del:hover{color:#b3261e;background:rgba(179,38,30,.08);}'
-      + '.cc-todo-plus{flex:none;width:18px;text-align:center;color:rgba(7,31,53,.4);font-size:18px;}'
+      + '.cc-todo-plus{flex:none;width:18px;margin-top:3px;text-align:center;color:rgba(7,31,53,.4);font-size:18px;}'
       + '.cc-todo-new::placeholder{color:rgba(7,31,53,.4);}'
       + '.cc-todo[data-count]:not([data-count=""])::after{content:attr(data-count) " done";position:absolute;top:-22px;right:4px;font-size:12px;color:rgba(7,31,53,.5);}';
     document.head.appendChild(st);
