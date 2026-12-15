@@ -5,7 +5,9 @@
 //   - each line is one item with a checkbox you tick off during the call;
 //   - type in the "Add" line and press Enter to add an item (focus stays
 //     there, ready for the next one); Enter inside an item adds one below it;
-//   - Backspace on an empty item removes it.
+//   - Backspace on an empty item removes it;
+//   - drag an item by its ⋮⋮ handle (mouse or touch), or press Alt+↑ / Alt+↓
+//     in it, to change the order.
 // The list is still saved as plain text in the textarea, one item per line,
 // "☐ " for open and "☑ " for done, so Notion, the client's view and the
 // "Add to every client" broadcast keep working. Old lines without a box
@@ -43,6 +45,7 @@
 
   function itemHtml(it){
     return '<li class="cc-todo-item' + (it.done ? ' is-done' : '') + '">'
+      + '<span class="cc-todo-grip" aria-hidden="true" title="Drag to reorder">⋮⋮</span>'
       + '<input type="checkbox" class="cc-todo-check" aria-label="Done"' + (it.done ? ' checked' : '') + ' />'
       + '<input type="text" class="cc-todo-text" maxlength="500" value="' + esc(it.text) + '" />'
       + '<button type="button" class="cc-todo-del" aria-label="Remove" title="Remove">×</button></li>';
@@ -114,9 +117,56 @@
       write(ta);
       (next ? next.querySelector('.cc-todo-text') : box.querySelector('.cc-todo-new')).focus();
     });
+    // Drag to reorder by the grip. Pointer events cover mouse, pen and touch;
+    // the list is reordered live and saved once on release.
+    var drag = null;
+    box.addEventListener('pointerdown', function(e){
+      var grip = e.target.closest('.cc-todo-grip'); if (!grip || e.button > 0) return;
+      e.preventDefault();
+      var li = grip.closest('.cc-todo-item');
+      drag = { li: li, id: e.pointerId, order: Array.prototype.indexOf.call(li.parentNode.children, li) };
+      grip.setPointerCapture(e.pointerId);
+      li.classList.add('is-dragging');
+      box.classList.add('is-sorting');
+    });
+    box.addEventListener('pointermove', function(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      e.preventDefault();
+      var list = drag.li.parentNode, y = e.clientY;
+      var others = Array.prototype.filter.call(list.children, function(x){ return x !== drag.li; });
+      var before = null;
+      for (var i = 0; i < others.length; i++) {
+        var r = others[i].getBoundingClientRect();
+        if (y < r.top + r.height / 2) { before = others[i]; break; }
+      }
+      if (before !== drag.li.nextElementSibling || (!before && list.lastElementChild !== drag.li)) list.insertBefore(drag.li, before);
+    });
+    function endDrag(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      var li = drag.li, moved = Array.prototype.indexOf.call(li.parentNode.children, li) !== drag.order;
+      drag = null;
+      li.classList.remove('is-dragging');
+      box.classList.remove('is-sorting');
+      if (moved) write(ta);
+    }
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+
     box.addEventListener('keydown', function(e){
       if (e.isComposing) return;
       var inp = e.target;
+      // Alt+Up / Alt+Down moves the item you're in.
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && inp.matches('.cc-todo-text, .cc-todo-check')) {
+        e.preventDefault();
+        var mv = inp.closest('.cc-todo-item');
+        var to = e.key === 'ArrowUp' ? mv.previousElementSibling : mv.nextElementSibling;
+        if (!to) return;
+        var pos = inp.selectionStart;
+        mv.parentNode.insertBefore(mv, e.key === 'ArrowUp' ? to : to.nextElementSibling);
+        inp.focus(); if (pos != null && inp.setSelectionRange) inp.setSelectionRange(pos, pos);
+        write(ta);
+        return;
+      }
       if (inp.matches('.cc-todo-new')) {
         if (e.key === 'ArrowUp') {
           var all = box.querySelectorAll('.cc-todo-text');
@@ -178,6 +228,13 @@
       + '.cc-todo:focus-within{border-color:rgba(7,31,53,.45);}'
       + '.cc-todo-list{list-style:none;margin:0;padding:0;}'
       + '.cc-todo-item,.cc-todo-add{display:flex;align-items:center;gap:8px;padding:2px 0;}'
+      + '.cc-todo-grip{flex:none;width:12px;margin-right:-4px;text-align:center;font-size:13px;letter-spacing:-3px;line-height:1;color:rgba(7,31,53,.3);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;}'
+      + '.cc-todo-item:hover .cc-todo-grip,.cc-todo-item:focus-within .cc-todo-grip,.cc-todo-item.is-dragging .cc-todo-grip{opacity:1;}'
+      + '@media (hover:none){.cc-todo-grip{opacity:1;}}'
+      + '.cc-todo-grip:hover{color:rgba(7,31,53,.6);}'
+      + '.cc-todo.is-sorting,.cc-todo.is-sorting *{cursor:grabbing !important;user-select:none;}'
+      + '.cc-todo-item.is-dragging{background:rgba(7,31,53,.06);border-radius:8px;box-shadow:0 2px 8px rgba(7,31,53,.12);}'
+      + '.cc-todo-add .cc-todo-plus{margin-left:16px;}'
       + '.cc-todo-check{flex:none;width:18px;height:18px;margin:0;cursor:pointer;accent-color:#071f35;}'
       + '.cc-todo-text,.cc-todo-new{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:15px;line-height:1.5;color:#071f35;padding:4px 2px;}'
       + '.cc-todo-item.is-done .cc-todo-text{text-decoration:line-through;color:rgba(7,31,53,.45);}'
