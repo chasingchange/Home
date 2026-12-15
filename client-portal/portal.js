@@ -7149,8 +7149,8 @@
   // "Next check-in" is client_dashboard.next_session_label, the same line the
   // client sees on their Portal tab, so it only lives in one place.
   var COACH_NOTE_FIELDS = [
-    { key:'wins',             label:'Wins',                placeholder:'What went well for them this week…' },
-    // A checklist for the coach (shared-todo-box.js): tick items off during the call.
+    // Checklists for the coach (shared-todo-box.js): tick items off during the call.
+    { key:'wins',             label:'Wins',                placeholder:'What went well for them this week?', todo:true },
     { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true }
   ];
   var COACH_FLAGS = [
@@ -7415,7 +7415,7 @@
   function renderCiCoachCard(){
     var card = $('cpCiCoachCard');
     // Don't rebuild under the coach's cursor.
-    if (card.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-cn-next],[data-prep-text],.cc-todo input')) { refreshCoachParts(); return; }
+    if (card.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-cn-next],[data-prep-text],.cc-todo input,.cc-todo textarea')) { refreshCoachParts(); return; }
     card.innerHTML = coachColumnHtml(weekKeyOf(new Date()), true, thisWeekClosed());
   }
 
@@ -7908,7 +7908,7 @@
     if (ciOpenFor !== viewingClientId) { ciOpenIds = {}; ciOpenFor = viewingClientId; }
     var hist = $('cpCiHistory');
     // Don't rebuild under the coach's cursor.
-    if (hist.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-prep-text],.cc-todo input')) { refreshCoachParts(); return; }
+    if (hist.contains(document.activeElement) && document.activeElement.matches('[data-cn-field],[data-prep-text],.cc-todo input,.cc-todo textarea')) { refreshCoachParts(); return; }
     var thisWk = weekKeyOf(new Date());
     var weeks = {};
     (portalData.preCallSubmissions || []).forEach(function(sub){

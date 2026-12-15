@@ -54,9 +54,10 @@
   var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
   var COACH_EMAIL = 'tywadebusiness@gmail.com';
   var FIELDS = [
-    { key:'wins',             label:'Wins',                placeholder:'What went well for them this week…' },
-    // A checklist (shared-todo-box.js): tick items off while you go over their check-in.
-    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true }
+    // Both are checklists (shared-todo-box.js): tick items off while you go
+    // over their check-in. Only Objectives carry unfinished items to next week.
+    { key:'wins',             label:'Wins',                placeholder:'What went well for them this week?', todo:true },
+    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true, carry:true }
   ];
   var INACTIVE = { Graduated:1, Terminated:1 };
   // Same OAuth client and token function as the client portal's Calendar tab
@@ -161,6 +162,8 @@
   function mondayOf(d){ var x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
   function shiftWeek(k, n){ var d = parseKey(k); d.setDate(d.getDate() + 7 * n); return dayKey(d); }
   function thisWeek(){ return dayKey(mondayOf(new Date())); }
+  // Last week's checklist as plain lines for the "Last week:" hint.
+  function prevShown(text){ return String(text || '').replace(/^☐ /gm, '• ').replace(/^☑ /gm, '✓ '); }
   function carryOver(text){ return window.ccTodoBox ? window.ccTodoBox.openOnly(text) : String(text || ''); }
   function hasNote(n){ return !!(n && (String(n.wins || '').trim() || String(n.coach_objectives || '').trim())); }
   function blankNote(){ return { wins:'', coach_objectives:'', calendar_reviewed:false, next_scheduled:null, checkin_at:null, meeting_at:null, updated_at:null, notion_pushed_at:null, archived_at:null, cancelled_at:null }; }
@@ -1116,7 +1119,7 @@
       return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
         + head('<h2 class="cn-name">' + esc(c.name) + '</h2>', mine,
           '<span class="cn-status" data-status></span>'
-          + '<span class="cn-chip cn-chip--done">Archived' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
+          + '<span class="cn-chip cn-chip--done">✓ Checked in' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
           + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button>')
         + '</div>';
     }
@@ -1160,12 +1163,17 @@
         + '<textarea class="cn-input" id="' + esc(id) + '" ' + (f.todo ? 'data-todo-box' : 'data-note-box') + ' data-field="' + f.key + '" maxlength="4000" placeholder="' + esc(f.placeholder) + '">' + esc(n[f.key]) + '</textarea>';
       if (prev && String(prev[f.key] || '').trim()) {
         // Objectives carry over only what wasn't ticked off.
-        var carry = f.todo ? carryOver(prev[f.key]) : prev[f.key];
-        h += '<p class="cn-prev">Last week: ' + esc(prev[f.key]) + (n[f.key].trim() || !String(carry || '').trim() ? '' : '<button type="button" data-copy="' + f.key + '">' + (f.todo ? 'Copy unfinished' : 'Copy') + '</button>') + '</p>';
+        var carry = f.carry ? carryOver(prev[f.key]) : prev[f.key];
+        h += '<p class="cn-prev">Last week: ' + esc(f.todo ? prevShown(prev[f.key]) : prev[f.key]) + (n[f.key].trim() || !String(carry || '').trim() ? '' : '<button type="button" data-copy="' + f.key + '">' + (f.carry ? 'Copy unfinished' : 'Copy') + '</button>') + '</p>';
       }
       h += '</div>';
     });
     h += '</div>';
+    // Done with this client: closes their check-in for the week (same as
+    // Archive) and jumps to the next open client.
+    h += '<div class="cn-done-wrap"><button type="button" class="cn-donebtn" data-checked-in title="Done with this check-in: fold it to one line and move to the next client">'
+      + '<span aria-hidden="true">✓</span> Coach checked in</button>'
+      + '<span class="cn-hint">Folds ' + esc(c.name.split(' ')[0]) + ' up and opens the next client.</span></div>';
     if (onNotion[c.id] && bridgeCols && hasNote(n)) {
       var copied = n.notion_pushed_at && n.updated_at && new Date(n.notion_pushed_at) >= new Date(n.updated_at);
       h += '<p class="cn-hint cn-notion-state">' + (copied ? 'In their Notion Check In ✓' : 'Copies to their Notion Check In on the next sync') + '</p>';
@@ -1273,6 +1281,8 @@
     if (rv) { setSubReviewed(rv.closest('[data-client]').getAttribute('data-client'), rv.getAttribute('data-review') === '1', rv); return; }
     var cb = e.target.closest('[data-cancel]');
     if (cb) { setCancelled(cb.closest('[data-client]').getAttribute('data-client'), cb.getAttribute('data-cancel') === '1'); return; }
+    var ci = e.target.closest('[data-checked-in]');
+    if (ci) { coachCheckedIn(ci.closest('[data-client]').getAttribute('data-client')); return; }
     var ab = e.target.closest('[data-archive]');
     if (ab) { setArchived(ab.closest('[data-client]').getAttribute('data-client'), ab.getAttribute('data-archive') === '1'); return; }
     var tpe = e.target.closest('[data-tp-edit]');
@@ -1301,8 +1311,9 @@
     var key = btn.getAttribute('data-copy');
     var n = noteFor(id);
     var todo = FIELDS.some(function(f){ return f.key === key && f.todo; });
+    var carries = FIELDS.some(function(f){ return f.key === key && f.carry; });
     n[key] = (prevNotes[id] && prevNotes[id][key]) || '';
-    if (todo) n[key] = carryOver(n[key]);
+    if (carries) n[key] = carryOver(n[key]);
     var ta = row.querySelector('[data-field="' + key + '"]');
     ta.value = n[key];
     if (window.ccNoteBox) window.ccNoteBox.fit(ta);
@@ -1357,6 +1368,18 @@
     if (f === 'open' || f === 'archived') renderList(); else { renderStats(); renderNav(); }
     if (archCols) queueSave(id, 0);
     else setStatus(id, on ? 'Archived (this browser only — run scripts/client_checkin_archive.sql to save it)' : '');
+  }
+
+  // "Coach checked in": archive this client's check-in, then open and scroll
+  // to the next client below it that's still open this week.
+  function coachCheckedIn(id){
+    var order = Array.prototype.map.call(document.querySelectorAll('#cnList .cn-row[data-client]'), function(r){ return r.getAttribute('data-client'); });
+    setArchived(id, true);
+    var after = order.slice(order.indexOf(id) + 1).filter(function(x){ return !isArchived(x) && !isCancelled(x); });
+    var next = after.find(function(x){ return document.querySelector('#cnList .cn-row[data-client="' + x + '"]'); });
+    if (next) { navJump(next); return; }
+    var row = document.querySelector('#cnList .cn-row[data-client="' + id + '"]');
+    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   // Cancel / undo one client's check-in for the week shown (we didn't meet).
