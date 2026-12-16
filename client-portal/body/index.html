@@ -610,6 +610,7 @@
           <div class="cb-actions">
             <a class="rt-btn" data-matrix-link href="../../meal-prep-matrix/">Browse recipes</a>
             <button type="button" class="rt-btn" id="cbImport" hidden>Import from Notion</button>
+            <button type="button" class="rt-btn" id="cbSheet" hidden>Import CSV / Excel</button>
             <button type="button" class="rt-btn" id="cbEdit" hidden>Edit</button>
             <button type="button" class="rt-btn" id="cbCancel" hidden>Cancel</button>
             <button type="button" class="rt-btn rt-btn--primary" id="cbSave" hidden>Save</button>
@@ -1281,6 +1282,7 @@
         $('cbTitleInput').hidden = !st.editing;
         // Import lives on the roster; the button only shows here while there's nothing to show yet.
         $('cbImport').hidden = !(st.isCoach && !has && !st.editing);
+        $('cbSheet').hidden = !(st.isCoach && !st.editing);
       }
 
       function paint(){
@@ -1438,6 +1440,115 @@
       }
       $('cbImport').addEventListener('click', importNow);
 
+      // ── Import from a spreadsheet (coach) ──
+      // One row per meal (shared-sheet-import.js reads CSV and Excel). Each
+      // Category becomes a section heading (Breakfast, Lunch…); each meal a
+      // bullet like the hint's "Overnight Oats | 365kcal | 34g P / 43g C / 7g F",
+      // with its ingredients, steps and notes underneath. "Add" puts meals
+      // under the matching heading if the Cook Book has one, else at the end.
+      var SHEET_FIELDS = [
+        { key:'category', label:'Category', aliases:['Meal type','Meal time','Section','Course','Type','Group','When'] },
+        { key:'name', label:'Meal', aliases:['Name','Recipe','Recipe name','Meal name','Dish','Title','Food','Item'] },
+        { key:'calories', label:'Calories', aliases:['kcal','Cals','Cal','Energy'] },
+        { key:'protein', label:'Protein', aliases:['Protein (g)','P','Pro'] },
+        { key:'carbs', label:'Carbs', aliases:['Carbohydrates','Carbs (g)','C','Carb'] },
+        { key:'fat', label:'Fat', aliases:['Fats','Fat (g)','F'] },
+        { key:'ingredients', label:'Ingredients', aliases:['Ingredient list','What you need','Groceries'] },
+        { key:'steps', label:'Instructions', aliases:['Steps','Directions','Method','How to make','Recipe steps','Preparation'] },
+        { key:'notes', label:'Notes', aliases:['Note','Tips','Comments'] },
+        { key:'link', label:'Link', aliases:['URL','Recipe link','Source','Website'] }
+      ];
+      var SHEET_TEMPLATE = [
+        ['Category','Meal','Calories','Protein','Carbs','Fat','Ingredients','Instructions','Notes','Link'],
+        ['Breakfast','Overnight Oats','365','34','43','7','1/2 cup oats; 1 scoop protein powder; 1/2 cup Greek yogurt; 1/2 cup almond milk','Mix everything in a jar. Refrigerate overnight.','Top with berries',''],
+        ['Lunch','Chicken Rice Bowl','520','45','55','12','6 oz chicken breast; 1 cup rice; 1 cup broccoli; teriyaki sauce','Cook the rice. Grill the chicken. Steam the broccoli. Assemble.','Meal prep 4 at once',''],
+        ['Snacks','Protein Shake','160','30','4','2','1 scoop whey; 12 oz water','Shake and go.','','']
+      ];
+      function sheetMacros(r){
+        function num(v){ return /^\s*[\d.]+\s*$/.test(v || ''); }
+        var parts = [];
+        if (r.calories) parts.push(num(r.calories) ? r.calories.trim() + 'kcal' : r.calories);
+        var m = [];
+        if (r.protein) m.push(num(r.protein) ? r.protein.trim() + 'g P' : r.protein);
+        if (r.carbs) m.push(num(r.carbs) ? r.carbs.trim() + 'g C' : r.carbs);
+        if (r.fat) m.push(num(r.fat) ? r.fat.trim() + 'g F' : r.fat);
+        if (m.length) parts.push(m.join(' / '));
+        return parts;
+      }
+      // "a; b; c" or one per line → list items; otherwise one line of text.
+      function sheetList(v){
+        var parts = String(v).split(/\r?\n|;\s*/).map(function(s){ return s.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s*/, '').trim(); }).filter(Boolean);
+        return parts;
+      }
+      function sheetMeal(r){
+        var href = safeUrl(/^www\./i.test(r.link || '') ? 'https://' + r.link : r.link);
+        var rt = [href ? { text:r.name, b:true, href:href } : { text:r.name, b:true }];
+        var extra = sheetMacros(r);
+        if (extra.length) rt.push({ text:' | ' + extra.join(' | ') });
+        var kids = [];
+        if (r.ingredients) {
+          var ing = sheetList(r.ingredients);
+          if (ing.length > 1) { kids.push({ t:'p', rt:[{ text:'Ingredients', i:true }] }); kids.push({ t:'ul', items:ing.map(function(s){ return { rt:[{ text:s }] }; }) }); }
+          else kids.push({ t:'p', rt:[{ text:'Ingredients: ', i:true }, { text:ing[0] || r.ingredients }] });
+        }
+        if (r.steps) {
+          var steps = sheetList(r.steps);
+          if (steps.length > 1) { kids.push({ t:'p', rt:[{ text:'Steps', i:true }] }); kids.push({ t:'ol', items:steps.map(function(s){ return { rt:[{ text:s }] }; }) }); }
+          else kids.push({ t:'p', rt:[{ text:'Steps: ', i:true }, { text:steps[0] || r.steps }] });
+        }
+        if (r.notes) kids.push({ t:'p', rt:[{ text:'Notes: ', i:true }, { text:r.notes }] });
+        var it = { rt:rt };
+        if (kids.length) it.children = kids;
+        return it;
+      }
+      function headText(b){ return (b.rt || []).map(function(s){ return s.text; }).join('').trim().toLowerCase(); }
+
+      async function importSheet(file, mode, say){
+        var res = window.CCSheet.records(await window.CCSheet.read(file), SHEET_FIELDS);
+        if (res.matched.indexOf('name') === -1) throw new Error('Couldn’t find a “Meal” column. Name the first row’s columns like the template.');
+        var rows = res.records.filter(function(r){ return r.name; });
+        if (!rows.length) throw new Error('No meals in that file.');
+        // Meals grouped by category, in the file's order.
+        var groups = [], byCat = {};
+        rows.forEach(function(r){
+          var cat = String(r.category || '').trim(), k = cat.toLowerCase();
+          if (!byCat[k]) { byCat[k] = { cat:cat, items:[] }; groups.push(byCat[k]); }
+          byCat[k].items.push(sheetMeal(r));
+        });
+        var blocks = mode === 'replace' ? [] : st.blocks.slice();
+        groups.forEach(function(g){
+          var list = { t:'ul', items:g.items };
+          if (!g.cat) { blocks.push(list); return; }
+          // Under the matching heading: after the last block of its section.
+          var at = -1;
+          for (var i = 0; i < blocks.length; i++) if (/^h[12]$/.test(blocks[i].t) && headText(blocks[i]) === g.cat.toLowerCase()) { at = i; break; }
+          if (at === -1) { blocks.push({ t:'h2', rt:[{ text:g.cat }] }, list); return; }
+          var end = at + 1;
+          while (end < blocks.length && !/^h[12]$/.test(blocks[end].t)) end++;
+          var prev = blocks[end - 1];
+          if (prev && prev.t === 'ul' && end - 1 > at) prev.items = (prev.items || []).filter(function(it){ return hasText(it.rt) || it.children; }).concat(g.items);
+          else blocks.splice(end, 0, list);
+        });
+        say('Saving ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + '…');
+        var title = (st.row && st.row.title) || 'Cook Book';
+        var r = await sb.from('client_cookbooks').upsert({ client_id:st.clientId, title:title, blocks:blocks }, { onConflict:'client_id' }).select('*').maybeSingle();
+        if (r.error) throw new Error('Couldn’t save: ' + r.error.message);
+        await load();
+        status((mode === 'replace' ? 'Replaced the Cook Book with ' : 'Added ') + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' from ' + file.name + '.');
+      }
+      $('cbSheet').addEventListener('click', function(){
+        if (!window.CCSheet) { status('The spreadsheet reader didn’t load. Refresh the page.', true); return; }
+        window.CCSheet.panel($('cbSheet'), {
+          title:'Import a Cook Book',
+          hint:'One row per meal, with a row of column names on top. Only Meal is required. Category (Breakfast, Lunch…) becomes a section; ingredients and steps can be split with ; or new lines.',
+          fields:SHEET_FIELDS,
+          modes: st.blocks.length > 0,
+          addNote:'meals go under the matching section',
+          template:{ name:'cookbook-template.csv', rows:SHEET_TEMPLATE },
+          onFile:importSheet
+        });
+      });
+
       (async function(){
         var { data } = await sb.auth.getSession();
         var user = data && data.session && data.session.user;
@@ -1464,7 +1575,8 @@
       document.querySelectorAll('[data-matrix-link]').forEach(function(a){ a.href = '../../meal-prep-matrix/?client=' + encodeURIComponent(c); });
     })();
     </script>
-    <script src="../core-lists.js"></script>
+    <script src="../../shared-sheet-import.js?v=20261216a"></script>
+    <script src="../core-lists.js?v=20261216a"></script>
     <script src="../../shared-race-log.js?v=20261214b"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
@@ -1923,11 +2035,23 @@
         desc:'Your go-to foods, so stocking the kitchen is quick and the cart stays on plan. Tick Have when it’s in the kitchen; Shopping list shows what’s left to buy.',
         groupBy:'category', groupEmpty:'No category',
         columns:[
-          { key:'name', label:'Item', type:'text', title:true, placeholder:'e.g. Chicken breast', w:'minmax(0,2.2fr)' },
-          { key:'have', label:'Have', type:'check', w:'64px' },
-          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, w:'minmax(0,1.2fr)' },
-          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], w:'minmax(0,1fr)' }
+          { key:'name', label:'Item', type:'text', title:true, placeholder:'e.g. Chicken breast', w:'minmax(0,2.2fr)', aliases:['Food','Grocery','Product','Name','Item name','Ingredient'] },
+          { key:'have', label:'Have', type:'check', w:'64px', aliases:['Have it','In stock','Got','Stocked','In kitchen'] },
+          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
+          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
         ],
+        // Coach: "Import CSV / Excel" (shared-sheet-import.js).
+        importable:{
+          hint:'Pick a CSV or Excel file with a row of column names on top. Only Item is required. Category should be one of: ' + CATS.join(', ') + '. Cadence: Weekly or Monthly. Have: yes / no.',
+          template:[
+            ['Item','Category','Cadence','Have'],
+            ['Chicken breast','Meal Prep','Weekly','no'],
+            ['Greek yogurt','Snack','Weekly','yes'],
+            ['Sparkling water','Liquid','Weekly','no'],
+            ['Hot sauce','Condiment/Topping','Monthly','yes'],
+            ['Creatine','Supplement','Monthly','yes']
+          ]
+        },
         views:[
           { key:'shop', label:'Shopping list', filter:function(d){ return !d.have; }, empty:'You have everything on your list.' },
           { key:'all', label:'All' }

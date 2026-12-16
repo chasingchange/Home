@@ -4809,7 +4809,8 @@
     $('cpCorePopOpen').addEventListener(ev, corePopFullHref);
   });
 
-  function openCorePopup(key, trigger){
+  // hash: a tab on the page, e.g. 'nutrition/cookbook' (Body's navigator).
+  function openCorePopup(key, trigger, hash){
     var def = CORE_DEFS.filter(function(c){ return c.key === key; })[0];
     if (!def || !portalData) return;
     var hasPage = !!CORE_PAGES[key];
@@ -4825,10 +4826,11 @@
     $('cpCorePopSoon').hidden = hasPage;
     if (hasPage) {
       var href = coreHref(key, portalData.clientId);
-      $('cpCorePopOpen').href = href;
+      var tab = hash ? '#' + String(hash).replace(/^#/, '') : '';
+      $('cpCorePopOpen').href = href + tab;
       $('cpCorePopOpen').setAttribute('data-base', href);
       $('cpCorePopFrame').title = def.label;
-      $('cpCorePopFrame').src = href + '&embed=1';
+      $('cpCorePopFrame').src = href + '&embed=1' + tab;
     } else {
       $('cpCorePopSoonText').textContent = 'Your ' + def.label + ' page is on its way. Check back soon.';
     }
@@ -4862,6 +4864,24 @@
   });
   $('cpCorePopOverlay').addEventListener('click', function(e){
     if (e.target.closest('[data-core-pop-close]')) closeCorePopup();
+  });
+  // "My portal" links in assignments ([My Cook Book](tool:my-cookbook),
+  // shared-tools.js) open that page right here: Body / Mind / Life in the
+  // core pop-up on the right tab, the Start Line as the portal tab.
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a.cc-tool-link--portal');
+    if (!a || !portalData || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    var url = new URL(a.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    var m = url.pathname.match(/\/client-portal\/(body|mind|life)\/?$/);
+    if (m) {
+      e.preventDefault();
+      openCorePopup(m[1], a, url.hash.slice(1));
+    } else if (/\/client-portal\/?$/.test(url.pathname)) {
+      e.preventDefault();
+      setPortalTab('portal');
+      window.scrollTo(0, 0);
+    }
   });
   window.addEventListener('message', function(e){
     if (e.origin !== window.location.origin || !e.data) return;
@@ -6634,7 +6654,7 @@
   // [Label](tool:id) links to a site tool (shared-tools.js).
   function hwInline(text){
     var h = linkify(text);
-    if (window.CC_TOOLS) h = window.CC_TOOLS.linkify(h);
+    if (window.CC_TOOLS) h = window.CC_TOOLS.linkify(h, { clientId: portalData && portalData.clientId });
     return h.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<strong>$1</strong>');
   }
   function hwCells(line){ return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); }); }

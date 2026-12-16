@@ -9,6 +9,12 @@
 //   • Renaming a tool's id: add the old id to `aliases` so old links still work.
 //   • Retiring a tool: delete its entry. Links to it show as plain text marked
 //     "no longer available" instead of a dead link, and the editor warns.
+//
+// "My portal" pages (PAGES below) are links to the signed-in client's OWN
+// page in the client portal — their Body page, Cook Book, Grocery List, Race
+// Plan… They aren't public tools (not in the nav, no tour): the same link
+// opens each client's own page, and in the portal a coach looking at a client
+// gets that client's page (linkify(html, { clientId })).
 // node scripts/check-tool-links.js checks every path below points at a page.
 (function () {
   if (window.CC_TOOLS) return;
@@ -31,9 +37,26 @@
     { id: 'founders-calendar', title: 'Founder’s Calendar', core: 'Life', section: 'Environment', path: 'founders-calendar/' },
     { id: 'companion-chart', title: 'The Companion Chart', core: 'Life', section: 'Relationships', path: 'companion-chart/' }
   ];
+  // The client's own portal pages. `path` is from the site root; the hash picks
+  // the tab (see the Body page's #fitness/… #nutrition/… navigator).
+  var PAGES = [
+    { id: 'my-start-line', title: 'My Start Line', path: 'client-portal/' },
+    { id: 'my-body', title: 'My Body page', path: 'client-portal/body/' },
+    { id: 'my-training-week', title: 'My Training Week', section: 'Body › Fitness', path: 'client-portal/body/', hash: '' },
+    { id: 'my-race-plan', title: 'My Race Plan', section: 'Body › Fitness › Cardio', path: 'client-portal/body/', hash: 'fitness/cardio' },
+    { id: 'my-strong', title: 'My Strong Analysis', section: 'Body › Fitness', path: 'client-portal/body/', hash: 'fitness/strong' },
+    { id: 'my-nutrition', title: 'My Nutrition', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition' },
+    { id: 'my-meal-plans', title: 'My Meal Plans', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition' },
+    { id: 'my-cookbook', title: 'My Cook Book', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/cookbook' },
+    { id: 'my-grocery-list', title: 'My Grocery List', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/grocery' },
+    { id: 'my-mind', title: 'My Mind page', path: 'client-portal/mind/' },
+    { id: 'my-life', title: 'My Life page', path: 'client-portal/life/' }
+  ];
+  PAGES.forEach(function (p) { p.core = 'My portal'; p.portal = true; });
   // Old id → current id, for tools whose id changed.
   var ALIASES = { 'scriptor-system': 'word-counter', 'macro': 'macro-calculator', '1rm-calculator': 'strength-calculator' };
   var CORES = ['Body', 'Art', 'Mind', 'Soul', 'Career', 'Life'];
+  var PICK_GROUPS = ['My portal'].concat(CORES);
 
   var script = document.currentScript;
   var root = script && script.src
@@ -41,10 +64,16 @@
     : '/';
 
   var byId = {};
-  TOOLS.forEach(function (t) {
+  TOOLS.concat(PAGES).forEach(function (t) {
     t.url = root + t.path.split('/').map(encodeURIComponent).join('/');
     byId[t.id] = t;
   });
+  // A portal page's link: the client's id (when a coach is viewing a client)
+  // goes in ?client=, the tab in the hash.
+  function urlFor(t, clientId) {
+    if (!t.portal) return t.url;
+    return t.url + (clientId && t.path !== 'client-portal/' ? '?client=' + encodeURIComponent(clientId) : '') + (t.hash ? '#' + t.hash : '');
+  }
 
   function get(id) {
     id = String(id || '').trim().toLowerCase();
@@ -60,11 +89,13 @@
 
   // Runs on text that is already HTML-escaped: turns each [Label](tool:id)
   // into a link to the tool's page, or a "no longer available" note.
-  function linkify(html) {
+  // opts.clientId: the client being viewed, for "My portal" page links.
+  function linkify(html, opts) {
+    var clientId = opts && opts.clientId;
     return String(html).replace(LINK_RE, function (_, label, id) {
       var t = get(id);
       if (!t) return '<span class="cc-tool-link cc-tool-link--gone" title="This tool has been removed from the site">' + label + ' <em>(no longer available)</em></span>';
-      return '<a class="cc-tool-link" href="' + esc(t.url) + '" target="_blank" rel="noopener">' + label + '</a>';
+      return '<a class="cc-tool-link' + (t.portal ? ' cc-tool-link--portal' : '') + '" href="' + esc(urlFor(t, clientId)) + '" target="_blank" rel="noopener">' + label + '</a>';
     });
   }
   // Tool links in raw text whose tool no longer exists.
@@ -94,6 +125,7 @@
     + '.cc-tool-pick-opt{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 10px;font:inherit;font-size:14px;color:inherit;cursor:pointer;}'
     + '.cc-tool-pick-opt small{color:rgba(7,31,53,.5);margin-left:6px;}'
     + '.cc-tool-pick-opt:hover,.cc-tool-pick-opt.is-active{background:rgba(42,157,240,.12);}'
+    + '.cc-tool-pick-hint{margin:0 8px 4px;font-size:12px;color:rgba(7,31,53,.5);}'
     + '.cc-tool-pick-empty{padding:12px 14px;font-size:13px;color:rgba(7,31,53,.55);}';
   function addCss() {
     if (document.getElementById('ccToolsCss')) return;
@@ -112,21 +144,29 @@
     box.className = 'cc-tool-pick';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Link a tool');
-    box.innerHTML = '<input type="search" placeholder="Search tools…" aria-label="Search tools" /><div class="cc-tool-pick-list" role="listbox"></div>';
+    box.innerHTML = '<input type="search" placeholder="Search tools and portal pages…" aria-label="Search tools" /><div class="cc-tool-pick-list" role="listbox"></div>';
     document.body.appendChild(box);
     var input = box.querySelector('input'), list = box.querySelector('.cc-tool-pick-list');
     var shown = [], active = 0;
 
     function render() {
       var q = input.value.trim().toLowerCase();
-      shown = TOOLS.filter(function (t) {
+      shown = TOOLS.concat(PAGES).filter(function (t) {
         return !q || (t.title + ' ' + t.core + ' ' + (t.section || '')).toLowerCase().indexOf(q) !== -1;
       });
-      shown.sort(function (a, b) { return CORES.indexOf(a.core) - CORES.indexOf(b.core) || a.title.localeCompare(b.title); });
+      // "My portal" first, in PAGES order; tools by core, then A–Z.
+      shown.sort(function (a, b) {
+        return PICK_GROUPS.indexOf(a.core) - PICK_GROUPS.indexOf(b.core)
+          || (a.portal ? PAGES.indexOf(a) - PAGES.indexOf(b) : a.title.localeCompare(b.title));
+      });
       active = Math.min(active, Math.max(0, shown.length - 1));
       var h = '', last = '';
       shown.forEach(function (t, i) {
-        if (t.core !== last) { h += '<p class="cc-tool-pick-core">' + esc(t.core) + '</p>'; last = t.core; }
+        if (t.core !== last) {
+          h += '<p class="cc-tool-pick-core">' + esc(t.core) + '</p>'
+            + (t.portal ? '<p class="cc-tool-pick-hint">Opens each client’s own page</p>' : '');
+          last = t.core;
+        }
         h += '<button type="button" role="option" class="cc-tool-pick-opt' + (i === active ? ' is-active' : '') + '" data-i="' + i + '">'
           + esc(t.title) + (t.section ? '<small>' + esc(t.section) + '</small>' : '') + '</button>';
       });
@@ -192,7 +232,9 @@
 
   window.CC_TOOLS = {
     cores: CORES.slice(),
-    list: function () { return TOOLS.slice(); },
+    list: function () { return TOOLS.slice(); },     // public tools only (nav menus, tours)
+    pages: function () { return PAGES.slice(); },    // the client's own portal pages
+    urlFor: urlFor,
     get: get,
     linkify: linkify,
     broken: broken,
