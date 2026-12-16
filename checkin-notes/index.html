@@ -57,7 +57,7 @@
 
       .cn-row{padding:18px 16px 20px;border-bottom:1px solid rgba(7,31,53,.06);}
       .cn-row:last-child{border-bottom:0;}
-      .cn-row-head{display:grid;grid-template-columns:minmax(140px,1fr) 56px 120px 124px 204px 372px;align-items:center;column-gap:16px;row-gap:8px;margin-bottom:12px;}
+      .cn-row-head{display:grid;grid-template-columns:minmax(170px,1fr) 52px 116px 124px 184px 300px;align-items:center;column-gap:12px;row-gap:8px;margin-bottom:12px;}
       .cn-col{display:flex;align-items:center;gap:8px;min-width:0;}
       .cn-col--name .cn-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
       .cn-col .cn-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;}
@@ -70,7 +70,7 @@
       button.cn-plain:focus-visible{outline:2px solid #1a6fa8;outline-offset:2px;}
       .cn-row.is-archived .cn-plain{color:rgba(7,31,53,.6);}
       .cn-none{font-size:13px;color:rgba(7,31,53,.3);padding-left:4px;}
-      @media (max-width:1180px){
+      @media (max-width:1100px){
         .cn-row-head{display:flex;flex-wrap:wrap;gap:8px 10px;}
         .cn-col--name{flex-basis:100%;}
         .cn-col--actions{margin-left:auto;}
@@ -92,6 +92,9 @@
       .cn-time-input{height:30px;padding:0 8px;border-radius:8px;border:1px solid rgba(7,31,53,.25);font:inherit;font-size:13px;color:#071f35;background:#fff;}
       .cn-btn.cn-btn--sm{height:30px;padding:0 12px;font-size:12px;}
       .cn-chip--done{background:rgba(7,31,53,.08);color:rgba(7,31,53,.6);}
+      .cn-done{font-size:12px;font-weight:700;color:rgba(7,31,53,.5);white-space:nowrap;}
+      .cn-row-head .cn-archbtn.cn-undo{height:auto;padding:2px 4px;border:0;background:none;color:rgba(7,31,53,.5);text-decoration:underline;text-underline-offset:2px;}
+      .cn-row-head .cn-archbtn.cn-undo:hover{color:#071f35;background:none;}
       .cn-done-wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid rgba(7,31,53,.08);}
       .cn-donebtn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;border:0;background:#1f8a4c;color:#fff;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(31,138,76,.25);}
       .cn-donebtn:hover{background:#18733f;}
@@ -444,6 +447,6 @@
     <script src="assign.js?v=20261216a"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-todo-box.js?v=20261215b"></script>
-    <script src="notes.js?v=20261216c"></script>
+    <script src="notes.js?v=20261216d"></script>
   </body>
 </html>
