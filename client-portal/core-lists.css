@@ -17,6 +17,15 @@
 .cl-status.is-error{color:#c92a2a;}
 
 .cl-list{margin-top:16px;}
+.cl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;}
+.cl-tabs button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;font-size:13px;font-weight:800;color:rgba(7,31,53,.6);background:#f1f1f4;}
+.cl-tabs button i{width:8px;height:8px;border-radius:999px;background:rgba(7,31,53,.25);flex:none;}
+.cl-tabs button small{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
+.cl-tabs button.is-active{background:#071f35;color:#fff;}
+.cl-tabs button.is-active small{color:rgba(255,255,255,.7);}
+.cl-tabs button:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+.cl-row.is-done .cl-in--title{text-decoration:line-through;color:rgba(7,31,53,.4);}
+.cl-row.is-done .cl-in:not(.cl-in--title){opacity:.55;}
 .cl-group{margin-top:18px;}
 .cl-group:first-child{margin-top:0;}
 .cl-group-head{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.6);}
