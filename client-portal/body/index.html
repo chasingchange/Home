@@ -1576,7 +1576,7 @@
     })();
     </script>
     <script src="../../shared-sheet-import.js?v=20261216a"></script>
-    <script src="../core-lists.js?v=20261216a"></script>
+    <script src="../core-lists.js?v=20261216b"></script>
     <script src="../../shared-race-log.js?v=20261214b"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
@@ -2037,12 +2037,12 @@
         columns:[
           { key:'name', label:'Item', type:'text', title:true, placeholder:'e.g. Chicken breast', w:'minmax(0,2.2fr)', aliases:['Food','Grocery','Product','Name','Item name','Ingredient'] },
           { key:'have', label:'Have', type:'check', w:'64px', aliases:['Have it','In stock','Got','Stocked','In kitchen'] },
-          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
-          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
+          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, addable:true, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
+          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], addable:true, w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
         ],
         // Coach: "Import CSV / Excel" (shared-sheet-import.js).
         importable:{
-          hint:'Pick a CSV or Excel file with a row of column names on top. Only Item is required. Category should be one of: ' + CATS.join(', ') + '. Cadence: Weekly or Monthly. Have: yes / no.',
+          hint:'Pick a CSV or Excel file with a row of column names on top. Only Item is required. Category: ' + CATS.join(', ') + ', or your own. Cadence: Weekly, Monthly, or your own. Have: yes / no.',
           template:[
             ['Item','Category','Cadence','Have'],
             ['Chicken breast','Meal Prep','Weekly','no'],

@@ -13,8 +13,11 @@
 //
 // A list is described by a def:
 //   { key, kicker, title, desc,
-//     columns: [{ key, label, type, options?, colors?, w?, placeholder?, title?, wide?, editableLabel?, calc? }],
+//     columns: [{ key, label, type, options?, colors?, w?, placeholder?, title?, wide?, editableLabel?, calc?, addable? }],
 //       type: text | long | select | tags | check | number | money | date | url | calc
+//       addable (select): the dropdown ends with "+ New…", so the client can
+//         add their own choice. A choice used on any row shows in every row's
+//         dropdown (and as a group, when it's the groupBy column).
 //     groupBy?: column key (a select) — items are grouped under its options
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
 //     actions?: [{ label, run(api, button) }]
@@ -129,6 +132,16 @@
     function label(c){ return (c.editableLabel && st.labels[c.key]) || c.label; }
     function find(rowId){ for (var i = 0; i < st.items.length; i++) if (st.items[i].id === rowId) return st.items[i]; return null; }
     function titleCol(){ return cols.filter(function(c){ return c.title; })[0] || cols[0]; }
+    // A select's choices: the def's, then any others used on the list's rows.
+    function optsOf(c){
+      var opts = (c.options || []).slice(), low = opts.map(function(o){ return o.toLowerCase(); });
+      if (c.addable) st.items.forEach(function(it){
+        var v = it.data[c.key];
+        if (v && typeof v === 'string' && low.indexOf(v.toLowerCase()) === -1) { opts.push(v); low.push(v.toLowerCase()); }
+      });
+      return opts;
+    }
+    var NEW_OPT = '__cl_new__';
 
     // ─── rendering ────────────────────────────────────────────────────
     function control(c, item){
@@ -139,10 +152,11 @@
         case 'long':
           return '<textarea class="cl-in" rows="1"' + k + ph + aria + '>' + esc(v || '') + '</textarea>';
         case 'select': {
-          var opts = (c.options || []).slice();
+          var opts = optsOf(c);
           if (v && opts.indexOf(v) === -1) opts.push(v);
           return '<select class="cl-in' + (v ? ' has-value' : '') + '"' + k + aria + '><option value="">' + esc(c.placeholder || '—') + '</option>'
-            + opts.map(function(o){ return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+            + opts.map(function(o){ return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('')
+            + (c.addable ? '<option value="' + NEW_OPT + '">+ New ' + esc(label(c).toLowerCase()) + '…</option>' : '') + '</select>';
         }
         case 'tags': {
           var tags = Array.isArray(v) ? v : [];
@@ -212,7 +226,7 @@
       }
       if (def.groupBy) {
         var gc = cols.filter(function(c){ return c.key === def.groupBy; })[0];
-        var order = (gc.options || []).slice(), groups = {};
+        var order = optsOf(gc), groups = {};
         shown.forEach(function(it){
           var g = it.data[def.groupBy] || '';
           if (g && order.indexOf(g) === -1) order.push(g);
@@ -410,7 +424,18 @@
       if (t.hasAttribute('data-label')) { saveLabels(); render(); return; }
       var x = ctxOf(t); if (!x || !x.c) return;
       if (t.classList.contains('cl-tag-in')) { addTag(x.item, x.c, t); return; }
-      if (x.c.type === 'select') { x.item.data[x.c.key] = t.value; saveItem(x.item); render(); }
+      if (x.c.type === 'select') {
+        var val = t.value;
+        if (val === NEW_OPT) {
+          var typed = prompt('Name your new ' + label(x.c).toLowerCase(), '');
+          typed = typed == null ? '' : typed.trim().slice(0, 60);
+          if (!typed) { render(); return; }
+          // Same name, any case, as a choice that's already there → use that one.
+          var hit = optsOf(x.c).filter(function(o){ return o.toLowerCase() === typed.toLowerCase(); })[0];
+          val = hit || typed;
+        }
+        x.item.data[x.c.key] = val; saveItem(x.item); render();
+      }
       else if (x.c.type === 'check') { x.item.data[x.c.key] = t.checked; saveItem(x.item); setTimeout(render, views[st.view].filter ? 350 : 0); }
       else if (x.c.type === 'url') { saveItem(x.item); render(); }
     });
