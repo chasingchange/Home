@@ -19,6 +19,9 @@
 //         add their own choice. A choice used on any row shows in every row's
 //         dropdown (and as a group, when it's the groupBy column).
 //     groupBy?: column key (a select) — items are grouped under its options
+//     tabBy?: column key (a select) — one tab per choice that has items (in
+//       place of views); "Add" in a tab files the new item under it
+//     doneBy?: column key (a check) — ticked rows stay put, crossed out
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
 //     actions?: [{ label, run(api, button) }]
 //     importable?: { template:[[…row]], hint? } — the coach gets an
@@ -79,6 +82,9 @@
     var views = def.views && def.views.length ? def.views : [{ key:'all', label:'All' }];
     var viewKey = 'ccCoreList.' + def.key + '.view';
     var saved = store(viewKey);
+    var tabKey = 'ccCoreList.' + def.key + '.tab';
+    st.tab = store(tabKey);
+    var tabCol = def.tabBy ? cols.filter(function(c){ return c.key === def.tabBy; })[0] : null;
     // Lists with nameable columns get a "Rename" button (the header inputs
     // aren't there on a phone or in the card layout).
     var nameable = cols.filter(function(c){ return c.editableLabel; });
@@ -122,11 +128,33 @@
         }).join('') + '</div>' : '')
       + actions.map(function(a, i){ return '<button type="button" class="cl-mini" data-cl-action="' + i + '">' + esc(a.label) + '</button>'; }).join('')
       + '</div></div>'
+      + (tabCol ? '<div class="cl-tabs" role="tablist" aria-label="' + esc(def.title) + ' categories"></div>' : '')
       + '<p class="cl-status" role="status"></p>'
       + '<div class="cl-list"></div>'
       + (def.foot ? '<p class="cl-foot">' + def.foot + '</p>' : '');
     var listEl = host.querySelector('.cl-list');
     var statusEl = host.querySelector('.cl-status');
+    var tabsEl = host.querySelector('.cl-tabs');
+
+    // Tabs (tabBy): each choice that has items, then "No …" for rows without one.
+    function tabList(){
+      var have = {};
+      st.items.forEach(function(it){ have[it.data[def.tabBy] || ''] = (have[it.data[def.tabBy] || ''] || 0) + 1; });
+      var t = optsOf(tabCol).filter(function(o){ return have[o]; });
+      if (have['']) t.push('');
+      return t.map(function(o){ return { key:o, n:have[o] }; });
+    }
+    function renderTabs(){
+      if (!tabsEl) return;
+      var tabs = st.loaded ? tabList() : [];
+      if (tabs.length && !tabs.some(function(t){ return t.key === st.tab; })) st.tab = tabs[0].key;
+      tabsEl.hidden = !tabs.length;
+      tabsEl.innerHTML = tabs.map(function(t){
+        var on = t.key === st.tab, color = tabCol.colors && tabCol.colors[t.key];
+        return '<button type="button" role="tab" data-cl-tab="' + esc(t.key) + '" class="' + (on ? 'is-active' : '') + '" aria-selected="' + on + '">'
+          + '<i' + (color ? ' style="background:' + color + '"' : '') + '></i>' + esc(t.key || def.groupEmpty || 'Other') + ' <small>' + t.n + '</small></button>';
+      }).join('');
+    }
 
     function status(msg, isError){ statusEl.textContent = msg || ''; statusEl.classList.toggle('is-error', !!isError); }
     function label(c){ return (c.editableLabel && st.labels[c.key]) || c.label; }
@@ -184,7 +212,7 @@
     }
 
     function rowHtml(item, isNew){
-      return '<div class="cl-row' + (isNew ? ' is-new' : '') + '" data-id="' + esc(item.id) + '">'
+      return '<div class="cl-row' + (isNew ? ' is-new' : '') + (def.doneBy && item.data[def.doneBy] ? ' is-done' : '') + '" data-id="' + esc(item.id) + '">'
         + cols.map(function(c){
             return '<div class="cl-cell' + (c.title ? ' cl-cell--title' : '') + (c.wide ? ' cl-cell--wide' : '') + '">'
               + '<span class="cl-lab">' + esc(label(c)) + '</span>' + control(c, item) + '</div>';
@@ -210,9 +238,13 @@
         var on = +b.getAttribute('data-cl-view') === st.view;
         b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
+      renderTabs();
       if (!st.loaded) { listEl.innerHTML = ''; return; }
       var v = views[st.view];
-      var shown = sorted(st.items.filter(function(it){ return !v.filter || v.filter(it.data); }));
+      var shown = sorted(st.items.filter(function(it){
+        if (tabCol && (it.data[def.tabBy] || '') !== st.tab) return false;
+        return !v.filter || v.filter(it.data);
+      }));
       var h = headHtml();
       var datalists = cols.filter(function(c){ return c.type === 'tags'; }).map(function(c){
         var all = (c.options || []).slice();
@@ -289,6 +321,7 @@
       var data = {};
       cols.forEach(function(c){ if (c.type === 'tags') data[c.key] = []; else if (c.type === 'check') data[c.key] = false; });
       if (def.defaults) Object.assign(data, def.defaults(views[st.view]));
+      if (tabCol && st.tab) data[def.tabBy] = st.tab;
       var max = st.items.reduce(function(m, it){ return Math.max(m, it.position || 0); }, 0);
       markSaving();
       var r = await ctx.sb.from('client_list_items')
@@ -436,7 +469,11 @@
         }
         x.item.data[x.c.key] = val; saveItem(x.item); render();
       }
-      else if (x.c.type === 'check') { x.item.data[x.c.key] = t.checked; saveItem(x.item); setTimeout(render, views[st.view].filter ? 350 : 0); }
+      else if (x.c.type === 'check') {
+        x.item.data[x.c.key] = t.checked; saveItem(x.item);
+        if (x.c.key === def.doneBy) x.row.classList.toggle('is-done', t.checked);
+        else setTimeout(render, views[st.view].filter ? 350 : 0);
+      }
       else if (x.c.type === 'url') { saveItem(x.item); render(); }
     });
 
@@ -472,6 +509,11 @@
         tags.splice(+tag.getAttribute('data-tag'), 1);
         y.item.data[y.c.key] = tags; saveItem(y.item); render();
       }
+    });
+
+    if (tabsEl) tabsEl.addEventListener('click', function(e){
+      var b = e.target.closest('[data-cl-tab]'); if (!b) return;
+      st.tab = b.getAttribute('data-cl-tab'); store(tabKey, st.tab); render();
     });
 
     host.querySelector('.cl-tools').addEventListener('click', function(e){
