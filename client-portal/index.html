@@ -2806,6 +2806,12 @@
       <input type="file" id="cpHwFileInput" multiple hidden />
     </div>
 
+    <!-- LINKED ARTICLE: [Title](article:<library id>) in an assignment opens the article here, the way it reads in To Do's -->
+    <div class="cp-sheet-overlay" id="cpArtSheetOverlay" hidden>
+      <div class="cp-sheet-backdrop" data-close-art-sheet></div>
+      <div class="cp-sheet" id="cpArtSheet" role="dialog" aria-modal="true" aria-labelledby="cpArtSheetTitle"></div>
+    </div>
+
     <!-- ONBOARDING CHECKLIST EDITOR (coach) — the one checklist every client's Onboarding tab shows -->
     <div class="cp-sheet-overlay" id="cpOclOverlay" hidden>
       <div class="cp-sheet-backdrop" data-close-ocl></div>
@@ -3013,10 +3019,10 @@
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-todo-box.js?v=20261215b"></script>
     <script src="../shared-file-viewer.js?v=20261210b"></script>
-    <script src="../shared-tools.js?v=20261216a"></script>
+    <script src="../shared-tools.js?v=20261216c"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261216b"></script>
+    <script src="portal.js?v=20261216c"></script>
     <script src="tour.js?v=20261214c"></script>
   </body>
 </html>
