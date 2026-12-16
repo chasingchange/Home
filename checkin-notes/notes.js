@@ -417,13 +417,25 @@
 
   // ─── Talking points → Coach's Objectives. Each bullet Claude suggests has
   // a box; ticking it adds the bullet to the client's Objectives for the
-  // week (as an open item), unticking takes it back out. A box shows ticked
-  // whenever that bullet is already in their Objectives, so nothing extra
-  // is stored.
+  // week (as an open item) and takes it out of the talking points for good,
+  // so it doesn't come back even after it's reworded in Objectives. A line
+  // like "(from meeting on Dec 2)" is a note about where the points came
+  // from, not a point: it shows as small grey text with no box.
+  var TP_BULLET = /^\s*(?:[•*\-–]|\d+[.)]|☐|☑|\[[ x]\])\s*/i;
+  function tpIsNote(line){
+    var t = String(line || '').replace(TP_BULLET, '').trim();
+    return /^\(.*\)$/.test(t) || /^\(?\s*(?:from|based on|source:?)\s+(?:the\s+|your\s+|last\s+)?(?:meeting|call|session|fathom)\b/i.test(t);
+  }
+  function tpLines(text){
+    return String(text || '').split('\n').map(function(raw){
+      return { raw: raw, text: raw.replace(TP_BULLET, '').trim(), note: tpIsNote(raw) };
+    }).filter(function(l){ return l.text; });
+  }
   function tpItems(text){
-    return String(text || '').split('\n').map(function(line){
-      return line.replace(/^\s*(?:[•*\-–]|\d+[.)]|☐|☑|\[[ x]\])\s*/i, '').trim();
-    }).filter(Boolean);
+    return tpLines(text).filter(function(l){ return !l.note; }).map(function(l){ return l.text; });
+  }
+  function tpNotes(text){
+    return tpLines(text).filter(function(l){ return l.note; }).map(function(l){ return l.text.replace(/^\((.*)\)$/, '$1').trim(); });
   }
   function tpKey(s){ return bcNorm(s).replace(/^(☐|☑|\[[ x]\])\s*/i, ''); }
   function objItems(text){
@@ -439,27 +451,32 @@
     return objItems(noteFor(id).coach_objectives).some(function(i){ return tpKey(i.text) === key; });
   }
   function tpListHtml(id){
-    var items = tpItems(prep[id] && prep[id].talking_points);
-    if (!items.length) return '';
-    return '<p class="cn-tp-help">Tick a point to add it to Coach’s Objectives.</p><ul class="cn-tp-list">'
-      + items.map(function(t, i){
-        var on = tpInObjectives(id, t);
-        return '<li class="cn-tp-item' + (on ? ' is-moved' : '') + '"><label>'
-          + '<input type="checkbox" data-tp-move="' + i + '"' + (on ? ' checked' : '') + ' />'
-          + '<span>' + esc(t) + '</span>' + (on ? '<span class="cn-tp-tag">in Objectives</span>' : '') + '</label></li>';
-      }).join('') + '</ul>';
+    var text = prep[id] && prep[id].talking_points;
+    var all = tpItems(text), notes = tpNotes(text);
+    if (!all.length && !notes.length) return '';
+    // Points already in Objectives (moved before this change) stay hidden.
+    var shown = all.map(function(t, i){ return { t: t, i: i }; }).filter(function(x){ return !tpInObjectives(id, x.t); });
+    var h = shown.length
+      ? '<p class="cn-tp-help">Tick a point to move it to Coach’s Objectives.</p><ul class="cn-tp-list">'
+        + shown.map(function(x){
+          return '<li class="cn-tp-item"><label><input type="checkbox" data-tp-move="' + x.i + '" />'
+            + '<span>' + esc(x.t) + '</span></label></li>';
+        }).join('') + '</ul>'
+      : '<p class="cn-tp-help">All talking points are in Coach’s Objectives.</p>';
+    if (notes.length) h += notes.map(function(n){ return '<p class="cn-tp-note">' + esc(n) + '</p>'; }).join('');
+    return h;
   }
   function refreshTpList(id){
     var el = document.querySelector('.cn-row[data-client="' + id + '"] [data-tp-list]');
     if (el) el.innerHTML = tpListHtml(id);
   }
-  function tpMove(id, idx, on){
-    var text = tpItems(prep[id] && prep[id].talking_points)[idx];
+  function tpMove(id, idx){
+    var p = prep[id];
+    var text = tpItems(p && p.talking_points)[idx];
     if (!text) return;
     var n = noteFor(id), key = tpKey(text);
     var items = objItems(n.coach_objectives);
-    if (on) { if (!items.some(function(i){ return tpKey(i.text) === key; })) items.push({ text: text, done: false }); }
-    else items = items.filter(function(i){ return tpKey(i.text) !== key; });
+    if (!items.some(function(i){ return tpKey(i.text) === key; })) items.push({ text: text, done: false });
     n.coach_objectives = objSerialize(items);
     var ta = document.querySelector('.cn-row[data-client="' + id + '"] [data-field="coach_objectives"]');
     if (ta) {
@@ -469,6 +486,18 @@
       var cp = ta.closest('.cn-field').querySelector('[data-copy]');
       if (cp && n.coach_objectives.trim()) cp.remove();
     }
+    // Take the point out of the talking points themselves.
+    var k = -1;
+    p.talking_points = String(p.talking_points || '').split('\n').filter(function(raw){
+      var t = raw.replace(TP_BULLET, '').trim();
+      if (!t || tpIsNote(raw)) return true;
+      k++;
+      return k !== idx;
+    }).join('\n').replace(/^\n+|\n+$/g, '');
+    var tpta = document.querySelector('.cn-row[data-client="' + id + '"] [data-prep]');
+    if (tpta) tpta.value = p.talking_points;
+    clearTimeout(prepTimers[id]); delete prepTimers[id];
+    savePrep(id);
     refreshTpList(id);
     queueSave(id, 0);
   }
@@ -1148,7 +1177,7 @@
     h += '</section><section class="cn-mine">';
     var tp = prep[c.id];
     var tpId = 'cn_' + c.id + '_tp';
-    var hasTp = tpItems(tp && tp.talking_points).length > 0;
+    var hasTp = tpLines(tp && tp.talking_points).length > 0;
     h += '<div class="cn-field cn-claude"><label class="cn-label" for="' + esc(tpId) + '">Claude’s talking points'
       + (tp && tp.source_url ? ' <a class="cn-minilink" href="' + esc(tp.source_url) + '" target="_blank" rel="noopener">' + esc(tp.source_title || 'source') + '</a>' : '')
       + ' <span class="cn-hint">only you see these</span></label>'
@@ -1229,7 +1258,7 @@
 
   $('cnList').addEventListener('change', function(e){
     var mv = e.target.closest('[data-tp-move]');
-    if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move'), mv.checked); return; }
+    if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move')); return; }
     var box = e.target.closest('[data-flag]'); if (!box) return;
     var id = box.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[box.getAttribute('data-flag')] = box.checked;
