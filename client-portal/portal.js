@@ -7168,12 +7168,21 @@
     rows.forEach(function(r){
       out[r.week_start] = {
         wins: r.wins || '', coach_objectives: r.coach_objectives || '',
-        calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled
+        calendar_reviewed: !!r.calendar_reviewed, next_scheduled: r.next_scheduled == null ? null : !!r.next_scheduled,
+        // Set by "Coach checked in" in checkin-notes/ (the week's archived_at).
+        checked_in_at: r.archived_at || null
       };
     });
     return out;
   }
   function weekKeyOf(d){ return dayKey(startOfWeek(d)); }
+  // "✓ Coach checked in Dec 15" on the client's read-only coach column.
+  function coachCheckedInHtml(n){
+    var d = n && n.checked_in_at ? new Date(n.checked_in_at) : null;
+    if (!d || isNaN(d)) return '';
+    return '<span class="cp-cn-checked" title="Your coach checked in with you">✓ Coach checked in '
+      + esc(d.toLocaleDateString(undefined, { month:'short', day:'numeric' })) + '</span>';
+  }
   function coachNoteFor(wk){ return (portalData && portalData.coachNotes && portalData.coachNotes[wk]) || null; }
   function ensureCoachNote(wk){ return portalData.coachNotes[wk] || (portalData.coachNotes[wk] = blankCoachNote()); }
   function hasCoachNote(n){ return !!(n && (n.wins.trim() || n.coach_objectives.trim())); }
@@ -7379,7 +7388,7 @@
         + '</div>';
     }
     if (!isCoachUser && nextOnly) {
-      return '<div class="cp-cn is-readonly"><div class="cp-cn-head"><span class="cp-cn-kicker">From your coach</span></div>'
+      return '<div class="cp-cn is-readonly"><div class="cp-cn-head"><span class="cp-cn-kicker">From your coach</span>' + coachCheckedInHtml(n) + '</div>'
         + '<div class="cp-ci-row"><span class="cp-ci-key">Next check-in</span><div class="cp-ci-value">'
         + esc(portalData.nextSessionLabel || 'Not scheduled yet') + '</div></div></div>';
     }
@@ -7398,7 +7407,7 @@
       });
       return h + '</div>';
     }
-    var r = '<div class="cp-cn is-readonly"><div class="cp-cn-head"><span class="cp-cn-kicker">From your coach</span></div>';
+    var r = '<div class="cp-cn is-readonly"><div class="cp-cn-head"><span class="cp-cn-kicker">From your coach</span>' + coachCheckedInHtml(n) + '</div>';
     if (isCurrent) {
       r += '<div class="cp-ci-row"><span class="cp-ci-key">Next check-in</span><div class="cp-ci-value">'
         + esc(portalData.nextSessionLabel || 'Not scheduled yet') + '</div></div>';

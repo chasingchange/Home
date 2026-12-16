@@ -119,10 +119,17 @@
   var timeEditing = null; // client_id whose time editor is open
   var ROW_FOLD_KEY = 'cn-row-fold-v1';
   var rowFold = (function(){ try { var o = JSON.parse(localStorage.getItem(ROW_FOLD_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })(); // 'week|client' -> true while folded
-  function rowIsFolded(id){ return !String($('cnSearch').value || '').trim() && !!rowFold[week + '|' + id]; }
+  // A checked-in client starts folded; the coach can still open it (archOpen).
+  var archOpen = {};  // 'week|client' -> true while a checked-in row is open
+  function rowIsFolded(id){
+    if (String($('cnSearch').value || '').trim()) return false;
+    if (isArchived(id)) return !archOpen[week + '|' + id];
+    return !!rowFold[week + '|' + id];
+  }
   function setRowFold(row, fold){
     var id = row.getAttribute('data-client');
-    if (fold) rowFold[week + '|' + id] = true; else delete rowFold[week + '|' + id];
+    if (row.classList.contains('is-checked')) { if (fold) delete archOpen[week + '|' + id]; else archOpen[week + '|' + id] = true; }
+    else if (fold) rowFold[week + '|' + id] = true; else delete rowFold[week + '|' + id];
     var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
     Object.keys(rowFold).forEach(function(k){ if (k.split('|')[0] < cutoff) delete rowFold[k]; });
     try { localStorage.setItem(ROW_FOLD_KEY, JSON.stringify(rowFold)); } catch (e) { /* storage off */ }
@@ -1165,23 +1172,20 @@
           + '<button type="button" class="cn-archbtn" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button>')
         + '</div>';
     }
-    if (isArchived(c.id)) {
-      var at = n.archived_at ? new Date(n.archived_at) : null;
-      return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
-        + head('<h2 class="cn-name">' + esc(c.name) + '</h2>', mine,
-          '<span class="cn-status" data-status></span>'
-          + '<span class="cn-chip cn-chip--done">✓ Checked in' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
-          + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button>')
-        + '</div>';
-    }
+    // Checked in: the full row, folded to its name line. Click the name to
+    // open it again; Undo takes the check-in back.
+    var checked = isArchived(c.id);
+    var at = checked && n.archived_at ? new Date(n.archived_at) : null;
+    var doneChip = checked ? '<span class="cn-chip cn-chip--done">✓ Checked in' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>' : '';
     var folded = rowIsFolded(c.id);
-    var h = '<div class="cn-row' + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
+    var h = '<div class="cn-row' + (checked ? ' is-checked' : '') + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
       + head('<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
         + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>', mine,
         '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
         + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins" title="Open their check-ins in the client portal">Check-ins →</a>'
-        + '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
-        + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>');
+        + (checked ? doneChip + '<button type="button" class="cn-archbtn" data-archive="0" title="Not done after all: take the check-in back">Undo</button>'
+          : '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
+          + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>'));
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
@@ -1222,9 +1226,11 @@
     h += '</div>';
     // Done with this client: closes their check-in for the week (same as
     // Archive) and jumps to the next open client.
-    h += '<div class="cn-done-wrap"><button type="button" class="cn-donebtn" data-checked-in title="Done with this check-in: fold it to one line and move to the next client">'
+    h += checked
+      ? '<div class="cn-done-wrap">' + doneChip + '<span class="cn-hint">' + esc(c.name.split(' ')[0]) + ' sees this on their Check-ins tab.</span></div>'
+      : '<div class="cn-done-wrap"><button type="button" class="cn-donebtn" data-checked-in title="Done with this check-in: fold it to one line and move to the next client">'
       + '<span aria-hidden="true">✓</span> Coach checked in</button>'
-      + '<span class="cn-hint">Folds ' + esc(c.name.split(' ')[0]) + ' up and opens the next client.</span></div>';
+      + '<span class="cn-hint">Folds ' + esc(c.name.split(' ')[0]) + ' up, shows them you checked in, and opens the next client.</span></div>';
     if (onNotion[c.id] && bridgeCols && hasNote(n)) {
       var copied = n.notion_pushed_at && n.updated_at && new Date(n.notion_pushed_at) >= new Date(n.updated_at);
       h += '<p class="cn-hint cn-notion-state">' + (copied ? 'In their Notion Check In ✓' : 'Copies to their Notion Check In on the next sync') + '</p>';
@@ -1481,13 +1487,13 @@
   $('cnShowInactive').addEventListener('change', renderList);
   // Fold every open client this week, or unfold them all if they're all folded.
   $('cnFoldAll').addEventListener('click', function(){
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived)'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived):not(.is-checked)'));
     var fold = rows.some(function(r){ return !r.classList.contains('is-folded'); });
     rows.forEach(function(r){ setRowFold(r, fold); });
     syncFoldAll();
   });
   function syncFoldAll(){
-    var rows = document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived)');
+    var rows = document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived):not(.is-checked)');
     var anyOpen = Array.prototype.some.call(rows, function(r){ return !r.classList.contains('is-folded'); });
     $('cnFoldAll').textContent = rows.length && !anyOpen ? 'Unfold all' : 'Fold all';
   }
