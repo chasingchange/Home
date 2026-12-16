@@ -6753,6 +6753,70 @@
     return lines.join('\n');
   }
 
+  // ─── Linked articles ────────────────────────────────────────────────────
+  // "+ Link article" in the Assignment Library writes [Title](article:<id>);
+  // shared-tools.js turns it into a.cc-article-link. Clicking one opens the
+  // article in its own sheet, laid out exactly like an article in To Do's.
+  // Coach: read straight from the library. Client: the library_article()
+  // function (scripts/article_links.sql) returns that one article, or else
+  // the copy of it already in their own To Do's.
+  var artCache = {};
+  async function fetchArticle(id){
+    if (artCache[id]) return artCache[id];
+    var t = (hwLibrary || []).filter(function(x){ return x.id === id; })[0] || null;
+    if (!t && isCoachUser) {
+      var r = await sb.from('assignment_library').select('*').eq('id', id).maybeSingle();
+      t = r.data || null;
+    }
+    if (!t) {
+      var rp = await sb.rpc('library_article', { p_id: id });
+      t = !rp.error && rp.data ? rp.data : null;
+    }
+    var out = null;
+    if (t) out = { title: t.title, cover: t.cover_url || '', text: libClientText(t), archived: !!t.archived_at };
+    else {
+      var mine = ((portalData && portalData.assignments) || []).filter(function(a){ return a.libraryId === id; })[0];
+      if (mine) out = { title: mine.title, cover: mine.coverUrl || '', text: String(mine.instructions || '') };
+    }
+    if (out) artCache[id] = out;
+    return out;
+  }
+  async function openArticle(id){
+    var ov = $('cpArtSheetOverlay'), sheet = $('cpArtSheet');
+    var head = function(title){
+      return '<div class="cp-sheet-head"><div><p class="cp-kicker">Article</p><h2 class="cp-sheet-title" id="cpArtSheetTitle">' + title + '</h2></div>'
+        + '<button type="button" class="cp-sheet-close" data-close-art-sheet aria-label="Close">×</button></div>';
+    };
+    sheet.innerHTML = head('Loading…');
+    sheet.setAttribute('data-for', id);
+    ov.hidden = false;
+    document.body.style.overflow = 'hidden';
+    sheet.scrollTop = 0;
+    var t = await fetchArticle(id);
+    if (ov.hidden || sheet.getAttribute('data-for') !== id) return;
+    if (!t) {
+      sheet.innerHTML = head('Article not available') + '<p class="cp-caption">This article couldn’t be opened. It may have been removed. Ask your coach for the latest link.</p>';
+      return;
+    }
+    sheet.innerHTML = hwCoverHtml(t.cover) + head(esc(t.title || 'Article'))
+      + (t.archived && isCoachUser ? '<p class="cp-caption" style="color:#c01a38;font-weight:700;">Archived in the library, so clients can’t open this link.</p>' : '')
+      + '<div class="cp-hw-section">' + (t.text ? hwInstructionsHtml(t.text, false) : '<p class="cp-caption">This article is empty.</p>') + '</div>';
+  }
+  function closeArticle(){
+    $('cpArtSheetOverlay').hidden = true;
+    $('cpArtSheet').removeAttribute('data-for');
+    if ($('cpHwSheetOverlay').hidden && $('cpCorePopOverlay').hidden) document.body.style.overflow = '';
+  }
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a.cc-article-link');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    openArticle(a.getAttribute('data-article-id'));
+  });
+  $('cpArtSheetOverlay').addEventListener('click', function(e){
+    if (e.target.closest('[data-close-art-sheet]')) closeArticle();
+  });
+
   $('cpHwSheetOverlay').addEventListener('change', async function(e){
     var box = e.target.closest('[data-hw-step]'); if (!box) return;
     var a = currentHw(); if (!a || !isOwnPortal()) return;
@@ -12495,6 +12559,7 @@
 
   document.addEventListener('keydown',function(e){
     if(e.key!=='Escape') return;
+    if(!$('cpArtSheetOverlay').hidden) { closeArticle(); return; }
     if(!$('cpCorePopOverlay').hidden) { closeCorePopup(); return; }
     if(!$('cpSheetOverlay').hidden) closeSheet();
     if(!$('cpEditOverlay').hidden) closeEditPortal();

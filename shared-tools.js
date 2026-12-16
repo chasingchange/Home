@@ -4,6 +4,7 @@
 // the client's To Do sheet all read it.
 //
 // Assignments store a tool link as  [Label](tool:<id>) , not the page's URL,
+// (and "+ Link article" stores  [Label](article:<library id>) , see ARTICLE_RE)
 // so a link is looked up here each time it is shown:
 //   • Moving a tool's page: change its `path` below. Every link follows.
 //   • Renaming a tool's id: add the old id to `aliases` so old links still work.
@@ -86,6 +87,10 @@
   }
 
   var LINK_RE = /\[([^\]\n]{1,120})\]\(tool:([a-z0-9-]{1,60})\)/gi;
+  // [Label](article:<library id>) links to an Article in the Assignment
+  // Library. It opens as the client would see it (the portal and the library
+  // preview catch clicks on .cc-article-link and show the article).
+  var ARTICLE_RE = /\[([^\]\n]{1,120})\]\(article:([0-9a-f-]{36})\)/gi;
 
   // Runs on text that is already HTML-escaped: turns each [Label](tool:id)
   // into a link to the tool's page, or a "no longer available" note.
@@ -96,7 +101,16 @@
       var t = get(id);
       if (!t) return '<span class="cc-tool-link cc-tool-link--gone" title="This tool has been removed from the site">' + label + ' <em>(no longer available)</em></span>';
       return '<a class="cc-tool-link' + (t.portal ? ' cc-tool-link--portal' : '') + '" href="' + esc(urlFor(t, clientId)) + '" target="_blank" rel="noopener">' + label + '</a>';
+    }).replace(ARTICLE_RE, function (_, label, id) {
+      id = id.toLowerCase();
+      return '<a class="cc-tool-link cc-article-link" href="#article-' + id + '" data-article-id="' + id + '">' + label + '</a>';
     });
+  }
+  // Article ids linked in raw text: [{ label, id }].
+  function articleLinks(text) {
+    var out = [];
+    String(text || '').replace(ARTICLE_RE, function (m, label, id) { out.push({ label: label, id: id.toLowerCase() }); return m; });
+    return out;
   }
   // Tool links in raw text whose tool no longer exists.
   function broken(text) {
@@ -105,7 +119,7 @@
     return out;
   }
   function token(t, label) {
-    return '[' + String(label || t.title).replace(/[\[\]\n]+/g, ' ').trim() + '](tool:' + t.id + ')';
+    return '[' + String(label || t.title).replace(/[\[\]\n]+/g, ' ').trim() + '](' + (t.article ? 'article:' : 'tool:') + t.id + ')';
   }
 
   // ─── Picker ─────────────────────────────────────────────────────────────
@@ -114,6 +128,7 @@
   var css = ''
     + '.cc-tool-link{font-weight:700;color:#1a6fa8;text-decoration:underline;text-underline-offset:2px;}'
     + '.cc-tool-link::before{content:"↗ ";text-decoration:none;display:inline-block;margin-right:1px;}'
+    + '.cc-article-link::before{content:"📄 ";}'
     + '.cc-tool-link--gone{color:rgba(7,31,53,.55);text-decoration:line-through;font-weight:600;}'
     + '.cc-tool-link--gone::before{content:"";}'
     + '.cc-tool-link--gone em{text-decoration:none;display:inline-block;font-style:italic;font-weight:400;}'
@@ -137,25 +152,30 @@
   var openPicker = null;
   function closePicker() { if (openPicker) { openPicker(); openPicker = null; } }
 
-  function pick(anchor, onPick) {
+  // opts (optional): { items: [{ id, title, core, section }], placeholder,
+  // label, empty } to pick from another list (the library's articles),
+  // grouped by `core` in the order given.
+  function pick(anchor, onPick, opts) {
     closePicker();
     addCss();
+    opts = opts || {};
+    var custom = opts.items || null;
     var box = document.createElement('div');
     box.className = 'cc-tool-pick';
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', 'Link a tool');
-    box.innerHTML = '<input type="search" placeholder="Search tools and portal pages…" aria-label="Search tools" /><div class="cc-tool-pick-list" role="listbox"></div>';
+    box.setAttribute('aria-label', opts.label || 'Link a tool');
+    box.innerHTML = '<input type="search" placeholder="' + esc(opts.placeholder || 'Search tools and portal pages…') + '" aria-label="' + esc(opts.label || 'Search tools') + '" /><div class="cc-tool-pick-list" role="listbox"></div>';
     document.body.appendChild(box);
     var input = box.querySelector('input'), list = box.querySelector('.cc-tool-pick-list');
     var shown = [], active = 0;
 
     function render() {
       var q = input.value.trim().toLowerCase();
-      shown = TOOLS.concat(PAGES).filter(function (t) {
+      shown = (custom || TOOLS.concat(PAGES)).filter(function (t) {
         return !q || (t.title + ' ' + t.core + ' ' + (t.section || '')).toLowerCase().indexOf(q) !== -1;
       });
       // "My portal" first, in PAGES order; tools by core, then A–Z.
-      shown.sort(function (a, b) {
+      if (!custom) shown.sort(function (a, b) {
         return PICK_GROUPS.indexOf(a.core) - PICK_GROUPS.indexOf(b.core)
           || (a.portal ? PAGES.indexOf(a) - PAGES.indexOf(b) : a.title.localeCompare(b.title));
       });
@@ -170,7 +190,7 @@
         h += '<button type="button" role="option" class="cc-tool-pick-opt' + (i === active ? ' is-active' : '') + '" data-i="' + i + '">'
           + esc(t.title) + (t.section ? '<small>' + esc(t.section) + '</small>' : '') + '</button>';
       });
-      list.innerHTML = h || '<p class="cc-tool-pick-empty">No tool matches.</p>';
+      list.innerHTML = h || '<p class="cc-tool-pick-empty">' + esc(opts.empty || 'No tool matches.') + '</p>';
     }
     function place() {
       var r = anchor.getBoundingClientRect();
@@ -238,6 +258,7 @@
     get: get,
     linkify: linkify,
     broken: broken,
+    articleLinks: articleLinks,
     token: token,
     pick: pick,
     insertInto: insertInto

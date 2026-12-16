@@ -675,7 +675,8 @@
     var id = x.key === 'instructions' ? 'alEdInstructions' : 'alEd_' + x.key;
     return '<section class="al-ed-section'+(x.main ? ' al-ed-section--main' : '')+(x.article ? ' al-ed-section--article' : '')+'" data-sec="'+x.key+'">'
       + '<h3 class="al-ed-section-h"><label for="'+id+'">'+esc(x.label)+'</label>'
-      + '<button type="button" class="al-ed-attach" data-tool-link="'+x.key+'" title="Link to a tool on the site (Race Planner, Macro Calculator…)">+ Tool link</button>'
+      + '<button type="button" class="al-ed-attach" data-tool-link="'+x.key+'" title="Link to a tool on the site (Race Planner, Macro Calculator…)">+ Link tool</button>'
+      + '<button type="button" class="al-ed-attach al-ed-attach--next" data-article-link="'+x.key+'" title="Link to an article in this library. The client opens it right in their portal.">+ Link article</button>'
       + '<button type="button" class="al-ed-attach al-ed-attach--next" data-attach="'+x.key+'" title="Upload a PNG, JPG or PDF into this section">+ Image / PDF</button></h3>'
       + '<textarea class="al-input" id="'+id+'" data-section="'+x.key+'"></textarea></section>';
   }).join('');
@@ -941,7 +942,7 @@
   }
 
   // ─── Tool links ─────────────────────────────────────────────────────────
-  // "+ Tool link" puts  [Race Planner](tool:race-planner)  at the cursor. The
+  // "+ Link tool" puts  [Race Planner](tool:race-planner)  at the cursor. The
   // link stores the tool's id, not its URL: shared-tools.js looks the page up
   // each time it's shown, so moving a tool never breaks old assignments.
   $('alEdSections').addEventListener('click', function(e){
@@ -957,6 +958,35 @@
     });
   });
   function brokenToolLinks(text){ return window.CC_TOOLS ? window.CC_TOOLS.broken(text) : []; }
+
+  // "+ Link article" puts  [Title](article:<library id>)  at the cursor. The
+  // client sees a link that opens the article as if they'd opened it from
+  // their To Do's (portal.js openArticle). Only live articles are listed.
+  function articleChoices(){
+    return items.filter(function(i){ return isArticle(i.category) && !i.archived_at && i.id !== editingId; })
+      .map(function(i){
+        var c = CORE_BY_KEY[i.core_key];
+        return { id: i.id, title: i.title || 'Untitled', core: c ? c.label : 'General', section: itemCode(i), article: true, _k: c ? CORE_DEFS.indexOf(c) : 99 };
+      })
+      .sort(function(a, b){ return a._k - b._k || a.title.localeCompare(b.title); });
+  }
+  $('alEdSections').addEventListener('click', function(e){
+    var b = e.target.closest('[data-article-link]'); if (!b) return;
+    if (!window.CC_TOOLS) { toast('The tool list did not load — refresh the page.', true); return; }
+    var ta = secEl(b.getAttribute('data-article-link'));
+    var s = ta.selectionStart, en = ta.selectionEnd;
+    window.CC_TOOLS.pick(b, function(t){
+      try { ta.setSelectionRange(s, en); } catch (err) {}
+      window.CC_TOOLS.insertInto(ta, t);
+      scheduleAutosave();
+      toast('Linked ' + t.title + '. Select text first to use it as the link\'s words.');
+    }, { items: articleChoices(), label: 'Link an article', placeholder: 'Search articles…', empty: 'No article matches.' });
+  });
+  // Article links whose article was deleted, archived or is no longer an Article.
+  function brokenArticleLinks(text){
+    if (!window.CC_TOOLS || !window.CC_TOOLS.articleLinks) return [];
+    return window.CC_TOOLS.articleLinks(text).filter(function(l){ var i = byId(l.id); return !i || i.archived_at || !isArticle(i.category); });
+  }
 
   $('alEdSections').addEventListener('click', function(e){
     var b = e.target.closest('[data-attach]'); if (!b) return;
@@ -1292,10 +1322,30 @@
       + (function(){
         var bad = brokenToolLinks(text);
         return bad.length ? '<p class="al-ed-preview-note" style="color:#c01a38;font-weight:700;">'
-          + esc(plural(bad.length, 'tool link') + ' point' + (bad.length === 1 ? 's' : '') + ' to a tool that is no longer on the site: ' + bad.map(function(x){ return x.label; }).join(', ') + '. Replace with + Tool link.') + '</p>' : '';
+          + esc(plural(bad.length, 'tool link') + ' point' + (bad.length === 1 ? 's' : '') + ' to a tool that is no longer on the site: ' + bad.map(function(x){ return x.label; }).join(', ') + '. Replace with + Link tool.') + '</p>' : '';
+      })()
+      + (function(){
+        var bad = brokenArticleLinks(text);
+        return bad.length ? '<p class="al-ed-preview-note" style="color:#c01a38;font-weight:700;">'
+          + esc(plural(bad.length, 'article link') + ' point' + (bad.length === 1 ? 's' : '') + ' to an article that is archived or gone: ' + bad.map(function(x){ return x.label; }).join(', ') + '. Clients can\'t open ' + (bad.length === 1 ? 'it' : 'them') + '.') + '</p>' : '';
       })()
       + (text ? hwHtml(text) : '<p class="al-ed-preview-note">Nothing written yet — empty sections don\'t show up for the client.</p>');
   }
+  // An article link in the preview opens that article the way the client
+  // will see it, with a way back to the one being edited.
+  $('alEdPreview').addEventListener('click', function(e){
+    var back = e.target.closest('[data-art-back]');
+    if (back) { e.preventDefault(); renderEdPreview(); $('alEdPreview').scrollIntoView({ block: 'nearest' }); return; }
+    var a = e.target.closest('a.cc-article-link'); if (!a) return;
+    e.preventDefault();
+    var i = byId(a.getAttribute('data-article-id'));
+    var text = i ? clientText(i).trim() : '';
+    $('alEdPreview').innerHTML = '<p style="margin:0 0 12px;"><a href="#" data-art-back style="font-weight:700;color:#1a6fa8;">← Back to ' + esc(editorFields().title || 'this assignment') + '</a></p>'
+      + (i ? coverHtml(i.cover_url, 'hw-cover') + '<p class="al-kicker">Article</p><h3 class="al-ed-preview-title">' + esc(i.title || 'Untitled') + '</h3>'
+        + '<p class="al-ed-preview-note">This is how the linked article opens for the client.' + (i.archived_at || !isArticle(i.category) ? ' <strong style="color:#c01a38;">It is archived or no longer an Article, so clients can\'t open it.</strong>' : '') + '</p>'
+        + (text ? hwHtml(text) : '<p class="al-ed-preview-note">This article is empty.</p>')
+        : '<p class="al-ed-preview-note" style="color:#c01a38;font-weight:700;">That article is no longer in the library.</p>');
+  });
   function setEdView(view){
     var preview = view === 'preview';
     $('alEdPreviewBtn').setAttribute('aria-pressed', String(preview));
