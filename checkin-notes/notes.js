@@ -1169,21 +1169,24 @@
         + head('<h2 class="cn-name">' + esc(c.name) + '</h2>',
           '<span class="cn-chip cn-chip--cancel" title="' + (ct && !isNaN(ct) ? 'Cancelled ' + esc(slashDateTime(ct)) : 'Cancelled') + '">Didn’t meet</span>',
           '<span class="cn-status" data-status></span>'
-          + '<button type="button" class="cn-archbtn" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button>')
+          + '<button type="button" class="cn-archbtn cn-undo" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button>')
         + '</div>';
     }
     // Checked in: the full row, folded to its name line. Click the name to
     // open it again; Undo takes the check-in back.
     var checked = isArchived(c.id);
     var at = checked && n.archived_at ? new Date(n.archived_at) : null;
-    var doneChip = checked ? '<span class="cn-chip cn-chip--done">✓ Checked in' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>' : '';
+    // Your side, kept small so it doesn't read like their green "Checked in" chip.
+    var okAt = at && !isNaN(at);
+    var doneChip = checked ? '<span class="cn-done" title="' + (okAt ? 'You checked in ' + esc(slashDateTime(at)) : 'You checked in') + '">✓ Done'
+      + (okAt ? ' ' + esc(at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }) : slashDateTime(at)) : '') + '</span>' : '';
     var folded = rowIsFolded(c.id);
     var h = '<div class="cn-row' + (checked ? ' is-checked' : '') + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
       + head('<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
         + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>', mine,
         '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
         + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins" title="Open their check-ins in the client portal">Check-ins →</a>'
-        + (checked ? doneChip + '<button type="button" class="cn-archbtn" data-archive="0" title="Not done after all: take the check-in back">Undo</button>'
+        + (checked ? doneChip + '<button type="button" class="cn-archbtn cn-undo" data-archive="0" title="Not done after all: take the check-in back">Undo</button>'
           : '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
           + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>'));
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
