@@ -252,6 +252,7 @@
     if (window.CheckinAssign) window.CheckinAssign.start(sb, {   // assign.js
       programWeek: function(id){ var pw = programWeek(id); return pw && pw.num || null; },
       status: setStatus,
+      assigned: addReviewObjective,
       auditClosed: function(){ $('cnAuditBtn').setAttribute('aria-expanded', 'false'); }
     });
     renderCalBar();
@@ -498,6 +499,27 @@
     if (tpta) tpta.value = p.talking_points;
     clearTimeout(prepTimers[id]); delete prepTimers[id];
     savePrep(id);
+    refreshTpList(id);
+    queueSave(id, 0);
+  }
+
+  // Assigning homework from the Assignments strip (or the audit) adds
+  // "Review assignment G.2" to that client's Coach's Objectives for the week
+  // on screen, so it's checked on the next call.
+  function addReviewObjective(id, code, title){
+    var text = 'Review assignment ' + (code || title);
+    var n = noteFor(id), key = tpKey(text);
+    var items = objItems(n.coach_objectives);
+    if (items.some(function(i){ return tpKey(i.text) === key; })) return;
+    items.push({ text: text, done: false });
+    n.coach_objectives = objSerialize(items);
+    var ta = document.querySelector('.cn-row[data-client="' + id + '"] [data-field="coach_objectives"]');
+    if (ta) {
+      ta.value = n.coach_objectives;
+      if (window.ccTodoBox) window.ccTodoBox.sync(ta);
+      var cp = ta.closest('.cn-field').querySelector('[data-copy]');
+      if (cp) cp.remove();
+    }
     refreshTpList(id);
     queueSave(id, 0);
   }
