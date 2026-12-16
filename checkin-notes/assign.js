@@ -219,6 +219,7 @@
     busy[cid] = false;
     if (r.error) { if (opts.status) opts.status(cid, 'Not assigned — ' + r.error.message, true); refresh(cid); return; }
     (hw[cid] = hw[cid] || []).unshift(r.data);
+    if (opts.assigned) opts.assigned(cid, code, i.title);
     if (opts.status) opts.status(cid, 'Assigned ' + (code || i.title) + ' · it’s on their To Do’s');
     refresh(cid);
   }

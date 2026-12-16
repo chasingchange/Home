@@ -119,10 +119,17 @@
   var timeEditing = null; // client_id whose time editor is open
   var ROW_FOLD_KEY = 'cn-row-fold-v1';
   var rowFold = (function(){ try { var o = JSON.parse(localStorage.getItem(ROW_FOLD_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } })(); // 'week|client' -> true while folded
-  function rowIsFolded(id){ return !String($('cnSearch').value || '').trim() && !!rowFold[week + '|' + id]; }
+  // A checked-in client starts folded; the coach can still open it (archOpen).
+  var archOpen = {};  // 'week|client' -> true while a checked-in row is open
+  function rowIsFolded(id){
+    if (String($('cnSearch').value || '').trim()) return false;
+    if (isArchived(id)) return !archOpen[week + '|' + id];
+    return !!rowFold[week + '|' + id];
+  }
   function setRowFold(row, fold){
     var id = row.getAttribute('data-client');
-    if (fold) rowFold[week + '|' + id] = true; else delete rowFold[week + '|' + id];
+    if (row.classList.contains('is-checked')) { if (fold) delete archOpen[week + '|' + id]; else archOpen[week + '|' + id] = true; }
+    else if (fold) rowFold[week + '|' + id] = true; else delete rowFold[week + '|' + id];
     var cutoff = new Date(Date.now() - 70 * 864e5).toISOString().slice(0, 10);
     Object.keys(rowFold).forEach(function(k){ if (k.split('|')[0] < cutoff) delete rowFold[k]; });
     try { localStorage.setItem(ROW_FOLD_KEY, JSON.stringify(rowFold)); } catch (e) { /* storage off */ }
@@ -252,6 +259,7 @@
     if (window.CheckinAssign) window.CheckinAssign.start(sb, {   // assign.js
       programWeek: function(id){ var pw = programWeek(id); return pw && pw.num || null; },
       status: setStatus,
+      assigned: addReviewObjective,
       auditClosed: function(){ $('cnAuditBtn').setAttribute('aria-expanded', 'false'); }
     });
     renderCalBar();
@@ -417,13 +425,25 @@
 
   // ─── Talking points → Coach's Objectives. Each bullet Claude suggests has
   // a box; ticking it adds the bullet to the client's Objectives for the
-  // week (as an open item), unticking takes it back out. A box shows ticked
-  // whenever that bullet is already in their Objectives, so nothing extra
-  // is stored.
+  // week (as an open item) and takes it out of the talking points for good,
+  // so it doesn't come back even after it's reworded in Objectives. A line
+  // like "(from meeting on Dec 2)" is a note about where the points came
+  // from, not a point: it shows as small grey text with no box.
+  var TP_BULLET = /^\s*(?:[•*\-–]|\d+[.)]|☐|☑|\[[ x]\])\s*/i;
+  function tpIsNote(line){
+    var t = String(line || '').replace(TP_BULLET, '').trim();
+    return /^\(.*\)$/.test(t) || /^\(?\s*(?:from|based on|source:?)\s+(?:the\s+|your\s+|last\s+)?(?:meeting|call|session|fathom)\b/i.test(t);
+  }
+  function tpLines(text){
+    return String(text || '').split('\n').map(function(raw){
+      return { raw: raw, text: raw.replace(TP_BULLET, '').trim(), note: tpIsNote(raw) };
+    }).filter(function(l){ return l.text; });
+  }
   function tpItems(text){
-    return String(text || '').split('\n').map(function(line){
-      return line.replace(/^\s*(?:[•*\-–]|\d+[.)]|☐|☑|\[[ x]\])\s*/i, '').trim();
-    }).filter(Boolean);
+    return tpLines(text).filter(function(l){ return !l.note; }).map(function(l){ return l.text; });
+  }
+  function tpNotes(text){
+    return tpLines(text).filter(function(l){ return l.note; }).map(function(l){ return l.text.replace(/^\((.*)\)$/, '$1').trim(); });
   }
   function tpKey(s){ return bcNorm(s).replace(/^(☐|☑|\[[ x]\])\s*/i, ''); }
   function objItems(text){
@@ -439,27 +459,32 @@
     return objItems(noteFor(id).coach_objectives).some(function(i){ return tpKey(i.text) === key; });
   }
   function tpListHtml(id){
-    var items = tpItems(prep[id] && prep[id].talking_points);
-    if (!items.length) return '';
-    return '<p class="cn-tp-help">Tick a point to add it to Coach’s Objectives.</p><ul class="cn-tp-list">'
-      + items.map(function(t, i){
-        var on = tpInObjectives(id, t);
-        return '<li class="cn-tp-item' + (on ? ' is-moved' : '') + '"><label>'
-          + '<input type="checkbox" data-tp-move="' + i + '"' + (on ? ' checked' : '') + ' />'
-          + '<span>' + esc(t) + '</span>' + (on ? '<span class="cn-tp-tag">in Objectives</span>' : '') + '</label></li>';
-      }).join('') + '</ul>';
+    var text = prep[id] && prep[id].talking_points;
+    var all = tpItems(text), notes = tpNotes(text);
+    if (!all.length && !notes.length) return '';
+    // Points already in Objectives (moved before this change) stay hidden.
+    var shown = all.map(function(t, i){ return { t: t, i: i }; }).filter(function(x){ return !tpInObjectives(id, x.t); });
+    var h = shown.length
+      ? '<p class="cn-tp-help">Tick a point to move it to Coach’s Objectives.</p><ul class="cn-tp-list">'
+        + shown.map(function(x){
+          return '<li class="cn-tp-item"><label><input type="checkbox" data-tp-move="' + x.i + '" />'
+            + '<span>' + esc(x.t) + '</span></label></li>';
+        }).join('') + '</ul>'
+      : '<p class="cn-tp-help">All talking points are in Coach’s Objectives.</p>';
+    if (notes.length) h += notes.map(function(n){ return '<p class="cn-tp-note">' + esc(n) + '</p>'; }).join('');
+    return h;
   }
   function refreshTpList(id){
     var el = document.querySelector('.cn-row[data-client="' + id + '"] [data-tp-list]');
     if (el) el.innerHTML = tpListHtml(id);
   }
-  function tpMove(id, idx, on){
-    var text = tpItems(prep[id] && prep[id].talking_points)[idx];
+  function tpMove(id, idx){
+    var p = prep[id];
+    var text = tpItems(p && p.talking_points)[idx];
     if (!text) return;
     var n = noteFor(id), key = tpKey(text);
     var items = objItems(n.coach_objectives);
-    if (on) { if (!items.some(function(i){ return tpKey(i.text) === key; })) items.push({ text: text, done: false }); }
-    else items = items.filter(function(i){ return tpKey(i.text) !== key; });
+    if (!items.some(function(i){ return tpKey(i.text) === key; })) items.push({ text: text, done: false });
     n.coach_objectives = objSerialize(items);
     var ta = document.querySelector('.cn-row[data-client="' + id + '"] [data-field="coach_objectives"]');
     if (ta) {
@@ -468,6 +493,39 @@
       // The "Copy unfinished" button only makes sense on an empty list.
       var cp = ta.closest('.cn-field').querySelector('[data-copy]');
       if (cp && n.coach_objectives.trim()) cp.remove();
+    }
+    // Take the point out of the talking points themselves.
+    var k = -1;
+    p.talking_points = String(p.talking_points || '').split('\n').filter(function(raw){
+      var t = raw.replace(TP_BULLET, '').trim();
+      if (!t || tpIsNote(raw)) return true;
+      k++;
+      return k !== idx;
+    }).join('\n').replace(/^\n+|\n+$/g, '');
+    var tpta = document.querySelector('.cn-row[data-client="' + id + '"] [data-prep]');
+    if (tpta) tpta.value = p.talking_points;
+    clearTimeout(prepTimers[id]); delete prepTimers[id];
+    savePrep(id);
+    refreshTpList(id);
+    queueSave(id, 0);
+  }
+
+  // Assigning homework from the Assignments strip (or the audit) adds
+  // "Review assignment G.2" to that client's Coach's Objectives for the week
+  // on screen, so it's checked on the next call.
+  function addReviewObjective(id, code, title){
+    var text = 'Review assignment ' + (code || title);
+    var n = noteFor(id), key = tpKey(text);
+    var items = objItems(n.coach_objectives);
+    if (items.some(function(i){ return tpKey(i.text) === key; })) return;
+    items.push({ text: text, done: false });
+    n.coach_objectives = objSerialize(items);
+    var ta = document.querySelector('.cn-row[data-client="' + id + '"] [data-field="coach_objectives"]');
+    if (ta) {
+      ta.value = n.coach_objectives;
+      if (window.ccTodoBox) window.ccTodoBox.sync(ta);
+      var cp = ta.closest('.cn-field').querySelector('[data-copy]');
+      if (cp) cp.remove();
     }
     refreshTpList(id);
     queueSave(id, 0);
@@ -1114,23 +1172,20 @@
           + '<button type="button" class="cn-archbtn" data-cancel="0" title="We’re meeting after all: bring the check-in back">Undo</button>')
         + '</div>';
     }
-    if (isArchived(c.id)) {
-      var at = n.archived_at ? new Date(n.archived_at) : null;
-      return '<div class="cn-row is-archived" data-client="' + esc(c.id) + '">'
-        + head('<h2 class="cn-name">' + esc(c.name) + '</h2>', mine,
-          '<span class="cn-status" data-status></span>'
-          + '<span class="cn-chip cn-chip--done">✓ Checked in' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>'
-          + '<button type="button" class="cn-archbtn" data-archive="0">Reopen</button>')
-        + '</div>';
-    }
+    // Checked in: the full row, folded to its name line. Click the name to
+    // open it again; Undo takes the check-in back.
+    var checked = isArchived(c.id);
+    var at = checked && n.archived_at ? new Date(n.archived_at) : null;
+    var doneChip = checked ? '<span class="cn-chip cn-chip--done">✓ Checked in' + (at && !isNaN(at) ? ' ' + esc(slashDateTime(at)) : '') + '</span>' : '';
     var folded = rowIsFolded(c.id);
-    var h = '<div class="cn-row' + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
+    var h = '<div class="cn-row' + (checked ? ' is-checked' : '') + (folded ? ' is-folded' : '') + '" data-client="' + esc(c.id) + '">'
       + head('<h2 class="cn-name"><button type="button" class="cn-row-toggle" data-row-toggle aria-expanded="' + !folded + '" title="Fold / unfold">'
         + '<span class="cn-day-caret" aria-hidden="true"></span>' + esc(c.name) + '</button></h2>', mine,
         '<span class="cn-status" data-status>' + (pending[c.id] ? 'Unsaved' : '') + '</span>'
         + '<a class="cn-row-link" href="../client-portal/?client=' + encodeURIComponent(c.id) + '#checkins" title="Open their check-ins in the client portal">Check-ins →</a>'
-        + '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
-        + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>');
+        + (checked ? doneChip + '<button type="button" class="cn-archbtn" data-archive="0" title="Not done after all: take the check-in back">Undo</button>'
+          : '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
+          + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>'));
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
@@ -1148,7 +1203,7 @@
     h += '</section><section class="cn-mine">';
     var tp = prep[c.id];
     var tpId = 'cn_' + c.id + '_tp';
-    var hasTp = tpItems(tp && tp.talking_points).length > 0;
+    var hasTp = tpLines(tp && tp.talking_points).length > 0;
     h += '<div class="cn-field cn-claude"><label class="cn-label" for="' + esc(tpId) + '">Claude’s talking points'
       + (tp && tp.source_url ? ' <a class="cn-minilink" href="' + esc(tp.source_url) + '" target="_blank" rel="noopener">' + esc(tp.source_title || 'source') + '</a>' : '')
       + ' <span class="cn-hint">only you see these</span></label>'
@@ -1171,9 +1226,11 @@
     h += '</div>';
     // Done with this client: closes their check-in for the week (same as
     // Archive) and jumps to the next open client.
-    h += '<div class="cn-done-wrap"><button type="button" class="cn-donebtn" data-checked-in title="Done with this check-in: fold it to one line and move to the next client">'
+    h += checked
+      ? '<div class="cn-done-wrap">' + doneChip + '<span class="cn-hint">' + esc(c.name.split(' ')[0]) + ' sees this on their Check-ins tab.</span></div>'
+      : '<div class="cn-done-wrap"><button type="button" class="cn-donebtn" data-checked-in title="Done with this check-in: fold it to one line and move to the next client">'
       + '<span aria-hidden="true">✓</span> Coach checked in</button>'
-      + '<span class="cn-hint">Folds ' + esc(c.name.split(' ')[0]) + ' up and opens the next client.</span></div>';
+      + '<span class="cn-hint">Folds ' + esc(c.name.split(' ')[0]) + ' up, shows them you checked in, and opens the next client.</span></div>';
     if (onNotion[c.id] && bridgeCols && hasNote(n)) {
       var copied = n.notion_pushed_at && n.updated_at && new Date(n.notion_pushed_at) >= new Date(n.updated_at);
       h += '<p class="cn-hint cn-notion-state">' + (copied ? 'In their Notion Check In ✓' : 'Copies to their Notion Check In on the next sync') + '</p>';
@@ -1229,7 +1286,7 @@
 
   $('cnList').addEventListener('change', function(e){
     var mv = e.target.closest('[data-tp-move]');
-    if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move'), mv.checked); return; }
+    if (mv) { tpMove(mv.closest('[data-client]').getAttribute('data-client'), +mv.getAttribute('data-tp-move')); return; }
     var box = e.target.closest('[data-flag]'); if (!box) return;
     var id = box.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[box.getAttribute('data-flag')] = box.checked;
@@ -1430,13 +1487,13 @@
   $('cnShowInactive').addEventListener('change', renderList);
   // Fold every open client this week, or unfold them all if they're all folded.
   $('cnFoldAll').addEventListener('click', function(){
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived)'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived):not(.is-checked)'));
     var fold = rows.some(function(r){ return !r.classList.contains('is-folded'); });
     rows.forEach(function(r){ setRowFold(r, fold); });
     syncFoldAll();
   });
   function syncFoldAll(){
-    var rows = document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived)');
+    var rows = document.querySelectorAll('#cnList .cn-row[data-client]:not(.is-archived):not(.is-checked)');
     var anyOpen = Array.prototype.some.call(rows, function(r){ return !r.classList.contains('is-folded'); });
     $('cnFoldAll').textContent = rows.length && !anyOpen ? 'Unfold all' : 'Fold all';
   }
