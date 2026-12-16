@@ -17,7 +17,11 @@
 //       type: text | long | select | tags | check | number | money | date | url | calc
 //     groupBy?: column key (a select) — items are grouped under its options
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
-//     actions?: [{ label, run(api) }]
+//     actions?: [{ label, run(api, button) }]
+//     importable?: { template:[[…row]], hint? } — the coach gets an
+//       "Import CSV / Excel" button (shared-sheet-import.js must be loaded).
+//       Columns match the file's headers by key, label or column `aliases`;
+//       rows whose title matches an existing item update it, the rest are added.
 //     empty, foot? }
 (function(){
   var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
@@ -86,6 +90,18 @@
         if (v && v !== label(c)) { st.labels[c.key] = v === c.label ? '' : v; changed = true; }
       }
       if (changed) { render(); return saveLabels(); }
+    } });
+    if (def.importable && ctx.isCoach && window.CCSheet) actions.push({ label:'Import CSV / Excel', run:function(api, btn){
+      var fields = cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){ return { key:c.key, label:label(c), aliases:c.aliases || [] }; });
+      window.CCSheet.panel(btn, {
+        title:'Import ' + def.title,
+        hint: def.importable.hint || 'Pick a CSV or Excel file. The first row should name the columns; only the ' + label(titleCol()) + ' column is required.',
+        fields: fields,
+        modes: true,
+        addNote: 'items with the same name are updated',
+        template: { name: def.key + '-template.csv', rows: def.importable.template || [fields.map(function(f){ return f.label; })] },
+        onFile: importFile
+      });
     } });
     views.forEach(function(v, i){ if (v.key === saved) st.view = i; });
 
@@ -285,6 +301,70 @@
       render();
     }
 
+    // ─── import (CSV / Excel) ─────────────────────────────────────────
+    function cellValue(c, v){
+      switch (c.type) {
+        case 'check': return window.CCSheet.truthy(v);
+        case 'select': return window.CCSheet.option(v, c.options || []);
+        case 'number': case 'money': { var n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; }
+        case 'tags': return String(v).split(/[,;]+/).map(function(t){ return t.trim(); }).filter(Boolean);
+        default: return v;
+      }
+    }
+    function nameKey(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+
+    async function importFile(file, mode, say){
+      var tk = titleCol().key;
+      var fields = cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){ return { key:c.key, label:label(c), aliases:c.aliases || [] }; });
+      var res = window.CCSheet.records(await window.CCSheet.read(file), fields);
+      if (res.matched.indexOf(tk) === -1)
+        throw new Error('Couldn’t find a “' + label(titleCol()) + '” column. Name the first row’s columns like the template.');
+      // One entry per name (a name twice in the file: later cells fill in).
+      var byName = {}, order = [];
+      res.records.forEach(function(r){
+        var name = String(r[tk] || '').trim(); if (!name) return;
+        var d = {};
+        res.matched.forEach(function(k){
+          var c = cols.filter(function(x){ return x.key === k; })[0];
+          if (!c || r[k] === '') return;
+          d[k] = k === tk ? name : cellValue(c, r[k]);
+        });
+        var key = nameKey(name);
+        if (!byName[key]) { byName[key] = d; order.push(key); } else Object.assign(byName[key], d);
+      });
+      if (!order.length) throw new Error('No rows with a ' + label(titleCol()) + ' in that file.');
+
+      say('Saving ' + order.length + ' item' + (order.length === 1 ? '' : 's') + '…');
+      if (mode === 'replace') {
+        var del = await ctx.sb.from('client_list_items').delete().eq('client_id', ctx.clientId).eq('list_key', def.key);
+        if (del.error) throw new Error('Couldn’t clear the list: ' + del.error.message);
+        st.items = [];
+      }
+      var existing = {};
+      st.items.forEach(function(it){ var k = nameKey(it.data[tk]); if (k && !existing[k]) existing[k] = it; });
+      var updates = [], inserts = [];
+      var pos = st.items.reduce(function(m, it){ return Math.max(m, it.position || 0); }, 0);
+      order.forEach(function(k){
+        var d = byName[k], it = existing[k];
+        if (it) { delete d[tk]; Object.assign(it.data, d); updates.push(it); return; }   // keeps the name as it's written here
+        var data = {};
+        cols.forEach(function(c){ if (c.type === 'tags') data[c.key] = []; else if (c.type === 'check') data[c.key] = false; });
+        inserts.push({ client_id:ctx.clientId, list_key:def.key, data:Object.assign(data, d), position:++pos, created_by:ctx.userId });
+      });
+      for (var i = 0; i < inserts.length; i += 200) {
+        var ins = await ctx.sb.from('client_list_items').insert(inserts.slice(i, i + 200));
+        if (ins.error) throw new Error('Couldn’t add the items: ' + ins.error.message);
+      }
+      var bad = (await Promise.all(updates.map(function(it){
+        return ctx.sb.from('client_list_items').update({ data:it.data }).eq('id', it.id);
+      }))).filter(function(r){ return r.error; });
+      await load();
+      var parts = [];
+      if (inserts.length) parts.push(inserts.length + ' added');
+      if (updates.length) parts.push(updates.length + ' updated');
+      status('Imported ' + file.name + ': ' + parts.join(', ') + '.' + (bad.length ? ' ' + bad.length + ' couldn’t be updated: ' + bad[0].error.message : ''), !!bad.length);
+    }
+
     async function saveLabels(){
       markSaving();
       var r = await ctx.sb.from('client_list_settings')
@@ -376,7 +456,7 @@
       if (a) {
         var act = actions[+a.getAttribute('data-cl-action')];
         a.disabled = true;
-        Promise.resolve(act.run(api)).catch(function(err){ status(err.message, true); }).then(function(){ a.disabled = false; });
+        Promise.resolve(act.run(api, a)).catch(function(err){ status(err.message, true); }).then(function(){ a.disabled = false; });
       }
     });
 
