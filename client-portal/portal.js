@@ -4561,6 +4561,7 @@
     var core = goal ? goal.coreKey : (goalsUi.core || '');
     radios.forEach(function(r){ r.checked = r.value === core; });
     $('cpGoalFormDelete').hidden = !goal;
+    geNudgeHide(); geNudgeDone = false;
     geStatusPaint(); geCrumbPaint();
     clearTimeout(goalFormTimer);
     $('cpGoalFormOverlay').classList.remove('is-closing');
@@ -4591,10 +4592,53 @@
     if (await deleteGoal(goal)) closeGoalForm();
   });
 
+  // On Save, a goal with no to-dos or no deadline asks once whether the editor
+  // would like to add them. "Save without" saves it as it is.
+  var geNudgeDone = false;
+  function geNudgeHide(){ $('cpGoalNudge').hidden = true; }
+  function geMissing(){
+    var goal = goalEditingId && goalById(goalEditingId);
+    var hasTodo = !!($('cpGoalMsInput').value.trim() || goalFormMs.length || goalFormNew.length || (goal && goalTodos(goal).length));
+    return { todo: !hasTodo, date: !$('cpGoalDate').value };
+  }
+  function geWant(el, focusEl){
+    el.classList.remove('cp-ge-want'); void el.offsetWidth; el.classList.add('cp-ge-want');
+    setTimeout(function(){ el.classList.remove('cp-ge-want'); }, 2100);
+    el.scrollIntoView({ behavior: hwReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    (focusEl || el).focus({ preventScroll: true });
+  }
+  $('cpGoalNudgeTodo').addEventListener('click', function(){
+    geNudgeHide();
+    geWant($('cpGoalMsInput').closest('.cp-gl-form-ms-add'), $('cpGoalMsInput'));
+  });
+  $('cpGoalNudgeDate').addEventListener('click', function(){
+    geNudgeHide();
+    var d = $('cpGoalDate');
+    geWant(d.closest('.cp-goal-form-field'), d);
+    try { if (d.showPicker) d.showPicker(); } catch (err) {}
+  });
+  $('cpGoalNudgeSkip').addEventListener('click', function(){
+    geNudgeHide();
+    $('cpGoalFormSave').click();
+  });
+
   $('cpGoalFormSave').addEventListener('click', async function(){
     var title = $('cpGoalTitle').value.trim();
     if (!title) { $('cpGoalTitle').focus(); return; }
     if (!viewingClientId) return;
+    var miss = geMissing();
+    if (!geNudgeDone && $('cpGoalStatus').value !== 'achieved' && (miss.todo || miss.date)) {
+      $('cpGoalNudgeText').textContent = miss.todo && miss.date
+        ? 'This goal has no to-dos or deadline yet. Would you like to add a to-do or set a deadline?'
+        : miss.todo ? 'This goal has no to-dos yet. Would you like to add one?'
+        : 'This goal has no deadline yet. Would you like to set one?';
+      $('cpGoalNudgeTodo').hidden = !miss.todo;
+      $('cpGoalNudgeDate').hidden = !miss.date;
+      $('cpGoalNudge').hidden = false;
+      geNudgeDone = true;
+      return;
+    }
+    geNudgeHide();
     var clientId = viewingClientId;
 
     // A to-do typed but not yet added still counts.
