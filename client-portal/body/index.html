@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../shared.css" />
-    <link rel="stylesheet" href="../core-lists.css?v=20261217b" />
+    <link rel="stylesheet" href="../core-lists.css?v=20261217c" />
     <link rel="stylesheet" href="../../strong-analysis/strong.css?v=20261213a" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
@@ -614,8 +614,8 @@
 
       <!-- Two top-level navigators, each with its own sub-tabs:
              Fitness   → Training Week, Cardio, Strong, Trainerize (opens Trainerize)
-             Nutrition → Meal Plans, Cook Book, Grocery List
-           The choice is kept in the URL hash (#fitness, #nutrition/cookbook…). -->
+             Nutrition → Cook Book, Meal Plans, Grocery List
+           The choice is kept in the URL hash (#fitness, #nutrition/mealplans…). -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
         <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Fitness</button>
         <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Nutrition</button>
@@ -713,12 +713,12 @@
       <section class="nt-card" id="ntCard" hidden></section>
 
       <nav class="bd-sub" role="tablist" aria-label="Nutrition">
-        <button type="button" class="bd-subtab is-active" data-body-sub="mealplans" role="tab" aria-selected="true">Meal Plans</button>
-        <button type="button" class="bd-subtab" data-body-sub="cookbook" role="tab" aria-selected="false">Cook Book</button>
+        <button type="button" class="bd-subtab is-active" data-body-sub="cookbook" role="tab" aria-selected="true">Cook Book</button>
+        <button type="button" class="bd-subtab" data-body-sub="mealplans" role="tab" aria-selected="false">Meal Plans</button>
         <button type="button" class="bd-subtab" data-body-sub="grocery" role="tab" aria-selected="false">Grocery List</button>
       </nav>
 
-      <div class="bd-subpanel" data-sub-panel="cookbook" hidden>
+      <div class="bd-subpanel" data-sub-panel="cookbook">
       <!-- COOK BOOK (client_cookbooks.sections: client-portal/body/cookbook.js) -->
       <section class="cb-section" id="cbSection" hidden>
         <div class="cb-head">
@@ -743,7 +743,7 @@
         </div>
       </div>
       </div>
-      <div class="bd-subpanel" data-sub-panel="mealplans">
+      <div class="bd-subpanel" data-sub-panel="mealplans" hidden>
       <!-- MEAL PLANS (client_meal_plans: scripts/client_meal_plans.sql) -->
       <section class="mp-section" id="mpSection">
         <div class="mp-section-head"><div>
@@ -793,12 +793,12 @@
     <script>
     (function(){
       // Body navigator: Fitness / Nutrition, each with sub-tabs, remembered in
-      // the URL hash (#nutrition/cookbook) so a refresh or a shared link lands
+      // the URL hash (#nutrition/mealplans) so a refresh or a shared link lands
       // on the same place. Old single-tab hashes (#mealplans, #grocery,
       // #cookbook) still work.
-      var SUBS = { fitness:['training','cardio','strong'], nutrition:['mealplans','cookbook','grocery'] };
+      var SUBS = { fitness:['training','cardio','strong'], nutrition:['cookbook','mealplans','grocery'] };
       var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
-      var last = { fitness:'training', nutrition:'mealplans' };
+      var last = { fitness:'training', nutrition:'cookbook' };
       function parse(h){
         h = LEGACY[h] || h;
         var parts = h.split('/'), top = SUBS[parts[0]] ? parts[0] : 'fitness';
@@ -1209,7 +1209,7 @@
     })();
     </script>
     <script src="../../shared-sheet-import.js?v=20261217a"></script>
-    <script src="../core-lists.js?v=20261217b"></script>
+    <script src="../core-lists.js?v=20261217c"></script>
     <script src="../../shared-race-log.js?v=20261217a"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
@@ -1681,6 +1681,7 @@
         key:'grocery', kicker:'Nutrition', title:'Master Grocery List',
         desc:'Your go-to foods, so stocking the kitchen is quick and the cart stays on plan. Tick Have when it’s in the kitchen and it gets crossed off.',
         doneBy:'have', linkBy:'link', filters:true, sortable:true,
+        choicesLabel:'Edit categories & colors',
         sections:[
           { key:'all', label:'All groceries' },
           { key:'category', label:'By category', groupBy:'category' },
@@ -1690,8 +1691,8 @@
           { key:'name', label:'Item', type:'text', title:true, placeholder:'e.g. Chicken breast', w:'minmax(0,2.2fr)', aliases:['Food','Grocery','Product','Name','Item name','Ingredient'] },
           { key:'link', label:'Link', type:'url', compact:true, w:'minmax(0,1fr)', aliases:['URL','Product link','Item link','Link to item','Where to buy','Store link','Website','Web link'] },
           { key:'have', label:'Have', type:'check', w:'64px', filterable:true, filterLabels:['Have','Don’t have'], filterAll:'Have & don’t have', aliases:['Have it','In stock','Got','Stocked','In kitchen'] },
-          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, addable:true, filterable:true, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
-          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], colors:CADENCE_COLORS, addable:true, filterable:true, w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
+          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, addable:true, editChoices:true, filterable:true, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
+          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], colors:CADENCE_COLORS, addable:true, editChoices:true, filterable:true, w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
         ],
         // Coach: "Import CSV / Excel" (shared-sheet-import.js).
         importable:{

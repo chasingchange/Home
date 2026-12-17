@@ -170,3 +170,25 @@ select.cl-in.is-colored{border-radius:8px;}
   .cl-colbar{display:flex;}
   .cl-section .cl-link{padding:2px 4px;}
 }
+
+/* Choices editor (editChoices): rename, add, remove, reorder, recolour. */
+.cl-mini--primary{background:#071f35;color:#fff;border-color:#071f35;}
+.cl-mini--primary:hover{background:#0d3254;}
+.cl-modal{position:fixed;inset:0;z-index:10001;background:rgba(7,31,53,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto;font-family:"Muli","Mulish",system-ui,sans-serif;color:#071f35;}
+.cl-dialog{position:relative;width:100%;max-width:520px;box-sizing:border-box;background:#fff;border-radius:18px;padding:24px;box-shadow:0 24px 60px rgba(7,31,53,.3);}
+.cl-dialog-h{font-family:"Raleway",sans-serif;font-weight:800;font-size:20px;margin:0 32px 4px 0;}
+.cl-dialog-sub{margin:0 0 12px;font-size:14px;color:rgba(7,31,53,.65);}
+.cl-dialog-x{all:unset;cursor:pointer;position:absolute;top:16px;right:18px;font-size:18px;color:rgba(7,31,53,.5);padding:4px;}
+.cl-dialog-x:hover{color:#071f35;}
+.cl-dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+.cl-ch-col{margin-top:12px;}
+.cl-ch-col .cl-add{margin-top:6px;}
+.cl-ch-row{display:flex;align-items:center;gap:6px;margin-top:6px;}
+.cl-ch-sw{position:relative;flex:none;width:30px;height:30px;border-radius:9px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(7,31,53,.15);}
+.cl-ch-sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;}
+.cl-ch-sw:focus-within{outline:2px solid #071f35;outline-offset:2px;}
+.cl-ch-name{flex:1;min-width:0;border-color:rgba(7,31,53,.14);}
+.cl-ch-btn{all:unset;cursor:pointer;flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-size:15px;font-weight:800;color:rgba(7,31,53,.6);}
+.cl-ch-btn:hover{background:#f1f1f4;color:#071f35;}
+.cl-ch-btn:focus-visible{outline:2px solid #071f35;}
+.cl-ch-btn[disabled]{opacity:.25;cursor:default;background:none;}

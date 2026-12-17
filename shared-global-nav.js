@@ -72,7 +72,7 @@
   // rename a tool there, not here. Pages that don't load it get it here.
   if (!window.CC_TOOLS) {
     const toolsScript = document.createElement("script");
-    toolsScript.src = `${root}shared-tools.js?v=20261217a`;
+    toolsScript.src = `${root}shared-tools.js?v=20261217b`;
     toolsScript.addEventListener("load", () => {
       const open = nav.querySelector(".cc-global-nav-core.is-active");
       if (open && open.dataset.core) renderCoreMegaMenu(open.dataset.core);
