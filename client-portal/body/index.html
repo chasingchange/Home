@@ -104,8 +104,6 @@
       .rc-actions{display:flex;gap:8px;flex-wrap:wrap;}
       .rt-btn--danger{color:#c92a2a;border-color:rgba(201,42,42,.35);}
       .rt-btn--danger:hover{border-color:#c92a2a;}
-      .rt-btn--tz.is-on{background:#2b8a3e;border-color:#2b8a3e;color:#fff;}
-      .rc-tz{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:4px 10px;border-radius:999px;background:rgba(43,138,62,.12);color:#2b8a3e;font-size:12px;font-weight:800;}
       .rc-cal-status{margin-top:12px;color:rgba(7,31,53,.6);font-weight:600;line-height:1.5;}
       .rc-cal-status.is-ok{color:#2b8a3e;}
       .rc-cal-status a{color:inherit;}
@@ -143,6 +141,8 @@
       .rc-act:hover{border-color:rgba(7,31,53,.4);}
       .rc-act:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .rc-act--done.is-on{background:#2f8a3a;border-color:#2f8a3a;color:#fff;}
+      .rc-act--tz.is-on{background:#1f6feb;border-color:#1f6feb;color:#fff;}
+      .rc-tz-tag{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(31,111,235,.12);color:#1f6feb;font-size:11px;font-weight:800;white-space:nowrap;}
       .rc-act--save{background:#071f35;border-color:#071f35;color:#fff;}
       .rc-edit{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin:0;}
       .rc-edit-l{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:rgba(7,31,53,.6);}
@@ -555,10 +555,8 @@
             <p class="cp-kicker">Fitness · Cardio</p>
             <h2 class="cp-card-title" style="margin-top:6px;" id="rcTitle">Race plan</h2>
             <p class="rt-sub" id="rcSub">Your running plan, week by week.</p>
-            <p class="rc-tz" id="rcTz" hidden></p>
           </div>
           <div class="rc-actions">
-            <button type="button" class="rt-btn rt-btn--tz" id="rcTzBtn" aria-pressed="false" hidden>Mark on Trainerize</button>
             <button type="button" class="rt-btn rt-btn--primary" id="rcCalSync" hidden>Sync calendar</button>
             <button type="button" class="rt-btn rt-btn--danger" id="rcCalErase" hidden>Erase runs…</button>
             <a class="rt-btn" id="rcEdit" href="../../race-planner/" hidden>Edit in Race Planner</a>
@@ -1706,38 +1704,6 @@
       calSync.addEventListener('click', cal.sync);
       calErase.addEventListener('click', cal.erase);
 
-      // "On Trainerize": the coach notes that this plan has been put into
-      // Trainerize (plan.trainerize = { at }). Just a note, not a status: it
-      // doesn't check anything off. Clients see the tag; only the coach sets it.
-      var tzBtn = document.getElementById('rcTzBtn'), tzTag = document.getElementById('rcTz');
-      var tz = plan.trainerize && plan.trainerize.at ? plan.trainerize : null;
-      function drawTz(){
-        var since = tz ? new Date(tz.at).toLocaleDateString(undefined, { month:'short', day:'numeric' }) : '';
-        tzTag.hidden = !tz;
-        tzTag.textContent = tz ? '✓ On Trainerize' + (since ? ' · since ' + since : '') : '';
-        tzBtn.classList.toggle('is-on', !!tz);
-        tzBtn.setAttribute('aria-pressed', tz ? 'true' : 'false');
-        tzBtn.textContent = tz ? '✓ On Trainerize' : 'Mark on Trainerize';
-        tzBtn.title = tz ? 'Click to unmark' : 'Note that this plan is set up in Trainerize';
-      }
-      if (ctx.isCoach) {
-        tzBtn.hidden = false;
-        tzBtn.addEventListener('click', function(){
-          var was = tz;
-          tz = tz ? null : { at: new Date().toISOString() };
-          drawTz();
-          var want = tz;
-          saveChain = saveChain.then(function(){
-            var next = Object.assign({}, plan, { trainerize: want });
-            if (!want) delete next.trainerize;
-            return ctx.sb.from('client_race_plans').update({ plan:next, updated_by:ctx.userId }).eq('client_id', ctx.clientId).then(function(r){
-              if (r.error) { tz = was; drawTz(); calStatus.hidden = false; calStatus.textContent = 'Couldn’t save the Trainerize note. Try again.'; }
-              else plan = next;
-            });
-          });
-        });
-      }
-      drawTz();
       function day0(iso){ var d = new Date(iso + 'T00:00:00'); d.setHours(0,0,0,0); return d; }
       function addDays(d, n){ var x = new Date(d); x.setDate(x.getDate() + n); return x; }
       function short(d){ return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
@@ -1784,6 +1750,10 @@
         } else {
           var lbl = it.type === 'rest' ? 'No run' : it.label + (it.makeup ? ' · make-up' : '');
           type = '<i style="background:' + esc(it.color) + '"></i>' + esc(lbl);
+          // "On Trainerize": the coach notes that this run is set up in Trainerize
+          // (log[key].tz). Just a note: it doesn't check the run off.
+          var onTz = !!(log[it.key] && log[it.key].tz);
+          if (onTz && !(canLog && ctx.isCoach && it.run && !it.replaced && it.status !== 'skip')) type += '<span class="rc-tz-tag">On Trainerize</span>';
           dist = it.distLabel ? esc(it.distLabel) + (it.edited ? '<span class="rc-day-was">planned <s>' + (it.planned ? esc(it.planned) : '—') + '</s></span>' : it.was ? '<span class="rc-day-was">was ' + esc(it.was) + '</span>' : '') : none;
           pace = it.pace ? esc(it.pace) : none;
           var tt = it.run ? timeOf(it) : '';
@@ -1829,7 +1799,9 @@
         }
         if (it.status === 'skip') return '<button type="button" class="rc-act" data-act="unskip" data-key="' + k + '">Undo skip</button>';
         var done = it.status === 'done';
-        return '<button type="button" class="rc-act rc-act--done' + (done ? ' is-on' : '') + '" data-act="done" data-key="' + k + '" aria-pressed="' + done + '">' + (done ? '✓ Done' : 'Done') + '</button>' +
+        var tzOn = !!(log[it.key] && log[it.key].tz);
+        var tzBtn = ctx.isCoach ? '<button type="button" class="rc-act rc-act--tz' + (tzOn ? ' is-on' : '') + '" data-act="tz" data-key="' + k + '" aria-pressed="' + tzOn + '" title="' + (tzOn ? 'Click to unmark' : 'Note that this run is set up in Trainerize') + '">' + (tzOn ? '✓ Trainerize' : 'Trainerize') + '</button>' : '';
+        return tzBtn + '<button type="button" class="rc-act rc-act--done' + (done ? ' is-on' : '') + '" data-act="done" data-key="' + k + '" aria-pressed="' + done + '">' + (done ? '✓ Done' : 'Done') + '</button>' +
           (it.type !== 'race' ? '<button type="button" class="rc-act" data-act="edit" data-key="' + k + '" aria-label="Edit distance">Edit</button>' : '') +
           (it.type !== 'race' && !it.makeup && !done ? '<button type="button" class="rc-act" data-act="move" data-key="' + k + '">Move</button>' : '') +
           (it.type !== 'race' && !done ? '<button type="button" class="rc-act" data-act="skip" data-key="' + k + '">Skip</button>' : '');
@@ -1966,7 +1938,11 @@
         if (!it) return;
         var e = log[key] = log[key] || {}, msg = '';
         var when = longDate(it.pos);
-        if (kind === 'done') {
+        if (kind === 'tz') {
+          if (!ctx.isCoach) return;
+          e.tz = e.tz ? null : new Date().toISOString();
+          msg = e.tz ? it.label + ' on ' + when + ' marked on Trainerize.' : it.label + ' on ' + when + ' unmarked from Trainerize.';
+        } else if (kind === 'done') {
           e.done = !e.done || null;
           msg = e.done ? it.label + ' on ' + when + ' checked off.' : '';
         } else if (kind === 'move') {
