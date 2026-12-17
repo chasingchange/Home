@@ -28,6 +28,7 @@
     { id: 'strong-analysis', title: 'Strong Analysis Tool', core: 'Body', section: 'Fitness', path: 'strong-analysis/' },
     { id: 'macro-calculator', title: 'Macro Calculator', core: 'Body', section: 'Nutrition', path: 'macro/' },
     { id: 'meal-prep-matrix', title: 'Meal Prep Matrix', core: 'Body', section: 'Nutrition', path: 'meal-prep-matrix/' },
+    { id: 'meal-delivery', title: 'Meal Service Delivery', core: 'Body', section: 'Nutrition', path: 'meal-delivery/' },
     { id: 'word-counter', title: 'The Word Counter', core: 'Art', path: 'art/scriptor-system/' },
     { id: 'moments-map', title: 'The Moments Map', core: 'Art', path: 'art/moments-map/' },
     { id: 'character-studio', title: 'The Character Studio', core: 'Art', path: 'art/characters/' },

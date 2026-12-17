@@ -127,6 +127,16 @@
         { target: '#mxCopy, #mxDayActions', title: 'Take it with you', text: 'Copy your day to share or save it.' }
       ]
     },
+    'meal-delivery': {
+      path: 'meal-delivery/', title: 'Meal Service Delivery', v: 1,
+      steps: [
+        { title: 'Meal Service Delivery', text: 'Compare meal kits and pre-made meals side by side.' },
+        { target: '#mdPrice', area: '#mdFilters', title: 'Filter', text: 'Set your max cost per serving, how much cooking you want, and fridge or frozen.' },
+        { target: '#mdDiets', title: 'Diet', text: 'Tap a diet to only see services that fit it.' },
+        { target: '#mdList .md-svc', title: 'Each service', text: 'Price, time to eat, plans and where it delivers. Tap the logo to visit the site.' },
+        { target: '#mdLocal', title: 'Go local', text: 'A local meal prep kitchen is often cheaper and fresher. Here’s how to find one.' }
+      ]
+    },
     // ── Art ───────────────────────────────────────────────────────────────
     'word-counter': {
       path: 'art/scriptor-system/', title: 'The Word Counter', v: 1,
