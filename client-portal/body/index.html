@@ -173,53 +173,149 @@
       @media(max-width:800px){.rc-top{grid-template-columns:1fr;}}
       @media(max-width:600px){.rc-edit{justify-content:flex-start;}.rc-day{grid-template-columns:40px minmax(0,1fr) 54px 92px;grid-template-areas:"dow main dist pace" ". note note time" ". acts acts acts";gap:4px 8px;padding:10px 6px;font-size:13px;}.rc-day-head{padding:6px 6px 4px;font-size:10px;}.rc-day-head span:nth-child(5),.rc-day.is-rest .rc-day-time,.rc-day-time .is-none{display:none;}.rc-day-time{font-size:12px;font-weight:600;color:rgba(7,31,53,.6);}.rc-day-acts{justify-content:flex-start;}.rc-day-acts:empty{display:none;}.rc-week > summary{grid-template-columns:auto 1fr auto;}.rc-week-key{grid-column:1 / -1;}}
 
-      /* ─── Cook Book (client_cookbooks, imported from Notion) ─────────── */
+      /* ─── Cook Book (client_cookbooks.sections: cookbook.js) ─────────── */
       .cb-section{margin-bottom:20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:26px;}
       .cb-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+      .cb-head-text{flex:1 1 260px;min-width:0;}
+      .cb-rename{all:unset;cursor:pointer;font-size:16px;color:rgba(7,31,53,.35);padding:0 4px;vertical-align:middle;}
+      .cb-rename:hover{color:#071f35;}
+      .cb-rename:focus-visible{outline:2px solid #071f35;border-radius:4px;}
       .cb-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
       .cb-actions [hidden]{display:none !important;}
-      .cb-body{margin-top:18px;font-size:15px;line-height:1.6;color:#071f35;overflow-wrap:anywhere;}
-      .cb-body > :first-child{margin-top:0;}
-      .cb-body h3,.cb-body h4,.cb-body h5{font-family:"Raleway",sans-serif;font-weight:800;letter-spacing:-.01em;margin:22px 0 8px;}
-      .cb-body h3{font-size:22px;}
-      .cb-body h4{font-size:18px;padding-top:14px;border-top:1px solid rgba(7,31,53,.08);}
-      .cb-body h5{font-size:16px;}
-      .cb-body p{margin:6px 0;color:rgba(7,31,53,.8);}
-      .cb-body ul,.cb-body ol{margin:6px 0;padding-left:22px;}
-      .cb-body li{margin:4px 0;}
-      .cb-body ul.cb-todo{list-style:none;padding-left:2px;}
-      .cb-body ul.cb-todo li::before{content:"☐ ";color:rgba(7,31,53,.4);}
-      .cb-body ul.cb-todo li.is-done::before{content:"☑ ";color:#2b8a3e;}
-      .cb-body a{color:#1a6fa8;font-weight:700;text-decoration:none;}
-      .cb-body a:hover{text-decoration:underline;}
-      .cb-body blockquote,.cb-callout{margin:10px 0;padding:12px 16px;border-radius:12px;background:#f4f5f7;}
-      .cb-body blockquote{border-left:3px solid rgba(7,31,53,.25);border-radius:0 12px 12px 0;}
-      .cb-body hr{border:0;border-top:1px solid rgba(7,31,53,.1);margin:18px 0;}
-      .cb-body details{margin:8px 0;}
-      .cb-body summary{cursor:pointer;font-weight:700;}
-      .cb-table-wrap{overflow-x:auto;margin:12px 0;border:1px solid rgba(7,31,53,.1);border-radius:12px;}
-      .cb-body table{border-collapse:collapse;width:100%;font-size:14px;}
-      .cb-body td,.cb-body th{padding:9px 12px;border-bottom:1px solid rgba(7,31,53,.08);text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;min-width:84px;}
-      .cb-body th{background:#f4f5f7;font-weight:800;white-space:nowrap;}
-      .cb-body tr:last-child td{border-bottom:0;}
-      .cb-body figure{margin:12px 0;}
-      .cb-body img{display:block;max-width:100%;height:auto;border-radius:12px;border:1px solid rgba(7,31,53,.08);}
-      .cb-body figcaption{margin-top:6px;font-size:13px;color:rgba(7,31,53,.55);}
-      .cb-head-text{flex:1 1 260px;min-width:0;}
-      .cb-title-input{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-family:"Raleway",sans-serif;font-weight:800;font-size:clamp(22px,2.6vw,28px);color:#071f35;border:1px solid rgba(7,31,53,.15);border-radius:10px;padding:4px 10px;}
-      .cb-title-input[hidden]{display:none;}
-      .cb-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:16px;padding:6px;background:#f4f5f7;border-radius:12px;position:sticky;top:8px;z-index:2;}
-      .cb-toolbar[hidden]{display:none;}
-      .cb-toolbar button{all:unset;cursor:pointer;padding:6px 11px;border-radius:8px;font-size:13px;font-weight:700;color:#071f35;}
-      .cb-toolbar button:hover{background:#fff;}
-      .cb-toolbar button:focus-visible{outline:2px solid #071f35;}
-      .cb-tb-sep{width:1px;height:18px;background:rgba(7,31,53,.15);margin:0 4px;}
-      .cb-body[contenteditable="true"]{outline:none;border:1px dashed rgba(7,31,53,.25);border-radius:12px;padding:14px 18px;min-height:220px;}
-      .cb-body[contenteditable="true"]:focus{border-color:#071f35;border-style:solid;}
-      .cb-body [data-keep]{opacity:.75;}
-      .cb-hint{margin:10px 0 0;font-size:13px;line-height:1.5;color:rgba(7,31,53,.55);}
-      .cb-hint[hidden]{display:none;}
+      .cb-section > .rt-status{margin-top:8px;}
+      .cb-body{margin-top:8px;color:#071f35;}
       .cb-empty{margin:14px 0 0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.6);}
+      .cb-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:4px;background:#f4f5f7;border-radius:14px;}
+      .cb-tab{all:unset;cursor:pointer;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:800;color:rgba(7,31,53,.6);}
+      .cb-tab small{opacity:.6;margin-left:5px;font-weight:700;}
+      .cb-tab:hover{color:#071f35;}
+      .cb-tab.is-on{background:#fff;color:#071f35;box-shadow:0 2px 8px rgba(7,31,53,.1);}
+      .cb-tab--add{color:#2b8a3e;}
+      .cb-tab:focus-visible{outline:2px solid #071f35;}
+      .cb-empty-state{margin-top:18px;padding:22px;border:1.5px dashed rgba(7,31,53,.18);border-radius:18px;text-align:center;}
+      .cb-empty-state p{margin:0 auto;max-width:560px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.65);}
+      .cb-starters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px;}
+      .cb-sec{margin-top:26px;}
+      .cb-sec-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+      .cb-sec-h h4{text-transform:none;margin:0;font-family:"Raleway",sans-serif;font-weight:800;font-size:19px;}
+      .cb-dot{width:10px;height:10px;border-radius:99px;flex:none;}
+      .cb-count{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
+      .cb-sec-tools{margin-left:auto;display:flex;align-items:center;gap:10px;}
+      .cb-icon{all:unset;cursor:pointer;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-size:15px;font-weight:800;color:rgba(7,31,53,.4);}
+      .cb-icon:hover{background:#f4f5f7;color:#071f35;}
+      .cb-icon--danger:hover{color:#c92a2a;}
+      .cb-icon:focus-visible{outline:2px solid #071f35;}
+      .cb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:12px;}
+      .cb-card{position:relative;display:flex;flex-direction:column;cursor:pointer;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:16px 16px 14px;background:#fff;text-align:left;transition:border-color .15s ease, box-shadow .15s ease;}
+      .cb-card:hover{border-color:rgba(7,31,53,.3);box-shadow:0 8px 22px rgba(7,31,53,.06);}
+      .cb-card:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .cb-card-name{font-weight:800;font-size:15px;line-height:1.3;overflow-wrap:anywhere;}
+      .cb-src{display:block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);}
+      .cb-src.is-mpm{color:#2b8a3e;} .cb-src.is-own{color:#b06a00;}
+      .cb-mac{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:auto;padding-top:12px;font-variant-numeric:tabular-nums;}
+      .cb-mac div{background:#f4f5f7;border-radius:10px;padding:6px 4px;text-align:center;}
+      .cb-mac div:first-child{background:#071f35;color:#fff;}
+      .cb-mac b{display:block;font-size:14px;font-weight:800;}
+      .cb-mac small{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.6;}
+      .cb-mac .is-na b,.cb-bigmac .is-na b{opacity:.35;}
+      .cb-mac div:first-child.is-na{background:#f4f5f7;color:#071f35;}
+      .cb-card-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;font-size:12px;font-weight:800;color:rgba(7,31,53,.45);}
+      .cb-plan-btn{all:unset;cursor:pointer;color:#071f35;font-size:12px;font-weight:800;padding:2px 0;}
+      .cb-plan-btn:hover{text-decoration:underline;}
+      .cb-plan-btn:focus-visible{outline:2px solid #071f35;border-radius:4px;}
+      .cb-card--new{font:inherit;appearance:none;border:1.5px dashed rgba(7,31,53,.2);align-items:center;justify-content:center;gap:6px;color:rgba(7,31,53,.55);font-weight:800;font-size:14px;min-height:150px;background:#fafbfc;text-align:center;}
+      .cb-card--new span{font-size:26px;line-height:1;}
+      .cb-card--new:hover{color:#071f35;}
+      .cb-add-notes{display:inline-block;margin-top:10px;}
+      .cb-notes{margin-top:12px;padding:12px 16px;border-radius:14px;background:#f8f9fb;border:1px solid rgba(7,31,53,.06);}
+      .cb-newsec{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;margin-top:26px;border:1.5px dashed rgba(7,31,53,.2);border-radius:18px;padding:16px;text-align:center;font-weight:800;color:rgba(7,31,53,.55);}
+      .cb-newsec:hover{color:#071f35;border-color:rgba(7,31,53,.4);}
+      .cb-newsec em{display:block;margin-top:6px;font-style:normal;font-weight:600;font-size:13px;}
+      .cb-hint{margin:18px 0 0;font-size:13px;line-height:1.5;color:rgba(7,31,53,.55);}
+      /* Rich text: recipes and section notes */
+      .cb-rich{font-size:14px;line-height:1.6;color:rgba(7,31,53,.85);overflow-wrap:anywhere;}
+      .cb-rich > :first-child{margin-top:0;}
+      .cb-rich h5{font-family:"Raleway",sans-serif;font-size:15px;font-weight:800;margin:14px 0 6px;color:#071f35;}
+      .cb-rich p{margin:6px 0;}
+      .cb-rich ul,.cb-rich ol{margin:6px 0;padding-left:22px;}
+      .cb-rich li{margin:3px 0;}
+      .cb-rich a{color:#1a6fa8;font-weight:700;text-decoration:none;}
+      .cb-rich a:hover{text-decoration:underline;}
+      .cb-rich blockquote{margin:10px 0;padding:10px 14px;border-radius:0 12px 12px 0;background:#f4f5f7;border-left:3px solid rgba(7,31,53,.25);}
+      .cb-rich hr{border:0;border-top:1px solid rgba(7,31,53,.1);margin:14px 0;}
+      .cb-rich summary{cursor:pointer;font-weight:700;}
+      .cb-table-wrap{overflow-x:auto;margin:10px 0;border:1px solid rgba(7,31,53,.1);border-radius:12px;}
+      .cb-rich table{border-collapse:collapse;width:100%;font-size:13px;}
+      .cb-rich td,.cb-rich th{padding:8px 10px;border-bottom:1px solid rgba(7,31,53,.08);text-align:left;vertical-align:top;min-width:80px;}
+      .cb-rich th{background:#f4f5f7;font-weight:800;}
+      .cb-rich figure{margin:10px 0;}
+      .cb-rich img{display:block;max-width:100%;height:auto;border-radius:12px;}
+      /* Pop-up */
+      .cb-modal{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;background:rgba(7,31,53,.45);}
+      .cb-modal[hidden]{display:none;}
+      .cb-sheet{position:relative;width:100%;max-width:680px;background:#fff;border-radius:26px;box-shadow:0 30px 80px rgba(7,31,53,.35);padding:28px 30px 24px;color:#071f35;font-family:"Muli",system-ui,sans-serif;}
+      .cb-close{position:absolute;top:16px;right:16px;cursor:pointer;appearance:none;width:38px;height:38px;border-radius:999px;border:1px solid rgba(7,31,53,.12);background:#fff;font-size:16px;color:#071f35;}
+      .cb-close:hover{border-color:#071f35;}
+      .cb-sheet-title{text-transform:none;margin:6px 48px 0 0;font-family:"Raleway",sans-serif;font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;}
+      .cb-bigmac{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px;font-variant-numeric:tabular-nums;}
+      .cb-bigmac div{background:#f4f5f7;border-radius:14px;padding:10px 12px;}
+      .cb-bigmac div:first-child{background:#071f35;color:#fff;}
+      .cb-bigmac div:first-child.is-na{background:#f4f5f7;color:#071f35;}
+      .cb-bigmac b{display:block;font-family:"Raleway",sans-serif;font-size:22px;font-weight:800;}
+      .cb-bigmac small{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6;}
+      .cb-muted{margin:8px 0 0;font-size:13px;line-height:1.5;color:rgba(7,31,53,.55);}
+      .cb-recipe{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;margin-top:18px;font-size:14px;line-height:1.55;}
+      .cb-recipe h5{margin:0 0 8px;font-family:"Raleway",sans-serif;font-size:15px;font-weight:800;}
+      .cb-recipe h5 + ul + h5{margin-top:14px;}
+      .cb-recipe ul,.cb-recipe ol{margin:0;padding-left:20px;color:rgba(7,31,53,.85);}
+      .cb-recipe li{margin-bottom:5px;}
+      .cb-own-recipe{margin-top:18px;}
+      .cb-nocook,.cb-norecipe{margin:18px 0 0;padding:14px 16px;background:#f4f5f7;border-radius:14px;font-size:14px;line-height:1.55;color:rgba(7,31,53,.75);}
+      .cb-norecipe p{margin:0 0 6px;}
+      .cb-sheet-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px;padding-top:18px;border-top:1px solid rgba(7,31,53,.08);}
+      .cb-sheet-actions .rt-btn--primary{margin-left:auto;}
+      .cb-move{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:rgba(7,31,53,.55);}
+      .cb-move select{height:42px;border-radius:21px;border:1px solid rgba(7,31,53,.15);padding:0 12px;font:inherit;font-size:14px;font-weight:700;color:#071f35;background:#fff;max-width:180px;}
+      .cb-planform{margin-top:18px;padding:16px 18px;border-radius:16px;background:#f4f5f7;}
+      .cb-planform .rt-btn{margin-top:14px;}
+      .cb-lbl{display:block;margin:16px 0 6px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(7,31,53,.5);}
+      .cb-lbl small{text-transform:none;letter-spacing:0;font-weight:600;}
+      .cb-planform .cb-lbl:first-child{margin-top:0;}
+      .cb-input{display:block;width:100%;box-sizing:border-box;height:44px;border-radius:12px;border:1px solid rgba(7,31,53,.14);background:#fff;padding:0 12px;font:inherit;font-size:15px;font-weight:700;color:#071f35;}
+      .cb-input:focus{outline:none;border-color:#071f35;}
+      .cb-ta{height:auto;min-height:120px;padding:10px 12px;font-weight:400;font-size:14px;line-height:1.5;resize:vertical;}
+      .cb-newsec-in{margin-top:8px;}
+      .cb-macin{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+      .cb-macin span{display:block;font-size:12px;font-weight:700;color:rgba(7,31,53,.6);margin-bottom:4px;}
+      .cb-pills{display:flex;gap:6px;flex-wrap:wrap;}
+      .cb-pill{all:unset;cursor:pointer;border:1px solid rgba(7,31,53,.14);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;color:rgba(7,31,53,.7);}
+      .cb-pill.is-on{background:#071f35;border-color:#071f35;color:#fff;}
+      .cb-pill:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
+      .cb-suggest{margin-top:6px;border:1px solid rgba(7,31,53,.12);border-radius:14px;overflow:hidden;}
+      .cb-suggest button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;font-size:14px;font-weight:700;border-top:1px solid rgba(7,31,53,.06);}
+      .cb-suggest button:first-child{border-top:none;}
+      .cb-suggest button:hover,.cb-suggest button:focus-visible{background:#f4faf3;}
+      .cb-suggest small{font-weight:700;color:rgba(7,31,53,.5);white-space:nowrap;}
+      .cb-tag{font-style:normal;display:inline-block;margin-left:4px;border-radius:999px;padding:1px 8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#eaf7e8;color:#2b8a3e;}
+      .cb-linked{margin:8px 0 0;font-size:13px;color:#2b8a3e;font-weight:700;}
+      @media(max-width:640px){
+        .cb-section{padding:20px 16px;}
+        .cb-grid{grid-template-columns:minmax(0,1fr);gap:10px;}
+        .cb-card--new{min-height:64px;flex-direction:row;}
+        .cb-sec-tools{margin-left:0;width:100%;justify-content:flex-end;}
+        .cb-card{padding:12px 12px 10px;border-radius:14px;}
+        .cb-card-name{font-size:14px;}
+        .cb-mac b{font-size:12px;}
+        .cb-card-foot{flex-direction:column;align-items:flex-start;gap:4px;}
+        .cb-sheet{padding:24px 18px 18px;border-radius:22px;}
+        .cb-modal{padding:14px 8px;}
+        .cb-bigmac b{font-size:17px;}
+        .cb-bigmac small{font-size:9px;letter-spacing:.04em;}
+        .cb-recipe{grid-template-columns:1fr;gap:14px;}
+        .cb-macin{grid-template-columns:1fr 1fr;}
+        .cb-sheet-actions .rt-btn--primary{margin-left:0;width:100%;}
+        .cb-suggest small{display:none;}
+      }
 
       /* ─── Nutrition profile (client_nutrition_targets, from the macro calculator) ─── */
       .nt-card{margin:0 0 20px;background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:22px 26px;}
@@ -343,6 +439,28 @@
       .mp-num{width:100%;text-align:right;-moz-appearance:textfield;font-variant-numeric:tabular-nums;}
       .mp-num::-webkit-outer-spin-button,.mp-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
       .mp-food{width:100%;min-width:0;font-weight:600 !important;}
+      /* Cook Book in meal plans (meal-plans.js): the book button in a food row, and the picker */
+      .mp-food-wrap{position:relative;display:block;min-width:0;}
+      .mp-food-wrap .mp-food{padding-right:38px !important;}
+      .mp-cb-save{all:unset;cursor:pointer;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;color:rgba(7,31,53,.35);}
+      .mp-cb-save svg{width:16px;height:16px;}
+      .mp-cb-save:hover{background:#f4f5f7;color:#071f35;}
+      .mp-cb-save.is-on{color:#2b8a3e;}
+      .mp-cb-save:focus-visible{outline:2px solid #071f35;}
+      .mp-cbpick{margin-top:10px;border:1px solid rgba(7,31,53,.14);border-radius:16px;box-shadow:0 14px 34px rgba(7,31,53,.1);padding:12px 14px;background:#fff;}
+      .mp-cbpick-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;}
+      .mp-cbpick-empty{margin:6px 0 2px;font-size:14px;line-height:1.5;color:rgba(7,31,53,.6);}
+      .mp-cbtabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0 4px;padding:4px;background:#f4f5f7;border-radius:12px;}
+      .mp-cbtabs button{all:unset;cursor:pointer;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:800;color:rgba(7,31,53,.6);}
+      .mp-cbtabs button small{opacity:.6;margin-left:4px;}
+      .mp-cbtabs button.is-on{background:#fff;color:#071f35;box-shadow:0 2px 8px rgba(7,31,53,.1);}
+      .mp-cbtabs button:focus-visible{outline:2px solid #071f35;}
+      .mp-cbrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid rgba(7,31,53,.06);font-size:14px;}
+      .mp-cbrow:nth-child(3){border-top:none;}
+      .mp-cbrow small{font-size:12px;font-weight:700;color:rgba(7,31,53,.5);white-space:nowrap;font-variant-numeric:tabular-nums;}
+      .mp-cbname{color:#071f35 !important;font-weight:700 !important;text-align:left;overflow-wrap:anywhere;}
+      .mp-cbadded{font-size:12px;font-weight:800;color:#2b8a3e;padding:0 6px;}
+      @media(max-width:640px){ .mp-cbrow{grid-template-columns:minmax(0,1fr) auto;} .mp-cbrow small{grid-column:1;grid-row:2;} .mp-cbrow .mp-mini,.mp-cbrow .mp-cbadded{grid-row:1 / 3;grid-column:2;} }
       .mp-num:focus,.mp-food:focus{outline:none;border-color:#071f35 !important;box-shadow:0 0 0 3px rgba(7,31,53,.08);}
 
       /* Meals */
@@ -468,7 +586,7 @@
         .mp-new{padding:16px;}
         .mp-new-goals{grid-template-columns:1fr;}
         .mp-grid{grid-template-columns:repeat(4,minmax(0,1fr)) 30px;}
-        .mp-grid .mp-food{grid-column:1 / -1;}
+        .mp-grid .mp-food-wrap{grid-column:1 / -1;}
         .mp-grid-head span:first-child{display:none;}
         .mp-grid-head span:not(:first-child){text-align:left;padding-left:11px;padding-right:0;}
         .mp-grid .mp-num{text-align:left;}
@@ -601,40 +719,29 @@
       </nav>
 
       <div class="bd-subpanel" data-sub-panel="cookbook" hidden>
-      <!-- COOK BOOK (client_cookbooks, imported from Notion) -->
+      <!-- COOK BOOK (client_cookbooks.sections: client-portal/body/cookbook.js) -->
       <section class="cb-section" id="cbSection" hidden>
         <div class="cb-head">
           <div class="cb-head-text">
             <p class="cp-kicker">Nutrition</p>
-            <h2 class="cp-card-title" style="margin-top:6px;" id="cbTitle">Cook Book</h2>
-            <input class="cb-title-input" id="cbTitleInput" aria-label="Cook Book name" maxlength="120" hidden>
+            <h2 class="cp-card-title" style="margin-top:6px;"><span id="cbTitle">Cook Book</span> <button type="button" class="cb-rename" id="cbRename" title="Rename your Cook Book" aria-label="Rename your Cook Book">✎</button></h2>
           </div>
           <div class="cb-actions">
-            <a class="rt-btn" data-matrix-link href="../../meal-prep-matrix/">Browse recipes</a>
+            <a class="rt-btn" data-matrix-link href="../../meal-prep-matrix/">Browse Meal Prep Matrix</a>
             <button type="button" class="rt-btn" id="cbImport" hidden>Import from Notion</button>
             <button type="button" class="rt-btn" id="cbSheet" hidden>Import CSV / Excel</button>
-            <button type="button" class="rt-btn" id="cbEdit" hidden>Edit</button>
-            <button type="button" class="rt-btn" id="cbCancel" hidden>Cancel</button>
-            <button type="button" class="rt-btn rt-btn--primary" id="cbSave" hidden>Save</button>
+            <button type="button" class="rt-btn rt-btn--primary" id="cbAdd" hidden>+ Add a meal</button>
           </div>
-        </div>
-        <div class="cb-toolbar" id="cbToolbar" role="toolbar" aria-label="Formatting" hidden>
-          <button type="button" data-cb-cmd="h2" title="Section heading (e.g. Breakfast)">Heading</button>
-          <button type="button" data-cb-cmd="h3" title="Smaller heading">Subheading</button>
-          <button type="button" data-cb-cmd="p" title="Plain text">Text</button>
-          <span class="cb-tb-sep" aria-hidden="true"></span>
-          <button type="button" data-cb-cmd="ul" title="Bulleted list">• List</button>
-          <button type="button" data-cb-cmd="ol" title="Numbered list">1. List</button>
-          <span class="cb-tb-sep" aria-hidden="true"></span>
-          <button type="button" data-cb-cmd="bold" title="Bold (Ctrl/⌘ B)"><b>B</b></button>
-          <button type="button" data-cb-cmd="italic" title="Italic (Ctrl/⌘ I)"><i>I</i></button>
-          <button type="button" data-cb-cmd="link" title="Link">Link</button>
-          <button type="button" data-cb-cmd="hr" title="Divider line">Divider</button>
         </div>
         <p class="rt-status" id="cbStatus" role="status"></p>
         <div class="cb-body" id="cbBody"></div>
-        <p class="cb-hint" id="cbHint" hidden>Type straight into the page. Tip: one line per meal, like <em>Overnight Oats | 365kcal | 34g P / 43g C / 7g F</em>. Photos and tables from Notion stay as they are.</p>
       </section>
+      <div class="cb-modal" id="cbModal" hidden>
+        <div class="cb-sheet" role="dialog" aria-modal="true" aria-labelledby="cbSheetTitle">
+          <button type="button" class="cb-close" id="cbClose" aria-label="Close">✕</button>
+          <div id="cbSheetBody"></div>
+        </div>
+      </div>
       </div>
       <div class="bd-subpanel" data-sub-panel="mealplans">
       <!-- MEAL PLANS (client_meal_plans: scripts/client_meal_plans.sql) -->
@@ -735,6 +842,8 @@
       });
       var start = parse(location.hash.slice(1));
       show(start.top, start.sub);
+      // For other scripts (Cook Book ⇄ Meal plans): CCBodyNav('nutrition/mealplans').
+      window.CCBodyNav = function(h){ var p = parse(String(h || '')); go(p.top, p.sub); };
     })();
     </script>
     <script>
@@ -1084,490 +1193,12 @@
       init();
     })();
     </script>
-    <script>
-    (function(){
-      // Cook Book: the client's go-to meals, first imported from their Notion
-      // dashboard by supabase/functions/notion-client-import into
-      // client_cookbooks.blocks (block format: scripts/notion_client_import.sql).
-      // Both the client and the coach can edit it here: Edit turns the page
-      // into a plain rich-text editor, and Save reads the page back into the
-      // same block format. Everything is rendered from text with esc() and
-      // saved as text, never as stored HTML. Images, files and toggles can't
-      // be edited in place; they are kept as they are (data-keep).
-      var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
-      var SUPABASE_KEY = window.CC_SUPABASE_KEY || 'sb_publishable_HrGR9fNaldor1FvDa0sDWA_VM3EPTZ9';
-      var COACH_EMAIL  = 'tywadebusiness@gmail.com';
-      var BUCKET = 'client-uploads';
-      var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      var st = { clientId:null, isCoach:false, row:null, blocks:[], urls:{}, editing:false, dirty:false, saving:false };
-      var KEEP = { image:1, file:1, toggle:1 };
-      var STARTER = ['Breakfast','Lunch','Dinner','Snacks'].map(function(n){
-        return [{ t:'h2', rt:[{ text:n }] }, { t:'ul', items:[{ rt:[{ text:'' }] }] }];
-      }).reduce(function(a, b){ return a.concat(b); }, []);
-
-      function $(id){ return document.getElementById(id); }
-      function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-      function safeUrl(u){ return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
-      function status(msg, isError){ var el = $('cbStatus'); el.textContent = msg || ''; el.classList.toggle('is-error', !!isError); }
-
-      function spans(rt){
-        return (rt || []).map(function(sp){
-          var h = esc(sp.text).replace(/\n/g, '<br>');
-          if (sp.b) h = '<strong>' + h + '</strong>';
-          if (sp.i) h = '<em>' + h + '</em>';
-          var href = safeUrl(sp.href);
-          return href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + h + '</a>' : h;
-        }).join('');
-      }
-
-      // Image paths in the private bucket → one batch of signed URLs.
-      function collectPaths(blocks, out){
-        (blocks || []).forEach(function(b){
-          if ((b.t === 'image' || b.t === 'file') && b.path) out.push(b.path);
-          if (b.children) collectPaths(b.children, out);
-          (b.items || []).forEach(function(it){ if (it.children) collectPaths(it.children, out); });
-        });
-        return out;
-      }
-
-      // editing: wrap blocks that can't be edited in place so Save keeps them as-is.
-      function render(blocks, urls, editing){
-        return (blocks || []).map(function(b, i){
-          if (editing && KEEP[b.t]) return '<div contenteditable="false" data-keep="' + i + '">' + render([b], urls) + '</div>';
-          switch (b.t) {
-            case 'h1': return '<h3>' + spans(b.rt) + '</h3>';
-            case 'h2': return '<h4>' + spans(b.rt) + '</h4>';
-            case 'h3': return '<h5>' + spans(b.rt) + '</h5>';
-            case 'p': return '<p>' + spans(b.rt) + '</p>';
-            case 'quote': return '<blockquote>' + spans(b.rt) + render(b.children, urls) + '</blockquote>';
-            case 'callout': return '<div class="cb-callout">' + spans(b.rt) + render(b.children, urls) + '</div>';
-            case 'divider': return '<hr>';
-            case 'toggle': return '<details><summary>' + spans(b.rt) + '</summary>' + render(b.children, urls) + '</details>';
-            case 'ul': case 'ol': case 'todo': {
-              var tag = b.t === 'ol' ? 'ol' : 'ul';
-              return '<' + tag + (b.t === 'todo' ? ' class="cb-todo"' : '') + '>' + (b.items || []).map(function(it){
-                return '<li' + (it.done ? ' class="is-done"' : '') + '>' + spans(it.rt) + render(it.children, urls) + '</li>';
-              }).join('') + '</' + tag + '>';
-            }
-            case 'table': {
-              var rows = b.rows || [];
-              var head = b.header && rows.length ? '<thead><tr>' + rows[0].map(function(c){ return '<th>' + spans(c) + '</th>'; }).join('') + '</tr></thead>' : '';
-              var bodyRows = (b.header ? rows.slice(1) : rows).map(function(r){ return '<tr>' + r.map(function(c){ return '<td>' + spans(c) + '</td>'; }).join('') + '</tr>'; }).join('');
-              return '<div class="cb-table-wrap"><table>' + head + '<tbody>' + bodyRows + '</tbody></table></div>';
-            }
-            case 'image': {
-              var src = b.path ? urls[b.path] : safeUrl(b.url);
-              if (!src) return '';
-              var cap = spans(b.caption);
-              return '<figure><img src="' + esc(src) + '" alt="' + esc((b.caption || []).map(function(c){ return c.text; }).join('') || 'Cook Book image') + '" loading="lazy">' + (cap ? '<figcaption>' + cap + '</figcaption>' : '') + '</figure>';
-            }
-            case 'file': {
-              var href = b.path ? urls[b.path] : '';
-              return href ? '<p><a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(b.name || 'File') + ' ↗</a></p>' : '';
-            }
-            default: return '';
-          }
-        }).join('');
-      }
-
-      // ── Reading the edited page back into blocks ──
-      function spanList(node){
-        var out = [];
-        (function walk(n, f){
-          if (n.nodeType === 3) { if (n.nodeValue) out.push(Object.assign({ text:n.nodeValue.replace(/ /g, ' ') }, f)); return; }
-          if (n.nodeType !== 1) return;
-          var tag = n.tagName;
-          if (tag === 'BR') { out.push(Object.assign({ text:'\n' }, f)); return; }
-          if (/^(UL|OL|TABLE|DIV|P|H\d|BLOCKQUOTE|HR|FIGURE|DETAILS)$/.test(tag)) return; // block children are handled by the caller
-          var g = Object.assign({}, f);
-          var w = n.style && n.style.fontWeight;
-          if (tag === 'B' || tag === 'STRONG' || w === 'bold' || +w >= 600) g.b = true;
-          if (tag === 'I' || tag === 'EM' || (n.style && n.style.fontStyle === 'italic')) g.i = true;
-          if (tag === 'A' && safeUrl(n.getAttribute('href'))) g.href = safeUrl(n.getAttribute('href'));
-          n.childNodes.forEach(function(c){ walk(c, g); });
-        })(node, {});
-        return out;
-      }
-      function inline(el){
-        var spans = [];
-        el.childNodes.forEach(function(c){ spans = spans.concat(spanList(c)); });
-        var merged = [];
-        spans.forEach(function(sp){
-          var prev = merged[merged.length - 1];
-          if (prev && !!prev.b === !!sp.b && !!prev.i === !!sp.i && (prev.href || '') === (sp.href || '')) prev.text += sp.text;
-          else merged.push(sp);
-        });
-        // Drop the trailing line break browsers leave at the end of a line.
-        if (merged.length) {
-          var last = merged[merged.length - 1];
-          last.text = last.text.replace(/\n+$/, '');
-          if (!last.text) merged.pop();
-        }
-        return merged.map(function(sp){
-          var o = { text:sp.text };
-          if (sp.b) o.b = true; if (sp.i) o.i = true; if (sp.href) o.href = sp.href;
-          return o;
-        });
-      }
-      function hasText(rt){ return rt.some(function(sp){ return sp.text.trim(); }); }
-      var BLOCK_TAG = /^(UL|OL|DIV|P|H\d|BLOCKQUOTE|HR|TABLE|FIGURE|DETAILS)$/;
-      function hasBlockKids(el){ return Array.prototype.some.call(el.children, function(c){ return BLOCK_TAG.test(c.tagName); }); }
-
-      function parse(container){
-        var out = [], loose = document.createElement('div');
-        function flush(){
-          if (!loose.childNodes.length) return;
-          var rt = inline(loose);
-          if (hasText(rt)) out.push({ t:'p', rt:rt });
-          loose = document.createElement('div');
-        }
-        container.childNodes.forEach(function(n){
-          if (n.nodeType === 3 || (n.nodeType === 1 && !BLOCK_TAG.test(n.tagName))) {
-            if (n.nodeType === 1 && n.tagName === 'BR' && !loose.childNodes.length) return;
-            loose.appendChild(n.cloneNode(true)); return;
-          }
-          if (n.nodeType !== 1) return;
-          flush();
-          var tag = n.tagName, keep = n.getAttribute('data-keep');
-          if (keep != null) { if (st.blocks[+keep]) out.push(st.blocks[+keep]); return; }
-          if (tag === 'HR') { out.push({ t:'divider' }); return; }
-          if (/^H[1-3]$/.test(tag)) { var r1 = inline(n); if (hasText(r1)) out.push({ t:'h1', rt:r1 }); return; }
-          if (tag === 'H4') { var r2 = inline(n); if (hasText(r2)) out.push({ t:'h2', rt:r2 }); return; }
-          if (/^H[5-6]$/.test(tag)) { var r3 = inline(n); if (hasText(r3)) out.push({ t:'h3', rt:r3 }); return; }
-          if (tag === 'UL' || tag === 'OL') {
-            var todo = n.classList.contains('cb-todo');
-            var items = Array.prototype.filter.call(n.children, function(li){ return li.tagName === 'LI'; }).map(function(li){
-              var it = { rt:inline(li) };
-              var kids = document.createElement('div');
-              Array.prototype.forEach.call(li.children, function(c){ if (BLOCK_TAG.test(c.tagName)) kids.appendChild(c.cloneNode(true)); });
-              var ch = parse(kids);
-              if (ch.length) it.children = ch;
-              if (todo && li.classList.contains('is-done')) it.done = true;
-              return it;
-            }).filter(function(it){ return hasText(it.rt) || it.children; });
-            if (items.length) out.push({ t: todo ? 'todo' : tag === 'OL' ? 'ol' : 'ul', items:items });
-            return;
-          }
-          if (tag === 'BLOCKQUOTE' || (tag === 'DIV' && n.classList.contains('cb-callout'))) {
-            var q = { t: tag === 'BLOCKQUOTE' ? 'quote' : 'callout', rt:inline(n) };
-            var qk = document.createElement('div');
-            Array.prototype.forEach.call(n.children, function(c){ if (BLOCK_TAG.test(c.tagName)) qk.appendChild(c.cloneNode(true)); });
-            var qc = parse(qk); if (qc.length) q.children = qc;
-            if (hasText(q.rt) || q.children) out.push(q);
-            return;
-          }
-          var table = tag === 'TABLE' ? n : (tag === 'DIV' && n.classList.contains('cb-table-wrap') ? n.querySelector('table') : null);
-          if (table) {
-            var rows = Array.prototype.map.call(table.querySelectorAll('tr'), function(tr){
-              return Array.prototype.map.call(tr.children, function(td){ return inline(td); });
-            });
-            if (rows.length) out.push({ t:'table', header: !!table.querySelector('thead'), rows:rows });
-            return;
-          }
-          // P, DIV (browsers wrap new lines in either), anything else block-level.
-          if (hasBlockKids(n)) { out = out.concat(parse(n)); return; }
-          var rt = inline(n);
-          if (hasText(rt)) out.push({ t:'p', rt:rt });
-        });
-        flush();
-        return out;
-      }
-
-      // ── View / edit ──
-      function showButtons(){
-        var has = st.blocks.length > 0;
-        $('cbEdit').hidden = st.editing;
-        $('cbEdit').textContent = has ? 'Edit' : 'Start a Cook Book';
-        $('cbCancel').hidden = $('cbSave').hidden = !st.editing;
-        $('cbToolbar').hidden = $('cbHint').hidden = !st.editing;
-        $('cbTitle').hidden = st.editing;
-        $('cbTitleInput').hidden = !st.editing;
-        // Import lives on the roster; the button only shows here while there's nothing to show yet.
-        $('cbImport').hidden = !(st.isCoach && !has && !st.editing);
-        $('cbSheet').hidden = !(st.isCoach && !st.editing);
-      }
-
-      function paint(){
-        var body = $('cbBody');
-        $('cbTitle').textContent = (st.row && st.row.title) || 'Cook Book';
-        if (st.editing) {
-          body.innerHTML = render(st.blocks.length ? st.blocks : STARTER, st.urls, true) || '<p><br></p>';
-          body.setAttribute('contenteditable', 'true');
-          body.setAttribute('role', 'textbox');
-          body.setAttribute('aria-multiline', 'true');
-          body.setAttribute('aria-label', 'Cook Book');
-        } else {
-          body.removeAttribute('contenteditable'); body.removeAttribute('role');
-          body.removeAttribute('aria-multiline'); body.removeAttribute('aria-label');
-          body.innerHTML = st.blocks.length ? render(st.blocks, st.urls)
-            : '<p class="cb-empty">' + (st.isCoach
-              ? 'No Cook Book yet. Import it from their Notion dashboard, or start one here.'
-              : 'No Cook Book yet. Start one with the meals you make most, or your coach will add them.') + '</p>';
-        }
-        showButtons();
-      }
-
-      async function load(){
-        var { data: row, error } = await sb.from('client_cookbooks').select('*').eq('client_id', st.clientId).maybeSingle();
-        $('cbSection').hidden = false;
-        if (error) {
-          // Table not there yet (scripts/notion_client_import.sql).
-          $('cbBody').innerHTML = st.isCoach
-            ? '<p class="cb-empty">Run scripts/notion_client_import.sql in Supabase to turn on Cook Books.</p>'
-            : '<p class="cb-empty">No Cook Book yet. Your coach will add your go-to meals here.</p>';
-          return;
-        }
-        st.row = row || null;
-        st.blocks = row && Array.isArray(row.blocks) ? row.blocks : [];
-        var paths = collectPaths(st.blocks, []);
-        st.urls = {};
-        if (paths.length) {
-          var signed = await sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
-          (signed.data || []).forEach(function(s){ if (s.signedUrl) st.urls[s.path] = s.signedUrl; });
-        }
-        paint();
-      }
-
-      function startEdit(){
-        st.editing = true; st.dirty = false; status('');
-        $('cbTitleInput').value = (st.row && st.row.title) || 'Cook Book';
-        paint();
-        var body = $('cbBody');
-        body.focus();
-        // Cursor at the end of the first line, ready to type.
-        try {
-          var first = body.querySelector('li, p, h3, h4, h5') || body;
-          var r = document.createRange(); r.selectNodeContents(first); r.collapse(false);
-          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-        } catch (e) {}
-      }
-
-      function stopEdit(){
-        st.editing = false; st.dirty = false;
-        paint();
-      }
-
-      async function save(){
-        if (st.saving) return;
-        var blocks = parse($('cbBody'));
-        var title = $('cbTitleInput').value.trim() || 'Cook Book';
-        st.saving = true; $('cbSave').disabled = true; status('Saving…');
-        var res = await sb.from('client_cookbooks').upsert({ client_id:st.clientId, title:title, blocks:blocks }, { onConflict:'client_id' }).select('*').maybeSingle();
-        st.saving = false; $('cbSave').disabled = false;
-        if (res.error) {
-          status(/row-level security|permission/i.test(res.error.message)
-            ? 'Couldn’t save: editing the Cook Book needs scripts/notion_client_import.sql re-run in Supabase.'
-            : 'Couldn’t save: ' + res.error.message, true);
-          return;
-        }
-        st.row = res.data || Object.assign({}, st.row, { title:title, blocks:blocks });
-        st.blocks = blocks;
-        stopEdit();
-        status('Saved.');
-        setTimeout(function(){ if (!st.editing && $('cbStatus').textContent === 'Saved.') status(''); }, 2500);
-      }
-
-      // Toolbar. mousedown keeps the text selection inside the editor.
-      $('cbToolbar').addEventListener('mousedown', function(e){ if (e.target.closest('button')) e.preventDefault(); });
-      $('cbToolbar').addEventListener('click', function(e){
-        var b = e.target.closest('[data-cb-cmd]'); if (!b) return;
-        var cmd = b.getAttribute('data-cb-cmd');
-        var body = $('cbBody');
-        if (!body.contains(document.getSelection().anchorNode)) body.focus();
-        if (cmd === 'h2') document.execCommand('formatBlock', false, '<h4>');
-        else if (cmd === 'h3') document.execCommand('formatBlock', false, '<h5>');
-        else if (cmd === 'p') document.execCommand('formatBlock', false, '<p>');
-        else if (cmd === 'ul') document.execCommand('insertUnorderedList');
-        else if (cmd === 'ol') document.execCommand('insertOrderedList');
-        else if (cmd === 'bold' || cmd === 'italic') document.execCommand(cmd);
-        else if (cmd === 'hr') document.execCommand('insertHorizontalRule');
-        else if (cmd === 'link') {
-          var url = prompt('Link address (https://…)');
-          if (url == null) return;
-          url = url.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
-          if (url) document.execCommand('createLink', false, url); else document.execCommand('unlink');
-        }
-        st.dirty = true;
-      });
-      $('cbBody').addEventListener('input', function(){ if (st.editing) st.dirty = true; });
-      $('cbTitleInput').addEventListener('input', function(){ st.dirty = true; });
-      // Paste as plain text so nothing foreign (styles, scripts, Word markup) gets in.
-      $('cbBody').addEventListener('paste', function(e){
-        if (!st.editing) return;
-        e.preventDefault();
-        var text = (e.clipboardData || window.clipboardData).getData('text/plain');
-        document.execCommand('insertText', false, text);
-      });
-      $('cbBody').addEventListener('keydown', function(e){
-        if (!st.editing) return;
-        if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
-        if (e.key === 'Escape') { e.stopPropagation(); }
-      });
-      $('cbEdit').addEventListener('click', startEdit);
-      $('cbSave').addEventListener('click', save);
-      $('cbCancel').addEventListener('click', function(){
-        if (st.dirty && !confirm('Discard your Cook Book changes?')) return;
-        status(''); stopEdit();
-      });
-      window.addEventListener('beforeunload', function(e){ if (st.editing && st.dirty) { e.preventDefault(); e.returnValue = ''; } });
-
-      async function call(body){
-        var r = await sb.functions.invoke('notion-client-import', { body: body });
-        if (r.error) {
-          var msg = r.error.message;
-          if (r.error.context && r.error.context.status === 404) msg = 'The notion-client-import function is not deployed yet.';
-          try { var j = await r.error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* not json */ }
-          throw new Error(msg);
-        }
-        if (r.data && r.data.error) throw new Error(r.data.error);
-        return r.data || {};
-      }
-
-      async function importNow(){
-        var btn = $('cbImport');
-        btn.disabled = true;
-        status('Finding the Cook Book in Notion…');
-        try {
-          var l = await call({ action:'link', client_id:st.clientId });
-          if (!l.link.cookbook) throw new Error((l.notes || []).join(' ') || 'No Cook Book found on their Notion dashboard.');
-          status('Copying ' + l.link.cookbook.title + '…');
-          var d = await call({ action:'cookbook', client_id:st.clientId, link:l.link });
-          status('Imported.' + ((d.notes || []).length ? ' ' + d.notes.join(' ') : ''));
-          await load();
-        } catch (e) {
-          status(e.message, true);
-        } finally {
-          btn.disabled = false;
-        }
-      }
-      $('cbImport').addEventListener('click', importNow);
-
-      // ── Import from a spreadsheet (coach) ──
-      // One row per meal (shared-sheet-import.js reads CSV and Excel). Each
-      // Category becomes a section heading (Breakfast, Lunch…); each meal a
-      // bullet like the hint's "Overnight Oats | 365kcal | 34g P / 43g C / 7g F",
-      // with its ingredients, steps and notes underneath. "Add" puts meals
-      // under the matching heading if the Cook Book has one, else at the end.
-      var SHEET_FIELDS = [
-        { key:'category', label:'Category', aliases:['Meal type','Meal time','Section','Course','Type','Group','When'] },
-        { key:'name', label:'Meal', aliases:['Name','Recipe','Recipe name','Meal name','Dish','Title','Food','Item'] },
-        { key:'calories', label:'Calories', aliases:['kcal','Cals','Cal','Energy'] },
-        { key:'protein', label:'Protein', aliases:['Protein (g)','P','Pro'] },
-        { key:'carbs', label:'Carbs', aliases:['Carbohydrates','Carbs (g)','C','Carb'] },
-        { key:'fat', label:'Fat', aliases:['Fats','Fat (g)','F'] },
-        { key:'ingredients', label:'Ingredients', aliases:['Ingredient list','What you need','Groceries'] },
-        { key:'steps', label:'Instructions', aliases:['Steps','Directions','Method','How to make','Recipe steps','Preparation'] },
-        { key:'notes', label:'Notes', aliases:['Note','Tips','Comments'] },
-        { key:'link', label:'Link', aliases:['URL','Recipe link','Source','Website'] }
-      ];
-      var SHEET_TEMPLATE = [
-        ['Category','Meal','Calories','Protein','Carbs','Fat','Ingredients','Instructions','Notes','Link'],
-        ['Breakfast','Overnight Oats','365','34','43','7','1/2 cup oats; 1 scoop protein powder; 1/2 cup Greek yogurt; 1/2 cup almond milk','Mix everything in a jar. Refrigerate overnight.','Top with berries',''],
-        ['Lunch','Chicken Rice Bowl','520','45','55','12','6 oz chicken breast; 1 cup rice; 1 cup broccoli; teriyaki sauce','Cook the rice. Grill the chicken. Steam the broccoli. Assemble.','Meal prep 4 at once',''],
-        ['Snacks','Protein Shake','160','30','4','2','1 scoop whey; 12 oz water','Shake and go.','','']
-      ];
-      function sheetMacros(r){
-        function num(v){ return /^\s*[\d.]+\s*$/.test(v || ''); }
-        var parts = [];
-        if (r.calories) parts.push(num(r.calories) ? r.calories.trim() + 'kcal' : r.calories);
-        var m = [];
-        if (r.protein) m.push(num(r.protein) ? r.protein.trim() + 'g P' : r.protein);
-        if (r.carbs) m.push(num(r.carbs) ? r.carbs.trim() + 'g C' : r.carbs);
-        if (r.fat) m.push(num(r.fat) ? r.fat.trim() + 'g F' : r.fat);
-        if (m.length) parts.push(m.join(' / '));
-        return parts;
-      }
-      // "a; b; c" or one per line → list items; otherwise one line of text.
-      function sheetList(v){
-        var parts = String(v).split(/\r?\n|;\s*/).map(function(s){ return s.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s*/, '').trim(); }).filter(Boolean);
-        return parts;
-      }
-      function sheetMeal(r){
-        var href = safeUrl(/^www\./i.test(r.link || '') ? 'https://' + r.link : r.link);
-        var rt = [href ? { text:r.name, b:true, href:href } : { text:r.name, b:true }];
-        var extra = sheetMacros(r);
-        if (extra.length) rt.push({ text:' | ' + extra.join(' | ') });
-        var kids = [];
-        if (r.ingredients) {
-          var ing = sheetList(r.ingredients);
-          if (ing.length > 1) { kids.push({ t:'p', rt:[{ text:'Ingredients', i:true }] }); kids.push({ t:'ul', items:ing.map(function(s){ return { rt:[{ text:s }] }; }) }); }
-          else kids.push({ t:'p', rt:[{ text:'Ingredients: ', i:true }, { text:ing[0] || r.ingredients }] });
-        }
-        if (r.steps) {
-          var steps = sheetList(r.steps);
-          if (steps.length > 1) { kids.push({ t:'p', rt:[{ text:'Steps', i:true }] }); kids.push({ t:'ol', items:steps.map(function(s){ return { rt:[{ text:s }] }; }) }); }
-          else kids.push({ t:'p', rt:[{ text:'Steps: ', i:true }, { text:steps[0] || r.steps }] });
-        }
-        if (r.notes) kids.push({ t:'p', rt:[{ text:'Notes: ', i:true }, { text:r.notes }] });
-        var it = { rt:rt };
-        if (kids.length) it.children = kids;
-        return it;
-      }
-      function headText(b){ return (b.rt || []).map(function(s){ return s.text; }).join('').trim().toLowerCase(); }
-
-      async function importSheet(file, mode, say){
-        var res = window.CCSheet.records(await window.CCSheet.read(file), SHEET_FIELDS);
-        if (res.matched.indexOf('name') === -1) throw new Error('Couldn’t find a “Meal” column. Name the first row’s columns like the template.');
-        var rows = res.records.filter(function(r){ return r.name; });
-        if (!rows.length) throw new Error('No meals in that file.');
-        // Meals grouped by category, in the file's order.
-        var groups = [], byCat = {};
-        rows.forEach(function(r){
-          var cat = String(r.category || '').trim(), k = cat.toLowerCase();
-          if (!byCat[k]) { byCat[k] = { cat:cat, items:[] }; groups.push(byCat[k]); }
-          byCat[k].items.push(sheetMeal(r));
-        });
-        var blocks = mode === 'replace' ? [] : st.blocks.slice();
-        groups.forEach(function(g){
-          var list = { t:'ul', items:g.items };
-          if (!g.cat) { blocks.push(list); return; }
-          // Under the matching heading: after the last block of its section.
-          var at = -1;
-          for (var i = 0; i < blocks.length; i++) if (/^h[12]$/.test(blocks[i].t) && headText(blocks[i]) === g.cat.toLowerCase()) { at = i; break; }
-          if (at === -1) { blocks.push({ t:'h2', rt:[{ text:g.cat }] }, list); return; }
-          var end = at + 1;
-          while (end < blocks.length && !/^h[12]$/.test(blocks[end].t)) end++;
-          var prev = blocks[end - 1];
-          if (prev && prev.t === 'ul' && end - 1 > at) prev.items = (prev.items || []).filter(function(it){ return hasText(it.rt) || it.children; }).concat(g.items);
-          else blocks.splice(end, 0, list);
-        });
-        say('Saving ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + '…');
-        var title = (st.row && st.row.title) || 'Cook Book';
-        var r = await sb.from('client_cookbooks').upsert({ client_id:st.clientId, title:title, blocks:blocks }, { onConflict:'client_id' }).select('*').maybeSingle();
-        if (r.error) throw new Error('Couldn’t save: ' + r.error.message);
-        await load();
-        status((mode === 'replace' ? 'Replaced the Cook Book with ' : 'Added ') + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' from ' + file.name + '.');
-      }
-      $('cbSheet').addEventListener('click', function(){
-        if (!window.CCSheet) { status('The spreadsheet reader didn’t load. Refresh the page.', true); return; }
-        window.CCSheet.panel($('cbSheet'), {
-          title:'Import a Cook Book',
-          hint:'One row per meal, with a row of column names on top. Only Meal is required. Category (Breakfast, Lunch…) becomes a section; ingredients and steps can be split with ; or new lines.',
-          fields:SHEET_FIELDS,
-          modes: st.blocks.length > 0,
-          addNote:'meals go under the matching section',
-          template:{ name:'cookbook-template.csv', rows:SHEET_TEMPLATE },
-          onFile:importSheet
-        });
-      });
-
-      (async function(){
-        var { data } = await sb.auth.getSession();
-        var user = data && data.session && data.session.user;
-        if (!user) return;
-        var { data: profile } = await sb.from('profiles').select('role').eq('id', user.id).maybeSingle();
-        st.isCoach = (profile && profile.role === 'coach') || user.email === COACH_EMAIL;
-        var param = new URLSearchParams(location.search).get('client');
-        if (st.isCoach && !param) return;
-        st.clientId = st.isCoach ? param : user.id;
-        load();
-      })();
-    })();
-    </script>
-    <script src="../../shared-profile.js?v=20261203a"></script>
-    <script src="../../meal-prep-matrix/recipes.js?v=20261205a"></script>
-    <script src="../../meal-prep-matrix/mpm-store.js?v=20261217a"></script>
-    <script src="meal-plans.js?v=20261205a"></script>
+        <script src="../../shared-profile.js?v=20261203a"></script>
+    <script src="../../meal-prep-matrix/recipes.js?v=20261217a"></script>
+    <script src="../../meal-prep-matrix/mpm-store.js?v=20261217b"></script>
+    <script src="../../meal-prep-matrix/cookbook-store.js?v=20261217a"></script>
+    <script src="meal-plans.js?v=20261217a"></script>
+    <script src="cookbook.js?v=20261217a"></script>
     <script src="meal-helper.js?v=20261205b"></script>
     <script>
     (function(){

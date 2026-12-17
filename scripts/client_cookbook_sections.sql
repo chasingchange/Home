@@ -1,0 +1,11 @@
+-- Cook Book as sections of meal cards (client-portal/body/cookbook.js,
+-- meal-prep-matrix/cookbook-store.js).
+--
+--   sections: [{ id, name, meals: [{ id, name, kcal, p, c, f, mpm, recipe }], notes }]
+--
+-- null = not converted yet: the Body page reads the old blocks column into
+-- sections until the Cook Book is first saved. blocks is left as it was
+-- (the Notion import still writes it; a fresh import clears sections so the
+-- new page is read again). Same row, same policies: the client and the coach
+-- can both edit (scripts/notion_client_import.sql). Safe to re-run.
+alter table public.client_cookbooks add column if not exists sections jsonb;

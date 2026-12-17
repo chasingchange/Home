@@ -124,6 +124,9 @@
     cookbook: async function(ctx){
       log('Cook Book…');
       var d = await call(FN, { action:'cookbook', client_id:ctx.id, link:ctx.link });
+      // The Body page shows the Cook Book as cards (client_cookbooks.sections):
+      // clear them so the freshly imported page is read into cards again.
+      if (d.created || d.updated) { try { await sb.from('client_cookbooks').update({ sections:null }).eq('client_id', ctx.id); } catch (e) {} }
       replaceLast('<b>Cook Book:</b> ' + (d.created || d.updated ? 'copied to the Body page (' + plural(d.blocks || 0, 'block') + ').' : 'not imported.'));
       notes(d);
     },

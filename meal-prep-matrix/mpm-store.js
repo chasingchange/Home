@@ -1,5 +1,5 @@
 // Saving Meal Prep Matrix recipes into a client's portal:
-//   • their Cook Book (client_cookbooks.blocks, scripts/notion_client_import.sql)
+//   • their Cook Book (client_cookbooks.sections, via cookbook-store.js)
 //   • one of their meal plans (client_meal_plans.meals, scripts/client_meal_plans.sql)
 // Also loads the recipe list (recipes.js + howto.js + the coach's edits in
 // mpm_recipes, scripts/mpm_recipes.sql). Used by meal-prep-matrix/index.html
@@ -120,6 +120,12 @@
   }
 
   async function addToCookbook(sb, clientId, recipe, howto, sectionName){
+    // Cook Books are cards now (cookbook-store.js): the meal links to this recipe.
+    if (window.CBStore) {
+      return window.CBStore.addMeal(sb, clientId,
+        { name: recipe.name, kcal: recipe.kcal, p: recipe.p, c: recipe.c, f: recipe.f, mpm: recipe.key || null },
+        sectionName || FROM_MEAL[recipe.meal] || 'My meals', builtins());
+    }
     var r = await sb.from('client_cookbooks').select('client_id,title,blocks').eq('client_id', clientId).maybeSingle();
     if (r.error) throw r.error;
     var blocks = r.data && Array.isArray(r.data.blocks) ? r.data.blocks.slice() : [];
