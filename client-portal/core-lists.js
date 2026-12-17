@@ -22,6 +22,15 @@
 //     tabBy?: column key (a select) — one tab per choice that has items (in
 //       place of views); "Add" in a tab files the new item under it
 //     doneBy?: column key (a check) — ticked rows stay put, crossed out
+//     sections?: [{ key, label, groupBy? }] — a switch over the list (e.g.
+//       All / By category / By cadence); a section's groupBy groups its rows
+//     filters?: true — a bar with a search on the title column and a
+//       dropdown for each column marked filterable (select or check;
+//       a check's choices come from its filterLabels: [yes, no])
+//     sortable?: true — click a column name (or use the Sort dropdown on a
+//       phone) to sort by it; click again to flip it
+//     A select with colors gets its choice's colour in the editor; choices
+//     with no colour of their own get one from a fixed palette.
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
 //     actions?: [{ label, run(api, button) }]
 //     importable?: { template:[[…row]], hint? } — the coach gets an
@@ -77,7 +86,7 @@
 
   function mount(host, def, ctx){
     var id = 'cl' + (++uid);
-    var st = { items:[], labels:{}, view:0, timers:{}, pending:0, loaded:false };
+    var st = { items:[], labels:{}, view:0, timers:{}, pending:0, loaded:false, fresh:{} };
     var cols = def.columns;
     var views = def.views && def.views.length ? def.views : [{ key:'all', label:'All' }];
     var viewKey = 'ccCoreList.' + def.key + '.view';
@@ -85,6 +94,17 @@
     var tabKey = 'ccCoreList.' + def.key + '.tab';
     st.tab = store(tabKey);
     var tabCol = def.tabBy ? cols.filter(function(c){ return c.key === def.tabBy; })[0] : null;
+    var sections = def.sections || null;
+    var secKey = 'ccCoreList.' + def.key + '.section';
+    st.section = 0;
+    if (sections) sections.forEach(function(x, i){ if (x.key === store(secKey)) st.section = i; });
+    var sortKey = 'ccCoreList.' + def.key + '.sort';
+    st.sort = null;
+    try { st.sort = JSON.parse(store(sortKey) || 'null'); } catch (e) { st.sort = null; }
+    if (st.sort && !cols.some(function(c){ return c.key === st.sort.key; })) st.sort = null;
+    st.q = ''; st.f = {};
+    var filterCols = def.filters ? cols.filter(function(c){ return c.filterable && (c.type === 'select' || c.type === 'check'); }) : [];
+    var sortCols = def.sortable ? cols.filter(function(c){ return c.type !== 'calc' && c.type !== 'tags' && c.type !== 'long'; }) : [];
     // Lists with nameable columns get a "Rename" button (the header inputs
     // aren't there on a phone or in the card layout).
     var nameable = cols.filter(function(c){ return c.editableLabel; });
@@ -129,12 +149,22 @@
       + actions.map(function(a, i){ return '<button type="button" class="cl-mini" data-cl-action="' + i + '">' + esc(a.label) + '</button>'; }).join('')
       + '</div></div>'
       + (tabCol ? '<div class="cl-tabs" role="tablist" aria-label="' + esc(def.title) + ' categories"></div>' : '')
+      + (sections ? '<div class="cl-sections" role="tablist" aria-label="' + esc(def.title) + ' sections">' + sections.map(function(x, i){
+          return '<button type="button" role="tab" data-cl-section="' + i + '">' + esc(x.label) + '</button>';
+        }).join('') + '</div>' : '')
+      + (def.filters || sortCols.length ? '<div class="cl-filters">'
+          + (def.filters ? '<label class="cl-search"><span aria-hidden="true">⌕</span><input type="search" data-cl-q placeholder="Search ' + esc(label(titleCol()).toLowerCase()) + 's…" aria-label="Search ' + esc(label(titleCol()).toLowerCase()) + 's" /></label>' : '')
+          + filterCols.map(function(c){ return '<select class="cl-filter" data-cl-f="' + esc(c.key) + '" aria-label="Filter by ' + esc(label(c)) + '"></select>'; }).join('')
+          + (sortCols.length ? '<select class="cl-filter cl-sortsel" data-cl-sort aria-label="Sort"></select>' : '')
+          + '<button type="button" class="cl-clear" data-cl-clear hidden>Clear</button>'
+          + '</div>' : '')
       + '<p class="cl-status" role="status"></p>'
       + '<div class="cl-list"></div>'
       + (def.foot ? '<p class="cl-foot">' + def.foot + '</p>' : '');
     var listEl = host.querySelector('.cl-list');
     var statusEl = host.querySelector('.cl-status');
     var tabsEl = host.querySelector('.cl-tabs');
+    var filtersEl = host.querySelector('.cl-filters');
 
     // Tabs (tabBy): each choice that has items, then "No …" for rows without one.
     function tabList(){
@@ -170,6 +200,91 @@
       return opts;
     }
     var NEW_OPT = '__cl_new__';
+    var PALETTE = ['#2a9df0','#77d770','#f58b1c','#aa70d7','#f06aa5','#5ec8e5','#ffbd59','#a5714a','#9aa5b1','#e5534b','#3bb08f','#6c7ae0'];
+    // A choice's colour: its own, else a steady one picked from its name.
+    function colorOf(c, v){
+      if (!c || !c.colors || !v) return '';
+      if (c.colors[v]) return c.colors[v];
+      var h = 0, s2 = String(v).toLowerCase();
+      for (var i = 0; i < s2.length; i++) h = (h * 31 + s2.charCodeAt(i)) >>> 0;
+      return PALETTE[h % PALETTE.length];
+    }
+    function tint(hex, a){
+      var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '';
+      var n = parseInt(m[1], 16);
+      return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+
+    // ─── search / filter / sort ───────────────────────────────────────
+    function filtering(){ return !!(st.q || Object.keys(st.f).some(function(k){ return st.f[k] !== ''; })); }
+    function passes(it){
+      if (st.q && String(it.data[titleCol().key] || '').toLowerCase().indexOf(st.q.toLowerCase()) === -1 && !st.fresh[it.id]) return false;
+      for (var i = 0; i < filterCols.length; i++) {
+        var c = filterCols[i], want = st.f[c.key];
+        if (want == null || want === '' || st.fresh[it.id]) continue;
+        var v = it.data[c.key];
+        if (c.type === 'check') { if ((want === 'yes') !== !!v) return false; }
+        else if (want === '__none__') { if (v) return false; }
+        else if ((v || '') !== want) return false;
+      }
+      return true;
+    }
+    function cmp(c, a, b){
+      var x = a[c.key], y = b[c.key];
+      if (c.type === 'check') return (y ? 1 : 0) - (x ? 1 : 0);
+      var ex = x == null || x === '', ey = y == null || y === '';
+      if (ex || ey) return ex && ey ? 0 : ex ? 1 : -1;   // blanks last
+      if (c.type === 'select') {
+        var o = optsOf(c), ix = o.indexOf(x), iy = o.indexOf(y);
+        if (ix !== iy) return (ix === -1 ? 999 : ix) - (iy === -1 ? 999 : iy);
+        return 0;
+      }
+      if (c.type === 'number' || c.type === 'money') return (+x) - (+y);
+      return String(x).localeCompare(String(y), undefined, { sensitivity:'base', numeric:true });
+    }
+    function sortLabel(c, dir){
+      if (c.type === 'check') { var fl = c.filterLabels || ['Yes', 'No']; return label(c) + ': ' + (dir > 0 ? fl[0] : fl[1]) + ' first'; }
+      if (c.type === 'select') return label(c) + (dir > 0 ? ' (list order)' : ' (reversed)');
+      return label(c) + (dir > 0 ? ' (A → Z)' : ' (Z → A)');
+    }
+    function setSort(k, dir){
+      st.sort = k ? { key:k, dir:dir } : null;
+      store(sortKey, JSON.stringify(st.sort));
+      render();
+    }
+    function renderFilters(){
+      if (!filtersEl) return;
+      filtersEl.querySelectorAll('[data-cl-f]').forEach(function(sel){
+        var c = cols.filter(function(x){ return x.key === sel.getAttribute('data-cl-f'); })[0];
+        var cur = st.f[c.key] || '';
+        var lc = label(c).toLowerCase();
+        var h = '<option value="">' + esc(c.filterAll || (c.type === 'check' ? label(c) + ': all' : 'All ' + (/[^aeiou]y$/.test(lc) ? lc.slice(0, -1) + 'ies' : lc + 's'))) + '</option>';
+        if (c.type === 'check') {
+          var fl = c.filterLabels || ['Yes', 'No'];
+          h += '<option value="yes">' + esc(fl[0]) + '</option><option value="no">' + esc(fl[1]) + '</option>';
+        } else {
+          h += optsOf(c).map(function(o){ return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('');
+          h += '<option value="__none__">' + esc('No ' + label(c).toLowerCase()) + '</option>';
+        }
+        sel.innerHTML = h;
+        sel.value = cur;
+        if (sel.value !== cur) { delete st.f[c.key]; sel.value = ''; }
+        sel.classList.toggle('is-on', !!st.f[c.key]);
+        var col = c.type === 'select' && st.f[c.key] && st.f[c.key] !== '__none__' ? colorOf(c, st.f[c.key]) : '';
+        sel.style.backgroundColor = col ? tint(col, .16) : '';
+        sel.style.boxShadow = col ? 'inset 3px 0 0 ' + col : '';
+      });
+      var ss = filtersEl.querySelector('[data-cl-sort]');
+      if (ss) {
+        ss.innerHTML = '<option value="">Sort: ' + esc(def.sortDefault || 'as added') + '</option>' + sortCols.map(function(c){
+          return [1, -1].map(function(d){ return '<option value="' + esc(c.key) + ':' + d + '">Sort: ' + esc(sortLabel(c, d)) + '</option>'; }).join('');
+        }).join('');
+        ss.value = st.sort ? st.sort.key + ':' + st.sort.dir : '';
+        ss.classList.toggle('is-on', !!st.sort);
+      }
+      var clr = filtersEl.querySelector('[data-cl-clear]');
+      if (clr) clr.hidden = !filtering();
+    }
 
     // ─── rendering ────────────────────────────────────────────────────
     function control(c, item){
@@ -182,7 +297,9 @@
         case 'select': {
           var opts = optsOf(c);
           if (v && opts.indexOf(v) === -1) opts.push(v);
-          return '<select class="cl-in' + (v ? ' has-value' : '') + '"' + k + aria + '><option value="">' + esc(c.placeholder || '—') + '</option>'
+          var col = colorOf(c, v);
+          var sty = col ? ' style="background-color:' + tint(col, .16) + ';box-shadow:inset 3px 0 0 ' + col + '"' : '';
+          return '<select class="cl-in' + (v ? ' has-value' : '') + (col ? ' is-colored' : '') + '"' + k + aria + sty + '><option value="">' + esc(c.placeholder || '—') + '</option>'
             + opts.map(function(o){ return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('')
             + (c.addable ? '<option value="' + NEW_OPT + '">+ New ' + esc(label(c).toLowerCase()) + '…</option>' : '') + '</select>';
         }
@@ -223,6 +340,11 @@
     function headHtml(){
       return '<div class="cl-hrow">' + cols.map(function(c){
         if (c.editableLabel) return '<span><input data-label="' + esc(c.key) + '" value="' + esc(label(c)) + '" aria-label="Name this column" title="Rename this column" /></span>';
+        if (sortCols.indexOf(c) !== -1) {
+          var on = st.sort && st.sort.key === c.key;
+          return '<span' + (c.type === 'check' ? ' style="text-align:center"' : '') + '><button type="button" class="cl-sorth' + (on ? ' is-on' : '') + '" data-cl-sorth="' + esc(c.key) + '" title="Sort by ' + esc(label(c)) + '">'
+            + esc(label(c)) + '<i aria-hidden="true">' + (on ? (st.sort.dir > 0 ? '▲' : '▼') : '↕') + '</i></button></span>';
+        }
         return '<span' + (c.type === 'check' ? ' style="text-align:center"' : '') + '>' + esc(c.label) + '</span>';
       }).join('') + '<span></span></div>';
     }
@@ -230,6 +352,14 @@
     function sorted(list){
       var v = views[st.view];
       var s = v.sort || def.sort;
+      if (st.sort) {
+        var sc = cols.filter(function(c){ return c.key === st.sort.key; })[0], dir = st.sort.dir, tc = titleCol();
+        s = function(a, b){
+          var r = cmp(sc, a, b);
+          if (r && !(sc.type !== 'check' && (a[sc.key] == null || a[sc.key] === '' || b[sc.key] == null || b[sc.key] === ''))) r *= dir;
+          return r || (sc !== tc ? cmp(tc, a, b) : 0);
+        };
+      }
       return list.slice().sort(s ? function(a, b){ return s(a.data, b.data) || a.position - b.position; } : function(a, b){ return a.position - b.position; });
     }
 
@@ -238,13 +368,21 @@
         var on = +b.getAttribute('data-cl-view') === st.view;
         b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
+      host.querySelectorAll('[data-cl-section]').forEach(function(b){
+        var on = +b.getAttribute('data-cl-section') === st.section;
+        b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
       renderTabs();
+      renderFilters();
       if (!st.loaded) { listEl.innerHTML = ''; return; }
       var v = views[st.view];
+      var groupBy = sections ? sections[st.section].groupBy : def.groupBy;
       var shown = sorted(st.items.filter(function(it){
         if (tabCol && (it.data[def.tabBy] || '') !== st.tab) return false;
+        if (!passes(it)) return false;
         return !v.filter || v.filter(it.data);
       }));
+      var emptyMsg = filtering() ? 'Nothing matches your search or filters.' : (v.empty || 'Nothing in this view.');
       var h = headHtml();
       var datalists = cols.filter(function(c){ return c.type === 'tags'; }).map(function(c){
         var all = (c.options || []).slice();
@@ -256,11 +394,11 @@
         listEl.innerHTML = '<p class="cl-empty">' + esc(def.empty || 'Nothing here yet.') + '</p>' + addHtml('') + datalists;
         return;
       }
-      if (def.groupBy) {
-        var gc = cols.filter(function(c){ return c.key === def.groupBy; })[0];
+      if (groupBy) {
+        var gc = cols.filter(function(c){ return c.key === groupBy; })[0];
         var order = optsOf(gc), groups = {};
         shown.forEach(function(it){
-          var g = it.data[def.groupBy] || '';
+          var g = it.data[groupBy] || '';
           if (g && order.indexOf(g) === -1) order.push(g);
           (groups[g] = groups[g] || []).push(it);
         });
@@ -269,14 +407,14 @@
         order.forEach(function(g){
           if (!groups[g]) return;
           any = true;
-          var color = gc.colors && gc.colors[g];
-          h += '<div class="cl-group"><p class="cl-group-head"><i' + (color ? ' style="background:' + color + '"' : '') + '></i>' + esc(g || def.groupEmpty || 'Other') + ' <small>' + groups[g].length + '</small></p>'
+          var color = colorOf(gc, g);
+          h += '<div class="cl-group"><p class="cl-group-head"><i' + (color ? ' style="background:' + color + '"' : '') + '></i>' + esc(g || (sections ? 'No ' + label(gc).toLowerCase() : def.groupEmpty || 'Other')) + ' <small>' + groups[g].length + '</small></p>'
             + groups[g].map(function(it){ return rowHtml(it, it.id === newId); }).join('')
             + '</div>';
         });
-        if (!any) h += '<p class="cl-empty">' + esc(v.empty || 'Nothing in this view.') + '</p>';
+        if (!any) h += '<p class="cl-empty">' + esc(emptyMsg) + '</p>';
       } else {
-        h += shown.length ? shown.map(function(it){ return rowHtml(it, it.id === newId); }).join('') : '<p class="cl-empty">' + esc(v.empty || 'Nothing in this view.') + '</p>';
+        h += shown.length ? shown.map(function(it){ return rowHtml(it, it.id === newId); }).join('') : '<p class="cl-empty">' + esc(emptyMsg) + '</p>';
       }
       listEl.innerHTML = h + addHtml() + datalists;
       autosizeAll();
@@ -322,6 +460,10 @@
       cols.forEach(function(c){ if (c.type === 'tags') data[c.key] = []; else if (c.type === 'check') data[c.key] = false; });
       if (def.defaults) Object.assign(data, def.defaults(views[st.view]));
       if (tabCol && st.tab) data[def.tabBy] = st.tab;
+      filterCols.forEach(function(c){
+        var want = st.f[c.key]; if (!want || want === '__none__') return;
+        data[c.key] = c.type === 'check' ? want === 'yes' : want;
+      });
       var max = st.items.reduce(function(m, it){ return Math.max(m, it.position || 0); }, 0);
       markSaving();
       var r = await ctx.sb.from('client_list_items')
@@ -330,6 +472,7 @@
       markSaved(r.error);
       if (r.error) return;
       st.items.push(r.data);
+      st.fresh[r.data.id] = true;   // stays in view while you type, filters or not
       render(r.data.id);
       var row = listEl.querySelector('.cl-row[data-id="' + r.data.id + '"]');
       var first = row && row.querySelector('[data-k="' + titleCol().key + '"]');
@@ -471,8 +614,11 @@
       }
       else if (x.c.type === 'check') {
         x.item.data[x.c.key] = t.checked; saveItem(x.item);
-        if (x.c.key === def.doneBy) x.row.classList.toggle('is-done', t.checked);
-        else setTimeout(render, views[st.view].filter ? 350 : 0);
+        if (x.c.key === def.doneBy) {
+          x.row.classList.toggle('is-done', t.checked);
+          if (st.f[x.c.key] || (st.sort && st.sort.key === x.c.key)) setTimeout(render, 350);
+        }
+        else setTimeout(render, views[st.view].filter || st.f[x.c.key] ? 350 : 0);
       }
       else if (x.c.type === 'url') { saveItem(x.item); render(); }
     });
@@ -510,6 +656,41 @@
         y.item.data[y.c.key] = tags; saveItem(y.item); render();
       }
     });
+
+    host.querySelectorAll('[data-cl-section]').forEach(function(b){
+      b.addEventListener('click', function(){
+        st.section = +b.getAttribute('data-cl-section'); store(secKey, sections[st.section].key); render();
+      });
+    });
+    listEl.addEventListener('click', function(e){
+      var b = e.target.closest('[data-cl-sorth]'); if (!b) return;
+      var k = b.getAttribute('data-cl-sorth');
+      if (!st.sort || st.sort.key !== k) setSort(k, 1);
+      else if (st.sort.dir > 0) setSort(k, -1);
+      else setSort(null);
+    });
+    if (filtersEl) {
+      var qTimer = null;
+      filtersEl.addEventListener('input', function(e){
+        if (!e.target.hasAttribute('data-cl-q')) return;
+        clearTimeout(qTimer);
+        qTimer = setTimeout(function(){ st.q = e.target.value.trim(); st.fresh = {}; render(); }, 120);
+      });
+      filtersEl.addEventListener('change', function(e){
+        var t = e.target;
+        if (t.hasAttribute('data-cl-f')) { st.f[t.getAttribute('data-cl-f')] = t.value; st.fresh = {}; render(); }
+        else if (t.hasAttribute('data-cl-sort')) {
+          if (!t.value) setSort(null);
+          else { var p = t.value.split(':'); setSort(p[0], +p[1]); }
+        }
+      });
+      filtersEl.addEventListener('click', function(e){
+        if (!e.target.closest('[data-cl-clear]')) return;
+        st.q = ''; st.f = {}; st.fresh = {};
+        var qi = filtersEl.querySelector('[data-cl-q]'); if (qi) qi.value = '';
+        render();
+      });
+    }
 
     if (tabsEl) tabsEl.addEventListener('click', function(e){
       var b = e.target.closest('[data-cl-tab]'); if (!b) return;
