@@ -536,6 +536,13 @@
       .is-done > .cp-ge-row .cp-ge-box,.cp-ge-sub.is-done .cp-ge-box{background:#00a862;border-color:#00a862;}
       .cp-ge-label{flex:1;min-width:0;font-size:15px;line-height:1.4;color:#071f35;overflow-wrap:anywhere;}
       .is-done > .cp-ge-row .cp-ge-label,.cp-ge-sub.is-done .cp-ge-label{color:rgba(7,31,53,.4);text-decoration:line-through;}
+      .cp-ge-label-in{all:unset;box-sizing:border-box;flex:1;min-width:0;font-family:inherit;font-size:15px;line-height:1.4;color:#071f35;padding:3px 6px;margin:-3px 0 -3px -6px;border-radius:7px;cursor:text;text-overflow:ellipsis;transition:background-color .15s,box-shadow .15s;}
+      .cp-ge-sub .cp-ge-label-in{font-size:14px;}
+      .cp-ge-label-in:hover{background:rgba(7,31,53,.05);}
+      .cp-ge-label-in:focus{background:#fff;box-shadow:0 0 0 2px rgba(0,113,227,.35);text-decoration:none !important;color:#071f35 !important;}
+      .cp-ge-move{flex:none;max-width:96px;height:26px;padding:0 6px;border-radius:99px;border:1px solid rgba(7,31,53,.15);background:#fff;font-family:"Raleway",sans-serif;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);cursor:pointer;opacity:0;transition:opacity .15s;}
+      .cp-ge-row:hover .cp-ge-move,.cp-ge-move:focus{opacity:1;}
+      @media(hover:none){.cp-ge-move{opacity:1;}}
       .cp-ge-meta{flex:none;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       .cp-ge-tag{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);background:rgba(7,31,53,.05);padding:3px 7px;border-radius:6px;}
       .cp-ge-rm{all:unset;cursor:pointer;flex:none;width:26px;height:26px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(7,31,53,.3);opacity:0;transition:opacity .15s,background-color .15s,color .15s;}
@@ -3025,7 +3032,7 @@
     <script src="../shared-tools.js?v=20261216c"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261217b"></script>
+    <script src="portal.js?v=20261217c"></script>
     <script src="tour.js?v=20261214c"></script>
   </body>
 </html>
