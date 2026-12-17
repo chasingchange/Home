@@ -24,7 +24,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-tool-sync.js"></script>
     <script src="../shared-client-picker.js"></script>
-    <script src="../shared-race-log.js?v=20261214b"></script>
+    <script src="../shared-race-log.js?v=20261217a"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
     <style>
@@ -743,6 +743,9 @@
           const long = DIST[d].km > 15;
           const goalAt = p.goal ? ` (${fmtPace(p.goal)}/${unitShort()})` : "";
           const ez = easyMi(longMi);
+          // Warm-ups and cool-downs are a distance, not minutes: one easy mile (1.5 km).
+          const easyMile = state.unit === "km" ? "1.5 km" : "1 mile";
+          const warm = `Warm up ${easyMile} easy.`, cool = `Cool down ${easyMile} easy.`;
           switch (type) {
             case "long": {
               let note = "";
@@ -755,26 +758,26 @@
             case "medium":
               return { dist: Math.max(2, longMi * 0.6), pace: p.easy, note: "" };
             case "easy": {
-              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? "Then 4–6 × 20s strides" : "";
+              const strides = state.goal === "time" && phase !== "taper" && weekIdx % 2 === 0 ? "Then 4–6 strides of 20 seconds" : "";
               return { dist: ez, pace: p.easy, note: strides };
             }
             case "tempo": {
-              const t = { base: "2 × 8 min at tempo, 3 min jog between", build: "20–25 min continuous tempo", peak: "3 × 10 min at tempo, 2 min jog", taper: "15 min tempo, then easy" }[phase];
+              const t = { base: "2 rounds of 8 min at tempo, 3 min jog in between", build: "20–25 min continuous tempo", peak: "3 rounds of 10 min at tempo, 2 min jog in between", taper: "15 min tempo, then easy" }[phase];
               const gp = long && phase === "peak" && !isCut ? `. Alternate weeks: 4–6 ${unitShort()} at goal pace${goalAt}` : "";
-              return { dist: ez + 1, approx: true, pace: p.tempo, note: `Warm up 10–15 min. ${t}${gp}. Cool down 10 min.` };
+              return { dist: ez + 1, approx: true, pace: p.tempo, note: `${warm} ${t}${gp}. ${cool}` };
             }
             case "speed": {
               let t;
-              if (d === "5k") t = { base: "8 × 400m, 90s jog", build: "5 × 800m, 2 min jog", peak: `4 × 1K at goal 5K pace${goalAt}, 2 min jog`, taper: "4 × 400m sharp, full recovery" }[phase];
-              else t = { base: "6 × 400m, 90s jog", build: "5 × 1K, 2 min jog", peak: d === "10k" ? "3 × 2K, 3 min jog" : "6 × 1K, 90s jog", taper: "4 × 400m relaxed-fast" }[phase];
-              return { dist: ez + 1, approx: true, pace: p.speed, note: `Warm up 15 min. ${t}. Cool down 10 min.` };
+              if (d === "5k") t = { base: "8 rounds of 400m, 90s jog in between", build: "5 rounds of 800m, 2 min jog in between", peak: `4 rounds of 1K at goal 5K pace${goalAt}, 2 min jog in between`, taper: "4 rounds of 400m sharp, full recovery in between" }[phase];
+              else t = { base: "6 rounds of 400m, 90s jog in between", build: "5 rounds of 1K, 2 min jog in between", peak: d === "10k" ? "3 rounds of 2K, 3 min jog in between" : "6 rounds of 1K, 90s jog in between", taper: "4 rounds of 400m relaxed-fast, easy jog in between" }[phase];
+              return { dist: ez + 1, approx: true, pace: p.speed, note: `${warm} ${t}. ${cool}` };
             }
             case "hills":
               return {
-                base: { dist: ez, approx: true, pace: null, note: "Warm up 15 min. 8 × 30s hill sprints, walk down. Cool down." },
-                build: { dist: ez, approx: true, pace: p.hills, note: "Warm up 15 min. 10 × 200m fast, 200m jog. Cool down." },
-                peak: { dist: ez + 1, approx: true, pace: p.speed, note: "Warm up 15 min. 3 × 1 mile between 5K and 10K pace, 3 min jog. Cool down." },
-                taper: { dist: Math.max(2, half(ez * 0.7)), pace: p.easy, note: "Easy, then 6 × 20s strides" },
+                base: { dist: ez, approx: true, pace: null, note: `${warm} 8 rounds of 30s hill sprints, walk down in between. ${cool}` },
+                build: { dist: ez, approx: true, pace: p.hills, note: `${warm} 10 rounds of 200m fast, 200m jog in between. ${cool}` },
+                peak: { dist: ez + 1, approx: true, pace: p.speed, note: `${warm} 3 rounds of 1 mile between 5K and 10K pace, 3 min jog in between. ${cool}` },
+                taper: { dist: Math.max(2, half(ez * 0.7)), pace: p.easy, note: "Easy, then 6 strides of 20 seconds" },
               }[phase];
             case "race":
               return { dist: DIST[d].km / KM_PER_MI, exact: true, pace: p.goal || null, note: `${DIST[d].label} race day` };
@@ -903,7 +906,7 @@
               days.forEach((x) => {
                 if (x.type === "speed") {
                   if (seen) setDay(x, "easy", workout("easy", "taper", { p, longMi, isCut, weekIdx: i }));
-                  else setDay(x, "speed", { dist: Math.min(3, easyMi(longMi)), approx: true, pace: p.easy, note: "Easy, with 4 × 1 min at race pace, 2 min jog" });
+                  else setDay(x, "speed", { dist: Math.min(3, easyMi(longMi)), approx: true, pace: p.easy, note: "Easy, with 4 rounds of 1 min at race pace, 2 min jog in between" });
                   seen = true;
                 }
               });
