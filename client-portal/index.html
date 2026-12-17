@@ -536,6 +536,13 @@
       .is-done > .cp-ge-row .cp-ge-box,.cp-ge-sub.is-done .cp-ge-box{background:#00a862;border-color:#00a862;}
       .cp-ge-label{flex:1;min-width:0;font-size:15px;line-height:1.4;color:#071f35;overflow-wrap:anywhere;}
       .is-done > .cp-ge-row .cp-ge-label,.cp-ge-sub.is-done .cp-ge-label{color:rgba(7,31,53,.4);text-decoration:line-through;}
+      .cp-ge-label-in{all:unset;box-sizing:border-box;flex:1;min-width:0;font-family:inherit;font-size:15px;line-height:1.4;color:#071f35;padding:3px 6px;margin:-3px 0 -3px -6px;border-radius:7px;cursor:text;text-overflow:ellipsis;transition:background-color .15s,box-shadow .15s;}
+      .cp-ge-sub .cp-ge-label-in{font-size:14px;}
+      .cp-ge-label-in:hover{background:rgba(7,31,53,.05);}
+      .cp-ge-label-in:focus{background:#fff;box-shadow:0 0 0 2px rgba(0,113,227,.35);text-decoration:none !important;color:#071f35 !important;}
+      .cp-ge-move{flex:none;max-width:96px;height:26px;padding:0 6px;border-radius:99px;border:1px solid rgba(7,31,53,.15);background:#fff;font-family:"Raleway",sans-serif;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);cursor:pointer;opacity:0;transition:opacity .15s;}
+      .cp-ge-row:hover .cp-ge-move,.cp-ge-move:focus{opacity:1;}
+      @media(hover:none){.cp-ge-move{opacity:1;}}
       .cp-ge-meta{flex:none;font-size:12px;font-weight:700;color:rgba(7,31,53,.45);}
       .cp-ge-tag{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(7,31,53,.4);background:rgba(7,31,53,.05);padding:3px 7px;border-radius:6px;}
       .cp-ge-rm{all:unset;cursor:pointer;flex:none;width:26px;height:26px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(7,31,53,.3);opacity:0;transition:opacity .15s,background-color .15s,color .15s;}
@@ -571,6 +578,16 @@
       .cp-ge-del{all:unset;cursor:pointer;margin-right:auto;height:46px;padding:0 14px;border-radius:980px;font-family:"Raleway",sans-serif;font-weight:700;font-size:14px;color:rgba(7,31,53,.5);transition:background-color .2s,color .2s;}
       .cp-ge-del:hover{background:rgba(240,35,72,.08);color:#c01a38;}
       .cp-ge-del[hidden]{display:none;}
+      /* "Add a to-do or set a deadline?" ask, shown on Save when either is missing. */
+      .cp-ge-nudge{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 22px;background:#fff7e8;border-top:1px solid rgba(253,171,61,.45);}
+      .cp-ge-nudge[hidden]{display:none;}
+      .cp-ge-nudge p{margin:0 auto 0 0;flex:1 1 220px;font-size:14px;font-weight:700;color:#7a4a00;line-height:1.4;}
+      .cp-ge-nudge button{all:unset;cursor:pointer;height:36px;padding:0 16px;border-radius:980px;font-family:"Raleway",sans-serif;font-weight:700;font-size:13px;display:inline-flex;align-items:center;}
+      .cp-ge-nudge .cp-ge-nudge-go{background:#071f35;color:#fff;}
+      .cp-ge-nudge .cp-ge-nudge-skip{color:rgba(7,31,53,.6);}
+      .cp-ge-nudge .cp-ge-nudge-skip:hover{background:rgba(7,31,53,.06);}
+      .cp-ge-nudge button[hidden]{display:none;}
+      .cp-ge-want{animation:cpGeFlash 1s ease 2;border-radius:10px;}
       @media(max-width:860px){
         .cp-ge-grid{grid-template-columns:1fr;}
         .cp-ge-side{border-left:0;border-top:1px solid rgba(7,31,53,.08);}
@@ -1114,9 +1131,10 @@
       .cp-gl-due span.is-late{color:#c01a38;}
       .cp-gl-chev{transition:transform .5s cubic-bezier(.22,1,.36,1);}
       .cp-gl-goal.is-open .cp-gl-chev{transform:rotate(180deg);}
-      .cp-gl-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;padding:0 22px 22px;}
+      .cp-gl-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;padding:0 22px 22px;}
       .cp-gl-kicker{margin:0 0 6px;font-family:"Raleway",sans-serif;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(7,31,53,.4);}
-      .cp-gl-fulldesc{margin:0 0 14px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.7);}
+      .cp-gl-fulldesc{margin:0 0 14px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.7);white-space:pre-wrap;}
+      .cp-gl-fulldesc.is-empty{color:rgba(7,31,53,.4);}
       .cp-gl-ms{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(7,31,53,.08);}
       .cp-gl-ms-box{all:unset;box-sizing:border-box;cursor:pointer;width:20px;height:20px;border-radius:6px;border:1.5px solid rgba(7,31,53,.28);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;transition:border-color .15s,background-color .15s;}
       .cp-gl-ms-box:hover{border-color:#071f35;}
@@ -1126,12 +1144,6 @@
       .cp-gl-ms.is-done .cp-gl-ms-label{color:rgba(7,31,53,.4);text-decoration:line-through;}
       .cp-gl-ms-empty{margin:0;padding:11px 0;border-top:1px solid rgba(7,31,53,.08);font-size:14px;color:rgba(7,31,53,.45);}
       .cp-gl-side{display:flex;flex-direction:column;gap:12px;}
-      .cp-gl-note{border-radius:14px;background:rgba(119,215,112,.1);border:1px solid rgba(119,215,112,.35);padding:14px 16px;display:flex;flex-direction:column;gap:8px;}
-      .cp-gl-note .cp-gl-kicker{margin:0;color:#3d8c39;}
-      .cp-gl-note p{margin:0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.8);white-space:pre-wrap;}
-      .cp-gl-note p.is-empty{color:rgba(7,31,53,.4);}
-      .cp-gl-note textarea{width:100%;box-sizing:border-box;min-height:76px;border-radius:12px;border:1px solid rgba(7,31,53,.18);background:#fff;padding:10px 12px;font-family:"Muli","Mulish",sans-serif;font-size:14px;line-height:1.55;color:#071f35;resize:vertical;}
-      .cp-gl-note-status{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);min-height:16px;}
       .cp-gl-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
       .cp-gl-goal.is-open .cp-gl-row-desc{display:none;}
       .cp-gl-actions .cp-goal-status-select{width:auto;flex:none;}
@@ -2685,15 +2697,13 @@
                   <label for="cpGoalDate">Deadline <span class="cp-smart-tag" style="--smart:#a01428" title="Time-bound">T</span></label>
                   <input type="date" id="cpGoalDate" class="cp-goal-form-input" />
                 </div>
-                <div class="cp-goal-form-field" id="cpGoalNoteField" hidden>
-                  <label for="cpGoalNote" id="cpGoalNoteLabel">Note for the client</label>
-                  <textarea id="cpGoalNote" class="cp-goal-form-input cp-goal-form-input--ta" placeholder="Why this goal matters, what to watch for&hellip;" maxlength="1000"></textarea>
-                </div>
-                <div class="cp-goal-form-field" id="cpGoalNoteReadField" hidden>
-                  <label>From your coach</label>
-                  <p class="cp-ge-note-read" id="cpGoalNoteRead"></p>
-                </div>
               </div>
+            </div>
+            <div class="cp-ge-nudge" id="cpGoalNudge" role="alert" hidden>
+              <p id="cpGoalNudgeText">Would you like to add a to-do or set a deadline?</p>
+              <button type="button" class="cp-ge-nudge-go" id="cpGoalNudgeTodo">Add a to-do</button>
+              <button type="button" class="cp-ge-nudge-go" id="cpGoalNudgeDate">Set a deadline</button>
+              <button type="button" class="cp-ge-nudge-skip" id="cpGoalNudgeSkip">Save without</button>
             </div>
             <div class="cp-goal-form-actions cp-ge-actions">
               <button type="button" class="cp-ge-del" id="cpGoalFormDelete" hidden>Delete goal</button>
@@ -3022,7 +3032,7 @@
     <script src="../shared-tools.js?v=20261216c"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261216c"></script>
+    <script src="portal.js?v=20261217c"></script>
     <script src="tour.js?v=20261214c"></script>
   </body>
 </html>

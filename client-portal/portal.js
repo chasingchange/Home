@@ -3831,19 +3831,14 @@
         }).join('')
       : '<p class="cp-gl-ms-empty">No to-dos yet' + (isCoachUser ? ' — add one below, or pick this goal on a to-do.' : '.') + '</p>';
     ms += addTodo;
-    var note = isCoachUser
-      ? '<textarea data-goal-note placeholder="Leave a note on this goal…" maxlength="1000">'+esc(g.coachNote)+'</textarea><span class="cp-gl-note-status" data-goal-note-status></span>'
-      : '<p'+(g.coachNote ? '' : ' class="is-empty"')+'>'+esc(g.coachNote || 'No note from your coach yet.')+'</p>';
     var by = g.createdBy === 'coach'
       ? (isCoachUser ? 'Set by you' : 'Set by your coach')
       : (isCoachUser ? 'Set by ' + who : 'Set by you');
+    // Left: How you'll know (and the goal's controls). Right: its to-dos.
     return '<div class="cp-gl-detail">'
-      + '<div>'
-        + (g.description ? '<p class="cp-gl-kicker">How you’ll know</p><p class="cp-gl-fulldesc">'+esc(g.description)+'</p>' : '')
-        + '<p class="cp-gl-kicker">To-dos</p>' + ms
-      + '</div>'
       + '<div class="cp-gl-side">'
-        + '<div class="cp-gl-note"><p class="cp-gl-kicker">'+(isCoachUser ? 'Your note to ' + esc(who) : 'From your coach')+'</p>'+note+'</div>'
+        + '<div><p class="cp-gl-kicker">How you’ll know</p>'
+          + '<p class="cp-gl-fulldesc'+(g.description ? '' : ' is-empty')+'">'+esc(g.description || 'Not written yet. Use Edit to add it.')+'</p></div>'
         + '<div class="cp-gl-actions">'
           + '<select class="cp-goal-status-select" data-goal-status aria-label="Status for '+esc(g.title)+'">'
             + GOAL_STATUSES.map(function(st){ return '<option value="'+st.key+'"'+(st.key === g.status ? ' selected' : '')+'>'+esc(st.label)+'</option>'; }).join('')
@@ -3853,6 +3848,7 @@
           + '<span class="cp-gl-by">'+esc(by)+'</span>'
         + '</div>'
       + '</div>'
+      + '<div><p class="cp-gl-kicker">To-dos</p>' + ms + '</div>'
     + '</div>';
   }
 
@@ -4073,16 +4069,6 @@
       patchGoal(goal, { status:e.target.value }, { status:e.target.value });
       return;
     }
-    if (e.target.matches('[data-goal-note]')) {
-      // Saved in place so the open textarea keeps focus and cursor.
-      var note = e.target.value.trim(), status = wrap.querySelector('[data-goal-note-status]');
-      if (note === goal.coachNote) return;
-      if (status) status.textContent = 'Saving…';
-      var { error } = await sb.from('client_goals').update({ coach_note:note }).eq('id', goal.id);
-      if (error) { if (status) status.textContent = ''; alert('Could not save note: ' + error.message); return; }
-      goal.coachNote = note;
-      if (status) status.textContent = 'Saved';
-    }
   });
 
   window.addEventListener('resize', function(){
@@ -4136,6 +4122,23 @@
     return out;
   }
 
+  // To-do and subtask names are edited in place: click the words and type.
+  function geCanEdit(){ return isCoachUser || isOwnPortal(); }
+  function geLabelHtml(label, attr, max){
+    if (!geCanEdit()) return '<span class="cp-ge-label">'+esc(label)+'</span>';
+    return '<input type="text" class="cp-ge-label cp-ge-label-in" '+attr+' value="'+esc(label)+'" maxlength="'+max+'" aria-label="Edit '+esc(label)+'" title="Click to edit" />';
+  }
+  // "Move to another goal" on a saved to-do.
+  function geMoveHtml(it){
+    if (!geCanEdit() || !portalData) return '';
+    var others = (portalData.goals || []).filter(function(g){ return g.id !== goalEditingId; });
+    if (!others.length) return '';
+    return '<select class="cp-ge-move" data-ge-move aria-label="Move '+esc(it.label)+' to another goal" title="Move to another goal">'
+      + '<option value="">Move…</option>'
+      + others.map(function(g){ return '<option value="'+esc(g.id)+'">'+esc(g.title)+'</option>'; }).join('')
+      + '</select>';
+  }
+
   function geItemHtml(it){
     var open = !!geOpen[it.key], can = geCanTick();
     var subsDone = it.subs.filter(function(s){ return s.done; }).length;
@@ -4144,18 +4147,19 @@
         + '<button type="button" class="cp-ge-grip" data-ge-grip aria-label="Reorder '+esc(it.label)+' (arrow keys move it)" title="Drag to reorder">&#x2807;&#x2807;</button>'
         + '<button type="button" class="cp-ge-exp'+(open ? ' is-open' : '')+'" data-ge-exp aria-expanded="'+open+'" aria-label="Subtasks for '+esc(it.label)+'" title="Subtasks">'+GE_CHEV+'</button>'
         + '<button type="button" class="cp-ge-box" data-ge-tick role="checkbox" aria-checked="'+it.done+'" aria-label="'+esc(it.label)+'"'+(can ? '' : ' disabled')+'>'+(it.done ? GE_CHECK : '')+'</button>'
-        + '<span class="cp-ge-label">'+esc(it.label)+'</span>'
+        + geLabelHtml(it.label, 'data-ge-label', 140)
         + (it.subs.length ? '<span class="cp-ge-meta" title="Subtasks done">'+subsDone+'/'+it.subs.length+'</span>' : '')
         + (it.turnedIn ? '<button type="button" class="cp-gl-ms-turned" data-goal-todo-open="'+esc(it.todoId)+'" title="See what was turned in">📎</button>' : '')
         + (it.date ? '<span class="cp-ge-meta">'+esc(goalDateLabel(it.date, false))+'</span>' : '')
         + (it.tag ? '<span class="cp-ge-tag">'+esc(it.tag)+'</span>' : '')
+        + (it.group === 't' ? geMoveHtml(it) : '')
         + (it.removable ? '<button type="button" class="cp-ge-rm" data-ge-rm aria-label="Remove '+esc(it.label)+'" title="Remove">&#x2715;</button>' : '')
       + '</div>'
       + '<div class="cp-ge-subs"'+(open ? '' : ' hidden')+'>'
         + it.subs.map(function(s, j){
             return '<div class="cp-ge-sub'+(s.done ? ' is-done' : '')+'">'
               + '<button type="button" class="cp-ge-box" data-ge-subtick="'+j+'" role="checkbox" aria-checked="'+!!s.done+'" aria-label="'+esc(s.label)+'"'+(can ? '' : ' disabled')+'>'+(s.done ? GE_CHECK : '')+'</button>'
-              + '<span class="cp-ge-label">'+esc(s.label)+'</span>'
+              + geLabelHtml(s.label, 'data-ge-sublabel="'+j+'"', 140)
               + '<button type="button" class="cp-ge-rm" data-ge-subrm="'+j+'" aria-label="Remove '+esc(s.label)+'" title="Remove">&#x2715;</button>'
             + '</div>';
           }).join('')
@@ -4361,6 +4365,67 @@
     }
   });
 
+  // Enter finishes an in-place edit.
+  $('cpGoalMsList').addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && e.target.matches('.cp-ge-label-in')) { e.preventDefault(); e.target.blur(); }
+  });
+
+  $('cpGoalMsList').addEventListener('change', async function(e){
+    var itemEl = e.target.closest('[data-ge-key]'); if (!itemEl) return;
+    var key = itemEl.getAttribute('data-ge-key');
+    var f = geFind(key); if (!f) return;
+
+    // Rename a to-do, a waiting to-do or an older step.
+    if (e.target.matches('[data-ge-label]')) {
+      var v = e.target.value.trim();
+      var old = f.kind === 't' ? f.todo.title : f.obj.label;
+      if (!v) { e.target.value = old; return; }
+      if (v === old) return;
+      if (f.kind === 't') {
+        f.todo.title = v;
+        var r = await sb.from('client_assignments').update({ title: v }).eq('id', f.todo.id).select().single();
+        if (r.error) { f.todo.title = old; renderGoalFormMs(); alert('Could not rename the to-do: ' + r.error.message); return; }
+        replaceAssignment(r.data); renderGoalsTab(); renderHomeworkTab();
+        return;
+      }
+      f.obj.label = v;
+      if (f.kind === 'm') geSaveMs();
+      return;
+    }
+
+    // Rename a subtask.
+    if (e.target.matches('[data-ge-sublabel]')) {
+      var j = +e.target.getAttribute('data-ge-sublabel'), sv = e.target.value.trim();
+      if (!f.subs[j]) return;
+      if (!sv) { e.target.value = f.subs[j].label; return; }
+      if (sv === f.subs[j].label) return;
+      var subs = f.subs.map(function(s, k){ return { label: k === j ? sv : s.label, done: !!s.done }; });
+      geCommit(f, f.done, subs);
+      return;
+    }
+
+    // Move a saved to-do to another goal (it goes to the end of that goal's list).
+    if (e.target.matches('[data-ge-move]') && f.kind === 't') {
+      var target = goalById(e.target.value);
+      if (!target) return;
+      var t = f.todo, prevGoal = t.goalId, prevPos = t.goalPosition;
+      var tt = goalTodos(target);
+      var pos = tt.reduce(function(mx, x){ return Math.max(mx, x.goalPosition == null ? -1 : x.goalPosition); }, tt.length - 1) + 1;
+      t.goalId = target.id; t.goalPosition = pos;
+      renderGoalFormMs(); renderGoalsTab();
+      var mr = await sb.from('client_assignments').update({ goal_id: target.id, goal_position: pos }).eq('id', t.id).select().single();
+      if (mr.error) {
+        t.goalId = prevGoal; t.goalPosition = prevPos;
+        renderGoalFormMs(); renderGoalsTab();
+        alert('Could not move the to-do: ' + mr.error.message);
+        return;
+      }
+      replaceAssignment(mr.data);
+      renderGoalFormMs(); renderGoalsTab(); renderHomeworkTab();
+      geToast('Moved “' + t.title + '” to ' + target.title + '.');
+    }
+  });
+
   $('cpGoalMsList').addEventListener('submit', function(e){
     var form = e.target.closest('[data-ge-subadd]'); if (!form) return;
     e.preventDefault();
@@ -4544,23 +4609,18 @@
     $('cpGoalMsInput').value = '';
     $('cpGoalToast').classList.remove('is-on');
     renderGoalFormMs();
-    $('cpGoalNoteField').hidden = !isCoachUser;
-    $('cpGoalNoteReadField').hidden = isCoachUser || !goal;
-    $('cpGoalNoteRead').textContent = goal && goal.coachNote ? goal.coachNote : 'No note from your coach yet.';
-    $('cpGoalNoteRead').classList.toggle('is-empty', !(goal && goal.coachNote));
     // Main / Side Quest: the client and the coach both choose. Only the coach
     // can make a goal The Quest; a client editing The Quest leaves it as is.
     var quest = goal ? (goal.quest || '') : '';
     $('cpGoalQuestField').hidden = !isCoachUser && quest === 'the_quest';
     $('cpGoalQuestGrid').querySelectorAll('[data-coach-only]').forEach(function(el){ el.hidden = !isCoachUser; });
     $('cpGoalQuestGrid').querySelectorAll('input[type=radio]').forEach(function(r){ r.checked = r.value === quest; });
-    $('cpGoalNoteLabel').textContent = 'Note for ' + (viewingClientName || 'the client');
-    $('cpGoalNote').value = goal ? goal.coachNote : '';
     var radios = $('cpGoalCoreGrid').querySelectorAll('input[type=radio]');
     // New goals start in the core being filtered on, if any.
     var core = goal ? goal.coreKey : (goalsUi.core || '');
     radios.forEach(function(r){ r.checked = r.value === core; });
     $('cpGoalFormDelete').hidden = !goal;
+    geNudgeHide(); geNudgeDone = false;
     geStatusPaint(); geCrumbPaint();
     clearTimeout(goalFormTimer);
     $('cpGoalFormOverlay').classList.remove('is-closing');
@@ -4591,10 +4651,53 @@
     if (await deleteGoal(goal)) closeGoalForm();
   });
 
+  // On Save, a goal with no to-dos or no deadline asks once whether the editor
+  // would like to add them. "Save without" saves it as it is.
+  var geNudgeDone = false;
+  function geNudgeHide(){ $('cpGoalNudge').hidden = true; }
+  function geMissing(){
+    var goal = goalEditingId && goalById(goalEditingId);
+    var hasTodo = !!($('cpGoalMsInput').value.trim() || goalFormMs.length || goalFormNew.length || (goal && goalTodos(goal).length));
+    return { todo: !hasTodo, date: !$('cpGoalDate').value };
+  }
+  function geWant(el, focusEl){
+    el.classList.remove('cp-ge-want'); void el.offsetWidth; el.classList.add('cp-ge-want');
+    setTimeout(function(){ el.classList.remove('cp-ge-want'); }, 2100);
+    el.scrollIntoView({ behavior: hwReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    (focusEl || el).focus({ preventScroll: true });
+  }
+  $('cpGoalNudgeTodo').addEventListener('click', function(){
+    geNudgeHide();
+    geWant($('cpGoalMsInput').closest('.cp-gl-form-ms-add'), $('cpGoalMsInput'));
+  });
+  $('cpGoalNudgeDate').addEventListener('click', function(){
+    geNudgeHide();
+    var d = $('cpGoalDate');
+    geWant(d.closest('.cp-goal-form-field'), d);
+    try { if (d.showPicker) d.showPicker(); } catch (err) {}
+  });
+  $('cpGoalNudgeSkip').addEventListener('click', function(){
+    geNudgeHide();
+    $('cpGoalFormSave').click();
+  });
+
   $('cpGoalFormSave').addEventListener('click', async function(){
     var title = $('cpGoalTitle').value.trim();
     if (!title) { $('cpGoalTitle').focus(); return; }
     if (!viewingClientId) return;
+    var miss = geMissing();
+    if (!geNudgeDone && $('cpGoalStatus').value !== 'achieved' && (miss.todo || miss.date)) {
+      $('cpGoalNudgeText').textContent = miss.todo && miss.date
+        ? 'This goal has no to-dos or deadline yet. Would you like to add a to-do or set a deadline?'
+        : miss.todo ? 'This goal has no to-dos yet. Would you like to add one?'
+        : 'This goal has no deadline yet. Would you like to set one?';
+      $('cpGoalNudgeTodo').hidden = !miss.todo;
+      $('cpGoalNudgeDate').hidden = !miss.date;
+      $('cpGoalNudge').hidden = false;
+      geNudgeDone = true;
+      return;
+    }
+    geNudgeHide();
     var clientId = viewingClientId;
 
     // A to-do typed but not yet added still counts.
@@ -4616,7 +4719,6 @@
       var quest = questEl ? questEl.value : '';
       if (isCoachUser || quest !== 'the_quest') fields.quest = quest;
     }
-    if (isCoachUser) fields.coach_note = $('cpGoalNote').value.trim();
 
     setLoading($('cpGoalFormSave'), true, 'Saving…');
     var res = goalEditingId
