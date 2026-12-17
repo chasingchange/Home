@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../shared.css" />
-    <link rel="stylesheet" href="../core-lists.css?v=20261217b" />
+    <link rel="stylesheet" href="../core-lists.css?v=20261217c" />
     <link rel="stylesheet" href="../../strong-analysis/strong.css?v=20261213a" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
@@ -1209,7 +1209,7 @@
     })();
     </script>
     <script src="../../shared-sheet-import.js?v=20261217a"></script>
-    <script src="../core-lists.js?v=20261217b"></script>
+    <script src="../core-lists.js?v=20261217c"></script>
     <script src="../../shared-race-log.js?v=20261217a"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
@@ -1681,6 +1681,7 @@
         key:'grocery', kicker:'Nutrition', title:'Master Grocery List',
         desc:'Your go-to foods, so stocking the kitchen is quick and the cart stays on plan. Tick Have when it’s in the kitchen and it gets crossed off.',
         doneBy:'have', linkBy:'link', filters:true, sortable:true,
+        choicesLabel:'Edit categories & colors',
         sections:[
           { key:'all', label:'All groceries' },
           { key:'category', label:'By category', groupBy:'category' },
@@ -1690,8 +1691,8 @@
           { key:'name', label:'Item', type:'text', title:true, placeholder:'e.g. Chicken breast', w:'minmax(0,2.2fr)', aliases:['Food','Grocery','Product','Name','Item name','Ingredient'] },
           { key:'link', label:'Link', type:'url', compact:true, w:'minmax(0,1fr)', aliases:['URL','Product link','Item link','Link to item','Where to buy','Store link','Website','Web link'] },
           { key:'have', label:'Have', type:'check', w:'64px', filterable:true, filterLabels:['Have','Don’t have'], filterAll:'Have & don’t have', aliases:['Have it','In stock','Got','Stocked','In kitchen'] },
-          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, addable:true, filterable:true, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
-          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], colors:CADENCE_COLORS, addable:true, filterable:true, w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
+          { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, addable:true, editChoices:true, filterable:true, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
+          { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], colors:CADENCE_COLORS, addable:true, editChoices:true, filterable:true, w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
         ],
         // Coach: "Import CSV / Excel" (shared-sheet-import.js).
         importable:{

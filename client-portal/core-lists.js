@@ -37,6 +37,11 @@
 //       and for rows already saved that way.
 //     A select with colors gets its choice's colour in the editor; choices
 //     with no colour of their own get one from a fixed palette.
+//     editChoices (select): the list gets an "Edit …" button (def.choicesLabel)
+//       that opens an editor to rename, add, remove, reorder and recolour
+//       that column's choices. Saved per client in client_list_settings
+//       (config.options: { colKey: [{ name, color }] }); renames and removals
+//       carry over to the rows that use them.
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
 //     actions?: [{ label, run(api, button) }]
 //     importable?: { template:[[…row]], hint? } — the coach gets an
@@ -137,7 +142,7 @@
 
   function mount(host, def, ctx){
     var id = 'cl' + (++uid);
-    var st = { items:[], labels:{}, view:0, timers:{}, pending:0, loaded:false, fresh:{} };
+    var st = { items:[], labels:{}, opts:{}, view:0, timers:{}, pending:0, loaded:false, fresh:{} };
     var cols = def.columns;
     var views = def.views && def.views.length ? def.views : [{ key:'all', label:'All' }];
     var viewKey = 'ccCoreList.' + def.key + '.view';
@@ -174,6 +179,8 @@
       }
       if (changed) { render(); return saveLabels(); }
     } });
+    var choiceCols = cols.filter(function(c){ return c.editChoices && c.type === 'select'; });
+    if (choiceCols.length) actions.push({ label: def.choicesLabel || 'Edit ' + choiceCols.map(function(c){ return label(c).toLowerCase(); }).join(' & '), run: function(){ openChoices(); } });
     if (def.importable && ctx.isCoach && window.CCSheet) actions.push({ label:'Import CSV / Excel', run:function(api, btn){
       var fields = cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){ return { key:c.key, label:label(c), aliases:c.aliases || [] }; });
       window.CCSheet.panel(btn, {
@@ -233,7 +240,7 @@
       if (tabs.length && !tabs.some(function(t){ return t.key === st.tab; })) st.tab = tabs[0].key;
       tabsEl.hidden = !tabs.length;
       tabsEl.innerHTML = tabs.map(function(t){
-        var on = t.key === st.tab, color = tabCol.colors && tabCol.colors[t.key];
+        var on = t.key === st.tab, color = colorOf(tabCol, t.key);
         return '<button type="button" role="tab" data-cl-tab="' + esc(t.key) + '" class="' + (on ? 'is-active' : '') + '" aria-selected="' + on + '">'
           + '<i' + (color ? ' style="background:' + color + '"' : '') + '></i>' + esc(t.key || def.groupEmpty || 'Other') + ' <small>' + t.n + '</small></button>';
       }).join('');
@@ -245,7 +252,8 @@
     function titleCol(){ return cols.filter(function(c){ return c.title; })[0] || cols[0]; }
     // A select's choices: the def's, then any others used on the list's rows.
     function optsOf(c){
-      var opts = (c.options || []).slice(), low = opts.map(function(o){ return o.toLowerCase(); });
+      var own = st.opts[c.key];
+      var opts = (own ? own.map(function(o){ return o.name; }) : (c.options || [])).slice(), low = opts.map(function(o){ return o.toLowerCase(); });
       if (c.addable) st.items.forEach(function(it){
         var v = it.data[c.key];
         if (v && typeof v === 'string' && low.indexOf(v.toLowerCase()) === -1) { opts.push(v); low.push(v.toLowerCase()); }
@@ -257,6 +265,8 @@
     // A choice's colour: its own, else a steady one picked from its name.
     function colorOf(c, v){
       if (!c || !c.colors || !v) return '';
+      var own = (st.opts[c.key] || []).filter(function(o){ return o.name === v && o.color; })[0];
+      if (own) return own.color;
       if (c.colors[v]) return c.colors[v];
       var h = 0, s2 = String(v).toLowerCase();
       for (var i = 0; i < s2.length; i++) h = (h * 31 + s2.charCodeAt(i)) >>> 0;
@@ -647,7 +657,7 @@
     function cellValue(c, v){
       switch (c.type) {
         case 'check': return window.CCSheet.truthy(v);
-        case 'select': return window.CCSheet.option(v, c.options || []);
+        case 'select': return window.CCSheet.option(v, optsOf(c));
         case 'number': case 'money': { var n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; }
         case 'tags': return String(v).split(/[,;]+/).map(function(t){ return t.trim(); }).filter(Boolean);
         default: return v;
@@ -724,8 +734,118 @@
     async function saveLabels(){
       markSaving();
       var r = await ctx.sb.from('client_list_settings')
-        .upsert({ client_id:ctx.clientId, list_key:def.key, config:{ labels:st.labels } }, { onConflict:'client_id,list_key' });
+        .upsert({ client_id:ctx.clientId, list_key:def.key, config:{ labels:st.labels, options:st.opts } }, { onConflict:'client_id,list_key' });
       markSaved(r.error);
+    }
+
+    // ─── choices editor (editChoices columns): rename, add, remove,
+    // reorder and recolour a select's choices ─────────────────────────
+    function hex6(v){ return /^#[0-9a-f]{6}$/i.test(v || '') ? v.toLowerCase() : '#9aa5b1'; }
+    function openChoices(){
+      var draft = {};
+      choiceCols.forEach(function(c){
+        draft[c.key] = optsOf(c).map(function(o){ return { name:o, color:hex6(colorOf(c, o)), orig:o }; });
+      });
+      var wrap = document.createElement('div');
+      wrap.className = 'cl-modal';
+      wrap.innerHTML = '<div class="cl-dialog" role="dialog" aria-modal="true" aria-label="' + esc(def.choicesLabel || 'Edit choices') + '">'
+        + '<button type="button" class="cl-dialog-x" data-ch-close aria-label="Close">✕</button>'
+        + '<h3 class="cl-dialog-h">' + esc(def.choicesLabel || 'Edit choices') + '</h3>'
+        + '<p class="cl-dialog-sub">Rename, add, remove or reorder, and tap a colour to change it. Renaming one moves its items with it.</p>'
+        + '<div data-ch-body></div><p class="cl-status is-error" data-ch-err></p>'
+        + '<div class="cl-dialog-foot"><button type="button" class="cl-mini" data-ch-close>Cancel</button><button type="button" class="cl-mini cl-mini--primary" data-ch-save>Save</button></div></div>';
+      document.body.appendChild(wrap);
+      var body = wrap.querySelector('[data-ch-body]'), err = wrap.querySelector('[data-ch-err]');
+      function draw(focus){
+        body.innerHTML = choiceCols.map(function(c){
+          var list = draft[c.key];
+          return '<div class="cl-ch-col"><p class="cl-menu-h">' + esc(label(c)) + '</p>'
+            + list.map(function(o, i){
+                return '<div class="cl-ch-row" data-col="' + esc(c.key) + '" data-i="' + i + '">'
+                  + '<label class="cl-ch-sw" style="background:' + o.color + '" title="Change colour"><input type="color" data-ch-color value="' + o.color + '" aria-label="Colour for ' + esc(o.name || 'new choice') + '"></label>'
+                  + '<input type="text" class="cl-in cl-ch-name" data-ch-name maxlength="60" value="' + esc(o.name) + '" placeholder="Name" aria-label="' + esc(label(c)) + ' name">'
+                  + '<button type="button" class="cl-ch-btn" data-ch-move="-1"' + (i ? '' : ' disabled') + ' aria-label="Move up">↑</button>'
+                  + '<button type="button" class="cl-ch-btn" data-ch-move="1"' + (i < list.length - 1 ? '' : ' disabled') + ' aria-label="Move down">↓</button>'
+                  + '<button type="button" class="cl-ch-btn" data-ch-del aria-label="Remove ' + esc(o.name) + '">×</button></div>';
+              }).join('')
+            + '<button type="button" class="cl-add" data-ch-add="' + esc(c.key) + '">+ Add a ' + esc(label(c).toLowerCase()) + '</button></div>';
+        }).join('');
+        if (focus) { var f = body.querySelector(focus); if (f) f.focus(); }
+      }
+      function rowOf(el){ var r = el.closest('.cl-ch-row'); return r ? { list:draft[r.getAttribute('data-col')], i:+r.getAttribute('data-i'), col:r.getAttribute('data-col') } : null; }
+      function close(){ wrap.remove(); document.removeEventListener('keydown', onKey); }
+      function onKey(e){ if (e.key === 'Escape') close(); }
+      document.addEventListener('keydown', onKey);
+      wrap.addEventListener('mousedown', function(e){ if (e.target === wrap) close(); });
+      body.addEventListener('input', function(e){
+        var x = rowOf(e.target); if (!x) return;
+        if (e.target.hasAttribute('data-ch-name')) x.list[x.i].name = e.target.value;
+        if (e.target.hasAttribute('data-ch-color')) { x.list[x.i].color = e.target.value; e.target.parentNode.style.background = e.target.value; }
+      });
+      wrap.addEventListener('click', function(e){
+        var t = e.target;
+        if (t.closest('[data-ch-close]')) { close(); return; }
+        var add = t.closest('[data-ch-add]');
+        if (add) {
+          var k = add.getAttribute('data-ch-add'), list = draft[k];
+          var used = list.map(function(o){ return o.color; });
+          list.push({ name:'', color:PALETTE.filter(function(x){ return used.indexOf(x) === -1; })[0] || PALETTE[list.length % PALETTE.length], orig:null });
+          draw('.cl-ch-row[data-col="' + k + '"][data-i="' + (list.length - 1) + '"] [data-ch-name]');
+          return;
+        }
+        var mv = t.closest('[data-ch-move]');
+        if (mv) {
+          var x = rowOf(mv), j = x.i + +mv.getAttribute('data-ch-move');
+          var o = x.list.splice(x.i, 1)[0]; x.list.splice(j, 0, o); draw();
+          return;
+        }
+        var del = t.closest('[data-ch-del]');
+        if (del) { var y = rowOf(del); y.list.splice(y.i, 1); draw(); return; }
+        if (t.closest('[data-ch-save]')) save();
+      });
+      async function save(){
+        err.textContent = '';
+        var maps = {}, gone = {}, nGone = 0;
+        for (var ci = 0; ci < choiceCols.length; ci++) {
+          var c = choiceCols[ci], list = draft[c.key].filter(function(o){ o.name = String(o.name || '').trim(); return o.name || o.orig; });
+          var seen = {};
+          for (var i = 0; i < list.length; i++) {
+            if (!list[i].name) { err.textContent = 'Give every ' + label(c).toLowerCase() + ' a name, or remove it.'; return; }
+            var low = list[i].name.toLowerCase();
+            if (seen[low]) { err.textContent = 'There are two ' + label(c).toLowerCase() + ' choices called “' + list[i].name + '”.'; return; }
+            seen[low] = 1;
+          }
+          draft[c.key] = list;
+          var m = {}, kept = {};
+          list.forEach(function(o){ if (o.orig) { kept[o.orig] = 1; if (o.orig !== o.name) m[o.orig] = o.name; } });
+          optsOf(c).forEach(function(o){ if (!kept[o]) m[o] = ''; });
+          maps[c.key] = m;
+          st.items.forEach(function(it){ var v = it.data[c.key]; if (v && m[v] === '') { gone[c.key] = (gone[c.key] || 0) + 1; nGone++; } });
+        }
+        if (nGone && !confirm(choiceCols.filter(function(c){ return gone[c.key]; }).map(function(c){
+            return gone[c.key] + ' item' + (gone[c.key] === 1 ? '' : 's') + ' will have no ' + label(c).toLowerCase();
+          }).join(' and ') + '. Save anyway?')) return;
+        var changed = [];
+        st.items.forEach(function(it){
+          var hit = false;
+          choiceCols.forEach(function(c){
+            var v = it.data[c.key];
+            if (v && Object.prototype.hasOwnProperty.call(maps[c.key], v)) { it.data[c.key] = maps[c.key][v]; hit = true; }
+          });
+          if (hit) changed.push(it);
+        });
+        choiceCols.forEach(function(c){
+          st.opts[c.key] = draft[c.key].map(function(o){ return { name:o.name, color:o.color }; });
+          var f = st.f[c.key];
+          if (f && f !== '__none__' && Object.prototype.hasOwnProperty.call(maps[c.key], f)) st.f[c.key] = maps[c.key][f];
+          if (tabCol === c && st.tab && Object.prototype.hasOwnProperty.call(maps[c.key], st.tab)) st.tab = maps[c.key][st.tab];
+        });
+        close();
+        render();
+        await Promise.all([saveLabels()].concat(changed.map(saveItem)));
+      }
+      draw();
+      var first = body.querySelector('[data-ch-name]'); if (first) first.focus();
     }
 
     function addTag(item, c, input){
@@ -873,7 +993,9 @@
       st.items = (res[0].data || []).map(function(r){ r.data = r.data || {}; return r; });
       // Rows saved with a link for a name (an earlier import): split them now.
       if (linkCol) st.items.forEach(function(it){ if (fixLinkTitle(it.data)) saveItem(it); });
-      st.labels = (res[1].data && res[1].data.config && res[1].data.config.labels) || {};
+      var cfg = (res[1].data && res[1].data.config) || {};
+      st.labels = cfg.labels || {};
+      st.opts = cfg.options && typeof cfg.options === 'object' ? cfg.options : {};
       st.loaded = true;
       status('');
       render();
