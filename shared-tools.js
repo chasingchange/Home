@@ -48,8 +48,8 @@
     { id: 'my-race-plan', title: 'My Race Plan', section: 'Body › Fitness › Cardio', path: 'client-portal/body/', hash: 'fitness/cardio' },
     { id: 'my-strong', title: 'My Strong Analysis', section: 'Body › Fitness', path: 'client-portal/body/', hash: 'fitness/strong' },
     { id: 'my-nutrition', title: 'My Nutrition', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition' },
-    { id: 'my-meal-plans', title: 'My Meal Plans', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition' },
-    { id: 'my-cookbook', title: 'My Cook Book', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/cookbook' },
+    { id: 'my-cookbook', title: 'My Cook Book', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition' },
+    { id: 'my-meal-plans', title: 'My Meal Plans', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/mealplans' },
     { id: 'my-grocery-list', title: 'My Grocery List', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/grocery' },
     { id: 'my-mind', title: 'My Mind page', path: 'client-portal/mind/' },
     { id: 'my-life', title: 'My Life page', path: 'client-portal/life/' }

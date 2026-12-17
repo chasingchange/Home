@@ -614,8 +614,8 @@
 
       <!-- Two top-level navigators, each with its own sub-tabs:
              Fitness   → Training Week, Cardio, Strong, Trainerize (opens Trainerize)
-             Nutrition → Meal Plans, Cook Book, Grocery List
-           The choice is kept in the URL hash (#fitness, #nutrition/cookbook…). -->
+             Nutrition → Cook Book, Meal Plans, Grocery List
+           The choice is kept in the URL hash (#fitness, #nutrition/mealplans…). -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
         <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Fitness</button>
         <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Nutrition</button>
@@ -713,12 +713,12 @@
       <section class="nt-card" id="ntCard" hidden></section>
 
       <nav class="bd-sub" role="tablist" aria-label="Nutrition">
-        <button type="button" class="bd-subtab is-active" data-body-sub="mealplans" role="tab" aria-selected="true">Meal Plans</button>
-        <button type="button" class="bd-subtab" data-body-sub="cookbook" role="tab" aria-selected="false">Cook Book</button>
+        <button type="button" class="bd-subtab is-active" data-body-sub="cookbook" role="tab" aria-selected="true">Cook Book</button>
+        <button type="button" class="bd-subtab" data-body-sub="mealplans" role="tab" aria-selected="false">Meal Plans</button>
         <button type="button" class="bd-subtab" data-body-sub="grocery" role="tab" aria-selected="false">Grocery List</button>
       </nav>
 
-      <div class="bd-subpanel" data-sub-panel="cookbook" hidden>
+      <div class="bd-subpanel" data-sub-panel="cookbook">
       <!-- COOK BOOK (client_cookbooks.sections: client-portal/body/cookbook.js) -->
       <section class="cb-section" id="cbSection" hidden>
         <div class="cb-head">
@@ -743,7 +743,7 @@
         </div>
       </div>
       </div>
-      <div class="bd-subpanel" data-sub-panel="mealplans">
+      <div class="bd-subpanel" data-sub-panel="mealplans" hidden>
       <!-- MEAL PLANS (client_meal_plans: scripts/client_meal_plans.sql) -->
       <section class="mp-section" id="mpSection">
         <div class="mp-section-head"><div>
@@ -793,12 +793,12 @@
     <script>
     (function(){
       // Body navigator: Fitness / Nutrition, each with sub-tabs, remembered in
-      // the URL hash (#nutrition/cookbook) so a refresh or a shared link lands
+      // the URL hash (#nutrition/mealplans) so a refresh or a shared link lands
       // on the same place. Old single-tab hashes (#mealplans, #grocery,
       // #cookbook) still work.
-      var SUBS = { fitness:['training','cardio','strong'], nutrition:['mealplans','cookbook','grocery'] };
+      var SUBS = { fitness:['training','cardio','strong'], nutrition:['cookbook','mealplans','grocery'] };
       var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
-      var last = { fitness:'training', nutrition:'mealplans' };
+      var last = { fitness:'training', nutrition:'cookbook' };
       function parse(h){
         h = LEGACY[h] || h;
         var parts = h.split('/'), top = SUBS[parts[0]] ? parts[0] : 'fitness';
