@@ -120,8 +120,8 @@
       .rc-h3{font-family:"Raleway",sans-serif;font-weight:800;font-size:17px;margin:26px 0 4px;}
       .rc-h3-sub{margin:0 0 10px;font-size:13px;color:rgba(7,31,53,.55);}
       .rc-days{display:flex;flex-direction:column;}
-      .rc-day{display:grid;grid-template-columns:70px minmax(0,1fr) 84px 132px 96px 240px;grid-template-areas:"dow main dist pace time acts" ". note dist pace time acts";gap:0 14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;}
-      .rc-day-head{padding:6px 14px 4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.45);}
+      .rc-day{display:grid;grid-template-columns:62px minmax(0,1fr) 56px 104px 92px 326px;grid-template-areas:"dow main dist pace time acts" ". note dist pace time acts";gap:0 10px;align-items:start;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.5;}
+      .rc-day-head{padding:6px 12px 4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,31,53,.45);}
       .rc-day-head + .rc-day{border-top:none;}
       .rc-day-dist,.rc-day-pace,.rc-day-time{font-weight:700;white-space:nowrap;}
       .rc-day.is-rest .rc-day-dist,.rc-day.is-rest .rc-day-pace,.rc-day.is-rest .rc-day-time,.rc-day .is-none{color:rgba(7,31,53,.3);font-weight:600;}
@@ -136,8 +136,8 @@
       .rc-day.is-skipped .rc-day-type,.rc-day.is-skipped .rc-day-what,.rc-day.is-skipped .rc-day-dist,.rc-day.is-skipped .rc-day-pace,.rc-day.is-skipped .rc-day-time{text-decoration:line-through;text-decoration-color:rgba(7,31,53,.35);opacity:.6;}
       .rc-day.is-skipped .rc-day-note{text-decoration:none;}
       .rc-day-note{display:block;font-size:12px;font-weight:700;color:rgba(7,31,53,.55);margin-top:2px;}
-      .rc-day-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;}
-      .rc-act{all:unset;box-sizing:border-box;cursor:pointer;height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:800;border:1px solid rgba(7,31,53,.15);color:#071f35;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;}
+      .rc-day-acts{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;}
+      .rc-act{all:unset;box-sizing:border-box;cursor:pointer;height:28px;padding:0 10px;border-radius:14px;font-size:12px;font-weight:800;border:1px solid rgba(7,31,53,.15);color:#071f35;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;}
       .rc-act:hover{border-color:rgba(7,31,53,.4);}
       .rc-act:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .rc-act--done.is-on{background:#2f8a3a;border-color:#2f8a3a;color:#fff;}
@@ -1579,7 +1579,7 @@
     </script>
     <script src="../../shared-sheet-import.js?v=20261216a"></script>
     <script src="../core-lists.js?v=20261216c"></script>
-    <script src="../../shared-race-log.js?v=20261214b"></script>
+    <script src="../../shared-race-log.js?v=20261217a"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
     <script>
@@ -1818,7 +1818,7 @@
             out += rowHtml(null, o, true, gone ? gone.label + ' moved to ' + DOW[gone.pos % 7] : '');
           } else here.forEach(function(it, i){ out += rowHtml(it, o, i === 0); });
         }
-        var head = '<div class="rc-day rc-day-head" aria-hidden="true"><span>Date</span><span>Type</span><span>Distance</span><span>Estimated pace</span><span>Est. time</span><span></span></div>';
+        var head = '<div class="rc-day rc-day-head" aria-hidden="true"><span>Date</span><span>Type</span><span>Dist.</span><span>Est. pace</span><span>Est. time</span><span></span></div>';
         return '<div class="rc-days">' + head + out + '</div>';
       }
       function weekLong(w, wi){ return D.eased[wi] ? fmtD(D.eased[wi].to) : w.long; }

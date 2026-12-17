@@ -11,10 +11,22 @@
     var unit = plan.unit === 'km' ? 'km' : 'mi';
     // Plans saved by older versions of the planner carry coaching asides; show just the run.
     var ASIDES = [' Walk breaks are fine — time on feet is the point.', ' Your second-longest run of the week.', ' Stay fresh.', ' Nothing that leaves your legs sore.', ' conversational'];
+    // Older plans wrote workouts as "2 × 8 min, 3 min jog" with timed warm-ups; say it plainly:
+    // "2 rounds of 8 min, 3 min jog in between", warm up and cool down one easy mile (1.5 km).
+    var EASY_MILE = unit === 'km' ? '1.5 km' : '1 mile';
+    function plainSteps(t){
+      return t
+        .replace(/Warm up (?:10–15|15) min\./g, 'Warm up ' + EASY_MILE + ' easy.')
+        .replace(/Cool down(?: 10 min)?\.(?=\s|$)/g, 'Cool down ' + EASY_MILE + ' easy.')
+        .replace(/(\d+(?:–\d+)?) × (\d+)s strides/g, '$1 strides of $2 seconds')
+        .replace(/(\d+(?:–\d+)?) × /g, '$1 rounds of ')
+        .replace(/, (\d+\s?(?:min|s|m) jog|walk down|full recovery)(?: between)?(?=[.]|$)/g, ', $1 in between');
+    }
     function cleanDesc(t){
       var out = String(t || '');
       if (out === 'Rest, walk, or mobility.' || /^No run today\./.test(out)) return 'No run today.';
       ASIDES.forEach(function(a){ out = out.split(a).join(''); });
+      out = plainSteps(out);
       return out.replace(/ race day\. Start a touch slower than ([^,]+), settle in, finish strong\./, function(m, g){ return ' race day' + (g === 'goal effort' ? '' : ' · goal pace ' + g); });
     }
 
@@ -68,7 +80,7 @@
       var out = { dist:null, distLabel:'', approx:false, pace:'', note:'' };
       if (d.distLabel !== undefined || d.pace !== undefined) {
         out.dist = d.dist == null ? null : +d.dist; out.distLabel = d.distLabel || ''; out.approx = !!d.approx;
-        out.pace = d.pace || ''; out.note = d.note || '';
+        out.pace = d.pace || ''; out.note = plainSteps(d.note || '');
       } else if (d.type !== 'rest' && d.type !== 'strength') {
         var t = desc;
         var pm = /\s?·\s?(?:estimated|goal) pace (\d[\d:]*(?:–\d[\d:]*)?\/(?:mi|km))/.exec(t) || /\s?\((\d[\d:]*–\d[\d:]*\/(?:mi|km))\)/.exec(t);
