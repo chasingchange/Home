@@ -3831,19 +3831,14 @@
         }).join('')
       : '<p class="cp-gl-ms-empty">No to-dos yet' + (isCoachUser ? ' — add one below, or pick this goal on a to-do.' : '.') + '</p>';
     ms += addTodo;
-    var note = isCoachUser
-      ? '<textarea data-goal-note placeholder="Leave a note on this goal…" maxlength="1000">'+esc(g.coachNote)+'</textarea><span class="cp-gl-note-status" data-goal-note-status></span>'
-      : '<p'+(g.coachNote ? '' : ' class="is-empty"')+'>'+esc(g.coachNote || 'No note from your coach yet.')+'</p>';
     var by = g.createdBy === 'coach'
       ? (isCoachUser ? 'Set by you' : 'Set by your coach')
       : (isCoachUser ? 'Set by ' + who : 'Set by you');
+    // Left: How you'll know (and the goal's controls). Right: its to-dos.
     return '<div class="cp-gl-detail">'
-      + '<div>'
-        + (g.description ? '<p class="cp-gl-kicker">How you’ll know</p><p class="cp-gl-fulldesc">'+esc(g.description)+'</p>' : '')
-        + '<p class="cp-gl-kicker">To-dos</p>' + ms
-      + '</div>'
       + '<div class="cp-gl-side">'
-        + '<div class="cp-gl-note"><p class="cp-gl-kicker">'+(isCoachUser ? 'Your note to ' + esc(who) : 'From your coach')+'</p>'+note+'</div>'
+        + '<div><p class="cp-gl-kicker">How you’ll know</p>'
+          + '<p class="cp-gl-fulldesc'+(g.description ? '' : ' is-empty')+'">'+esc(g.description || 'Not written yet. Use Edit to add it.')+'</p></div>'
         + '<div class="cp-gl-actions">'
           + '<select class="cp-goal-status-select" data-goal-status aria-label="Status for '+esc(g.title)+'">'
             + GOAL_STATUSES.map(function(st){ return '<option value="'+st.key+'"'+(st.key === g.status ? ' selected' : '')+'>'+esc(st.label)+'</option>'; }).join('')
@@ -3853,6 +3848,7 @@
           + '<span class="cp-gl-by">'+esc(by)+'</span>'
         + '</div>'
       + '</div>'
+      + '<div><p class="cp-gl-kicker">To-dos</p>' + ms + '</div>'
     + '</div>';
   }
 
@@ -4072,16 +4068,6 @@
     if (e.target.matches('[data-goal-status]')) {
       patchGoal(goal, { status:e.target.value }, { status:e.target.value });
       return;
-    }
-    if (e.target.matches('[data-goal-note]')) {
-      // Saved in place so the open textarea keeps focus and cursor.
-      var note = e.target.value.trim(), status = wrap.querySelector('[data-goal-note-status]');
-      if (note === goal.coachNote) return;
-      if (status) status.textContent = 'Saving…';
-      var { error } = await sb.from('client_goals').update({ coach_note:note }).eq('id', goal.id);
-      if (error) { if (status) status.textContent = ''; alert('Could not save note: ' + error.message); return; }
-      goal.coachNote = note;
-      if (status) status.textContent = 'Saved';
     }
   });
 
@@ -4544,18 +4530,12 @@
     $('cpGoalMsInput').value = '';
     $('cpGoalToast').classList.remove('is-on');
     renderGoalFormMs();
-    $('cpGoalNoteField').hidden = !isCoachUser;
-    $('cpGoalNoteReadField').hidden = isCoachUser || !goal;
-    $('cpGoalNoteRead').textContent = goal && goal.coachNote ? goal.coachNote : 'No note from your coach yet.';
-    $('cpGoalNoteRead').classList.toggle('is-empty', !(goal && goal.coachNote));
     // Main / Side Quest: the client and the coach both choose. Only the coach
     // can make a goal The Quest; a client editing The Quest leaves it as is.
     var quest = goal ? (goal.quest || '') : '';
     $('cpGoalQuestField').hidden = !isCoachUser && quest === 'the_quest';
     $('cpGoalQuestGrid').querySelectorAll('[data-coach-only]').forEach(function(el){ el.hidden = !isCoachUser; });
     $('cpGoalQuestGrid').querySelectorAll('input[type=radio]').forEach(function(r){ r.checked = r.value === quest; });
-    $('cpGoalNoteLabel').textContent = 'Note for ' + (viewingClientName || 'the client');
-    $('cpGoalNote').value = goal ? goal.coachNote : '';
     var radios = $('cpGoalCoreGrid').querySelectorAll('input[type=radio]');
     // New goals start in the core being filtered on, if any.
     var core = goal ? goal.coreKey : (goalsUi.core || '');
@@ -4660,7 +4640,6 @@
       var quest = questEl ? questEl.value : '';
       if (isCoachUser || quest !== 'the_quest') fields.quest = quest;
     }
-    if (isCoachUser) fields.coach_note = $('cpGoalNote').value.trim();
 
     setLoading($('cpGoalFormSave'), true, 'Saving…');
     var res = goalEditingId

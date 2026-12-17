@@ -1124,9 +1124,10 @@
       .cp-gl-due span.is-late{color:#c01a38;}
       .cp-gl-chev{transition:transform .5s cubic-bezier(.22,1,.36,1);}
       .cp-gl-goal.is-open .cp-gl-chev{transform:rotate(180deg);}
-      .cp-gl-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;padding:0 22px 22px;}
+      .cp-gl-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;padding:0 22px 22px;}
       .cp-gl-kicker{margin:0 0 6px;font-family:"Raleway",sans-serif;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(7,31,53,.4);}
-      .cp-gl-fulldesc{margin:0 0 14px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.7);}
+      .cp-gl-fulldesc{margin:0 0 14px;font-size:15px;line-height:1.6;color:rgba(7,31,53,.7);white-space:pre-wrap;}
+      .cp-gl-fulldesc.is-empty{color:rgba(7,31,53,.4);}
       .cp-gl-ms{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(7,31,53,.08);}
       .cp-gl-ms-box{all:unset;box-sizing:border-box;cursor:pointer;width:20px;height:20px;border-radius:6px;border:1.5px solid rgba(7,31,53,.28);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;transition:border-color .15s,background-color .15s;}
       .cp-gl-ms-box:hover{border-color:#071f35;}
@@ -1136,12 +1137,6 @@
       .cp-gl-ms.is-done .cp-gl-ms-label{color:rgba(7,31,53,.4);text-decoration:line-through;}
       .cp-gl-ms-empty{margin:0;padding:11px 0;border-top:1px solid rgba(7,31,53,.08);font-size:14px;color:rgba(7,31,53,.45);}
       .cp-gl-side{display:flex;flex-direction:column;gap:12px;}
-      .cp-gl-note{border-radius:14px;background:rgba(119,215,112,.1);border:1px solid rgba(119,215,112,.35);padding:14px 16px;display:flex;flex-direction:column;gap:8px;}
-      .cp-gl-note .cp-gl-kicker{margin:0;color:#3d8c39;}
-      .cp-gl-note p{margin:0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.8);white-space:pre-wrap;}
-      .cp-gl-note p.is-empty{color:rgba(7,31,53,.4);}
-      .cp-gl-note textarea{width:100%;box-sizing:border-box;min-height:76px;border-radius:12px;border:1px solid rgba(7,31,53,.18);background:#fff;padding:10px 12px;font-family:"Muli","Mulish",sans-serif;font-size:14px;line-height:1.55;color:#071f35;resize:vertical;}
-      .cp-gl-note-status{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);min-height:16px;}
       .cp-gl-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
       .cp-gl-goal.is-open .cp-gl-row-desc{display:none;}
       .cp-gl-actions .cp-goal-status-select{width:auto;flex:none;}
@@ -2695,14 +2690,6 @@
                   <label for="cpGoalDate">Deadline <span class="cp-smart-tag" style="--smart:#a01428" title="Time-bound">T</span></label>
                   <input type="date" id="cpGoalDate" class="cp-goal-form-input" />
                 </div>
-                <div class="cp-goal-form-field" id="cpGoalNoteField" hidden>
-                  <label for="cpGoalNote" id="cpGoalNoteLabel">Note for the client</label>
-                  <textarea id="cpGoalNote" class="cp-goal-form-input cp-goal-form-input--ta" placeholder="Why this goal matters, what to watch for&hellip;" maxlength="1000"></textarea>
-                </div>
-                <div class="cp-goal-form-field" id="cpGoalNoteReadField" hidden>
-                  <label>From your coach</label>
-                  <p class="cp-ge-note-read" id="cpGoalNoteRead"></p>
-                </div>
               </div>
             </div>
             <div class="cp-ge-nudge" id="cpGoalNudge" role="alert" hidden>
@@ -3038,7 +3025,7 @@
     <script src="../shared-tools.js?v=20261216c"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261217a"></script>
+    <script src="portal.js?v=20261217b"></script>
     <script src="tour.js?v=20261214c"></script>
   </body>
 </html>
