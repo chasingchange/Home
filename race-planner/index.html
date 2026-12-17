@@ -689,8 +689,8 @@
           const n = sel.length;
           let extras = [];
           if (focus === "long") extras = n >= 4 ? ["medium"] : [];
-          else if (focus === "speed") extras = n >= 5 ? ["speed", "hills"] : n >= 3 ? ["speed"] : [];
-          else extras = n >= 4 ? ["tempo", "speed"] : n >= 3 ? ["tempo"] : [];
+          else if (focus === "speed") extras = n >= 5 ? ["speed", "hills"] : n >= 2 ? ["speed"] : [];
+          else extras = n >= 4 ? ["tempo", "speed"] : n >= 2 ? ["tempo"] : [];
           extras.forEach((type) => {
             const d = pickSpread();
             if (d == null) return;
@@ -700,6 +700,10 @@
           sel.forEach((d) => { if (!slots[d]) slots[d] = "easy"; });
           return slots;
         }
+
+        // Two runs a week with a time goal: the long run plus one quality run that
+        // alternates intervals and tempo week to week, so both get trained.
+        const twoDayQuality = (focus) => focus !== "long" && state.days.length === 2;
 
         function paces() {
           const fit = currentFitness();
@@ -874,6 +878,7 @@
             const days = [];
             for (let d = 0; d < 7; d++) {
               let type = slots[d] || "rest";
+              if (twoDayQuality(focus) && i % 2 === 1 && (type === "tempo" || type === "speed")) type = type === "tempo" ? "speed" : "tempo";
               if (isRace) {
                 // race week: keep it light, race in the long-run slot
                 if (type === "long") type = "race";
@@ -1002,7 +1007,9 @@
           const focusText = { long: "Long runs", speed: "Speed work", mixed: "Tempo + speed" }[focus];
           const focusNotes = {
             long: `Getting you to the ${info.label} finish line. The long run grows each week and everything else stays easy so you can recover for it.`,
-            speed: "Racing a faster 5K means raising your top end. Intervals lead the week; easy runs and a modest long run support them.",
+            speed: twoDayQuality(focus)
+              ? "Racing a faster 5K on two runs a week: one long run, and one quality run that switches between intervals and tempo each week."
+              : "Racing a faster 5K means raising your top end. Intervals lead the week; easy runs and a modest long run support them.",
             mixed: `A faster ${info.label} needs both: tempo runs to hold pace longer, intervals to make that pace feel easier.`,
           };
           $("#focusOut").textContent = focusText;
@@ -1045,7 +1052,8 @@
           const order = ["long", "medium", "tempo", "speed", "hills", "easy"];
           const total = state.days.length || 1;
           $("#mixBar").innerHTML = order.filter((t) => counts[t]).map((t) => `<span style="width:${(counts[t] / total) * 100}%;background:${COLORS[t]}"></span>`).join("");
-          $("#mixLegend").innerHTML = order.filter((t) => counts[t]).map((t) => `<div class="rp-mix-row"><b><i style="background:${COLORS[t]}"></i>${TYPE_LABEL[t]}</b><span>${counts[t]}× / week</span></div>`).join("")
+          const mixLabel = (t) => twoDayQuality(focus) && (t === "tempo" || t === "speed") ? "Intervals / tempo (alternating)" : TYPE_LABEL[t];
+          $("#mixLegend").innerHTML = order.filter((t) => counts[t]).map((t) => `<div class="rp-mix-row"><b><i style="background:${COLORS[t]}"></i>${mixLabel(t)}</b><span>${counts[t]}× / week</span></div>`).join("")
             + ((state.liftDays || []).length ? `<div class="rp-mix-row"><b><i style="background:${COLORS.strength}"></i>Strength</b><span>${state.liftDays.length}× / week</span></div>` : "")
             + `<div class="rp-mix-row"><b><i style="background:${COLORS.rest}"></i>No run</b><span>${7 - state.days.length}× / week</span></div>`;
 
@@ -1055,8 +1063,8 @@
             if (p.goal) paceRows.push(["race", "Goal pace", "Race day target", fmtPace(p.goal)]);
             if (focus !== "long") {
               paceRows.push(["speed", "Interval", "Hard, controlled", range(p.speed)]);
-              if (focus === "mixed") paceRows.push(["tempo", "Tempo", "Comfortably hard", range(p.tempo)]);
-              if (focus === "speed") paceRows.push(["hills", "Fast reps", "Quick, relaxed form", range(p.hills)]);
+              if (focus === "mixed" || twoDayQuality(focus)) paceRows.push(["tempo", "Tempo", "Comfortably hard", range(p.tempo)]);
+              if (focus === "speed" && !twoDayQuality(focus)) paceRows.push(["hills", "Fast reps", "Quick, relaxed form", range(p.hills)]);
             }
             paceRows.push(["easy", "Easy & long", "You can talk in sentences", range(p.easy)]);
             $("#paceNote").textContent = p.source === "current"
@@ -1064,7 +1072,7 @@
               : "No current time entered, so these come from your goal. Add a recent result for paces that match where you are now.";
           } else {
             paceRows.push(["easy", "Easy & long", "3–4/10 effort · full sentences", ""]);
-            if (focus === "mixed") paceRows.push(["tempo", "Tempo", "6–7/10 · a few words at a time", ""]);
+            if (focus === "mixed" || twoDayQuality(focus)) paceRows.push(["tempo", "Tempo", "6–7/10 · a few words at a time", ""]);
             if (focus !== "long") paceRows.push(["speed", "Interval", "8/10 · can't talk, still in control", ""]);
             $("#paceNote").textContent = "Add a recent race time to turn these effort cues into exact paces.";
           }
