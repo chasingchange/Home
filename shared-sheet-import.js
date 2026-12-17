@@ -5,7 +5,7 @@
 // Used by the Cook Book and the Master Grocery List on the client's Body page
 // (client-portal/body/, client-portal/core-lists.js).
 //
-//   CCSheet.read(file)              → Promise<[[cell, …], …]>
+//   CCSheet.read(file, opts?)       → Promise<[[cell, …], …]>  (opts.links: keep Excel hyperlinks)
 //   CCSheet.records(rows, fields)   → { records:[{key:value}], matched:[keys], header:[…] }
 //       fields: [{ key, label, aliases:[…] }]; headers match by name, any case,
 //       ignoring spaces and punctuation ("Meal Type" = "meal_type" = "MealType").
@@ -95,13 +95,23 @@
   }
 
   // File → rows. Excel: the first sheet that has anything in it.
-  async function read(file) {
+  // opts.links: an Excel cell that's a hyperlink with its own text comes
+  // through as "Text (https://…)", so the page can keep both.
+  async function read(file, opts) {
     if (!file) throw new Error('No file chosen.');
     if (isExcel(file)) {
       var X = await loadXlsx();
       var wb = X.read(await readBuffer(file), { type: 'array' });
       for (var i = 0; i < wb.SheetNames.length; i++) {
-        var rows = clean(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]], { header: 1, defval: '', raw: false, blankrows: false }));
+        var ws = wb.Sheets[wb.SheetNames[i]];
+        if (opts && opts.links) Object.keys(ws).forEach(function (ref) {
+          var cell = ws[ref];
+          if (ref[0] === '!' || !cell || !cell.l || !cell.l.Target || !/^https?:/i.test(cell.l.Target)) return;
+          var text = String(cell.w != null ? cell.w : cell.v != null ? cell.v : '').trim();
+          if (text && text !== cell.l.Target) { cell.v = cell.w = text + ' (' + cell.l.Target + ')'; cell.t = 's'; }
+          else { cell.v = cell.w = cell.l.Target; cell.t = 's'; }
+        });
+        var rows = clean(X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, blankrows: false }));
         if (rows.length) return rows;
       }
       return [];
