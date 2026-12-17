@@ -23,6 +23,9 @@
 --              the planned distance stays in weeks) (<day> = days since start_date
 --              of the run as planned);
 --              the planner keeps it when a plan is saved again with the same start.
+--              trainerize: { at } when the coach has marked the plan "On Trainerize"
+--              on the Body page (a note only, not a completion status); the
+--              planner keeps it when the plan is saved again.
 
 create table if not exists public.client_race_plans (
   client_id     uuid primary key references public.profiles(id) on delete cascade,
