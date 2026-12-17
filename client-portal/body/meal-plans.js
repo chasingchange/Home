@@ -97,7 +97,7 @@
       ] }
   ];
 
-  var st = { clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{},
+  var st = { cbPick:null, cbTab:null, clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{},
     profile:null, profileReady:false, clientName:'', exportOpen:false, recipes:[], foods:null, chats:{}, helpBusy:false };
 
   var MACROS = [
@@ -115,7 +115,9 @@
   var ICON = {
     share: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5 5l3-3 3 3M3 9v4h10V9"/></svg>',
     copy:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></svg>',
-    trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5"/></svg>'
+    trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M6 4V2.5h4V4M4.5 4l.6 9.5h5.8l.6-9.5"/></svg>',
+    book:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4.5a2 2 0 0 1 2-2h7.5V10H5a2 2 0 0 0-2 2 2 2 0 0 0 2 2h7.5"/></svg>',
+    bookOn:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12V4.5a2 2 0 0 1 2-2h7.5V10H5a2 2 0 0 0-2 2z" fill="currentColor"/><path d="M3 12a2 2 0 0 0 2 2h7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
   };
 
   // ─── Profile targets ───────────────────────────────────────────────
@@ -171,6 +173,61 @@
     return t;
   }
   function macroLine(t){ return fmt(t.kcal) + ' kcal · ' + fmt(t.p) + 'P / ' + fmt(t.c) + 'C / ' + fmt(t.f) + 'F'; }
+
+  // ─── Cook Book (cookbook.js: window.CCCookbook) ────────────────────
+  // "+ From my Cook Book" under a meal opens a picker of the client's Cook
+  // Book; the book button in a food row saves that food to the Cook Book.
+  function cookbook(){ var cb = window.CCCookbook; return cb && cb.ready() ? cb : null; }
+  function cbSaveBtn(it, key){
+    var cb = cookbook();
+    if (!cb || !String(it.name || '').trim()) return '';
+    var on = cb.has(it.name);
+    return '<button type="button" class="mp-cb-save' + (on ? ' is-on' : '') + '" data-cb-save="' + key + '" title="' + (on ? 'In your Cook Book: open it' : 'Save to Cook Book') + '" aria-label="' + (on ? 'Open ' + esc(it.name) + ' in your Cook Book' : 'Save ' + esc(it.name) + ' to your Cook Book') + '">' + (on ? ICON.bookOn : ICON.book) + '</button>';
+  }
+  function cbPickHead(){ return '<div class="mp-cbpick-head"><b>Pick from your Cook Book</b><button type="button" class="mp-x" data-cb-pick-close aria-label="Close">×</button></div>'; }
+  function cbPickerHtml(meal){
+    var cb = cookbook();
+    if (!cb) return cbPickHead() + '<p class="mp-cbpick-empty">Loading your Cook Book…</p>';
+    var secs = cb.sections().filter(function(s){ return s.meals.length; });
+    if (!secs.length) return cbPickHead() + '<p class="mp-cbpick-empty">Your Cook Book is empty. Add meals in the Cook Book tab, or save a food here with the book button in its row.</p>';
+    if (!st.cbTab || !secs.some(function(s){ return s.id === st.cbTab; })) {
+      var slot = slotOf(meal.name), want = String(meal.name || '').trim().toLowerCase();
+      var match = secs.filter(function(s){ return s.name.trim().toLowerCase() === want || (slot && slotOf(s.name) === slot); })[0];
+      st.cbTab = (match || secs[0]).id;
+    }
+    var sec = secs.filter(function(s){ return s.id === st.cbTab; })[0];
+    var inPlan = {}, opt = st.cbPick ? idx(st.cbPick) : null, pl = active();
+    if (opt && pl && pl.meals[opt[0]] && pl.meals[opt[0]].options[opt[1]]) pl.meals[opt[0]].options[opt[1]].items.forEach(function(it){ if (it.cb) inPlan[it.cb] = 1; });
+    return cbPickHead()
+      + '<div class="mp-cbtabs">' + secs.map(function(s){ return '<button type="button" class="' + (s.id === sec.id ? 'is-on' : '') + '" data-cb-tab="' + esc(s.id) + '">' + esc(s.name) + '<small>' + s.meals.length + '</small></button>'; }).join('') + '</div>'
+      + sec.meals.map(function(m){
+          var line = [num(m.kcal) != null ? fmt(m.kcal) + ' kcal' : '', ['p','c','f'].filter(function(k){ return num(m[k]) != null; }).map(function(k){ return round(m[k]) + k.toUpperCase(); }).join(' / ')].filter(Boolean).join(' · ');
+          return '<div class="mp-cbrow"><button type="button" class="mp-link mp-cbname" data-cb-view="' + esc(m.id) + '" title="See the recipe">' + esc(m.name) + '</button><small>' + esc(line) + '</small>'
+            + (inPlan[m.id] ? '<span class="mp-cbadded">Added ✓</span>' : '<button type="button" class="mp-mini" data-cb-add="' + esc(m.id) + '">Add</button>') + '</div>';
+        }).join('');
+  }
+  function cbFind(id){
+    var cb = cookbook(), hit = null;
+    if (cb) cb.sections().forEach(function(s){ s.meals.forEach(function(m){ if (m.id === id) hit = m; }); });
+    return hit;
+  }
+  function cbRefresh(){
+    var plan = active();
+    if (!plan) return;
+    var box = document.querySelector('[data-cb-box]');
+    if (box && st.cbPick) box.innerHTML = cbPickerHtml(plan.meals[idx(st.cbPick)[0]] || {});
+    // Book buttons: only redraw them, so typing elsewhere isn't interrupted.
+    document.querySelectorAll('#mpEditor .mp-food-wrap').forEach(function(w){
+      var input = w.querySelector('.mp-food'), path = input && input.getAttribute('data-path');
+      var m = path && path.match(/^meals\.(\d+)\.options\.(\d+)\.items\.(\d+)\.name$/);
+      if (!m) return;
+      var o = plan.meals[+m[1]] && plan.meals[+m[1]].options[+m[2]];
+      var it = o && o.items[+m[3]];
+      if (!it) return;
+      var old = w.querySelector('.mp-cb-save'); if (old) old.remove();
+      w.insertAdjacentHTML('beforeend', cbSaveBtn(it, m[1] + '.' + m[2] + '.' + m[3]));
+    });
+  }
 
   // ─── Rendering ─────────────────────────────────────────────────────
   function renderChips(){
@@ -352,7 +409,8 @@
           var base = 'meals.' + mi + '.options.' + oi + '.items.' + ii + '.';
           var calc = 4 * (num(it.p) || 0) + 4 * (num(it.c) || 0) + 9 * (num(it.f) || 0);
           h += '<div class="mp-grid">'
-            + '<input class="mp-food" list="mpFoods" data-path="' + base + 'name" value="' + esc(it.name) + '" placeholder="Food (type to search)" aria-label="Food">'
+            + '<span class="mp-food-wrap"><input class="mp-food" list="mpFoods" data-path="' + base + 'name" value="' + esc(it.name) + '" placeholder="Food (type to search)" aria-label="Food">'
+            + cbSaveBtn(it, mi + '.' + oi + '.' + ii) + '</span>'
             + numInput(it.kcal, base + 'kcal', calc ? Math.round(calc) : 'kcal', 'Calories')
             + numInput(it.p, base + 'p', 'g', 'Protein grams')
             + numInput(it.c, base + 'c', 'g', 'Carb grams')
@@ -362,8 +420,10 @@
         var os = sum(o.items);
         h += '<div class="mp-opt-foot"><span>'
           + '<button type="button" class="mp-link" data-add-item="' + mi + '.' + oi + '">+ Add food</button>'
+          + ' &nbsp; <button type="button" class="mp-link" data-cb-pick="' + mi + '.' + oi + '" aria-expanded="' + (st.cbPick === mi + '.' + oi) + '">+ From my Cook Book</button>'
           + (oi > 0 ? ' &nbsp; <button type="button" class="mp-link mp-link--muted" data-del-opt="' + mi + '.' + oi + '">Remove this option</button>' : '')
-          + '</span><span class="mp-opt-sum" data-opt-sum="' + mi + '.' + oi + '">' + (m.options.length > 1 ? 'This option: ' : '') + macroLine(os) + '</span></div>';
+          + '</span><span class="mp-opt-sum" data-opt-sum="' + mi + '.' + oi + '">' + (m.options.length > 1 ? 'This option: ' : '') + macroLine(os) + '</span></div>'
+          + (st.cbPick === mi + '.' + oi ? '<div class="mp-cbpick" data-cb-box="' + mi + '.' + oi + '">' + cbPickerHtml(m) + '</div>' : '');
       });
       h += '<div class="mp-opt-foot"><button type="button" class="mp-link mp-link--muted" data-add-opt="' + mi + '">+ Add an “OR” option</button>'
         + '<a class="mp-link" href="' + esc(matrixUrl(plan, m.name)) + '">Browse recipes for ' + esc(m.name || 'this meal') + ' →</a></div></div>';
@@ -485,6 +545,7 @@
       if (kc) kc.placeholder = calc ? Math.round(calc) : 'kcal';
     }
     refreshTotals();
+    if (/\.name$/.test(path)) cbRefresh();
     queueSave(plan);
   }
 
@@ -524,6 +585,35 @@
       st.activeId = st.plans.length ? st.plans[st.plans.length - 1].id : null;
       st.newOpen = !st.plans.length;
       render(); return;
+    }
+
+    // Cook Book picker and the book buttons.
+    if (b.hasAttribute('data-cb-pick')) { var pk = b.getAttribute('data-cb-pick'); st.cbPick = st.cbPick === pk ? null : pk; renderEditor(); return; }
+    if (b.hasAttribute('data-cb-pick-close')) { st.cbPick = null; renderEditor(); return; }
+    if (b.hasAttribute('data-cb-tab')) { st.cbTab = b.getAttribute('data-cb-tab'); cbRefresh(); return; }
+    if (b.hasAttribute('data-cb-view')) { if (window.CCCookbook) window.CCCookbook.open(b.getAttribute('data-cb-view')); return; }
+    if (b.hasAttribute('data-cb-add')) {
+      var cm = cbFind(b.getAttribute('data-cb-add')), at2 = idx(st.cbPick);
+      if (!cm || !plan.meals[at2[0]]) return;
+      var list = plan.meals[at2[0]].options[at2[1]].items;
+      var food = { name:cm.name, kcal:num(cm.kcal), p:num(cm.p), c:num(cm.c), f:num(cm.f), cb:cm.id };
+      var blank = list.findIndex(function(it){ return !String(it.name || '').trim() && ['kcal','p','c','f'].every(function(k){ return num(it[k]) == null; }); });
+      if (blank >= 0) list[blank] = food; else list.push(food);
+      renderEditor(); queueSave(plan); return;
+    }
+    if (b.hasAttribute('data-cb-save')) {
+      var cs = idx(b.getAttribute('data-cb-save')), cmeal = plan.meals[cs[0]], row = cmeal && cmeal.options[cs[1]] && cmeal.options[cs[1]].items[cs[2]];
+      var cbk = cookbook();
+      if (!row || !cbk) return;
+      if (cbk.has(row.name)) {
+        var hit = null, want = String(row.name).trim().toLowerCase();
+        cbk.sections().forEach(function(s){ s.meals.forEach(function(m){ if (m.name.trim().toLowerCase() === want) hit = m; }); });
+        if (hit) cbk.open(hit.id);
+        return;
+      }
+      var res = cbk.add({ name:row.name, kcal: num(row.kcal) != null ? row.kcal : (itemKcal(row) || null), p:row.p, c:row.c, f:row.f }, cmeal.name || 'My meals');
+      if (res) { row.cb = res.meal.id; queueSave(plan); saveMsg('Saved “' + row.name + '” to your Cook Book under ' + res.section.name + '.'); }
+      cbRefresh(); return;
     }
 
     var changed = true, focus = null;
@@ -857,7 +947,8 @@
   window.CCMealPlans = {
     st: st, sb: sb, F: F, esc: esc, num: num, fmt: fmt, clone: clone, idx: idx, slotOf: slotOf,
     active: active, effTargets: effTargets, dayTotal: dayTotal, matrixUrl: matrixUrl,
-    renderEditor: renderEditor, queueSave: queueSave, renderHelper: null
+    renderEditor: renderEditor, queueSave: queueSave, renderHelper: null,
+    rerender: function(){ render(); }, cookbookChanged: function(){ cbRefresh(); }
   };
   init();
 })();
