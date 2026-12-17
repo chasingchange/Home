@@ -375,7 +375,7 @@
   if (!document.getElementById("ccToolTourJs")) {
     const tourScript = document.createElement("script");
     tourScript.id = "ccToolTourJs";
-    tourScript.src = `${root}shared-tool-tour.js?v=20261214a`;
+    tourScript.src = `${root}shared-tool-tour.js?v=20261217a`;
     document.head.appendChild(tourScript);
   }
 })();

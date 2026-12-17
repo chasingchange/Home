@@ -94,11 +94,22 @@
   // ── Cook Book ──
   // The recipe goes under the matching section heading (Breakfast, Lunch …),
   // which is made if the Cook Book doesn't have one.
+  // "520 kcal · 45g P / 40g C / 18g F" (per serving), or '' if none are set.
+  function macroLine(r){
+    function v(x){ return x == null || x === '' || !isFinite(+x) ? null : Math.round(+x * 10) / 10; }
+    var bits = [];
+    if (v(r.kcal) != null) bits.push(v(r.kcal) + ' kcal');
+    var g = [['p','P'],['c','C'],['f','F']].filter(function(x){ return v(r[x[0]]) != null; }).map(function(x){ return v(r[x[0]]) + 'g ' + x[1]; });
+    if (g.length) bits.push(g.join(' / '));
+    return bits.join(' · ');
+  }
   function text(rt){ return (rt || []).map(function(s){ return s.text || ''; }).join('').trim(); }
   function recipeBlocks(recipe, howto){
     var out = [{ t:'h3', rt:[{ text: recipe.name, b: true }] }];
     var tags = [recipe.label, recipe.vegan ? 'Vegan' : '', recipe.df && !recipe.vegan ? 'Dairy-free' : ''].filter(Boolean).join(' · ');
     if (tags) out.push({ t:'p', rt:[{ text: tags + ' · from the Meal Prep Matrix', i: true }] });
+    var ml = macroLine(recipe);
+    if (ml) out.push({ t:'p', rt:[{ text: 'Per serving: ', b: true }, { text: ml }] });
     (howto || []).forEach(function(sec){
       out.push({ t:'p', rt:[{ text: sec.h, b: true }] });
       var list = sec.ol || sec.ul || [];
@@ -227,7 +238,7 @@
   }
 
   window.MPMStore = {
-    SLOTS: SLOTS, FROM_MEAL: FROM_MEAL, MEAL_KEYS: MEAL_KEYS, slotOf: slotOf, portionItem: portionItem, addToMeals: addToMeals,
+    macroLine: macroLine, SLOTS: SLOTS, FROM_MEAL: FROM_MEAL, MEAL_KEYS: MEAL_KEYS, slotOf: slotOf, portionItem: portionItem, addToMeals: addToMeals,
     listPlans: listPlans, addToPlan: addToPlan, newPlan: newPlan, addToCookbook: addToCookbook,
     builtins: builtins, loadRecipes: loadRecipes, saveRecipe: saveRecipe, setHidden: setHidden, resetRecipe: resetRecipe
   };
