@@ -115,6 +115,8 @@
         border: 1px solid rgba(7, 31, 53, 0.15); background: #fff; color: #071f35;
         font-size: 20px; font-weight: 700; line-height: 1; transition: all 160ms ease;
       }
+      .mx-add { display: inline-flex; align-items: center; justify-content: center; padding: 0; flex: none; }
+      .mx-add svg { width: 16px; height: 16px; display: block; }
       .mx-add:hover { border-color: #071f35; }
       .mx-add.is-on { background: #77d770; border-color: #77d770; color: #071f35; }
       /* Macro columns (Calories / Protein / Carbs / Fat, per serving, as on Notion) */
@@ -365,6 +367,8 @@
       function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
       function saveDay(){ try { localStorage.setItem(DAY_KEY, JSON.stringify(day)); } catch (e) {} }
       function mealLabel(key){ return MEALS.filter(function(m){ return m.key === key; })[0].label; }
+      var ICON_PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+      var ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       // Macros, per serving, as on the Notion Matrix (Calories, Protein, Carbs, Fat).
       var MACROS = [ { k:'kcal', label:'Cal', long:'Calories', unit:'' }, { k:'p', label:'Protein', long:'Protein', unit:'g' },
                      { k:'c', label:'Carbs', long:'Carbs', unit:'g' }, { k:'f', label:'Fat', long:'Fat', unit:'g' } ];
@@ -475,7 +479,7 @@
           var on = day.indexOf(r.id) >= 0;
           return '<div class="mx-row">'
             + '<button type="button" class="mx-open" data-open="' + r.id + '"><span><span class="mx-name">' + esc(r.name) + '</span><span class="mx-meta">' + tagsHtml(r) + '</span></span>' + macroCells(r) + '</button>'
-            + '<button type="button" class="mx-add' + (on ? ' is-on' : '') + '" data-id="' + r.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(r.name) + (on ? ' from' : ' to') + ' your picks">' + (on ? '✓' : '+') + '</button>'
+            + '<button type="button" class="mx-add' + (on ? ' is-on' : '') + '" data-id="' + r.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(r.name) + (on ? ' from' : ' to') + ' your picks">' + (on ? ICON_CHECK : ICON_PLUS) + '</button>'
             + '</div>';
         }).join('');
       }
