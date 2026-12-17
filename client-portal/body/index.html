@@ -1706,11 +1706,12 @@
           ]
         },
         actions:[{
-          label:'New week: untick weekly items',
+          label:'Uncheck all',
           run: async function(api){
-            var weekly = api.items().filter(function(it){ return it.data.have && it.data.cadence === 'Weekly'; });
-            if (!weekly.length) { api.status('No weekly items are ticked.'); return; }
-            await Promise.all(weekly.map(function(it){ it.data.have = false; return api.saveItem(it); }));
+            var ticked = api.items().filter(function(it){ return it.data.have; });
+            if (!ticked.length) { api.status('Nothing is checked.'); return; }
+            if (!confirm('Uncheck all ' + ticked.length + ' item' + (ticked.length === 1 ? '' : 's') + '?')) return;
+            await Promise.all(ticked.map(function(it){ it.data.have = false; return api.saveItem(it); }));
             api.render();
           }
         }],
