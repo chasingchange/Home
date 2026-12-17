@@ -261,107 +261,107 @@
       //          'both'    = sells both
       // storage: 'fridge' | 'frozen' | 'both'
       // min/max: typical cost per serving in USD (before promos/shipping)
-      // ships:   where it delivers. warn: true marks a real limit to flag.
+      // warn:    a real catch to flag (shown in red).
       var SERVICES = [
         // ── Meal kits (you cook) ──
         { name: 'HelloFresh', domain: 'hellofresh.com', color: '#91c11e', kind: 'kit', storage: 'fridge', min: 9.99, max: 13.49,
           blurb: 'The biggest meal kit in the US. Huge weekly menu, easy recipes, and lots of add-ons.',
-          cook: '20–45 min per meal', plan: '2–6 recipes a week, for 1–6 people', ships: 'Lower 48 states (not AK or HI)',
+          cook: '20–45 min per meal', plan: '2–6 recipes a week, for 1–6 people',
           diets: ['High protein', 'Low calorie', 'Vegetarian', 'Family'] },
         { name: 'Home Chef', domain: 'homechef.com', color: '#4caf50', kind: 'both', storage: 'fridge', min: 7.99, max: 11.99,
           blurb: 'Classic meal kits plus oven-ready and “Fresh & Easy” meals that are mostly prepped. Owned by Kroger.',
-          cook: '10–45 min, or oven-ready with no prep', plan: '2–6 meals a week, 2–6 servings', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: '10–45 min, or oven-ready with no prep', plan: '2–6 meals a week, 2–6 servings',
           diets: ['High protein', 'Low calorie', 'Low carb', 'Vegetarian', 'Family'] },
         { name: 'EveryPlate', domain: 'everyplate.com', color: '#e8632b', kind: 'kit', storage: 'fridge', min: 4.99, max: 6.99,
           blurb: 'The budget pick from HelloFresh. Simple, filling comfort food with fewer fancy ingredients.',
-          cook: '20–40 min per meal', plan: '3–5 meals a week, 2–4 servings', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: '20–40 min per meal', plan: '3–5 meals a week, 2–4 servings',
           diets: ['Budget', 'Family'] },
         { name: 'Dinnerly', domain: 'dinnerly.com', color: '#ff5a5f', kind: 'kit', storage: 'fridge', min: 4.99, max: 6.99,
           blurb: 'One of the cheapest kits around. Short ingredient lists and digital-only recipe cards keep costs down.',
-          cook: '20–40 min per meal', plan: '3–6 meals a week, 2–4 servings', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: '20–40 min per meal', plan: '3–6 meals a week, 2–4 servings',
           diets: ['Budget', 'Family'] },
         { name: 'Green Chef', domain: 'greenchef.com', color: '#2e7d32', kind: 'kit', storage: 'fridge', min: 11.99, max: 13.49,
           blurb: 'Certified organic meal kit built around diets: keto, paleo, plant-based, gluten-free.',
-          cook: '25–45 min per meal', plan: '2–4 meals a week, 2–6 servings', ships: 'Lower 48 states (not AK or HI)',
+          cook: '25–45 min per meal', plan: '2–4 meals a week, 2–6 servings',
           diets: ['Keto / low carb', 'Paleo', 'Plant-based', 'Gluten-free', 'Organic'] },
         { name: 'Blue Apron', domain: 'blueapron.com', color: '#0f3b8c', kind: 'both', storage: 'fridge', min: 9.49, max: 14.99,
           blurb: 'Chef-y recipes that teach real cooking skills, plus ready-to-heat “Heat & Eat” meals. No subscription required.',
-          cook: '25–45 min, or heat & eat', plan: 'Order by the box, no subscription', ships: 'Lower 48 states (not AK or HI)',
+          cook: '25–45 min, or heat & eat', plan: 'Order by the box, no subscription',
           diets: ['High protein', 'Vegetarian', 'Low calorie'] },
         { name: 'Purple Carrot', domain: 'purplecarrot.com', color: '#6a2c91', kind: 'both', storage: 'fridge', min: 11.99, max: 13.49,
           blurb: '100% plant-based meal kits and some ready-to-eat meals. Good for vegans or anyone eating more plants.',
-          cook: '25–40 min, or ready-to-eat', plan: '3–4 dinners a week, 2–4 servings', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: '25–40 min, or ready-to-eat', plan: '3–4 dinners a week, 2–4 servings',
           diets: ['Plant-based', 'Vegan', 'High protein'] },
         { name: 'Hungryroot', domain: 'hungryroot.com', color: '#e8505b', kind: 'both', storage: 'fridge', min: 8.99, max: 12.99,
           blurb: 'Part grocery delivery, part meal kit. Healthy groceries plus quick 10-minute recipes, picked for your goals.',
-          cook: 'Mostly under 15 min', plan: 'Weekly box with a credit budget you fill', ships: 'Lower 48 states (not AK or HI)',
+          cook: 'Mostly under 15 min', plan: 'Weekly box with a credit budget you fill',
           diets: ['High protein', 'Gluten-free', 'Vegan', 'Low calorie'] },
 
         // ── Pre-made (heat & eat) ──
         { name: 'Factor', domain: 'factor75.com', url: 'https://www.factor75.com/', color: '#1e3d2f', kind: 'premade', storage: 'fridge', min: 10.99, max: 13.99,
           blurb: 'The best-known heat-and-eat service. Fresh, never-frozen meals that microwave in about 2 minutes. Owned by HelloFresh.',
-          cook: '2–3 min in the microwave', plan: '6–18 meals a week', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: '6–18 meals a week',
           diets: ['High protein', 'Keto / low carb', 'Low calorie', 'Vegetarian', 'GLP-1 friendly'] },
         { name: 'CookUnity', domain: 'cookunity.com', color: '#111111', kind: 'premade', storage: 'fridge', min: 9.99, max: 13.49,
           blurb: 'Chef-made meals from a big rotating roster of real chefs. The most variety, and it tastes like takeout.',
-          cook: '2–5 min (microwave or oven)', plan: '4–16 meals a week', ships: 'Most of the lower 48 (not AK or HI); menu varies by area',
+          cook: '2–5 min (microwave or oven)', plan: '4–16 meals a week',
           diets: ['High protein', 'Keto / low carb', 'Plant-based', 'Gluten-free', 'Paleo'] },
         { name: 'Trifecta Nutrition', domain: 'trifectanutrition.com', color: '#e4002b', kind: 'premade', storage: 'fridge', min: 14.99, max: 16.99,
           blurb: 'Built for fitness. Macro-counted meals and à la carte proteins, carbs and veggies to build your own plate.',
-          cook: '2–3 min in the microwave', plan: '5–28 meals a week, or à la carte', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: '5–28 meals a week, or à la carte',
           diets: ['High protein', 'Keto / low carb', 'Paleo', 'Vegan', 'Macro-counted'] },
         { name: 'Fresh N Lean', domain: 'freshnlean.com', color: '#80b342', kind: 'premade', storage: 'fridge', min: 9.99, max: 14.99,
           blurb: 'Organic, gluten-free prepared meals in diet-based plans, from keto to protein-plus to plant-based.',
-          cook: '2–3 min in the microwave', plan: '1–3 meals a day, 5 or 7 days', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: '1–3 meals a day, 5 or 7 days',
           diets: ['High protein', 'Keto / low carb', 'Paleo', 'Vegan', 'Gluten-free'] },
         { name: 'Fuel Meals', domain: 'fuelmeals.com', color: '#f15a24', kind: 'premade', storage: 'fridge', min: 8.99, max: 13.99,
           blurb: 'Simple fitness meal prep by the meal or in plans. Good if you want to keep the cost per meal low.',
-          cook: '2–3 min in the microwave', plan: 'Plans or one-time orders', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: 'Plans or one-time orders',
           diets: ['High protein', 'Keto / low carb', 'Macro-counted', 'Budget'] },
         { name: 'Clean Eatz Kitchen', domain: 'cleaneatzkitchen.com', color: '#00a651', kind: 'premade', storage: 'fridge', min: 8.99, max: 11.99,
           blurb: 'Weekly rotating fitness meals with calories and macros on every label. Also has local cafés in some states.',
-          cook: '2–3 min in the microwave', plan: '6–24 meals a week', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: '6–24 meals a week',
           diets: ['High protein', 'Keto / low carb', 'Macro-counted', 'Budget'] },
         { name: 'Megafit Meals', domain: 'megafitmeals.com', color: '#0d0d0d', kind: 'premade', storage: 'fridge', min: 8.49, max: 12.99,
           blurb: 'Bodybuilder-style meal prep: chicken, rice, beef, sweet potato. Big portions and you can order bulk proteins.',
-          cook: '2–3 min in the microwave', plan: 'Plans or one-time orders', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: 'Plans or one-time orders',
           diets: ['High protein', 'Macro-counted', 'Gluten-free'] },
         { name: 'Ice Age Meals', domain: 'iceagemeals.com', color: '#2a9df0', kind: 'premade', storage: 'frozen', min: 10.99, max: 13.99,
           blurb: 'Frozen paleo-style meals with no seed oils or added sugar. Stock the freezer and you’re set for weeks.',
-          cook: '3–5 min microwave, or oven', plan: '7–28 meals, one-time or subscribe', ships: 'Lower 48 states (not AK or HI)',
+          cook: '3–5 min microwave, or oven', plan: '7–28 meals, one-time or subscribe',
           diets: ['Paleo', 'Keto / low carb', 'Gluten-free', 'High protein'] },
         { name: 'Mosaic Foods', domain: 'mosaicfoods.com', color: '#f4a62a', kind: 'premade', storage: 'frozen', min: 6.99, max: 10.99,
           blurb: 'Frozen vegetable-forward bowls, soups, and family-size meals. Good freezer backup on busy nights.',
-          cook: '3–5 min microwave, or oven for family meals', plan: '8–16 items a week', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: '3–5 min microwave, or oven for family meals', plan: '8–16 items a week',
           diets: ['Plant-based', 'Vegetarian', 'GLP-1 friendly', 'Family'] },
         { name: 'Daily Harvest', domain: 'daily-harvest.com', color: '#2b5f3a', kind: 'premade', storage: 'frozen', min: 6.99, max: 11.99,
           blurb: 'Frozen plant-based smoothies, bowls, flatbreads, and soups. Light meals and snacks more than big dinners.',
-          cook: 'Blend, or heat 3–5 min', plan: '9–24 items a box', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: 'Blend, or heat 3–5 min', plan: '9–24 items a box',
           diets: ['Plant-based', 'Vegan', 'Gluten-free'] },
         { name: 'Splendid Spoon', domain: 'splendidspoon.com', color: '#e2725b', kind: 'premade', storage: 'frozen', min: 9.99, max: 13.99,
           blurb: 'Plant-based soups, smoothies, and grain bowls ready in minutes. Easy breakfast and lunch swap.',
-          cook: 'Ready in 3 min or less', plan: '5–20 items a week', ships: 'Lower 48 states (not AK or HI)',
+          cook: 'Ready in 3 min or less', plan: '5–20 items a week',
           diets: ['Plant-based', 'Vegan', 'Gluten-free'] },
         { name: 'Tovala', domain: 'tovala.com', color: '#e94e1b', kind: 'premade', storage: 'fridge', min: 10.99, max: 13.99,
           blurb: 'Meals that cook themselves in Tovala’s smart oven: scan the barcode and it handles the rest.',
-          cook: 'About 10–20 min in the smart oven, hands-off', plan: '4–12 meals a week', ships: 'Most of the lower 48 (not AK or HI)',
+          cook: 'About 10–20 min in the smart oven, hands-off', plan: '4–12 meals a week',
           diets: ['High protein', 'Low calorie', 'Vegetarian'],
           warn: 'Needs the Tovala smart oven (sold separately)' },
         { name: 'BistroMD', domain: 'bistromd.com', color: '#7cb342', kind: 'premade', storage: 'frozen', min: 10.99, max: 14.99,
           blurb: 'Doctor-designed weight loss meal plans with breakfast, lunch, and dinner covered. Plans for diabetes and heart health too.',
-          cook: '3–5 min in the microwave', plan: 'Full days, 5 or 7 days a week', ships: 'Lower 48 states (not AK or HI)',
+          cook: '3–5 min in the microwave', plan: 'Full days, 5 or 7 days a week',
           diets: ['Weight loss', 'Diabetes-friendly', 'Heart-healthy', 'Gluten-free'] },
         { name: 'Nutrisystem', domain: 'nutrisystem.com', color: '#00837b', kind: 'premade', storage: 'frozen', min: 9.99, max: 13.99,
           blurb: 'Classic portion-controlled weight loss program. A mix of frozen and shelf-stable meals and snacks.',
-          cook: 'Microwave, or open and eat', plan: '4-week programs, full days', ships: 'Lower 48 states (not AK or HI)',
+          cook: 'Microwave, or open and eat', plan: '4-week programs, full days',
           diets: ['Weight loss', 'Diabetes-friendly'] },
         { name: 'Magic Kitchen', domain: 'magickitchen.com', color: '#c62828', kind: 'premade', storage: 'frozen', min: 9.99, max: 15.99,
           blurb: 'Frozen home-style meals, with plans for seniors and for low-sodium, renal and diabetic diets.',
-          cook: '3–6 min microwave, or oven', plan: 'No subscription, order any amount', ships: 'Most of the US; check your ZIP',
+          cook: '3–6 min microwave, or oven', plan: 'No subscription, order any amount',
           diets: ['Senior', 'Low sodium', 'Diabetes-friendly', 'Renal'] },
         { name: 'Mom’s Meals', domain: 'momsmeals.com', color: '#c8102e', kind: 'premade', storage: 'fridge', min: 7.99, max: 9.99,
           blurb: 'Refrigerated meals for seniors and people managing health conditions. Often covered by Medicaid or Medicare Advantage.',
-          cook: '2–3 min in the microwave', plan: 'Usually 10–14 meals at a time', ships: 'Lower 48 states (not AK or HI)',
+          cook: '2–3 min in the microwave', plan: 'Usually 10–14 meals at a time',
           diets: ['Senior', 'Low sodium', 'Diabetes-friendly', 'Renal', 'Heart-healthy'] }
       ];
 
@@ -393,7 +393,7 @@
         if (state.store !== 'all' && s.storage !== state.store && s.storage !== 'both') return false;
         for (var i = 0; i < state.diets.length; i++) if (!hasDiet(s, state.diets[i])) return false;
         if (state.q) {
-          var hay = [s.name, s.blurb, s.diets.join(' '), KIND_LABEL[s.kind], STORE_LABEL[s.storage], s.ships].join(' ').toLowerCase();
+          var hay = [s.name, s.blurb, s.diets.join(' '), KIND_LABEL[s.kind], STORE_LABEL[s.storage]].join(' ').toLowerCase();
           if (state.q.split(/\s+/).some(function (w) { return hay.indexOf(w) < 0; })) return false;
         }
         return true;
@@ -425,7 +425,6 @@
           +     '<div><dt>Time to eat</dt><dd>' + esc(s.cook) + '</dd></div>'
           +     '<div><dt>Store it in</dt><dd>' + esc(STORE_SHORT[s.storage]) + '</dd></div>'
           +     '<div><dt>Plans</dt><dd>' + esc(s.plan) + '</dd></div>'
-          +     '<div><dt>Delivers to</dt><dd>' + esc(s.ships) + '</dd></div>'
           +     (s.warn ? '<div class="md-warn"><dt>Heads up</dt><dd>' + esc(s.warn) + '</dd></div>' : '')
           +   '</dl>'
           +   '<div class="md-foot">'
