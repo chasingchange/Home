@@ -27,8 +27,14 @@
 //     filters?: true — a bar with a search on the title column and a
 //       dropdown for each column marked filterable (select or check;
 //       a check's choices come from its filterLabels: [yes, no])
-//     sortable?: true — click a column name (or use the Sort dropdown on a
-//       phone) to sort by it; click again to flip it
+//     sortable?: true — click a column name to open its menu: sort it, and
+//       filter it (filterable columns) or search it (the title column). On a
+//       phone, where there's no header row, the same menus hang off a row of
+//       column chips under the search.
+//     linkBy?: column key (a url with compact:true) — the item's link. A
+//       title that is only a link (a CSV that holds links, not names) is
+//       split: the link goes here and a name is made from the URL, on import
+//       and for rows already saved that way.
 //     A select with colors gets its choice's colour in the editor; choices
 //     with no colour of their own get one from a fixed palette.
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
@@ -48,6 +54,51 @@
   function client(){ return sb || (sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
   function safeUrl(u){ u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s]+$/i.test(u) ? u : ''; }
+  // Links in place of names: "https://…", "www.…", "Name (https://…)",
+  // "[Name](https://…)". splitLink → { name, link } (link '' when none).
+  var URL_RE = /^(?:https?:\/\/|www\.)\S+$/i;
+  function looksUrl(v){ v = String(v || '').trim(); return URL_RE.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+\/\S*$/i.test(v); }
+  function splitLink(v){
+    v = String(v || '').trim();
+    var m = /^\[([^\]]+)\]\((\S+)\)$/.exec(v);
+    if (m) return { name:m[1].trim(), link:m[2] };
+    if (looksUrl(v)) return { name:'', link:v };
+    m = /^(.*?)\s*[(<]?((?:https?:\/\/|www\.)[^\s)>]+)[)>]?$/i.exec(v);
+    if (m && m[1].trim()) return { name:m[1].trim().replace(/[\s:–—-]+$/, ''), link:m[2] };
+    return { name:v, link:'' };
+  }
+  // A readable name from a product link: the slug with the most words
+  // ("/Kirkland-Signature-Peanut-Butter/dp/B0…" → "Kirkland Signature Peanut
+  // Butter"), else a search term (?q=, ?k=), else "<Store> item".
+  var SLUG_NOISE = /^(dp|gp|product|products|p|ip|s|item|items|itm|shop|store|en|en-us|us|browse|catalog|c|-|aisle|collections|buy|pd)$/i;
+  function nameFromUrl(u){
+    var url;
+    try { url = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); } catch (e) { return ''; }
+    var host = url.hostname.replace(/^www\d?\./i, '').toLowerCase();
+    var best = '', bestScore = 0;
+    url.pathname.split('/').forEach(function(seg){
+      try { seg = decodeURIComponent(seg); } catch (e) { /* keep raw */ }
+      seg = seg.replace(/\.(html?|php|aspx?|product\.\d+\.html)$/i, '').replace(/\.product\.\d+$/i, '');
+      if (!seg || SLUG_NOISE.test(seg)) return;
+      // Drop ids: long numbers, letter+digit codes (B07XYZ1234), a leading item number.
+      var words = seg.split(/[-_+\s.]+/).filter(function(w){ return w && !/^\d{5,}$/.test(w) && !(/\d/.test(w) && /[a-z]/i.test(w) && w.length >= 6); });
+      while (words.length && /^\d+$/.test(words[0])) words.shift();
+      var letters = words.join('').replace(/[^a-z]/gi, '').length;
+      var wordy = words.filter(function(w){ return /[a-z]{2,}/i.test(w); }).length;
+      var single = wordy === 1 && words.length === 1 && /^([a-z]+|[A-Z][a-z]+)$/.test(words[0]);
+      var score = wordy >= 2 ? letters + wordy * 4 : (single && letters >= 4 ? letters : 0);
+      if (score > bestScore) { bestScore = score; best = words.join(' '); }
+    });
+    if (!best) ['q', 'k', 'query', 'search', 'searchTerm', 'term'].some(function(k){ var q = url.searchParams.get(k); if (q) { best = q; return true; } });
+    best = best.replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (best && best === best.toLowerCase()) best = best.replace(/\b([a-z])/g, function(m){ return m.toUpperCase(); });
+    if (best) return best;
+    var brand = host.split('.').slice(-2, -1)[0] || host;
+    if (/^(a|amzn)$/.test(brand)) brand = 'amazon';
+    return brand.charAt(0).toUpperCase() + brand.slice(1) + ' item';
+  }
+  function linkKey(u){ return String(u || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, ''); }
+  function hostOf(u){ try { return new URL(u).hostname.replace(/^www\d?\./i, ''); } catch (e) { return ''; } }
   function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
   // Who is looking, and whose lists: the client sees their own; the coach
@@ -104,7 +155,10 @@
     if (st.sort && !cols.some(function(c){ return c.key === st.sort.key; })) st.sort = null;
     st.q = ''; st.f = {};
     var filterCols = def.filters ? cols.filter(function(c){ return c.filterable && (c.type === 'select' || c.type === 'check'); }) : [];
-    var sortCols = def.sortable ? cols.filter(function(c){ return c.type !== 'calc' && c.type !== 'tags' && c.type !== 'long'; }) : [];
+    var sortCols = def.sortable ? cols.filter(function(c){ return c.type !== 'calc' && c.type !== 'tags' && c.type !== 'long' && !(c.type === 'url' && c.compact); }) : [];
+    // Columns whose header opens a menu (sort, filter, or search the title).
+    var menuCols = cols.filter(function(c){ return sortCols.indexOf(c) !== -1 || filterCols.indexOf(c) !== -1 || (def.filters && c.title); });
+    var linkCol = def.linkBy ? cols.filter(function(c){ return c.key === def.linkBy; })[0] : null;
     // Lists with nameable columns get a "Rename" button (the header inputs
     // aren't there on a phone or in the card layout).
     var nameable = cols.filter(function(c){ return c.editableLabel; });
@@ -154,8 +208,7 @@
         }).join('') + '</div>' : '')
       + (def.filters || sortCols.length ? '<div class="cl-filters">'
           + (def.filters ? '<label class="cl-search"><span aria-hidden="true">⌕</span><input type="search" data-cl-q placeholder="Search ' + esc(label(titleCol()).toLowerCase()) + 's…" aria-label="Search ' + esc(label(titleCol()).toLowerCase()) + 's" /></label>' : '')
-          + filterCols.map(function(c){ return '<select class="cl-filter" data-cl-f="' + esc(c.key) + '" aria-label="Filter by ' + esc(label(c)) + '"></select>'; }).join('')
-          + (sortCols.length ? '<select class="cl-filter cl-sortsel" data-cl-sort aria-label="Sort"></select>' : '')
+          + (menuCols.length ? '<div class="cl-colbar" aria-label="Sort and filter"></div>' : '')
           + '<button type="button" class="cl-clear" data-cl-clear hidden>Clear</button>'
           + '</div>' : '')
       + '<p class="cl-status" role="status"></p>'
@@ -218,7 +271,10 @@
     // ─── search / filter / sort ───────────────────────────────────────
     function filtering(){ return !!(st.q || Object.keys(st.f).some(function(k){ return st.f[k] !== ''; })); }
     function passes(it){
-      if (st.q && String(it.data[titleCol().key] || '').toLowerCase().indexOf(st.q.toLowerCase()) === -1 && !st.fresh[it.id]) return false;
+      if (st.q && !st.fresh[it.id]) {
+        var hay = String(it.data[titleCol().key] || '') + (linkCol ? ' ' + (it.data[linkCol.key] || '') : '');
+        if (hay.toLowerCase().indexOf(st.q.toLowerCase()) === -1) return false;
+      }
       for (var i = 0; i < filterCols.length; i++) {
         var c = filterCols[i], want = st.f[c.key];
         if (want == null || want === '' || st.fresh[it.id]) continue;
@@ -247,44 +303,113 @@
       if (c.type === 'select') return label(c) + (dir > 0 ? ' (list order)' : ' (reversed)');
       return label(c) + (dir > 0 ? ' (A → Z)' : ' (Z → A)');
     }
+    function menuSortLabel(c, dir){
+      if (c.type === 'check') { var fl = c.filterLabels || ['Yes', 'No']; return (dir > 0 ? fl[0] : fl[1]) + ' first'; }
+      if (c.type === 'select') return dir > 0 ? 'List order' : 'List order, reversed';
+      if (c.type === 'number' || c.type === 'money') return dir > 0 ? 'Low → high' : 'High → low';
+      if (c.type === 'date') return dir > 0 ? 'Oldest first' : 'Newest first';
+      return dir > 0 ? 'A → Z' : 'Z → A';
+    }
     function setSort(k, dir){
       st.sort = k ? { key:k, dir:dir } : null;
       store(sortKey, JSON.stringify(st.sort));
       render();
     }
+    function filterText(c){
+      var want = st.f[c.key];
+      if (!want) return '';
+      if (c.type === 'check') { var fl = c.filterLabels || ['Yes', 'No']; return want === 'yes' ? fl[0] : fl[1]; }
+      return want === '__none__' ? 'No ' + label(c).toLowerCase() : want;
+    }
+    function colState(c){
+      var on = st.sort && st.sort.key === c.key;
+      var ft = c.title ? (st.q ? '“' + st.q + '”' : '') : filterText(c);
+      return { sorted:on, arrow: on ? (st.sort.dir > 0 ? '▲' : '▼') : '', filter:ft };
+    }
     function renderFilters(){
       if (!filtersEl) return;
-      filtersEl.querySelectorAll('[data-cl-f]').forEach(function(sel){
-        var c = cols.filter(function(x){ return x.key === sel.getAttribute('data-cl-f'); })[0];
-        var cur = st.f[c.key] || '';
-        var lc = label(c).toLowerCase();
-        var h = '<option value="">' + esc(c.filterAll || (c.type === 'check' ? label(c) + ': all' : 'All ' + (/[^aeiou]y$/.test(lc) ? lc.slice(0, -1) + 'ies' : lc + 's'))) + '</option>';
-        if (c.type === 'check') {
-          var fl = c.filterLabels || ['Yes', 'No'];
-          h += '<option value="yes">' + esc(fl[0]) + '</option><option value="no">' + esc(fl[1]) + '</option>';
-        } else {
-          h += optsOf(c).map(function(o){ return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('');
-          h += '<option value="__none__">' + esc('No ' + label(c).toLowerCase()) + '</option>';
-        }
-        sel.innerHTML = h;
-        sel.value = cur;
-        if (sel.value !== cur) { delete st.f[c.key]; sel.value = ''; }
-        sel.classList.toggle('is-on', !!st.f[c.key]);
-        var col = c.type === 'select' && st.f[c.key] && st.f[c.key] !== '__none__' ? colorOf(c, st.f[c.key]) : '';
-        sel.style.backgroundColor = col ? tint(col, .16) : '';
-        sel.style.boxShadow = col ? 'inset 3px 0 0 ' + col : '';
-      });
-      var ss = filtersEl.querySelector('[data-cl-sort]');
-      if (ss) {
-        ss.innerHTML = '<option value="">Sort: ' + esc(def.sortDefault || 'as added') + '</option>' + sortCols.map(function(c){
-          return [1, -1].map(function(d){ return '<option value="' + esc(c.key) + ':' + d + '">Sort: ' + esc(sortLabel(c, d)) + '</option>'; }).join('');
-        }).join('');
-        ss.value = st.sort ? st.sort.key + ':' + st.sort.dir : '';
-        ss.classList.toggle('is-on', !!st.sort);
-      }
       var clr = filtersEl.querySelector('[data-cl-clear]');
       if (clr) clr.hidden = !filtering();
+      var bar = filtersEl.querySelector('.cl-colbar');
+      if (bar) bar.innerHTML = menuCols.map(function(c){
+        var x = colState(c);
+        return '<button type="button" class="cl-chip' + (x.sorted || x.filter ? ' is-on' : '') + '" data-cl-menu="' + esc(c.key) + '" aria-haspopup="true">'
+          + esc(label(c)) + (x.filter && !c.title ? ': ' + esc(x.filter) : '') + ' <i aria-hidden="true">' + (x.arrow || '▾') + '</i></button>';
+      }).join('');
     }
+
+    // ─── column menus (click a column name: sort / filter / search) ────
+    var menuEl = null;
+    function closeMenu(){
+      if (!menuEl) return;
+      menuEl.remove(); menuEl = null;
+      document.removeEventListener('mousedown', menuOutside, true);
+      document.removeEventListener('keydown', menuKey);
+      window.removeEventListener('resize', closeMenu);
+    }
+    function menuOutside(e){ if (menuEl && !menuEl.contains(e.target) && !e.target.closest('[data-cl-menu]')) closeMenu(); }
+    function menuKey(e){ if (e.key === 'Escape') closeMenu(); }
+    function openMenu(btn){
+      var k = btn.getAttribute('data-cl-menu');
+      if (menuEl && menuEl.getAttribute('data-for') === k) { closeMenu(); return; }
+      closeMenu();
+      var c = cols.filter(function(x){ return x.key === k; })[0]; if (!c) return;
+      var h = '';
+      if (c.title && def.filters) h += '<p class="cl-menu-h">Search</p><input type="search" class="cl-menu-q" data-cl-mq placeholder="' + esc(label(c)) + ' contains…" value="' + esc(st.q) + '" />';
+      if (sortCols.indexOf(c) !== -1) {
+        h += '<p class="cl-menu-h">Sort</p>' + [1, -1].map(function(d){
+          var on = st.sort && st.sort.key === c.key && st.sort.dir === d;
+          return '<button type="button" class="cl-menu-o' + (on ? ' is-on' : '') + '" data-cl-msort="' + d + '">' + esc(menuSortLabel(c, d)) + '</button>';
+        }).join('');
+        if (st.sort && st.sort.key === c.key) h += '<button type="button" class="cl-menu-o cl-menu-o--plain" data-cl-msort="0">Don’t sort</button>';
+      }
+      if (filterCols.indexOf(c) !== -1) {
+        var cur = st.f[c.key] || '';
+        var opts = c.type === 'check'
+          ? [{ v:'yes', t:(c.filterLabels || ['Yes'])[0] }, { v:'no', t:(c.filterLabels || ['Yes', 'No'])[1] }]
+          : optsOf(c).map(function(o){ return { v:o, t:o, col:colorOf(c, o) }; }).concat([{ v:'__none__', t:'No ' + label(c).toLowerCase() }]);
+        h += '<p class="cl-menu-h">Show</p>'
+          + '<button type="button" class="cl-menu-o' + (!cur ? ' is-on' : '') + '" data-cl-mf="">' + esc(c.filterAll || 'All') + '</button>'
+          + opts.map(function(o){
+              return '<button type="button" class="cl-menu-o' + (cur === o.v ? ' is-on' : '') + '" data-cl-mf="' + esc(o.v) + '">'
+                + (o.col ? '<i style="background:' + o.col + '"></i>' : '') + esc(o.t) + '</button>';
+            }).join('');
+      }
+      menuEl = document.createElement('div');
+      menuEl.className = 'cl-menu';
+      menuEl.setAttribute('role', 'menu');
+      menuEl.setAttribute('data-for', k);
+      menuEl.innerHTML = h;
+      document.body.appendChild(menuEl);
+      var r = btn.getBoundingClientRect(), w = menuEl.offsetWidth;
+      menuEl.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + window.scrollX + 'px';
+      menuEl.style.top = r.bottom + 6 + window.scrollY + 'px';
+      menuEl.addEventListener('click', function(e){
+        var so = e.target.closest('[data-cl-msort]'), fo = e.target.closest('[data-cl-mf]');
+        if (so) { var d = +so.getAttribute('data-cl-msort'); closeMenu(); setSort(d ? k : null, d); }
+        else if (fo) { st.f[k] = fo.getAttribute('data-cl-mf'); st.fresh = {}; closeMenu(); render(); }
+      });
+      var mq = menuEl.querySelector('[data-cl-mq]');
+      if (mq) {
+        var t = null;
+        mq.addEventListener('input', function(){
+          clearTimeout(t);
+          t = setTimeout(function(){
+            st.q = mq.value.trim(); st.fresh = {};
+            var qi = filtersEl && filtersEl.querySelector('[data-cl-q]'); if (qi) qi.value = mq.value;
+            render();
+          }, 120);
+        });
+        mq.addEventListener('keydown', function(e){ if (e.key === 'Enter') closeMenu(); });
+        mq.focus();
+      } else { var first = menuEl.querySelector('button'); if (first) first.focus(); }
+      document.addEventListener('mousedown', menuOutside, true);
+      document.addEventListener('keydown', menuKey);
+      window.addEventListener('resize', closeMenu);
+    }
+    host.addEventListener('click', function(e){
+      var b = e.target.closest('[data-cl-menu]'); if (b) openMenu(b);
+    });
 
     // ─── rendering ────────────────────────────────────────────────────
     function control(c, item){
@@ -318,6 +443,9 @@
           return '<input type="date" class="cl-in"' + k + aria + ' value="' + esc(v || '') + '" />';
         case 'url': {
           var href = safeUrl(v);
+          if (c.compact) return href
+            ? '<div class="cl-link"' + k + '><a href="' + esc(href) + '" target="_blank" rel="noopener" title="' + esc(href) + '">↗ ' + esc(hostOf(href) || 'Open') + '</a><button type="button" class="cl-link-ed" data-cl-link title="Change or remove the link" aria-label="Edit link">✎</button></div>'
+            : '<div class="cl-link"' + k + '><button type="button" class="cl-link-add" data-cl-link>+ Link</button></div>';
           return '<div class="cl-url"><input type="url" class="cl-in"' + k + ph + aria + ' value="' + esc(v || '') + '" />'
             + (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener" title="Open link">↗</a>' : '') + '</div>';
         }
@@ -340,10 +468,11 @@
     function headHtml(){
       return '<div class="cl-hrow">' + cols.map(function(c){
         if (c.editableLabel) return '<span><input data-label="' + esc(c.key) + '" value="' + esc(label(c)) + '" aria-label="Name this column" title="Rename this column" /></span>';
-        if (sortCols.indexOf(c) !== -1) {
-          var on = st.sort && st.sort.key === c.key;
-          return '<span' + (c.type === 'check' ? ' style="text-align:center"' : '') + '><button type="button" class="cl-sorth' + (on ? ' is-on' : '') + '" data-cl-sorth="' + esc(c.key) + '" title="Sort by ' + esc(label(c)) + '">'
-            + esc(label(c)) + '<i aria-hidden="true">' + (on ? (st.sort.dir > 0 ? '▲' : '▼') : '↕') + '</i></button></span>';
+        if (menuCols.indexOf(c) !== -1) {
+          var x = colState(c);
+          var tip = (sortCols.indexOf(c) !== -1 ? 'Sort' : '') + (filterCols.indexOf(c) !== -1 ? (sortCols.indexOf(c) !== -1 ? ' or filter' : 'Filter') : c.title ? ' or search' : '') + ' by ' + label(c);
+          return '<span' + (c.type === 'check' ? ' style="text-align:center"' : '') + '><button type="button" class="cl-sorth' + (x.sorted || x.filter ? ' is-on' : '') + '" data-cl-menu="' + esc(c.key) + '" aria-haspopup="true" title="' + esc(tip) + '">'
+            + '<b>' + esc(label(c)) + '</b>' + (x.filter ? '<em>' + esc(x.filter) + '</em>' : '') + '<i aria-hidden="true">' + (x.arrow || '▾') + '</i></button></span>';
         }
         return '<span' + (c.type === 'check' ? ' style="text-align:center"' : '') + '>' + esc(c.label) + '</span>';
       }).join('') + '<span></span></div>';
@@ -479,6 +608,29 @@
       if (first) { first.focus(); row.scrollIntoView({ block:'nearest' }); }
     }
 
+    function editLink(item, c){
+      var name = String(item.data[titleCol().key] || '').trim();
+      var v = prompt((item.data[c.key] ? 'Change the link' : 'Paste a link') + (name ? ' for “' + name + '”' : '') + ' (leave empty to remove it)', item.data[c.key] || '');
+      if (v === null) return;
+      v = v.trim();
+      if (v && !safeUrl(v)) { status('That doesn’t look like a link.', true); return; }
+      item.data[c.key] = v;
+      if (v && !name) item.data[titleCol().key] = nameFromUrl(v);
+      saveItem(item); render();
+    }
+
+    // A title that's only a link (or "Name (link)") → name + link column.
+    function fixLinkTitle(data){
+      if (!linkCol) return false;
+      var tk = titleCol().key, raw = String(data[tk] || '').trim();
+      if (!raw) return false;
+      var p = splitLink(raw);
+      if (!p.link) return false;
+      data[tk] = p.name || nameFromUrl(p.link);
+      if (!data[linkCol.key]) data[linkCol.key] = p.link;
+      return true;
+    }
+
     async function deleteItem(item){
       var name = String(item.data[titleCol().key] || '').trim();
       if (!confirm(name ? 'Delete “' + name + '”?' : 'Delete this row?')) return;
@@ -506,20 +658,29 @@
     async function importFile(file, mode, say){
       var tk = titleCol().key;
       var fields = cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){ return { key:c.key, label:label(c), aliases:c.aliases || [] }; });
-      var res = window.CCSheet.records(await window.CCSheet.read(file), fields);
-      if (res.matched.indexOf(tk) === -1)
+      var res = window.CCSheet.records(await window.CCSheet.read(file, { links: !!linkCol }), fields);
+      if (res.matched.indexOf(tk) === -1 && !(linkCol && res.matched.indexOf(linkCol.key) !== -1))
         throw new Error('Couldn’t find a “' + label(titleCol()) + '” column. Name the first row’s columns like the template.');
       // One entry per name (a name twice in the file: later cells fill in).
       var byName = {}, order = [];
       res.records.forEach(function(r){
-        var name = String(r[tk] || '').trim(); if (!name) return;
+        var name = String(r[tk] || '').trim(), link = linkCol ? String(r[linkCol.key] || '').trim() : '';
+        if (linkCol) {
+          var p = splitLink(name);
+          if (p.link) { name = p.name; link = link || p.link; }
+          if (!name && link) name = nameFromUrl(link);
+        }
+        if (!name) return;
         var d = {};
         res.matched.forEach(function(k){
           var c = cols.filter(function(x){ return x.key === k; })[0];
           if (!c || r[k] === '') return;
           d[k] = k === tk ? name : cellValue(c, r[k]);
         });
-        var key = nameKey(name);
+        d[tk] = name;
+        if (link) d[linkCol.key] = link;
+        // Same link = same item (two links can make the same name, e.g. "Amazon item").
+        var key = link ? 'url:' + linkKey(link) : nameKey(name);
         if (!byName[key]) { byName[key] = d; order.push(key); } else Object.assign(byName[key], d);
       });
       if (!order.length) throw new Error('No rows with a ' + label(titleCol()) + ' in that file.');
@@ -531,11 +692,16 @@
         st.items = [];
       }
       var existing = {};
-      st.items.forEach(function(it){ var k = nameKey(it.data[tk]); if (k && !existing[k]) existing[k] = it; });
+      st.items.forEach(function(it){
+        var k = nameKey(it.data[tk]); if (k && !existing[k]) existing[k] = it;
+        var lk = linkCol && it.data[linkCol.key] ? 'url:' + linkKey(it.data[linkCol.key]) : '';
+        if (lk && !existing[lk]) existing[lk] = it;
+      });
       var updates = [], inserts = [];
       var pos = st.items.reduce(function(m, it){ return Math.max(m, it.position || 0); }, 0);
       order.forEach(function(k){
-        var d = byName[k], it = existing[k];
+        var d = byName[k], it = existing[k] || (k.indexOf('url:') === 0 ? existing[nameKey(d[tk])] : null);
+        if (it && linkCol && k.indexOf('url:') === 0 && it.data[linkCol.key] && linkKey(it.data[linkCol.key]) !== k.slice(4)) it = null;   // same name, different link: its own item
         if (it) { delete d[tk]; Object.assign(it.data, d); updates.push(it); return; }   // keeps the name as it's written here
         var data = {};
         cols.forEach(function(c){ if (c.type === 'tags') data[c.key] = []; else if (c.type === 'check') data[c.key] = false; });
@@ -646,6 +812,8 @@
     listEl.addEventListener('click', function(e){
       var t = e.target;
       if (t.closest('[data-add]')) { addItem(); return; }
+      var le = t.closest('[data-cl-link]');
+      if (le) { var z = ctxOf(le); if (z && z.c) editLink(z.item, z.c); return; }
       var del = t.closest('[data-del]');
       if (del) { var x = ctxOf(del); if (x) deleteItem(x.item); return; }
       var tag = t.closest('.cl-tag');
@@ -662,27 +830,12 @@
         st.section = +b.getAttribute('data-cl-section'); store(secKey, sections[st.section].key); render();
       });
     });
-    listEl.addEventListener('click', function(e){
-      var b = e.target.closest('[data-cl-sorth]'); if (!b) return;
-      var k = b.getAttribute('data-cl-sorth');
-      if (!st.sort || st.sort.key !== k) setSort(k, 1);
-      else if (st.sort.dir > 0) setSort(k, -1);
-      else setSort(null);
-    });
     if (filtersEl) {
       var qTimer = null;
       filtersEl.addEventListener('input', function(e){
         if (!e.target.hasAttribute('data-cl-q')) return;
         clearTimeout(qTimer);
         qTimer = setTimeout(function(){ st.q = e.target.value.trim(); st.fresh = {}; render(); }, 120);
-      });
-      filtersEl.addEventListener('change', function(e){
-        var t = e.target;
-        if (t.hasAttribute('data-cl-f')) { st.f[t.getAttribute('data-cl-f')] = t.value; st.fresh = {}; render(); }
-        else if (t.hasAttribute('data-cl-sort')) {
-          if (!t.value) setSort(null);
-          else { var p = t.value.split(':'); setSort(p[0], +p[1]); }
-        }
       });
       filtersEl.addEventListener('click', function(e){
         if (!e.target.closest('[data-cl-clear]')) return;
@@ -718,6 +871,8 @@
       ]);
       if (res[0].error) { status(ctx.isCoach ? 'Run scripts/client_core_lists.sql in Supabase to turn this on.' : 'Couldn’t load this list. Try again in a bit.', true); return; }
       st.items = (res[0].data || []).map(function(r){ r.data = r.data || {}; return r; });
+      // Rows saved with a link for a name (an earlier import): split them now.
+      if (linkCol) st.items.forEach(function(it){ if (fixLinkTitle(it.data)) saveItem(it); });
       st.labels = (res[1].data && res[1].data.config && res[1].data.config.labels) || {};
       st.loaded = true;
       status('');
