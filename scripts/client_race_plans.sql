@@ -17,15 +17,14 @@
 --                paces:[{ name, sub, value, color }],
 --                weeks:[{ phase, isCut, isRace, long, key,
 --                         days:[{ day, type, label, color, desc }] }],
---                log:{ "<day>": { done, to, skip, makeup, dist }, "m<day>": { done, skip, dist } } }
+--                log:{ "<day>": { done, to, skip, makeup, dist, tz }, "m<day>": { done, skip, dist, tz } } }
 --              log is written by the Body page as runs are checked off, moved or
 --              skipped, or edited to another distance (dist, in the plan's unit;
 --              the planned distance stays in weeks) (<day> = days since start_date
 --              of the run as planned);
+--              tz is the time the coach marked that run "On Trainerize" (a note only,
+--              not a completion status);
 --              the planner keeps it when a plan is saved again with the same start.
---              trainerize: { at } when the coach has marked the plan "On Trainerize"
---              on the Body page (a note only, not a completion status); the
---              planner keeps it when the plan is saved again.
 
 create table if not exists public.client_race_plans (
   client_id     uuid primary key references public.profiles(id) on delete cascade,
