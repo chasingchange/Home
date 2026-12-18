@@ -8468,17 +8468,34 @@
 
   function pfStateFor(key){ return pfCurrentStates().filter(function(m){ return m.p.key === key; })[0] || null; }
 
+  // Only a missing table means the setup script wasn't run; anything else
+  // (a policy, a duplicate…) shows Supabase's own message.
   function pfErrorText(err){
-    return /client_program_forms/.test(err.message || '') ? 'run scripts/client_program_forms.sql in Supabase first' : err.message;
+    var msg = err.message || '';
+    var missing = err.code === '42P01' || err.code === 'PGRST205'
+      || (/client_program_forms/.test(msg) && /does not exist|schema cache/i.test(msg) && !/column/i.test(msg));
+    return missing ? 'run scripts/client_program_forms.sql in Supabase first' : msg;
   }
 
   // Writes this program's row for a form: updates it if there is one.
+  // If this page didn't know about a row that's already there (saved in
+  // another tab, or by the client while the coach had it open), the insert
+  // hits the unique key: update that row instead, keeping it sent if it was.
   async function pfWrite(clientId, m, patch){
     patch.updated_at = new Date().toISOString();
     if (m.row) return sb.from('client_program_forms').update(patch).eq('id', m.row.id).select().single();
-    return sb.from('client_program_forms').insert(Object.assign({
-      client_id: clientId, form_key: m.p.key, program_start: portalData.onboardDate || null
+    var start = portalData.onboardDate || null;
+    var res = await sb.from('client_program_forms').insert(Object.assign({
+      client_id: clientId, form_key: m.p.key, program_start: start
     }, patch)).select().single();
+    if (!res.error || res.error.code !== '23505') return res;
+    var q = sb.from('client_program_forms').select('id, status, submitted_at').eq('client_id', clientId).eq('form_key', m.p.key);
+    var found = await (start ? q.eq('program_start', start) : q.is('program_start', null)).maybeSingle();
+    if (found.error || !found.data) return res;
+    var sent = found.data.status === 'submitted' || found.data.status === 'reviewed';
+    if (sent && patch.status === 'draft') patch.status = found.data.status;
+    if (found.data.submitted_at) delete patch.submitted_at;
+    return sb.from('client_program_forms').update(patch).eq('id', found.data.id).select().single();
   }
 
   function pfStore(clientId, data){
