@@ -21,11 +21,11 @@
   if (window.CC_TOOLS) return;
 
   var TOOLS = [
-    { id: 'strength-calculator', title: 'Strength Calculator', core: 'Body', section: 'Fitness', path: '1RM Calculator/Index.html' },
+    { id: 'strength-calculator', title: 'Strength Calculator', core: 'Body', section: 'Review', path: '1RM Calculator/Index.html' },
     { id: 'split-sculptor', title: 'Split Sculptor', core: 'Body', section: 'Fitness', path: 'split-sculptor/' },
     { id: 'exercise-matrix', title: 'Exercise Matrix', core: 'Body', section: 'Fitness', path: 'exercise-matrix/' },
     { id: 'race-planner', title: 'Race Planner', core: 'Body', section: 'Fitness', path: 'race-planner/' },
-    { id: 'strong-analysis', title: 'Strong Analysis Tool', core: 'Body', section: 'Fitness', path: 'strong-analysis/' },
+    { id: 'strong-analysis', title: 'Strong Analysis Tool', core: 'Body', section: 'Review', path: 'strong-analysis/' },
     { id: 'macro-calculator', title: 'Macro Calculator', core: 'Body', section: 'Nutrition', path: 'macro/' },
     { id: 'meal-prep-matrix', title: 'Meal Prep Matrix', core: 'Body', section: 'Nutrition', path: 'meal-prep-matrix/' },
     { id: 'meal-delivery', title: 'Meal Service Delivery', core: 'Body', section: 'Nutrition', path: 'meal-delivery/' },
