@@ -119,5 +119,65 @@ near('L arm fat kg', r.regions.leftArm && r.regions.leftArm.fat, 1.2345, 0.001);
 near('R leg lean kg', r.regions.rightLeg && r.regions.rightLeg.lean, 9.1402, 0.001);
 near('T-score', r.metrics.tScore, -0.4);
 
+// A full InBody 570 sheet as pdf.js hands it over: [text, x, y, width, height]
+// for each piece (made-up numbers in the real layout). The right-hand column
+// (Segmental Fat, Visceral Fat Level…) must be read on its own, and the
+// bar-graph scales, the "Body Fat - Lean Body Mass Control" row and the
+// history strip must not be taken for readings.
+console.log('\nInBody 570 page (two columns)');
+const items = require('./test-body-scan-inbody570.json').map(([s, x, y, w, h]) => ({ s, x, y, w, h }));
+const pageText = P.pageText(items);
+eq('columns read apart', /Body Fat Mass\s*\(lb\)\s*31\.7/.test(pageText) && !/Intracellular Water \(lb\) 65\.0 Body Fat Mass/.test(pageText), true);
+r = P.parse(pageText);
+eq('device', r.device, 'InBody'); eq('date', r.date, '2026-03-14');
+near('weight lb', r.metrics.weight * LB, 175.2);
+near('fat mass lb', r.metrics.fatMass * LB, 31.7);
+near('lean body mass lb', r.metrics.leanMass * LB, 143.5);
+near('TBW lb', r.metrics.tbw * LB, 104.0);
+near('SMM lb', r.metrics.smm * LB, 80.3);
+near('BMI', r.metrics.bmi, 24.4);
+near('body fat %', r.metrics.bodyFatPct, 18.1);
+near('ECW/TBW', r.metrics.ecwTbw, 0.375, 0.0001);
+near('visceral level', r.metrics.visceralLevel, 6);
+near('BMR', r.metrics.bmr, 1790);
+near('R arm lean lb', r.regions.rightArm && r.regions.rightArm.lean * LB, 7.90);
+near('trunk lean lb', r.regions.trunk && r.regions.trunk.lean * LB, 61.3);
+near('L leg lean lb', r.regions.leftLeg && r.regions.leftLeg.lean * LB, 21.80);
+near('R arm fat lb', r.regions.rightArm && r.regions.rightArm.fat * LB, 1.6);
+near('trunk fat lb', r.regions.trunk && r.regions.trunk.fat * LB, 16.9);
+near('L leg fat lb', r.regions.leftLeg && r.regions.leftLeg.fat * LB, 4.5);
+
+// The same sheet through OCR: lost decimal points, "(lb)" read as "(5)",
+// an unreadable "Dry Lean Mass" label. The table's sums put it right.
+console.log('\nInBody 570 photo (OCR slips)');
+r = P.parse(`[InBody570]
+ID Height Test Date / Time
+0000000000 5ft 11.0in 40 Male 2026.03.14. 08:05
+Body Composition Analysis
+Intracellular Water (Ib) 650
+Extracellular Water (5) 39.0 143.5
+175.2
+idl Ib ais
+Body y Fat Mass (Ib) (b 31.7
+Muscle-Fat Analysis
+Weight (Ib) |
+55 70 8 100 115 130 145 160 175 190 205 %
+SMM (Ib)
+70 80 90 100 110 120 130 140 150 160 170 %
+Skeletal Muscle Mass 80.3
+Obesity Analysis
+ECW/TBW Analysis
+0320 0340 0360 0380 0390 0400 0410 0420 0430 0440 0450
+ECW/ITBW
+I) 375
+Body Composition History
+ECW/TBW 0.377 0.372 0.376 0.375`);
+near('weight lb', r.metrics.weight * LB, 175.2);
+near('fat mass lb', r.metrics.fatMass * LB, 31.7);
+near('lean body mass lb', r.metrics.leanMass * LB, 143.5);
+near('SMM lb', r.metrics.smm * LB, 80.3);
+near('BMI (from height)', r.metrics.bmi, 24.4);
+near('ECW/TBW', r.metrics.ecwTbw, 0.375, 0.0001);
+
 console.log(bad ? `\n${bad} check(s) failed.` : '\nAll checks passed.');
 process.exit(bad ? 1 : 0);

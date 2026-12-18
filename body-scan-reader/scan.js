@@ -86,12 +86,42 @@
       return window.pdfjsLib;
     });
   }
+  // OCR an image (a canvas or a file). Small pictures are blown up first:
+  // Tesseract misses decimal points in small print. Words come back with
+  // their positions, so the page is rebuilt column by column like a PDF.
   function ocr(image, label) {
     return loadScript(TESS, function () { return !!window.Tesseract; }).then(function () {
-      return window.Tesseract.recognize(image, 'eng', {
+      return toCanvas(image);
+    }).then(function (canvas) {
+      return window.Tesseract.recognize(canvas, 'eng', {
         logger: function (m) { if (m.status === 'recognizing text') msg((label || 'Reading the image') + '… ' + Math.round(m.progress * 100) + '%'); }
       });
-    }).then(function (r) { return r.data.text || ''; });
+    }).then(function (r) {
+      var words = (r.data.words || []).map(function (w) {
+        return { s: w.text, x: w.bbox.x0, y: w.bbox.y0, w: w.bbox.x1 - w.bbox.x0, h: w.bbox.y1 - w.bbox.y0 };
+      });
+      return words.length ? P.pageText(words) : (r.data.text || '');
+    });
+  }
+  function toCanvas(image) {
+    var load = image instanceof HTMLCanvasElement ? Promise.resolve(image) : new Promise(function (ok, fail) {
+      var url = URL.createObjectURL(image), img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); fail(new Error('Couldn’t open that image.')); };
+      img.src = url;
+    });
+    return load.then(function (img) {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      var k = Math.min(3, Math.max(1, 3000 / Math.max(w, 1)));
+      if (k <= 1.05 && img instanceof HTMLCanvasElement) return img;
+      var c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    });
   }
   // A PDF's text, rebuilt line by line from where each piece sits on the page.
   function pdfText(buf) {
@@ -100,16 +130,14 @@
       for (var n = 1; n <= Math.min(doc.numPages, 12); n++) (function (n) {
         chain = chain.then(function () { return doc.getPage(n); }).then(function (page) {
           return page.getTextContent().then(function (tc) {
-            var rows = [];
-            tc.items.forEach(function (it) {
-              if (!it.str || !it.str.trim()) return;
-              var y = it.transform[5], x = it.transform[4];
-              var row = rows.filter(function (r) { return Math.abs(r.y - y) < 3; })[0];
-              if (!row) rows.push(row = { y: y, items: [] });
-              row.items.push({ x: x, s: it.str });
+            // Each piece of text with its box (y from the top), so two-column
+            // sheets like InBody's are read one column at a time.
+            var vp = page.getViewport({ scale: 1 });
+            var items = tc.items.map(function (it) {
+              var h = Math.abs(it.transform[3]) || Math.abs(it.height) || 8;
+              return { s: it.str, x: it.transform[4], y: vp.height - it.transform[5] - h, w: it.width, h: h };
             });
-            rows.sort(function (a, b) { return b.y - a.y; });
-            pages.push({ page: page, text: rows.map(function (r) { return r.items.sort(function (a, b) { return a.x - b.x; }).map(function (i) { return i.s; }).join(' '); }).join('\n') });
+            pages.push({ page: page, text: P.pageText(items) });
           });
         });
       })(n);
@@ -120,7 +148,7 @@
         var out = [], c2 = Promise.resolve();
         pages.slice(0, 4).forEach(function (p, i) {
           c2 = c2.then(function () {
-            var vp = p.page.getViewport({ scale: 2.2 });
+            var vp = p.page.getViewport({ scale: 3 });
             var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
             return p.page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () {
               return ocr(c, 'Reading page ' + (i + 1));
