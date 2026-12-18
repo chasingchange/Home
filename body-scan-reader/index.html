@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chasing Change — Body Scan Reader</title>
+    <meta
+      name="description"
+      content="Chasing Change Body Scan Reader: upload an InBody, BodySpec or DEXA report (PDF, image or link) and see your body fat, lean mass, body map and progress laid out visually."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="scan.css?v=20261218a" />
+    <script src="../shared-global-nav.js" defer></script>
+    <script src="../shared-global-footer.js" defer></script>
+    <script src="scan-parse.js?v=20261218a"></script>
+    <script src="scan.js?v=20261218a" defer></script>
+  </head>
+  <body class="cc-page">
+    <div class="bs-page">
+      <header class="bs-header">
+        <h1 class="bs-h1">Body Scan Reader</h1>
+        <div class="bs-dots">
+          <span style="background:#77d770"></span>
+          <span style="background:#ffbd59"></span>
+          <span style="background:#2a9df0"></span>
+          <span style="background:#aa70d7"></span>
+          <span style="background:#f02348"></span>
+          <span style="background:#f58b1c"></span>
+        </div>
+        <p class="bs-kicker-top"><span></span>Body · Review</p>
+        <p class="bs-lede">Upload your InBody, BodySpec or DEXA report and see it laid out: body fat, lean and fat mass, a body map of each arm, leg and your trunk, and how it’s changed since your last scan.</p>
+      </header>
+
+      <div class="bs-shell">
+        <section class="bs-card">
+          <h2 class="bs-card-title">Add a scan</h2>
+          <p class="bs-card-sub">A PDF works best. A screenshot or photo of the report works too.</p>
+          <label class="bs-drop" id="bsDrop">
+            <b>Drop your report here</b>
+            <small>PDF, PNG or JPG · or paste a screenshot</small>
+            <span class="bs-drop-btn">Choose file</span>
+            <input type="file" id="bsFile" accept=".pdf,application/pdf,image/*" hidden />
+          </label>
+          <form class="bs-link" id="bsLinkForm">
+            <input type="url" id="bsLink" placeholder="Or paste a link to the PDF or image" aria-label="Link to your scan report" />
+            <button type="submit" class="bs-btn">Read link</button>
+          </form>
+          <p class="bs-msg" id="bsMsg" role="status"></p>
+          <p class="bs-busy" id="bsBusy" hidden><span></span>Working on it…</p>
+          <button type="button" class="bs-text-btn" id="bsManual">No file? Enter the numbers by hand</button>
+
+          <h3 class="bs-card-title" style="font-size:17px;margin-top:26px;">Where to find your report</h3>
+          <ol class="bs-steps">
+            <li><span><b>InBody</b>: ask the gym for the PDF, or in the <b>InBody app</b> open a result and tap share / export.</span></li>
+            <li><span><b>BodySpec</b>: sign in at bodyspec.com, open your scan and tap <b>Download PDF</b>.</span></li>
+            <li><span><b>Other DEXA</b>: the clinic’s results PDF, or a clear photo of the printout.</span></li>
+          </ol>
+        </section>
+
+        <aside class="bs-aside">
+          <section class="bs-card">
+            <p class="bs-side-kicker">Show in</p>
+            <div class="bs-seg" id="bsUnit">
+              <button type="button" class="bs-seg-btn" data-unit="lb">Pounds</button>
+              <button type="button" class="bs-seg-btn" data-unit="kg">Kilograms</button>
+            </div>
+            <p class="bs-side-kicker" style="margin-top:18px;">Body fat ranges for</p>
+            <div class="bs-seg" id="bsSex">
+              <button type="button" class="bs-seg-btn" data-sex="male">Male</button>
+              <button type="button" class="bs-seg-btn" data-sex="female">Female</button>
+            </div>
+          </section>
+          <section class="bs-card">
+            <p class="bs-side-kicker">Your scans</p>
+            <div class="bs-scans" id="bsScans"></div>
+            <p class="bs-side-note">Kept on this device only. Nothing is uploaded: your report is read right here in your browser.</p>
+          </section>
+        </aside>
+      </div>
+
+      <div class="bs-results">
+        <div id="bsView"></div>
+      </div>
+    </div>
+  </body>
+</html>
