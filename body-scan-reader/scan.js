@@ -1,13 +1,22 @@
-/* Body Scan Reader page: reads a PDF, image or link, hands the text to
-   CCScanParse (scan-parse.js) and draws the results. Scans are kept in this
-   browser (localStorage), so a second scan shows the change over time. */
+/* Body Scan Reader view: reads a PDF, image or link, hands the text to
+   CCScanParse (scan-parse.js) and draws the results. Used on the tool page
+   (/body-scan-reader/) and on the client's Body page (Review tab).
+
+   var view = CCBodyScan.mount(el, {
+     data,          // { v:1, scans:[…], unit:'lb'|'kg', sex:'male'|'female'|'' }
+     onChange(d),   // called with the new data after every change: save it
+     intro,         // true: show "Where to find your report"
+   });
+   view.setData(d) · view.data() · view.note(html, kind) (the note under "Your scans")
+
+   A scan: { id, date:'YYYY-MM-DD', device, source, addedAt,
+             metrics:{ weight, bodyFatPct, … }, regions:{ rightArm:{ lean, fat, fatPct, … } } }
+   Masses are stored in kg; `unit` only sets how they're shown. */
 (function () {
   'use strict';
   var P = window.CCScanParse, LB = P.LB;
-  var KEY = 'ccBodyScan.v1';
   var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-  var $ = function (s) { return document.querySelector(s); };
 
   var DEF = {};
   P.METRICS.forEach(function (m) { DEF[m.key] = m; });
@@ -18,17 +27,25 @@
     arms: 'Arms', legs: 'Legs', android: 'Android (belly)', gynoid: 'Gynoid (hips)', total: 'Total' };
   var EDIT_REGIONS = ['rightArm', 'leftArm', 'trunk', 'rightLeg', 'leftLeg', 'arms', 'legs', 'android', 'gynoid'];
 
-  // ─── State ────────────────────────────────────────────────────────────
-  var state = { scans: [], unit: 'lb', sex: '' };
-  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.scans) state = Object.assign(state, saved); } catch (e) {}
-  var ui = { sel: state.scans.length ? state.scans[state.scans.length - 1].id : null, trend: 'bodyFatPct', map: 'lean', editOpen: false, raw: '' };
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  // ─── Formatting ───────────────────────────────────────────────────────
+  function blank() { return { v: 1, scans: [], unit: 'lb', sex: '' }; }
+  function normal(d) {
+    d = d && typeof d === 'object' ? d : {};
+    return { v: 1, scans: Array.isArray(d.scans) ? d.scans : [], unit: d.unit === 'kg' ? 'kg' : 'lb', sex: d.sex === 'male' || d.sex === 'female' ? d.sex : '' };
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function mount(root, opts) {
+  opts = opts || {};
+  var $ = function (q) { return root.querySelector(q); };
+  var state = normal(opts.data);
+  var latest = function () { var l = sorted(); return l.length ? l[l.length - 1].id : null; };
+  var ui = { sel: null, trend: 'bodyFatPct', map: 'lean', editOpen: false, raw: '' };
+  function save() { if (opts.onChange) opts.onChange(JSON.parse(JSON.stringify(state))); }
   function sorted() { return state.scans.slice().sort(function (a, b) { return (a.date || '').localeCompare(b.date || '') || a.addedAt - b.addedAt; }); }
   function current() { return state.scans.filter(function (s) { return s.id === ui.sel; })[0] || null; }
   function previous(scan) { var list = sorted(), i = list.indexOf(scan); return i > 0 ? list[i - 1] : null; }
+  ui.sel = latest();
 
-  // ─── Formatting ───────────────────────────────────────────────────────
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function massOut(kg) { return state.unit === 'lb' ? kg * LB : kg; }
   function massIn(v) { return state.unit === 'lb' ? v / LB : v; }
   var DECIMALS = { bmd: 3, ecwTbw: 3, agRatio: 2, vatMass: 2, bmr: 0, visceralLevel: 0, inbodyScore: 0 };
@@ -392,7 +409,7 @@
     $('#bsScans').innerHTML = list.length ? list.slice().reverse().map(function (s) {
       return '<div class="bs-scan' + (s.id === ui.sel ? ' is-active' : '') + '"><button type="button" class="bs-scan-pick" data-scan="' + s.id + '"><b>' + esc(niceDate(s.date)) + '</b><span>' + esc(s.device || 'Body scan') + (s.metrics.bodyFatPct != null ? ' · ' + s.metrics.bodyFatPct.toFixed(1) + '% fat' : '') + '</span></button>'
         + '<button type="button" class="bs-scan-del" data-del="' + s.id + '" aria-label="Remove this scan" title="Remove">×</button></div>';
-    }).join('') : '<p class="bs-side-note">No scans yet. Upload one and it’s kept on this device, so your next scan shows the change.</p>';
+    }).join('') : '<p class="bs-side-note">No scans yet. Add one, and your next scan shows the change.</p>';
   }
 
   function render() {
@@ -433,6 +450,23 @@
   }
 
   function init() {
+    root.classList.add('bs-root');
+    root.innerHTML = '<div class="bs-shell"><section class="bs-card">'
+      + '<h2 class="bs-card-title">Add a scan</h2><p class="bs-card-sub">A PDF works best. A screenshot or photo of the report works too.</p>'
+      + '<label class="bs-drop" id="bsDrop"><b>Drop your report here</b><small>PDF, PNG or JPG · or paste a screenshot</small><span class="bs-drop-btn">Choose file</span>'
+      + '<input type="file" id="bsFile" accept=".pdf,application/pdf,image/*" hidden /></label>'
+      + '<form class="bs-link" id="bsLinkForm"><input type="url" id="bsLink" placeholder="Or paste a link to the PDF or image" aria-label="Link to your scan report" /><button type="submit" class="bs-btn">Read link</button></form>'
+      + '<p class="bs-msg" id="bsMsg" role="status"></p><p class="bs-busy" id="bsBusy" hidden><span></span>Working on it…</p>'
+      + '<button type="button" class="bs-text-btn" id="bsManual">No file? Enter the numbers by hand</button>'
+      + (opts.intro ? '<h3 class="bs-card-title" style="font-size:17px;margin-top:26px;">Where to find your report</h3><ol class="bs-steps">'
+        + '<li><span><b>InBody</b>: ask the gym for the PDF, or in the <b>InBody app</b> open a result and tap share / export.</span></li>'
+        + '<li><span><b>BodySpec</b>: sign in at bodyspec.com, open your scan and tap <b>Download PDF</b>.</span></li>'
+        + '<li><span><b>Other DEXA</b>: the clinic’s results PDF, or a clear photo of the printout.</span></li></ol>' : '')
+      + '</section><aside class="bs-aside"><section class="bs-card"><div id="bsAsideTop"></div>'
+      + '<p class="bs-side-kicker">Show in</p><div class="bs-seg" id="bsUnit"><button type="button" class="bs-seg-btn" data-unit="lb">Pounds</button><button type="button" class="bs-seg-btn" data-unit="kg">Kilograms</button></div>'
+      + '<p class="bs-side-kicker" style="margin-top:18px;">Body fat ranges for</p><div class="bs-seg" id="bsSex"><button type="button" class="bs-seg-btn" data-sex="male">Male</button><button type="button" class="bs-seg-btn" data-sex="female">Female</button></div>'
+      + '</section><section class="bs-card"><p class="bs-side-kicker">Your scans</p><div class="bs-scans" id="bsScans"></div><p class="bs-side-note" id="bsNote"></p></section></aside></div>'
+      + '<div class="bs-view" id="bsView"></div>';
     var drop = $('#bsDrop'), file = $('#bsFile');
     file.addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) handle(readBlob(f, f.name), { name: f.name, kind: 'file' }); });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
@@ -461,9 +495,9 @@
     $('#bsScans').addEventListener('click', function (e) {
       var pick = e.target.closest('[data-scan]'), del = e.target.closest('[data-del]');
       if (del) {
-        if (!confirm('Remove this scan from this device?')) return;
+        if (!confirm('Remove this scan?')) return;
         state.scans = state.scans.filter(function (s) { return s.id !== del.dataset.del; });
-        if (ui.sel === del.dataset.del) { var l = sorted(); ui.sel = l.length ? l[l.length - 1].id : null; }
+        if (ui.sel === del.dataset.del) ui.sel = latest();
         save(); render(); return;
       }
       if (pick) { ui.sel = pick.dataset.scan; ui.editOpen = false; render(); }
@@ -482,5 +516,14 @@
     view.addEventListener('toggle', function (e) { if (e.target.id === 'bsEdit') ui.editOpen = e.target.open; }, true);
     render();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  init();
+  return {
+    setData: function (d) { state = normal(d); if (!current()) ui.sel = latest(); render(); },
+    data: function () { return JSON.parse(JSON.stringify(state)); },
+    note: function (html, kind) { var el = $('#bsNote'); el.innerHTML = html || ''; el.className = 'bs-side-note' + (kind ? ' is-' + kind : ''); },
+    el: function (q) { return $(q); }
+  };
+  }
+
+  window.CCBodyScan = { mount: mount, blank: blank, normal: normal };
 })();

@@ -18,11 +18,41 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../shared.css" />
-    <link rel="stylesheet" href="scan.css?v=20261218a" />
+    <link rel="stylesheet" href="scan.css?v=20261218b" />
     <script src="../shared-global-nav.js" defer></script>
     <script src="../shared-global-footer.js" defer></script>
-    <script src="scan-parse.js?v=20261218a"></script>
-    <script src="scan.js?v=20261218a" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../shared-supabase-config.js"></script>
+    <script src="../shared-tool-sync.js"></script>
+    <script src="../shared-client-picker.js"></script>
+    <script src="scan-parse.js?v=20261218b"></script>
+    <script src="scan.js?v=20261218b"></script>
+    <style>
+      body.cc-page { margin: 0; background: #eaeaee; color: #071f35; font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+      [hidden] { display: none !important; }
+      .bs-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
+      .bs-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
+      .bs-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
+      .bs-dots span { width: 8px; height: 8px; border-radius: 999px; }
+      .bs-kicker-top { display: flex; align-items: center; gap: 9px; margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .bs-kicker-top span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
+      .bs-lede { max-width: 660px; margin: 18px 0 0; font-size: 17px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
+      .bs-main { max-width: 1240px; margin: 0 auto; padding: 24px 44px 100px; }
+      .bs-for { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
+      .bs-for small { display: block; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+      .bs-picker:empty { display: none; }
+      .bs-picker { margin-bottom: 14px; }
+      .bs-body-link { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 800; color: #071f35; }
+      @media (max-width: 980px) {
+        .bs-header { padding: 40px 20px 8px; }
+        .bs-h1 { font-size: 40px; }
+        .bs-main { padding: 20px 20px 80px; }
+      }
+      @media (max-width: 640px) {
+        .bs-h1 { font-size: 34px; }
+        .bs-lede { font-size: 15px; }
+      }
+    </style>
   </head>
   <body class="cc-page">
     <div class="bs-page">
@@ -40,56 +70,124 @@
         <p class="bs-lede">Upload your InBody, BodySpec or DEXA report and see it laid out: body fat, lean and fat mass, a body map of each arm, leg and your trunk, and how it’s changed since your last scan.</p>
       </header>
 
-      <div class="bs-shell">
-        <section class="bs-card">
-          <h2 class="bs-card-title">Add a scan</h2>
-          <p class="bs-card-sub">A PDF works best. A screenshot or photo of the report works too.</p>
-          <label class="bs-drop" id="bsDrop">
-            <b>Drop your report here</b>
-            <small>PDF, PNG or JPG · or paste a screenshot</small>
-            <span class="bs-drop-btn">Choose file</span>
-            <input type="file" id="bsFile" accept=".pdf,application/pdf,image/*" hidden />
-          </label>
-          <form class="bs-link" id="bsLinkForm">
-            <input type="url" id="bsLink" placeholder="Or paste a link to the PDF or image" aria-label="Link to your scan report" />
-            <button type="submit" class="bs-btn">Read link</button>
-          </form>
-          <p class="bs-msg" id="bsMsg" role="status"></p>
-          <p class="bs-busy" id="bsBusy" hidden><span></span>Working on it…</p>
-          <button type="button" class="bs-text-btn" id="bsManual">No file? Enter the numbers by hand</button>
-
-          <h3 class="bs-card-title" style="font-size:17px;margin-top:26px;">Where to find your report</h3>
-          <ol class="bs-steps">
-            <li><span><b>InBody</b>: ask the gym for the PDF, or in the <b>InBody app</b> open a result and tap share / export.</span></li>
-            <li><span><b>BodySpec</b>: sign in at bodyspec.com, open your scan and tap <b>Download PDF</b>.</span></li>
-            <li><span><b>Other DEXA</b>: the clinic’s results PDF, or a clear photo of the printout.</span></li>
-          </ol>
-        </section>
-
-        <aside class="bs-aside">
-          <section class="bs-card">
-            <p class="bs-side-kicker">Show in</p>
-            <div class="bs-seg" id="bsUnit">
-              <button type="button" class="bs-seg-btn" data-unit="lb">Pounds</button>
-              <button type="button" class="bs-seg-btn" data-unit="kg">Kilograms</button>
-            </div>
-            <p class="bs-side-kicker" style="margin-top:18px;">Body fat ranges for</p>
-            <div class="bs-seg" id="bsSex">
-              <button type="button" class="bs-seg-btn" data-sex="male">Male</button>
-              <button type="button" class="bs-seg-btn" data-sex="female">Female</button>
-            </div>
-          </section>
-          <section class="bs-card">
-            <p class="bs-side-kicker">Your scans</p>
-            <div class="bs-scans" id="bsScans"></div>
-            <p class="bs-side-note">Kept on this device only. Nothing is uploaded: your report is read right here in your browser.</p>
-          </section>
-        </aside>
-      </div>
-
-      <div class="bs-results">
-        <div id="bsView"></div>
-      </div>
+      <main class="bs-main" id="bsMount"></main>
     </div>
+  <script>
+      // Where scans are kept: signed in → the client's row in client_body_scans
+      // (scripts/client_body_scans.sql), which their Body page shows under
+      // Review. Signed out → this browser only; signing in later moves them
+      // onto the profile. A coach saves for a client with the picker, or by
+      // opening /body-scan-reader/?client=<id>.
+      (function () {
+        var LOCAL = "ccBodyScan.v1";
+        var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+        var local = null;
+        try { local = JSON.parse(localStorage.getItem(LOCAL) || "null"); } catch (e) {}
+        var HAD_LOCAL = !!(local && local.scans && local.scans.length);
+
+        var sb = window.ToolSync && window.ToolSync.getClient ? window.ToolSync.getClient() : null;
+        var who = { user: null, isCoach: false, name: "" };
+        var target = new URLSearchParams(location.search).get("client") || null;
+        var forThem = function () { return who.isCoach && !!target; };
+        var rowId = function () { return forThem() ? target : who.user && who.user.id; };
+        var bodyUrl = function () { return "../client-portal/body/" + (forThem() ? "?client=" + encodeURIComponent(target) : "") + "#review"; };
+        var saveTimer = null, seq = 0;
+
+        function keepLocal(d) {
+          if (forThem()) return; // a coach's view of a client never lands in their own browser copy
+          try { d && d.scans.length ? localStorage.setItem(LOCAL, JSON.stringify(d)) : localStorage.removeItem(LOCAL); } catch (e) {}
+        }
+        async function saveRemote(d) {
+          var r = await sb.from("client_body_scans").upsert({
+            client_id: rowId(), data: d, scans: d.scans.length, source: "Body Scan Reader", updated_by: who.user.id
+          }, { onConflict: "client_id" });
+          if (r.error) {
+            view.note(/relation|does not exist|schema cache/i.test(r.error.message)
+              ? "Saving to the Body page isn’t switched on yet (run scripts/client_body_scans.sql in Supabase). Your scans are still saved on this device."
+              : "Couldn’t save to the Body page: " + esc(r.error.message), "error");
+            return false;
+          }
+          return true;
+        }
+        function savedNote(d) {
+          var whose = forThem() ? (who.name.split(" ")[0] || "their") + "’s" : "your";
+          view.note(d.scans.length
+            ? "Saved to " + esc(whose) + " Body page under Review. <a href=\"" + bodyUrl() + "\">Open it</a>"
+            : "Add a scan and it saves to " + esc(whose) + " Body page under Review.", "ok");
+        }
+        function signedOutNote() {
+          view.note(sb
+            ? 'Saved on this device only. <a href="../client-portal/">Sign in to the client portal</a> to save your scans to your Body page, under Review.'
+            : "Saved on this device.");
+        }
+
+        var view = CCBodyScan.mount(document.getElementById("bsMount"), {
+          data: null,
+          intro: true,
+          onChange: function (d) {
+            keepLocal(d);
+            if (!(sb && who.user)) { signedOutNote(); return; }
+            view.note("Saving…");
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(async function () { if (await saveRemote(d)) savedNote(d); }, 400);
+          },
+        });
+
+        async function loadTarget() {
+          var mine = ++seq;
+          var box = view.el("#bsForClient");
+          box.hidden = !forThem();
+          if (forThem()) box.innerHTML = "Looking at " + esc(who.name) + "<small>Scans you add save to their Body page, under Review.</small>";
+          view.note("Loading…");
+          var res = await sb.from("client_body_scans").select("data, updated_at").eq("client_id", rowId()).maybeSingle();
+          if (mine !== seq) return;
+          if (res.error) {
+            view.setData(forThem() ? null : local);
+            view.note(/relation|does not exist|schema cache/i.test(res.error.message)
+              ? "Saving to the Body page isn’t switched on yet (run scripts/client_body_scans.sql in Supabase). Scans are saved on this device."
+              : "Couldn’t load saved scans: " + esc(res.error.message), "error");
+            return;
+          }
+          var row = res.data && res.data.data;
+          if (row && row.scans && row.scans.length) { view.setData(row); keepLocal(CCBodyScan.normal(row)); savedNote(CCBodyScan.normal(row)); return; }
+          if (!forThem() && HAD_LOCAL) {
+            // Added before signing in: move this device's scans onto their profile.
+            view.setData(local);
+            view.note("Saving the scans on this device to your profile…");
+            if (await saveRemote(CCBodyScan.normal(local))) savedNote(CCBodyScan.normal(local));
+            return;
+          }
+          view.setData(null);
+          savedNote(CCBodyScan.blank());
+        }
+
+        async function init() {
+          var top = view.el("#bsAsideTop");
+          top.innerHTML = '<div class="bs-picker" id="bsPicker"></div><p class="bs-for" id="bsForClient" hidden></p>';
+          if (!sb) { view.setData(local); signedOutNote(); return; }
+          view.note("Checking…");
+          var s = (await sb.auth.getSession()).data;
+          var user = s && s.session && s.session.user;
+          who.user = user || null;
+          if (!user) { view.setData(local); signedOutNote(); return; }
+          var prof = (await sb.from("profiles").select("role").eq("id", user.id).maybeSingle()).data;
+          who.isCoach = !!(prof && prof.role === "coach");
+          if (!who.isCoach) target = null;
+          if (forThem()) {
+            var c = (await sb.from("profiles").select("full_name, preferred_name, email").eq("id", target).maybeSingle()).data;
+            who.name = (c && (c.preferred_name || c.full_name || c.email)) || "this client";
+          }
+          if (who.isCoach && window.CCClientPicker) {
+            window.CCClientPicker.mount(sb, {
+              el: view.el("#bsPicker"),
+              selected: target || "",
+              onChange: function (id, name) { target = id || null; who.name = name || ""; loadTarget(); },
+            });
+          }
+          await loadTarget();
+        }
+        init();
+      })();
+    </script>
   </body>
 </html>

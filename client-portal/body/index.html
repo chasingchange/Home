@@ -6,13 +6,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Body | Client Portal | Chasing Change</title>
-    <meta name="description" content="Your Body core: your training week from your calendar, your Cook Book, your meal plans and your Master Grocery List." />
+    <meta name="description" content="Your Body core: your training week from your calendar, your Cook Book, your meal plans, your Master Grocery List and your body scans." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../shared.css" />
     <link rel="stylesheet" href="../core-lists.css?v=20261217c" />
     <link rel="stylesheet" href="../../strong-analysis/strong.css?v=20261213a" />
+    <link rel="stylesheet" href="../../body-scan-reader/scan.css?v=20261218b" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
       // footer or back link (see openCorePopup in ../portal.js).
@@ -615,10 +616,12 @@
       <!-- Two top-level navigators, each with its own sub-tabs:
              Fitness   → Training Week, Cardio, Strong, Trainerize (opens Trainerize)
              Nutrition → Cook Book, Meal Plans, Grocery List
+             Review    → Body scans (InBody / BodySpec / DEXA)
            The choice is kept in the URL hash (#fitness, #nutrition/mealplans…). -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
         <button type="button" class="bd-tab is-active" data-body-tab="fitness" role="tab" aria-selected="true">Fitness</button>
         <button type="button" class="bd-tab" data-body-tab="nutrition" role="tab" aria-selected="false">Nutrition</button>
+        <button type="button" class="bd-tab" data-body-tab="review" role="tab" aria-selected="false">Review</button>
       </nav>
 
       <div class="bd-panel" data-body-panel="fitness">
@@ -705,6 +708,27 @@
       </section>
       <div id="saView"></div>
       </div>
+      </div>
+
+      <div class="bd-panel" data-body-panel="review" hidden>
+      <!-- REVIEW: body composition scans (client_body_scans:
+           scripts/client_body_scans.sql), added here or with the Body Scan
+           Reader (/body-scan-reader/). Drawn by CCBodyScan.mount
+           (../../body-scan-reader/scan.js). -->
+      <section class="rt-section" id="bsSection">
+        <div class="rt-head">
+          <div>
+            <p class="cp-kicker">Review · Body scans</p>
+            <h2 class="cp-card-title" style="margin-top:6px;">Body scans</h2>
+            <p class="rt-sub" id="bsSub">Your InBody, BodySpec and DEXA scans, laid out and compared over time.</p>
+          </div>
+          <div class="rc-actions">
+            <a class="rt-btn" id="bsTool" href="../../body-scan-reader/">Open the full tool</a>
+          </div>
+        </div>
+        <p class="rt-gate" id="bsGate" style="margin-top:16px;">Loading…</p>
+      </section>
+      <div id="bsReview" style="margin-top:20px;"></div>
       </div>
 
       <div class="bd-panel" data-body-panel="nutrition" hidden>
@@ -796,9 +820,9 @@
       // the URL hash (#nutrition/mealplans) so a refresh or a shared link lands
       // on the same place. Old single-tab hashes (#mealplans, #grocery,
       // #cookbook) still work.
-      var SUBS = { fitness:['training','cardio','strong'], nutrition:['cookbook','mealplans','grocery'] };
+      var SUBS = { fitness:['training','cardio','strong'], nutrition:['cookbook','mealplans','grocery'], review:['scans'] };
       var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
-      var last = { fitness:'training', nutrition:'cookbook' };
+      var last = { fitness:'training', nutrition:'cookbook', review:'scans' };
       function parse(h){
         h = LEGACY[h] || h;
         var parts = h.split('/'), top = SUBS[parts[0]] ? parts[0] : 'fitness';
@@ -1213,6 +1237,58 @@
     <script src="../../shared-race-log.js?v=20261217a"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
+    <script src="../../body-scan-reader/scan-parse.js?v=20261218b"></script>
+    <script src="../../body-scan-reader/scan.js?v=20261218b"></script>
+    <script>
+    (async function(){
+      // Review → the client's body scans (client_body_scans). Added here or
+      // with the Body Scan Reader (/body-scan-reader/); both save the same
+      // row. Drawn by CCBodyScan.mount (../../body-scan-reader/scan.js).
+      var gate = document.getElementById('bsGate');
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        gate.innerHTML = ctx.gate === 'signin'
+          ? '<a href="../" style="color:#071f35;font-weight:800;">Sign in to the client portal</a> to see your body scans.'
+          : 'Open a client’s Body page from their portal to see their body scans.';
+        return;
+      }
+      document.getElementById('bsTool').href = '../../body-scan-reader/' + (ctx.isCoach ? '?client=' + encodeURIComponent(ctx.clientId) : '');
+      var res = await ctx.sb.from('client_body_scans').select('data').eq('client_id', ctx.clientId).maybeSingle();
+      if (res.error) {
+        gate.textContent = ctx.isCoach
+          ? 'Run scripts/client_body_scans.sql in Supabase to turn on body scans.'
+          : 'Couldn’t load your body scans. Try again in a bit.';
+        return;
+      }
+      gate.hidden = true;
+      var who = ctx.isCoach ? (ctx.name || 'this client') : '';
+      var first = (who.split(' ')[0] || 'their');
+      function sub(d){
+        var n = d.scans.length;
+        document.getElementById('bsSub').textContent = n
+          ? n + (n === 1 ? ' scan' : ' scans') + ' saved. Add a new one after each scan to see the change.'
+          : (ctx.isCoach ? 'No scans saved for ' + who + ' yet. Add their InBody, BodySpec or DEXA report below.' : 'Add your InBody, BodySpec or DEXA report below to see it laid out.');
+      }
+      var timer = null;
+      var view = CCBodyScan.mount(document.getElementById('bsReview'), {
+        data: res.data && res.data.data,
+        onChange: function(d){
+          sub(d);
+          view.note('Saving…');
+          clearTimeout(timer);
+          timer = setTimeout(async function(){
+            var up = await ctx.sb.from('client_body_scans').upsert({
+              client_id: ctx.clientId, data: d, scans: d.scans.length, source: 'Body page', updated_by: ctx.userId
+            }, { onConflict: 'client_id' });
+            view.note(up.error ? 'Couldn’t save: ' + CoreLists.esc(up.error.message) : 'Saved' + (ctx.isCoach ? ' to ' + CoreLists.esc(first) + '’s profile.' : ' to your profile.'), up.error ? 'error' : 'ok');
+          }, 400);
+        }
+      });
+      var d0 = view.data();
+      sub(d0);
+      view.note(d0.scans.length ? (ctx.isCoach ? 'Saved to ' + CoreLists.esc(first) + '’s profile.' : 'Saved to your profile.') : '');
+    })();
+    </script>
     <script>
     (async function(){
       // Strong → the client's lifting history (client_strong_logs), from the

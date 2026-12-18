@@ -1,17 +1,11 @@
-/* Body Scan Reader (/body-scan-reader/). Same look as the Strong Analysis Tool. */
-body.cc-page { margin: 0; background: #eaeaee; color: #071f35; font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
-[hidden] { display: none !important; }
-.bs-page * { box-sizing: border-box; }
+/* Body Scan Reader view (scan.js). Used on /body-scan-reader/ and on the
+   client's Body page (Review tab). Everything is under .bs-root; the page
+   around it (header, widths) is styled by each page. */
+.bs-root { color: #071f35; font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; gap: 24px; }
+.bs-root [hidden] { display: none !important; }
+.bs-root * { box-sizing: border-box; }
 
-.bs-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
-.bs-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
-.bs-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
-.bs-dots span { width: 8px; height: 8px; border-radius: 999px; }
-.bs-kicker-top { display: flex; align-items: center; gap: 9px; margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
-.bs-kicker-top span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
-.bs-lede { max-width: 660px; margin: 18px 0 0; font-size: 17px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
-
-.bs-shell { max-width: 1240px; margin: 0 auto; padding: 24px 44px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.bs-shell { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
 .bs-card { background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 24px; box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07); padding: 26px 28px; min-width: 0; }
 .bs-card-title { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em; margin: 0; }
 .bs-card-sub { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: rgba(7, 31, 53, 0.55); }
@@ -39,6 +33,10 @@ body.cc-page { margin: 0; background: #eaeaee; color: #071f35; font-family: "Mul
 
 .bs-aside { display: flex; flex-direction: column; gap: 16px; }
 .bs-side-kicker { margin: 0 0 10px; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+.bs-side-note:empty { display: none; }
+.bs-side-note.is-ok { color: #2b8a3e; font-weight: 700; }
+.bs-side-note.is-error { color: #c92a2a; font-weight: 700; }
+.bs-side-note a { color: #071f35; font-weight: 800; }
 .bs-side-note { margin: 12px 0 0; font-size: 13.5px; line-height: 1.55; color: rgba(7, 31, 53, 0.55); }
 .bs-scans { display: flex; flex-direction: column; gap: 8px; }
 .bs-scan { display: flex; align-items: stretch; border: 1px solid rgba(7, 31, 53, 0.1); border-radius: 14px; overflow: hidden; }
@@ -55,11 +53,10 @@ body.cc-page { margin: 0; background: #eaeaee; color: #071f35; font-family: "Mul
 .bs-seg-btn { cursor: pointer; border: none; appearance: none; border-radius: 999px; padding: 8px 14px; background: transparent; font-family: "Raleway", sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.04em; color: rgba(7, 31, 53, 0.55); }
 .bs-seg-btn:hover { color: #071f35; }
 .bs-seg-btn.is-active { background: #071f35; color: #fff; }
-.bs-page button:focus-visible, .bs-page input:focus-visible, .bs-page select:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+.bs-root button:focus-visible, .bs-root input:focus-visible, .bs-root select:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
 
 /* Results */
-.bs-results { max-width: 1240px; margin: 0 auto; padding: 4px 44px 100px; }
-#bsView { display: flex; flex-direction: column; gap: 20px; }
+.bs-view { display: flex; flex-direction: column; gap: 20px; }
 .bs-empty { text-align: center; padding: 44px 28px; }
 .bs-result-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-top: 8px; }
 .bs-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
@@ -142,16 +139,11 @@ body.cc-page { margin: 0; background: #eaeaee; color: #071f35; font-family: "Mul
 .bs-raw pre { max-height: 320px; overflow: auto; padding: 12px; border-radius: 12px; background: rgba(7, 31, 53, 0.04); white-space: pre-wrap; font-size: 12px; }
 
 @media (max-width: 980px) {
-  .bs-shell { grid-template-columns: 1fr; padding: 20px 20px 16px; }
-  .bs-header { padding: 40px 20px 8px; }
-  .bs-h1 { font-size: 40px; }
-  .bs-results { padding: 4px 20px 80px; }
+  .bs-shell { grid-template-columns: 1fr; }
   .bs-two { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .bs-card { padding: 22px 18px; border-radius: 20px; }
-  .bs-h1 { font-size: 34px; }
-  .bs-lede { font-size: 15px; }
   .bs-link { flex-direction: column; }
   .bs-tile-value { font-size: 22px; }
   .bs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

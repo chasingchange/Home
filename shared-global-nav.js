@@ -72,7 +72,7 @@
   // rename a tool there, not here. Pages that don't load it get it here.
   if (!window.CC_TOOLS) {
     const toolsScript = document.createElement("script");
-    toolsScript.src = `${root}shared-tools.js?v=20261218a`;
+    toolsScript.src = `${root}shared-tools.js?v=20261218b`;
     toolsScript.addEventListener("load", () => {
       const open = nav.querySelector(".cc-global-nav-core.is-active");
       if (open && open.dataset.core) renderCoreMegaMenu(open.dataset.core);
@@ -379,7 +379,7 @@
   if (!document.getElementById("ccToolTourJs")) {
     const tourScript = document.createElement("script");
     tourScript.id = "ccToolTourJs";
-    tourScript.src = `${root}shared-tool-tour.js?v=20261218a`;
+    tourScript.src = `${root}shared-tool-tour.js?v=20261218b`;
     document.head.appendChild(tourScript);
   }
 })();
