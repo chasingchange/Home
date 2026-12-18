@@ -37,7 +37,7 @@
       not: /visceral|vat|android|gynoid|arm|leg|trunk|index|segment/i },
     { key: 'leanMass', label: 'Lean mass', kind: 'mass', min: 15, max: 160,
       re: /lean body mass|\blean mass\b|lean tissue|\bLBM\b|lean\s*\+\s*bmc/i,
-      not: /visceral|android|gynoid|arm|leg|trunk|index|segment|appendicular/i },
+      not: /visceral|android|gynoid|arm|leg|trunk|index|segment|appendicular|dry\s*$/i },
     { key: 'fatFreeMass', label: 'Fat-free mass', kind: 'mass', min: 15, max: 170,
       re: /fat[\s-]*free mass(?!\s*index)|\bFFM\b(?!I)/i },
     { key: 'smm', label: 'Skeletal muscle', kind: 'mass', min: 8, max: 90,
@@ -89,7 +89,9 @@
       var before = s.charAt(m.index - 1);
       // "-1.2" is negative only when the minus isn't joining two numbers ("120-140").
       var neg = m[1] === '-' && !/[\d.]/.test(s.charAt(m.index - 1));
-      out.push({ v: neg ? -v : v, raw: v, at: m.index, neg: neg, inRange: before === '(' || before === '~' || /~\s*$/.test(s.slice(0, m.index)) });
+      // "(85.1 ~ 104.1)" is a normal range, not a reading; "(1.8 lb)" is a reading.
+      var rangeStart = before === '(' && /^[\d.,]+\s*(?:~|-|to\b)\s*\d/.test(s.slice(m.index));
+      out.push({ v: neg ? -v : v, raw: v, at: m.index, neg: neg, inRange: rangeStart || before === '~' || /~\s*$/.test(s.slice(0, m.index)) });
     }
     return out;
   }
@@ -143,14 +145,17 @@
     return out.filter(Boolean);
   }
   function detectDate(lines) {
-    var preferred = [], all = [];
+    var preferred = [], all = [], labelAbove = false;
     lines.forEach(function (l) {
+      // A header row ("ID  Height  Age  Test Date / Time") with the values on the row below.
+      var wasLabel = labelAbove;
+      labelAbove = /test date|scan date|exam date/i.test(l) && !datesIn(l).length;
       if (/printed|report generated/i.test(l)) return;
       // Leave out a birth date on the same line as the scan date.
       l = l.replace(/(?:date of birth|birth\s*date|\bDOB\b|\bborn\b)\s*[:\-]?\s*(?:[a-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,4}[.\-\/]\d{1,2}[.\-\/]\d{1,4}|\d{1,2}\s+[a-z]{3,9}\.?\s+\d{4})/gi, ' ');
       var ds = datesIn(l);
       all = all.concat(ds);
-      if (/test date|scan date|date of scan|measured|exam date|acquired|scan:|date\s*[:/]|test\s*time/i.test(l)) preferred = preferred.concat(ds);
+      if (wasLabel || /test date|scan date|date of scan|measured|exam date|acquired|scan:|date\s*[:/]|test\s*time/i.test(l)) preferred = preferred.concat(ds);
     });
     if (preferred.length) return preferred[0];
     return all.sort().pop() || '';
@@ -229,6 +234,337 @@
     return out;
   }
 
+  // ─── Page layout → text ───────────────────────────────────────────────
+  // items: [{ s, x, y, w, h }] — the pieces of text on one page (from pdf.js
+  // or OCR words), x/y the top-left corner with y growing down the page.
+  // Rebuilds the page line by line. A two-column page (an InBody sheet has
+  // its "Segmental Fat", "Visceral Fat Level"… column down the right) is
+  // read one column after the other, so the two columns' lines don't get
+  // glued together.
+  function rowsOf(items) {
+    var rows = [];
+    items.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (it) {
+      var mid = it.y + it.h / 2, row = null;
+      for (var r = rows.length - 1; r >= 0 && r >= rows.length - 4; r--) {
+        if (Math.abs(rows[r].mid - mid) < Math.max(2, Math.min(rows[r].h, it.h) * 0.45)) { row = rows[r]; break; }
+      }
+      if (!row) rows.push(row = { mid: mid, h: it.h, items: [] });
+      row.items.push(it);
+    });
+    return rows.map(function (r) {
+      return r.items.sort(function (a, b) { return a.x - b.x; }).map(function (i) { return i.s; }).join(' ');
+    });
+  }
+  function findGutter(items) {
+    var n = items.length;
+    if (n < 30) return null;
+    var minX = Infinity, maxX = -Infinity;
+    items.forEach(function (it) { minX = Math.min(minX, it.x); maxX = Math.max(maxX, it.x + it.w); });
+    var W = maxX - minX, best = null, run = null;
+    function close() {
+      if (!run) return;
+      var g = (run.a + run.b) / 2;
+      var left = items.filter(function (it) { return it.x + it.w <= g; });
+      var right = items.filter(function (it) { return it.x >= g; });
+      // How many of the right side's lines sit level with a left-side line?
+      // A table's columns line up row for row; two page columns mostly don't.
+      var lines = 0, level = 0;
+      rowsOfY(right).forEach(function (y) {
+        lines++;
+        if (left.some(function (it) { return Math.abs(it.y + it.h / 2 - y.mid) < Math.max(1, Math.min(y.h, it.h) * 0.2); })) level++;
+      });
+      var score = level / Math.max(1, lines);
+      // The widest clear band wins; the narrow gaps between a scale's numbers don't count.
+      if (lines >= 6 && score < 0.6 && run.b - run.a >= W * 0.012 && (!best || run.b - run.a > best.w)) best = { g: g, score: score, w: run.b - run.a };
+      run = null;
+    }
+    for (var x = minX + W * 0.3; x <= minX + W * 0.8; x += W / 300) {
+      var cross = 0, L = 0, R = 0;
+      for (var i = 0; i < n; i++) {
+        var it = items[i];
+        if (it.x + it.w <= x) L++; else if (it.x >= x) R++; else cross++;
+      }
+      if (cross <= Math.max(1, n * 0.006) && L >= n * 0.15 && R >= n * 0.12) {
+        if (run) run.b = x; else run = { a: x, b: x };
+      } else close();
+    }
+    close();
+    return best && best.g;
+  }
+  function rowsOfY(items) {
+    var rows = [];
+    items.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (it) {
+      var mid = it.y + it.h / 2;
+      var row = rows.filter(function (r) { return Math.abs(r.mid - mid) < Math.min(r.h, it.h) * 0.45; })[0];
+      if (!row) rows.push({ mid: mid, h: it.h });
+    });
+    return rows;
+  }
+  function pageText(items) {
+    items = (items || []).filter(function (it) { return it && it.s && String(it.s).trim(); });
+    var g = findGutter(items);
+    if (g == null) return rowsOf(items).join('\n');
+    var left = items.filter(function (it) { return it.x + it.w / 2 < g; });
+    var right = items.filter(function (it) { return it.x + it.w / 2 >= g; });
+    return rowsOf(left).join('\n') + '\n' + rowsOf(right).join('\n');
+  }
+
+  // ─── InBody result sheet ──────────────────────────────────────────────
+  // An InBody sheet (570, 270, 770…) has a fixed layout: a Body Composition
+  // table whose totals are sums (ICW + ECW = TBW, + Dry Lean Mass = LBM,
+  // + Body Fat Mass = Weight), bar graphs whose values come after a printed
+  // scale, Segmental Lean rows (lb then % of ideal), Segmental Fat rows
+  // ("(1.8 lb) 131.1%"), "Level 7" under Visceral Fat Level, and a history
+  // strip of older results. The generic label reading trips over all of
+  // that, so this reads each section on its own and overrides it.
+  var IB_SECTIONS = [
+    ['comp', /^body composition analysis\b/i],
+    ['musclefat', /^muscle[\s-]*fat analysis\b/i],
+    ['obesity', /^obesity analysis\b/i],
+    ['seglean', /^segmental lean analysis\b/i],
+    ['ecw', /^ECW\s*\/\s*\S?TBW\s*analy\s*sis\b/i],
+    ['history', /^body composition history\b/i],
+    ['control', /^body fat\s*-\s*lean body mass control\b|^(?:weight|fat|muscle) control\b/i],
+    ['segfat', /^segmental fat analysis\b/i],
+    ['research', /^research parameters\b|^additional data\b/i],
+    ['visceral', /^visceral fat level\s*$|^visceral fat (?:level|area)\s*(?:low|\d)/i],
+    ['interp', /^results interpretation\b/i]
+  ];
+  function ibSections(lines) {
+    var at = [];
+    lines.forEach(function (l, i) {
+      IB_SECTIONS.forEach(function (s) {
+        if (s[1].test(l) && !at.some(function (a) { return a.key === s[0]; })) at.push({ key: s[0], i: i, len: (l.match(s[1]) || [''])[0].length });
+      });
+    });
+    // Everything after "Results Interpretation" is help text, not numbers.
+    var interp = at.filter(function (a) { return a.key === 'interp'; })[0];
+    at = at.filter(function (a) { return !interp || a.key === 'interp' || a.i < interp.i; });
+    at.sort(function (a, b) { return a.i - b.i; });
+    var out = {};
+    at.forEach(function (a, k) {
+      var end = k + 1 < at.length ? at[k + 1].i : lines.length;
+      var first = lines[a.i].slice(a.len);
+      // "(lb)", "(kg)", "(%)" — and OCR's misreads of them, "(Ib)", "(5)", "(b)" — aren't readings.
+      out[a.key] = [first].concat(lines.slice(a.i + 1, end)).join(' \n ').replace(/\(\s*(?:[a-z%®©]{1,4}|\d|[a-z]\d|\d[a-z])\s*\)/gi, ' ');
+    });
+    return out;
+  }
+  // Numbers in a stretch of text, minus a bar graph's printed scale.
+  function readings(s, table) {
+    var nums = numbers(s).filter(function (n) { return !n.inRange; });
+    if (table) return dropScales(nums);
+    // A scale is a run of 4+ rising numbers (BMI's 10 15 18.5 22 25 30… isn't evenly spaced).
+    var run = 1;
+    while (run < nums.length && nums[run].raw > nums[run - 1].raw) run++;
+    if (run >= 4) {
+      // …but a reading past the scale's end can continue the rise: keep it if
+      // the last step is out of line with the scale's steps.
+      var keepLast = false;
+      if (run === nums.length && run >= 5) {
+        var steps = [];
+        for (var k = 1; k < run - 1; k++) steps.push(nums[k].raw - nums[k - 1].raw);
+        var big = Math.max.apply(null, steps), lastStep = nums[run - 1].raw - nums[run - 2].raw;
+        var tail = s.slice(nums[run - 1].at);
+        keepLast = !/^[\d.,]+\s*%/.test(tail) && (lastStep > big * 1.2 || lastStep < Math.min.apply(null, steps) * 0.5);
+      }
+      nums = keepLast ? nums.slice(run - 1) : nums.slice(run);
+    }
+    return dropScales(nums);
+  }
+  // Split a section at its labels: { key: text after that label up to the next label }.
+  function chunks(text, labels) {
+    var hits = [];
+    labels.forEach(function (lb) {
+      var re = new RegExp(lb[1].source, 'gi'), m;
+      while ((m = re.exec(text))) {
+        if (lb[2] && lb[2].test(text.slice(Math.max(0, m.index - 20), m.index))) continue;
+        hits.push({ key: lb[0], at: m.index, end: m.index + m[0].length });
+        break;
+      }
+    });
+    hits.sort(function (a, b) { return a.at - b.at; });
+    var out = {};
+    hits.forEach(function (h, k) {
+      // A label that shows up twice in a row (SMM, then "Skeletal Muscle Mass") keeps one chunk.
+      var next = hits.slice(k + 1).filter(function (x) { return x.key !== h.key; })[0];
+      if (out[h.key] == null) out[h.key] = text.slice(h.end, next ? next.at : text.length);
+    });
+    return out;
+  }
+  function firstIn(nums, min, max) {
+    for (var k = 0; k < nums.length; k++) if (nums[k].raw >= min && nums[k].raw <= max) return nums[k].raw;
+    return null;
+  }
+  // Readings out of range that fit once a lost decimal point is put back (721 → 72.1).
+  function tenths(nums, min, max) {
+    return nums.map(function (n) {
+      if ((n.raw < min || n.raw > max) && n.raw === Math.round(n.raw) && n.raw / 10 >= min && n.raw / 10 <= max) {
+        return { v: n.v / 10, raw: n.raw / 10, at: n.at, neg: n.neg, inRange: n.inRange };
+      }
+      return n;
+    });
+  }
+  var IB_REGIONS = [
+    ['rightArm', /right\s*arm|\bR\.?\s*arm/], ['leftArm', /left\s*arm|\bL\.?\s*arm/], ['trunk', /trunk/],
+    ['rightLeg', /right\s*leg|\bR\.?\s*leg/], ['leftLeg', /left\s*leg|\bL\.?\s*leg/]
+  ];
+  function readInBody(lines, unit, res) {
+    var S = ibSections(lines), m = res.metrics, got = {};
+    var toKg = function (v) { return unit === 'kg' ? v : v / LB; };
+    var set = function (key, v) { if (v != null && !isNaN(v)) { m[key] = v; got[key] = 1; } };
+    // A region value the general reader guessed but this pass couldn't confirm is left out.
+    var drop = function (k, f) { var r = res.regions[k]; if (!r) return; delete r[f]; delete r.fatPct; if (!Object.keys(r).length) delete res.regions[k]; };
+
+    // Body Composition table (in the sheet's own unit until the end).
+    var comp = S.comp ? chunks(S.comp, [
+      ['icw', /intracellular water/], ['ecw', /extracellular water/], ['dlm', /dry lean mass/],
+      ['bfm', /body\s*(?:\S{1,2}\s+)?fat\s*mass/], ['protein', /\bprotein\b/], ['minerals', /\bminerals?\b/],
+      ['tbw', /total body water/], ['lbm', /lean body mass|fat[\s-]*free mass/], ['wt', /\bweight\b/]
+    ]) : {};
+    // OCR often drops a decimal point (72.1 → 721): a whole number of 100+ may be a tenth of that.
+    var variants = function (v) { return v == null ? [null] : v >= 100 && v === Math.round(v) ? [v, v / 10] : [v]; };
+    var cv = {}, all = [];
+    if (S.comp) readings(S.comp, true).forEach(function (n) { all = all.concat(variants(n.raw)); });
+    Object.keys(comp).forEach(function (k) { cv[k] = firstIn(readings(comp[k], true), 2, 7000); });
+    // The totals sit between the rows, so they may land under any label: find them by their sums.
+    // The printed total wins over the sum (each row is rounded, so they can be 0.2 apart).
+    var close = function (v) { return all.filter(function (x) { return Math.abs(x - v) <= 0.45; }).sort(function (x, y) { return Math.abs(x - v) - Math.abs(y - v); })[0]; };
+    var has = function (v) { return close(v) != null; };
+    var pick = function (v) { var hit = close(v); return hit != null ? hit : v; };
+    if (cv.icw != null && cv.ecw != null) {
+      // Try each reading as printed and with a lost decimal; keep the set whose sums match the printed totals.
+      var best = null;
+      variants(cv.icw).forEach(function (icw) { variants(cv.ecw).forEach(function (ecw) {
+        variants(cv.dlm).forEach(function (dlm) { variants(cv.bfm).forEach(function (bfm) {
+          var tbw = icw + ecw, ratio = ecw / tbw, score = 0;
+          if (ratio < 0.3 || ratio > 0.45) return;
+          if (has(tbw)) score += 2;
+          if (dlm != null) { if (has(tbw + dlm)) score += 2; if (dlm > tbw * 0.6 || dlm < tbw * 0.2) score -= 3; }
+          if (dlm != null && bfm != null && has(tbw + dlm + bfm)) score += 2;
+          if (bfm != null && dlm != null && (bfm > (tbw + dlm) * 1.6 || bfm < (tbw + dlm) * 0.02)) score -= 3;
+          if (!best || score > best.score) best = { score: score, icw: icw, ecw: ecw, dlm: dlm, bfm: bfm };
+        }); });
+      }); });
+      if (best) {
+        cv.icw = best.icw; cv.ecw = best.ecw; cv.dlm = best.dlm; cv.bfm = best.bfm;
+        cv.tbw = pick(cv.icw + cv.ecw);
+        if (cv.dlm != null) {
+          cv.lbm = pick(cv.tbw + cv.dlm);
+          if (cv.bfm != null) cv.wt = pick(cv.lbm + cv.bfm);
+        }
+      }
+      // A row label OCR couldn't read: rebuild it from the printed totals.
+      if (cv.tbw && (cv.lbm == null || cv.wt == null)) {
+        var bigger = all.filter(function (x) { return x > cv.tbw * 1.12 && x < cv.tbw * 3; }).sort(function (x, y) { return y - x; });
+        if (cv.wt == null && bigger.length) cv.wt = bigger[0];
+        if (cv.lbm == null) {
+          var lbm = bigger.filter(function (x) { return x < cv.wt && x < cv.tbw * 1.7; });
+          if (cv.bfm != null) lbm = lbm.filter(function (x) { return Math.abs(x + cv.bfm - cv.wt) <= 0.45; });
+          if (lbm.length) cv.lbm = lbm[0];
+        }
+        if (cv.lbm != null && cv.wt != null && cv.bfm == null) cv.bfm = Math.round((cv.wt - cv.lbm) * 10) / 10;
+      }
+    } else if (cv.tbw && cv.protein && cv.minerals && cv.bfm) {
+      var w = cv.tbw + cv.protein + cv.minerals + cv.bfm;
+      if (has(w) || !cv.wt) cv.wt = pick(w);
+      cv.lbm = cv.lbm || cv.tbw + cv.protein + cv.minerals;
+    }
+    if (cv.tbw) set('tbw', toKg(cv.tbw));
+    if (cv.protein) set('protein', toKg(cv.protein));
+    if (cv.minerals) set('minerals', toKg(cv.minerals));
+    if (cv.bfm) set('fatMass', toKg(cv.bfm));
+    if (cv.lbm) set('leanMass', toKg(cv.lbm));
+    if (cv.wt) set('weight', toKg(cv.wt));
+
+    // Muscle-Fat bars: Weight, SMM, Body Fat Mass.
+    if (S.musclefat) {
+      var mf = chunks(S.musclefat, [['wt', /\bweight\b/], ['smm', /\bSMM\b|skeletal muscle mass/], ['bfm', /body fat mass/]]);
+      var smm = mf.smm != null ? firstIn(tenths(readings(mf.smm), 15, 200), 15, 200) : null;
+      // Skeletal muscle is roughly a third to two thirds of the body weight.
+      if (smm != null && got.weight && (toKg(smm) < m.weight * 0.2 || toKg(smm) > m.weight * 0.7)) smm = null;
+      if (smm != null) set('smm', toKg(smm));
+      var wt = mf.wt != null ? firstIn(tenths(readings(mf.wt), 40, 700).filter(function (n) {
+        // Weight is well above the muscle and fat it holds.
+        return (smm == null || n.raw > smm * 1.4) && (!got.fatMass || toKg(n.raw) > m.fatMass * 1.15);
+      }), 40, 700) : null;
+      if (wt != null && !got.weight) set('weight', toKg(wt));
+      var bfm = mf.bfm != null ? firstIn(readings(mf.bfm), 1, 400) : null;
+      if (bfm != null && !got.fatMass) set('fatMass', toKg(bfm));
+    }
+    // Obesity bars: BMI, PBF.
+    if (S.obesity) {
+      var ob = chunks(S.obesity, [['bmi', /\bBMI\b|body mass index/], ['pbf', /\bPBF\b|percent body fat/]]);
+      var bmi = ob.bmi != null ? firstIn(tenths(readings(ob.bmi), 10, 70), 10, 70) : null;
+      if (bmi != null) set('bmi', bmi);
+      var pbf = ob.pbf != null ? firstIn(tenths(readings(ob.pbf), 2, 70), 2, 70) : null;
+      if (pbf != null) set('bodyFatPct', pbf);
+    }
+    // Height on the sheet ("5ft 10.0in" or "178.0cm") ties weight and BMI together.
+    var head = lines.slice(0, 12).join(' '), hIn = null, hm;
+    if ((hm = /(\d)\s*ft\.?\s*(\d{1,2}(?:\.\d+)?)\s*in/i.exec(head))) hIn = +hm[1] * 12 + +hm[2];
+    else if ((hm = /\b(1\d{2}(?:\.\d+)?|2[0-2]\d(?:\.\d+)?)\s*cm\b/i.exec(head))) hIn = +hm[1] / 2.54;
+    if (hIn && (hIn < 48 || hIn > 90)) hIn = null;
+    if (hIn) {
+      var hM = hIn * 0.0254;
+      if (got.weight) {
+        var bmiCalc = m.weight / (hM * hM);
+        if (!got.bmi || Math.abs(m.bmi - bmiCalc) > 1) set('bmi', Math.round(bmiCalc * 10) / 10);
+      } else if (got.bmi) set('weight', m.bmi * hM * hM);
+    }
+    if (got.weight && got.fatMass) {
+      var calc = m.fatMass / m.weight * 100;
+      if (!got.bodyFatPct || Math.abs(calc - m.bodyFatPct) > 1) set('bodyFatPct', calc);
+    }
+    // Segmental Lean: each region's first reading is lb (or kg), then % of ideal.
+    if (S.seglean) {
+      var sl = chunks(S.seglean, IB_REGIONS);
+      IB_REGIONS.forEach(function (r) {
+        if (sl[r[0]] == null) { drop(r[0], 'lean'); return; }
+        // Each part's share of the lean body mass keeps a misread (its % of ideal, a lost decimal) out.
+        var share = r[0] === 'trunk' ? [0.3, 0.56] : /Leg/.test(r[0]) ? [0.08, 0.25] : [0.02, 0.09];
+        var lim = cv.lbm ? [cv.lbm * share[0], cv.lbm * share[1]] : r[0] === 'trunk' ? [8, 150] : /Leg/.test(r[0]) ? [3, 70] : [0.5, 30];
+        if (!cv.lbm && unit === 'kg') lim = [lim[0] / LB, lim[1] / LB];
+        var txt = sl[r[0]];
+        // The sheet prints these with decimals; a whole number here is OCR that lost the point.
+        var v = firstIn(readings(txt).filter(function (n) { return /^\d+[.,]\d/.test(txt.slice(n.at)); }), lim[0], lim[1]);
+        if (v == null) { drop(r[0], 'lean'); return; }
+        res.regions[r[0]] = res.regions[r[0]] || {};
+        res.regions[r[0]].lean = toKg(v);
+        delete res.regions[r[0]].fatPct;
+      });
+    }
+    // Segmental Fat: "(1.8 lb) 131.1%" → 1.8 is the fat; the % is against a norm, not a fat %.
+    if (S.segfat) {
+      var sf = chunks(S.segfat, IB_REGIONS);
+      IB_REGIONS.forEach(function (r) {
+        var t = sf[r[0]];
+        if (t == null) { drop(r[0], 'fat'); return; }
+        // "(1.8 lb)"; OCR may read it "(1.810)" or "(1.8 Ib)": the sheet prints one decimal.
+        var mm = /\(\s*(\d+)[.,](\d)\d*\s*[a-z0-9]{0,3}\s*\)?/i.exec(t) || /\(\s*(\d+)\s*(?:lbs?|kg)\s*\)/i.exec(t) || /^\W*(\d+)[.,](\d+)\s*(?:lbs?|kg)\b/i.exec(t);
+        var v = mm ? +(mm[1] + (mm[2] != null ? '.' + mm[2] : '')) : null;
+        if (v == null) { drop(r[0], 'fat'); return; }
+        res.regions[r[0]] = res.regions[r[0]] || {};
+        res.regions[r[0]].fat = toKg(v);
+        delete res.regions[r[0]].fatPct;
+      });
+    }
+    // ECW/TBW from its own bar (the history strip below repeats older ones).
+    if (S.ecw) {
+      // OCR can lose the "0." (0.368 → 368).
+      var ecw = firstIn(readings(S.ecw).map(function (n) {
+        return n.raw >= 300 && n.raw <= 450 && n.raw === Math.round(n.raw) ? { raw: n.raw / 1000 } : n;
+      }), 0.3, 0.45);
+      if (ecw != null) set('ecwTbw', ecw);
+      else if (S.history) delete m.ecwTbw; // what the general reader found was an older one from the history strip
+    }
+    // Visceral Fat Level: "Level 7" (the "Low 10 High" scale is not it).
+    var vtxt = (S.visceral || '') + ' \n ' + (S.research || '');
+    var lv = /(?:^|[^a-z])level\s*[:\-]?\s*(\d{1,2})(?!\d|\s*high)/i.exec(vtxt.replace(/visceral fat level/gi, ' '));
+    if (lv && +lv[1] >= 1 && +lv[1] <= 30) set('visceralLevel', +lv[1]);
+    else if (m.visceralLevel === 10 && /low\s*10\s*high/i.test(vtxt)) delete m.visceralLevel;
+  }
+
   function parse(text) {
     text = String(text || '').replace(/\r/g, '').replace(/[\u2013\u2014]/g, '-').replace(/\u00a0/g, ' ');
     var lines = text.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
@@ -276,6 +612,8 @@
       }
     });
 
+    if (res.device === 'InBody') readInBody(lines, unit, res);
+
     // A DEXA "Total" row is the most reliable source for the main numbers.
     var tot = res.regions.total;
     if (tot && tot.total) {
@@ -299,5 +637,5 @@
     return res;
   }
 
-  root.CCScanParse = { parse: parse, METRICS: METRICS, LB: LB, numbers: numbers, dropScales: dropScales };
+  root.CCScanParse = { parse: parse, pageText: pageText, METRICS: METRICS, LB: LB, numbers: numbers, dropScales: dropScales };
 })(typeof window !== 'undefined' ? window : globalThis);
