@@ -72,7 +72,7 @@
   // rename a tool there, not here. Pages that don't load it get it here.
   if (!window.CC_TOOLS) {
     const toolsScript = document.createElement("script");
-    toolsScript.src = `${root}shared-tools.js?v=20261217b`;
+    toolsScript.src = `${root}shared-tools.js?v=20261218b`;
     toolsScript.addEventListener("load", () => {
       const open = nav.querySelector(".cc-global-nav-core.is-active");
       if (open && open.dataset.core) renderCoreMegaMenu(open.dataset.core);
@@ -251,7 +251,11 @@
       return;
     }
 
-    const sectionOrder = [...new Set(coreMatches.map((resource) => resource.section).filter(Boolean))];
+    // Sections in a set order (Body: Fitness, Nutrition, Review), any others after.
+    const SECTION_ORDER = ["Fitness", "Nutrition", "Review"];
+    const rank = (s) => (SECTION_ORDER.indexOf(s) + 1 || 99);
+    const sectionOrder = [...new Set(coreMatches.map((resource) => resource.section).filter(Boolean))]
+      .sort((a, b) => rank(a) - rank(b));
     if (sectionOrder.length) {
       const unsectioned = coreMatches.filter((resource) => !resource.section);
       coreMegaMenuItems.innerHTML = sectionOrder
@@ -375,7 +379,7 @@
   if (!document.getElementById("ccToolTourJs")) {
     const tourScript = document.createElement("script");
     tourScript.id = "ccToolTourJs";
-    tourScript.src = `${root}shared-tool-tour.js?v=20261217a`;
+    tourScript.src = `${root}shared-tool-tour.js?v=20261218b`;
     document.head.appendChild(tourScript);
   }
 })();

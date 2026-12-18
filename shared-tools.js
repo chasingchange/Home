@@ -29,6 +29,7 @@
     { id: 'macro-calculator', title: 'Macro Calculator', core: 'Body', section: 'Nutrition', path: 'macro/' },
     { id: 'meal-prep-matrix', title: 'Meal Prep Matrix', core: 'Body', section: 'Nutrition', path: 'meal-prep-matrix/' },
     { id: 'meal-delivery', title: 'Meal Service Delivery', core: 'Body', section: 'Nutrition', path: 'meal-delivery/' },
+    { id: 'body-scan-reader', title: 'Body Scan Reader', core: 'Body', section: 'Review', path: 'body-scan-reader/' },
     { id: 'word-counter', title: 'The Word Counter', core: 'Art', path: 'art/scriptor-system/' },
     { id: 'moments-map', title: 'The Moments Map', core: 'Art', path: 'art/moments-map/' },
     { id: 'character-studio', title: 'The Character Studio', core: 'Art', path: 'art/characters/' },
@@ -51,6 +52,7 @@
     { id: 'my-cookbook', title: 'My Cook Book', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition' },
     { id: 'my-meal-plans', title: 'My Meal Plans', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/mealplans' },
     { id: 'my-grocery-list', title: 'My Grocery List', section: 'Body › Nutrition', path: 'client-portal/body/', hash: 'nutrition/grocery' },
+    { id: 'my-body-scans', title: 'My Body Scans', section: 'Body › Review', path: 'client-portal/body/', hash: 'review' },
     { id: 'my-mind', title: 'My Mind page', path: 'client-portal/mind/' },
     { id: 'my-life', title: 'My Life page', path: 'client-portal/life/' }
   ];

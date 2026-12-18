@@ -101,6 +101,23 @@
         { target: '#sxView', title: 'Your results', text: 'Charts and records appear here once a file is loaded.' }
       ]
     },
+    // ── Body · Review ─────────────────────────────────────────────────────
+    'body-scan-reader': {
+      path: 'body-scan-reader/', title: 'Body Scan Reader', v: 2,
+      steps: [
+        { title: 'Body Scan Reader', text: 'Turn an InBody, BodySpec or DEXA report into clear charts. About 30 seconds.' },
+        { target: '#bsDrop', area: 'section', title: 'Add your report',
+          text: 'Drop in the PDF, a screenshot or a photo. You can also paste a link, or type the numbers by hand.' },
+        { target: '#bsUnit', area: 'section', title: 'Units and ranges', text: 'Show pounds or kilos, and pick male or female for the body fat ranges.' },
+        { target: '#bsPicker', title: 'Choose a client', text: 'Coaches: pick whose Body page to save scans to.' },
+        { target: '#bsScans', area: 'section', title: 'Your scans',
+          text: 'Every scan you add is listed here. Signed in, they save to your Body page under Review.' },
+        { target: '.bs-tiles', title: 'The headline numbers', text: 'Weight, body fat, lean and fat mass, with the change since your last scan.' },
+        { target: '#bsMap', title: 'Body map', text: 'Lean and fat for each arm, leg and your trunk, and whether your sides are balanced.' },
+        { target: '#bsTrend', title: 'Over time', text: 'With two or more scans, pick any value to chart its change.' },
+        { target: '#bsEdit', title: 'Check the numbers', text: 'Reading reports isn’t perfect. Fix or fill in any value here and save.' }
+      ]
+    },
     // ── Body · Nutrition ──────────────────────────────────────────────────
     'macro-calculator': {
       path: 'macro/', title: 'Macro Calculator', v: 1,
