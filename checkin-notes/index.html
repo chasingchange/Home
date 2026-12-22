@@ -57,9 +57,13 @@
 
       .cn-row{padding:18px 16px 20px;border-bottom:1px solid rgba(7,31,53,.06);}
       .cn-row:last-child{border-bottom:0;}
-      .cn-row-head{display:grid;grid-template-columns:minmax(170px,1fr) 52px 116px 124px 184px 300px;align-items:center;column-gap:12px;row-gap:8px;margin-bottom:12px;}
+      .cn-row-head{display:grid;grid-template-columns:minmax(170px,1fr) 80px 116px 124px 184px 300px;align-items:center;column-gap:12px;row-gap:8px;margin-bottom:12px;}
       .cn-col{display:flex;align-items:center;gap:8px;min-width:0;}
       .cn-col--name .cn-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .cn-wkpill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:26px;padding:0 10px;border-radius:999px;background:var(--wk,#1a6fa8);color:#fff;font-size:14px;font-weight:700;white-space:nowrap;}
+      .cn-wkpill b{font-size:16px;font-weight:800;}
+      .cn-wkpill.is-off{background:rgba(7,31,53,.08);color:rgba(7,31,53,.7);}
+      .cn-row.is-archived .cn-wkpill{opacity:.6;}
       .cn-col .cn-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;}
       .cn-col--actions .cn-row-link{margin-right:4px;}
       .cn-col--actions{justify-content:flex-end;}
@@ -499,6 +503,6 @@
     <script src="assign.js?v=20261222b"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-todo-box.js?v=20261215b"></script>
-    <script src="notes.js?v=20261222b"></script>
+    <script src="notes.js?v=20261222c"></script>
   </body>
 </html>

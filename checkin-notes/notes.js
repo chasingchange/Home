@@ -148,6 +148,14 @@
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var dash = {};        // client_id -> client_dashboard row (onboard_date / offboard_date / week_now / week_total)
   var pauseRow = {};    // client_id -> client_status row (paused_at / pauses, scripts/client_pause.sql)
+  // Milestone forms: same default weeks as PROGRAM_FORMS in
+  // client-portal/portal.js. ink = a darker shade of its color, for white text.
+  // The coach's saved weeks (form_settings pf_*) replace these on load.
+  var MILESTONES = [
+    { key:'midpoint',    label:'Midpoint check-in',   ink:'#a5560a', mode:'half',       weeks:0 },
+    { key:'renewal',     label:'Next phase planning', ink:'#7a45a3', mode:'before_end', weeks:2 },
+    { key:'offboarding', label:'Program reflection',  ink:'#c01a38', mode:'before_end', weeks:0 }
+  ];
   var timers = {};      // client_id -> debounce timer
   var pending = {};     // client_id -> true while unsaved
   var loadSeq = 0;
@@ -234,8 +242,16 @@
       sb.from('client_notion_bridge').select('client_id, on_notion'),
       sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle(),
       // Program dates, for "Week 6 of 12" (same source as the portal's route header).
-      sb.from('client_dashboard').select('*')
+      sb.from('client_dashboard').select('*'),
+      // Which week each milestone form falls in, to color the week pill.
+      sb.from('form_settings').select('key, fields').in('key', MILESTONES.map(function(m){ return 'pf_' + m.key; }))
     ]);
+    (res[6].data || []).forEach(function(r){
+      var due = r.fields && r.fields.due, m = MILESTONES.filter(function(x){ return 'pf_' + x.key === r.key; })[0];
+      if (!m || !due) return;
+      if (due.mode === 'half' || due.mode === 'before_end') m.mode = due.mode;
+      if (isFinite(parseInt(due.weeks, 10))) m.weeks = Math.max(0, Math.min(52, parseInt(due.weeks, 10)));
+    });
     (res[5].data || []).forEach(function(r){ dash[r.client_id] = r; });
     // The coach's current wording of the check-in questions (see form.js).
     if (window.CC_PRECALL && res[4].data && res[4].data.fields) preCallFields = window.CC_PRECALL.normalize(res[4].data.fields);
@@ -995,17 +1011,28 @@
       if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', frac: 'Pre', state: 'pre' };
       var w = Math.floor(elapsed / 7) + 1;
       if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', frac: 'Done', state: 'post' };
-      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, frac: w + '/' + total, state: w === total ? 'last' : '', num: w };
+      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, frac: w + '/' + total, state: w === total ? 'last' : '', num: w, total: total };
     }
     // No dates on file: the stored week is only right for the current week.
     if (d.week_now && week === thisWeek()) {
-      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, frac: d.week_now + (d.week_total ? '/' + d.week_total : ''), state: '', num: Number(d.week_now) };
+      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, frac: d.week_now + (d.week_total ? '/' + d.week_total : ''), state: '', num: Number(d.week_now), total: Number(d.week_total) || 0 };
     }
     return null;
   }
+  // Same math as the portal's pfDueWeek().
+  function milestonesIn(w, total){
+    return !total ? [] : MILESTONES.filter(function(m){
+      var due = m.mode === 'half' ? Math.ceil(total / 2) : total - m.weeks;
+      return Math.max(1, Math.min(total, due)) === w;
+    });
+  }
+  // "6 / 28" pill: blue, or the milestone's color in a milestone week.
   function weekChip(id){
-    var pw = programWeek(id);
-    return pw ? '<span class="cn-plain cn-plain--week" title="Program week at this check-in: ' + esc(pw.label) + '">' + esc(pw.frac || pw.label) + '</span>' : '';
+    var pw = programWeek(id); if (!pw) return '';
+    var ms = pw.num ? milestonesIn(pw.num, pw.total) : [];
+    var tip = 'Program week at this check-in: ' + pw.label + ms.map(function(m){ return ' · ' + m.label; }).join('');
+    return '<span class="cn-wkpill' + (pw.num ? '' : ' is-off') + '"' + (ms.length ? ' style="--wk:' + ms[0].ink + '"' : '') + ' title="' + esc(tip) + '">'
+      + (pw.num ? '<b>' + pw.num + '</b>' + (pw.total ? ' / ' + pw.total : '') : esc(pw.frac)) + '</span>';
   }
 
   // ─── navigator: every day this week with its clients, down the left side.
