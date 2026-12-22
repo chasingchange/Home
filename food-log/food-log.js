@@ -4,6 +4,10 @@
 //   CCFoodLog.parse(text) → { days, entries, skipped, source, error? }
 //     Reads MyFitnessPal, Cronometer (servings or daily summary) and Lose It!
 //     exports, or any CSV with a date and calories (or macros) column.
+//   CCFoodLog.parsePdf(pages) → the same shape, plus { off: days that don't add up }
+//     pages: [[{ s, x, y, w, h }]] — each page's pieces of text, y growing down.
+//     Reads a printed diary: a date heading, then a table of foods.
+//   CCFoodLog.readFile(file) → Promise of either result, by file type
 //   CCFoodLog.merge(data, parsed) → new saved-data object
 //     A newer export replaces the days it covers; other days are kept.
 //   CCFoodLog.mount(el) → { set({ data, targets, sample }) }
@@ -92,6 +96,16 @@
     deleted: ['deleted']
   };
 
+  function addEntry(days, d, e, kj) {
+    if (e.k == null && kj != null) e.k = kj / 4.184;
+    if (e.k == null && (e.p != null || e.c != null || e.t != null)) e.k = (e.p || 0) * 4 + (e.c || 0) * 4 + (e.t || 0) * 9;
+    // Apps write an all-zero row for days nobody logged.
+    if (!e.k && !e.p && !e.c && !e.t) return false;
+    ['k', 'p', 'c', 't', 'b'].forEach(function (n) { if (e[n] != null) e[n] = Math.round(e[n] * 10) / 10; });
+    (days[d] = days[d] || []).push(e);
+    return true;
+  }
+
   function parse(text) {
     text = String(text || '').replace(/^\uFEFF/, '');
     var first = text.split(/\r?\n/, 1)[0] || '';
@@ -114,25 +128,179 @@
       var d = dayOf(str('date'), dayFirst);
       if (!d) { skipped++; return; }
       var e = { m: str('meal'), f: str('food'), k: get('k'), p: get('p'), c: get('c'), t: get('t'), b: get('b') };
-      if (e.k == null && ix.kj !== -1 && get('kj') != null) e.k = get('kj') / 4.184;
-      if (e.k == null && (e.p != null || e.c != null || e.t != null)) e.k = (e.p || 0) * 4 + (e.c || 0) * 4 + (e.t || 0) * 9;
-      // Apps write an all-zero row for days nobody logged.
-      if (!e.k && !e.p && !e.c && !e.t) return;
-      ['k', 'p', 'c', 't', 'b'].forEach(function (n) { if (e[n] != null) e[n] = Math.round(e[n] * 10) / 10; });
-      (days[d] = days[d] || []).push(e);
-      entries++;
+      if (addEntry(days, d, e, get('kj'))) entries++;
     });
     if (!entries) return { error: 'norows' };
     return { days: days, entries: entries, skipped: skipped };
   }
 
+  // ─── PDF diaries ─────────────────────────────────────────────────────────
+  // Pieces of text → rows of cells. Words sit closer together than columns.
+  function pdfRows(items) {
+    var rows = [];
+    items.filter(function (it) { return String(it.s).trim(); }).sort(function (a, b) { return (a.y + a.h / 2) - (b.y + b.h / 2); }).forEach(function (it) {
+      var mid = it.y + it.h / 2, row = rows[rows.length - 1];
+      if (!row || Math.abs(row.mid - mid) > Math.min(row.h, it.h) * 0.45) rows.push(row = { mid: mid, h: it.h, items: [] });
+      row.items.push(it);
+    });
+    return rows.map(function (row) {
+      var cells = [];
+      row.items.sort(function (a, b) { return a.x - b.x; }).forEach(function (it) {
+        var c = cells[cells.length - 1], gap = c ? it.x - c.x2 : 0;
+        if (c && gap < it.h * 0.7) { c.s += (gap > it.h * 0.12 && !/\s$/.test(c.s) ? ' ' : '') + it.s; c.x2 = Math.max(c.x2, it.x + it.w); }
+        else cells.push({ s: it.s, x: it.x, x2: it.x + it.w });
+      });
+      cells.forEach(function (c) { c.s = c.s.replace(/\s+/g, ' ').trim(); });
+      return { mid: row.mid, h: row.h, cells: cells, text: cells.map(function (c) { return c.s; }).join(' ') };
+    });
+  }
+  // The date, when a row is a date heading and nothing else. The time stamp a
+  // browser prints on each page, and "From … To …" ranges, are not headings.
+  function headingDate(text) {
+    var s = text.replace(/^(food diary|diary|daily report|report)?\s*(for|date)?\s*:?\s*/i, '')
+      .replace(/^(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\.?,?\s+/i, '').trim();
+    return /^([a-z]{3,9}\.? \d{1,2}(st|nd|rd|th)?,? \d{4}|\d{1,2} [a-z]{3,9}\.?,? \d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.]\d{1,2}[\/.](\d{4}|\d{2}))$/i.test(s)
+      ? s.replace(/(\d)(st|nd|rd|th)\b/i, '$1') : null;
+  }
+  var NUMCELL = /^(-?[\d,.]+ ?(g|mg|mcg|iu|kcal|cal|kj|%)?|-+|–|—)$/i;
+  var MEAL = /^(breakfast|lunch|dinner|supper|snacks?|brunch|morning snack|afternoon snack|evening snack|pre.?workout|post.?workout|meal ?\d+|uncategorized)s?:?$/i;
+  var WRAP = 1.45; // lines of one wrapped name sit closer than this × the text height
+  var TOTAL = /^(daily )?(sub)?totals?\b|^(your )?daily goal|^goal|^remaining|^net\b/i;
+
+  // Header cells → columns, or null when the row isn't a food table's header.
+  function pdfHeader(row) {
+    var cols = [], hits = 0, hasDate = false;
+    if (/^exercises?\b/i.test(row.text)) return 'exercise';
+    if (row.cells.some(function (c) { return /^\d/.test(c.s); })) return null;
+    row.cells.forEach(function (c, i) {
+      var n = norm(c.s), key = null;
+      ['k', 'kj', 'p', 'c', 't', 'b'].forEach(function (k) { if (!key && COLS[k].indexOf(n) !== -1) key = k; });
+      if (key) hits++;
+      if (!i && COLS.date.indexOf(n) !== -1) hasDate = true;
+      if (key || cols.length) cols.push({ key: key, x: c.x, x2: c.x2 }); // later unknown columns (sodium…) still claim their numbers
+    });
+    return hits >= 2 || (hits && /^(foods?|food name|item|description)\b/i.test(row.text)) ? { cols: cols, hasDate: hasDate } : null;
+  }
+
+  function parsePdf(pages) {
+    var pageRows = pages.map(pdfRows);
+    if (!pageRows.some(function (r) { return r.length; })) return { error: 'scan' };
+    var dayFirst = pageRows.some(function (rows) {
+      return rows.some(function (r) { var m = (headingDate(r.text) || r.cells[0].s).match(SLASH); return m && +m[1] > 12; });
+    });
+    var days = {}, entries = 0, table = null, sawTable = false, day = null, meal = '', off = {}, mealK = 0, dayK = {};
+    pageRows.forEach(function (rows) {
+      var above = null, last = null; // a name line waiting for its numbers; the last food, for a name that wraps
+      rows.forEach(function (row) {
+        var hd = headingDate(row.text);
+        if (hd) { day = dayOf(hd, dayFirst); meal = ''; mealK = 0; above = last = null; return; }
+        var h = pdfHeader(row);
+        if (h) { table = h === 'exercise' ? null : h; sawTable = sawTable || !!table; above = last = null; return; }
+        if (!table) return;
+
+        var left = table.cols[0].x, name = [], v = {}, got = false;
+        row.cells.forEach(function (c) {
+          if (!NUMCELL.test(c.s) || c.x2 < left - row.h) { name.push(c.s); return; }
+          var best = null, bd = Infinity;
+          table.cols.forEach(function (col) {
+            var d = Math.min(Math.abs(col.x - c.x), Math.abs(col.x2 - c.x2), Math.abs(col.x + col.x2 - c.x - c.x2) / 2);
+            if (d < bd) { bd = d; best = col; }
+          });
+          got = true;
+          if (best.key) v[best.key] = num(c.s);
+        });
+        name = name.join(' ');
+        if (!got) {
+          if (MEAL.test(name)) { meal = name.replace(/:$/, ''); mealK = 0; above = last = null; }
+          else if (last && row.mid - last.mid < row.h * WRAP) { last.e.f += ' ' + name; last.mid = row.mid; }
+          else if (above && row.mid - above.mid < row.h * WRAP) { above.s += ' ' + name; above.mid = row.mid; }
+          else above = { s: name, mid: row.mid };
+          return;
+        }
+        if (TOTAL.test(name)) {
+          // The report's own total tells us whether the rows were read right.
+          if (/total/i.test(name) && day && v.k != null) {
+            var near = function (x) { return Math.abs(x - v.k) <= Math.max(5, v.k * 0.02); };
+            if (!near(dayK[day] || 0) && !near(mealK)) off[day] = true;
+          }
+          above = last = null;
+          return;
+        }
+        if (table.hasDate) {
+          day = dayOf(row.cells[0].s, dayFirst) || (/^\d/.test(row.cells[0].s) ? day : null);
+          name = '';
+        } else if (above && row.mid - above.mid < row.h * WRAP) name = (above.s + ' ' + name).trim();
+        else if (!name) return; // numbers with no food: an unlabelled subtotal
+        above = null;
+        if (!day) return;
+        var e = { m: meal, f: name, k: v.k, p: v.p, c: v.c, t: v.t, b: v.b };
+        KEYS.forEach(function (n) { if (e[n] == null) e[n] = null; });
+        if (addEntry(days, day, e, v.kj)) {
+          entries++; mealK += e.k; dayK[day] = (dayK[day] || 0) + e.k;
+          last = { e: e, mid: row.mid };
+        }
+      });
+    });
+    if (!sawTable) return { error: 'pdftable' };
+    if (!entries) return { error: 'pdfdate' };
+    return { days: days, entries: entries, skipped: 0, off: Object.keys(off).sort() };
+  }
+
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', pdfLoading = null;
+  function pdfLib() {
+    if (root.pdfjsLib) return Promise.resolve(root.pdfjsLib);
+    return pdfLoading = pdfLoading || new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = PDFJS + 'pdf.min.js';
+      s.onload = function () { root.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(root.pdfjsLib); };
+      s.onerror = function () { pdfLoading = null; fail(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+  function readPdf(file) {
+    return pdfLib().then(function (lib) {
+      return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; }).then(function (doc) {
+        var pages = [], chain = Promise.resolve();
+        for (var n = 1; n <= doc.numPages; n++) (function (n) {
+          chain = chain.then(function () { return doc.getPage(n); }).then(function (page) {
+            return page.getTextContent().then(function (tc) {
+              var H = page.getViewport({ scale: 1 }).height;
+              pages.push(tc.items.map(function (it) {
+                var h = Math.abs(it.transform[3]) || it.height || 8;
+                return { s: it.str, x: it.transform[4], y: H - it.transform[5] - h, w: it.width, h: h };
+              }));
+            });
+          });
+        })(n);
+        return chain.then(function () { doc.destroy(); return parsePdf(pages); });
+      });
+    }).catch(function (e) {
+      return { error: e && e.message === 'load' ? 'pdflib' : e && e.name === 'PasswordException' ? 'pdflocked' : 'pdfbad' };
+    });
+  }
+  function readFile(file) {
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return readPdf(file);
+    return file.text().then(parse, function () { return { error: 'columns' }; });
+  }
+
+  var ERRORS = {
+    scan: 'That PDF is a picture with no text in it, so it can’t be read. Print the diary from the app’s website and save that as a PDF.',
+    pdftable: 'Couldn’t find a food table in that PDF. It needs columns like Calories, Carbs, Fat and Protein.',
+    pdfdate: 'Found a food table in that PDF, but no foods with a date. Check the diary’s dates show in the PDF.',
+    pdflib: 'Couldn’t load the PDF reader. Check your connection and try again.',
+    pdflocked: 'That PDF has a password. Save a copy without one and try again.',
+    pdfbad: 'Couldn’t open that PDF.'
+  };
   function importMessage(res) {
+    if (ERRORS[res.error]) return ERRORS[res.error];
     if (res.error === 'empty') return 'That file looks empty.';
     if (res.error === 'columns') return 'Couldn’t find a date column and a calories or macros column. Check it’s the food or nutrition export, saved as CSV.';
     if (res.error) return 'No food entries found in that file.';
     var n = Object.keys(res.days).length;
     return 'Added ' + n + (n === 1 ? ' day' : ' days') + ' (' + res.entries.toLocaleString() + (res.entries === 1 ? ' entry' : ' entries') + ').'
-      + (res.skipped ? ' ' + res.skipped + ' rows had no readable date and were left out.' : '');
+      + (res.skipped ? ' ' + res.skipped + ' rows had no readable date and were left out.' : '')
+      + (res.off && res.off.length ? ' Check ' + res.off.slice(0, 5).map(function (d) { return fmtDay(d); }).join(', ') + (res.off.length > 5 ? ' and ' + (res.off.length - 5) + ' more' : '')
+        + ': the foods don’t add up to the total printed in the PDF.' : '');
   }
 
   function merge(data, parsed) {
@@ -410,5 +578,5 @@
     return { v: 1, days: days };
   }
 
-  root.CCFoodLog = { parse: parse, merge: merge, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
+  root.CCFoodLog = { parse: parse, parsePdf: parsePdf, readFile: readFile, merge: merge, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
