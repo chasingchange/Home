@@ -38,6 +38,18 @@ portal), compare `STEPS` against the client-facing tabs and Start Line cards in
   same way (see "Tool tours" below),
 - and report what changed.
 
+## Tool page header (same on every tool)
+
+Every tool page opens with the same header, styled by `.cc-tool-header` in
+`shared.css`: the title, the six core-color dots, then where the tool lives
+("Body | Fitness", or just "Art" if it has no section) with that core's dot,
+then an optional short intro. Copy it from `race-planner/index.html`; don't
+style a header per page. The core and section must match the tool's entry in
+`shared-tools.js`, so when a tool moves, update both the label and `data-core`.
+Use `cc-tool-header--inset` when the header sits in a wrapper that already has
+side padding. `node scripts/check-tool-links.js` fails if a page's header is
+missing or doesn't match.
+
 ## Tool tours (keep them current)
 
 Every tool in the Body / Art / Mind / Soul / Career / Life menus has a

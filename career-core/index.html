@@ -59,7 +59,7 @@
       outline-offset: 2px;
     }
   </style>
-    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="../shared.css?v=20261222a" />
     <script src="../shared-global-nav.js" defer></script>
     <script src="../shared-global-footer.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -69,11 +69,17 @@
 
 <body class="font-body antialiased cc-page">
   <main>
-    <section class="max-w-3xl mx-auto px-6 pt-12 pb-6">
-      <h1 class="font-heading text-4xl sm:text-5xl lg:text-6xl font-extrabold text-brandDark">5Ps Career Fit Calculator</h1>
-      <p class="mt-6 text-lg sm:text-xl text-brandDark/75">Clarify whether your career direction actually supports your life.</p>
-      <p class="mt-4 max-w-3xl text-base text-brandDark/80">A strong role fit is more than salary or title. This framework helps you evaluate alignment across Passion, Place, Problem, People, and Pay so your next move is deliberate, not reactive.</p>
-    </section>
+    <div class="px-4 sm:px-6 lg:px-8">
+      <div class="max-w-6xl mx-auto">
+        <header class="cc-tool-header cc-tool-header--inset" data-core="Career" style="--cc-tool-top: 56px; --cc-tool-top-sm: 40px">
+          <h1 class="cc-tool-h1">5Ps Career Fit Calculator</h1>
+          <div class="cc-tool-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <p class="cc-tool-kicker">Career</p>
+          <p class="cc-tool-lede">Clarify whether your career direction actually supports your life.</p>
+          <p class="cc-tool-lede">A strong role fit is more than salary or title. This framework helps you evaluate alignment across Passion, Place, Problem, People, and Pay so your next move is deliberate, not reactive.</p>
+        </header>
+      </div>
+    </div>
 
     <section id="assessment" class="px-4 sm:px-6 lg:px-8 pb-16">
       <div class="max-w-6xl mx-auto grid lg:grid-cols-3 gap-6 lg:gap-8">
