@@ -17,7 +17,7 @@
       href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Raleway:wght@500;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="../shared.css?v=20261222a" />
     <script src="../shared-global-nav.js" defer></script>
     <script src="../shared-global-footer.js" defer></script>
 
@@ -34,18 +34,6 @@
       .md-page button:focus { outline: none; }
       .md-page button:focus-visible, .md-page input:focus-visible, .md-page a:focus-visible, .md-page select:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
       [hidden] { display: none !important; }
-
-      .md-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
-      .md-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
-      .md-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
-      .md-dots span { width: 8px; height: 8px; border-radius: 999px; }
-      .md-kicker {
-        display: flex; align-items: center; gap: 9px; margin: 0;
-        font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800;
-        letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45);
-      }
-      .md-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
-      .md-intro { max-width: 660px; margin: 18px 0 0; font-size: 16px; line-height: 1.6; color: rgba(7, 31, 53, 0.6); }
 
       .md-shell {
         max-width: 1240px; margin: 0 auto; padding: 20px 44px 80px;
@@ -157,8 +145,6 @@
         .md-filters { position: static; }
       }
       @media (max-width: 640px) {
-        .md-header { padding: 36px 20px 4px; }
-        .md-h1 { font-size: 40px; }
         .md-shell { padding: 16px 14px 60px; }
         .md-svc { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; padding: 16px; }
         .md-logo { width: 76px; height: 76px; border-radius: 14px; }
@@ -171,18 +157,11 @@
 
   <body class="cc-page">
     <div class="md-page">
-      <header class="md-header">
-        <h1 class="md-h1">Meal Service Delivery</h1>
-        <div class="md-dots">
-          <span style="background:#77d770"></span>
-          <span style="background:#ffbd59"></span>
-          <span style="background:#2a9df0"></span>
-          <span style="background:#aa70d7"></span>
-          <span style="background:#f02348"></span>
-          <span style="background:#f58b1c"></span>
-        </div>
-        <p class="md-kicker"><span></span>Body · Nutrition</p>
-        <p class="md-intro">Don’t want to cook every meal? Compare meal kits (they send the ingredients, you cook) and pre-made meals (heat and eat) side by side. Filter by what you’ll pay per serving, how much cooking you want to do, and whether it goes in the fridge or the freezer.</p>
+      <header class="cc-tool-header" data-core="Body">
+        <h1 class="cc-tool-h1">Meal Service Delivery</h1>
+        <div class="cc-tool-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <p class="cc-tool-kicker">Body | Nutrition</p>
+        <p class="cc-tool-lede">Don’t want to cook every meal? Compare meal kits (they send the ingredients, you cook) and pre-made meals (heat and eat) side by side. Filter by what you’ll pay per serving, how much cooking you want to do, and whether it goes in the fridge or the freezer.</p>
       </header>
 
       <div class="md-shell">

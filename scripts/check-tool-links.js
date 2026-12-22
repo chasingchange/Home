@@ -1,5 +1,6 @@
 // Checks that every tool in shared-tools.js points at a page that exists,
-// and that every tool has a "Take a tour" tour in shared-tool-tour.js.
+// that every tool has a "Take a tour" tour in shared-tool-tour.js, and that
+// every tool page has the shared header with the right core and section.
 // Run from the repo root:  node scripts/check-tool-links.js
 // Exits 1 (and lists them) if any tool's page is missing.
 const fs = require('fs');
@@ -46,3 +47,18 @@ for (const id of Object.keys(tours)) {
 }
 if (tourBad) { console.error(`\n${tourBad} tool tour problem(s). Fix TOURS in shared-tool-tour.js.`); process.exit(1); }
 console.log('\nEvery tool has a tour.');
+
+// Tool page header: title, six dots, "Core | Section" (see CLAUDE.md → "Tool page header").
+let headBad = 0;
+console.log('');
+for (const t of win.CC_TOOLS.list()) {
+  const html = fs.readFileSync(path.join(root, t.path.endsWith('/') ? t.path + 'index.html' : t.path), 'utf8');
+  const head = (html.match(/<header class="cc-tool-header[^"]*"[\s\S]*?<\/header>/) || [''])[0];
+  const want = t.core + (t.section ? ' | ' + t.section : '');
+  const got = (head.match(/<p class="cc-tool-kicker">([^<]*)<\/p>/) || [])[1];
+  const ok = got === want && head.includes(`data-core="${t.core}"`) && head.includes('cc-tool-h1') && head.includes('cc-tool-dots');
+  if (!ok) headBad++;
+  console.log(`${ok ? 'ok     ' : 'HEADER?'}  ${t.id.padEnd(24)} ${got || '(none)'}${ok ? '' : `  → should be "${want}"`}`);
+}
+if (headBad) { console.error(`\n${headBad} tool page header(s) wrong. Fix the page's cc-tool-header.`); process.exit(1); }
+console.log('\nEvery tool page has the shared header.');

@@ -17,7 +17,7 @@
       href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="../shared.css?v=20261222a" />
     <link rel="stylesheet" href="food-log.css?v=20261222a" />
     <script src="../shared-global-nav.js" defer></script>
     <script src="../shared-global-footer.js" defer></script>
@@ -37,18 +37,6 @@
       }
       [hidden] { display: none !important; }
       .fl-page * { box-sizing: border-box; }
-
-      .fl-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
-      .fl-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
-      .fl-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
-      .fl-dots span { width: 8px; height: 8px; border-radius: 999px; }
-      .fl-kicker {
-        display: flex; align-items: center; gap: 9px; margin: 0;
-        font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
-        color: rgba(7, 31, 53, 0.45);
-      }
-      .fl-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
-      .fl-lede { max-width: 640px; margin: 18px 0 0; font-size: 17px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
 
       .fl-shell {
         max-width: 1240px; margin: 0 auto; padding: 24px 44px 20px;
@@ -111,31 +99,20 @@
       @media (max-width: 980px) {
         .fl-shell { grid-template-columns: 1fr; padding: 20px 20px 16px; }
         .fl-aside { position: static; }
-        .fl-header { padding: 40px 20px 8px; }
-        .fl-h1 { font-size: 40px; }
         .fl-results { padding: 4px 20px 80px; }
       }
       @media (max-width: 640px) {
         .fl-card { padding: 22px 18px; }
-        .fl-h1 { font-size: 34px; }
-        .fl-lede { font-size: 15px; }
       }
     </style>
   </head>
   <body class="cc-page">
     <div class="fl-page">
-      <header class="fl-header">
-        <h1 class="fl-h1">The Food Log</h1>
-        <div class="fl-dots">
-          <span style="background:#77d770"></span>
-          <span style="background:#ffbd59"></span>
-          <span style="background:#2a9df0"></span>
-          <span style="background:#aa70d7"></span>
-          <span style="background:#f02348"></span>
-          <span style="background:#f58b1c"></span>
-        </div>
-        <p class="fl-kicker"><span></span>Body</p>
-        <p class="fl-lede">Upload the food log from your tracking app and see your calories, macros, meals and habits in one place.</p>
+      <header class="cc-tool-header" data-core="Body">
+        <h1 class="cc-tool-h1">The Food Log</h1>
+        <div class="cc-tool-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <p class="cc-tool-kicker">Body | Nutrition</p>
+        <p class="cc-tool-lede">Upload the food log from your tracking app and see your calories, macros, meals and habits in one place.</p>
       </header>
 
       <div class="fl-shell">
