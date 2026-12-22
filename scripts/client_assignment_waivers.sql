@@ -6,7 +6,7 @@
 -- Library items tagged "Expected" / "Required" are required for every
 -- client. Some clients already have the thing (e.g. they've already got
 -- their Ideal Gem), so the coach can mark that item "Not needed" for that
--- one client from the Check-in Master Database assignments strip
+-- one client from the Coach Agenda assignments strip
 -- (checkin-notes/assign.js). A waived item no longer counts toward the
 -- client's "expected done" total and never shows as behind.
 --

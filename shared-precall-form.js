@@ -3,8 +3,8 @@
 // Shared by the client portal (client-portal/portal.js) and the coach's
 // form editor on the Check-in Notes page (checkin-notes/form.js).
 (function () {
-  // These are the defaults. The coach can reword, reorder, hide and add
-  // questions from the "Check-in form" editor; that version is stored in
+  // These are the defaults. The coach can reword, reorder, hide, delete
+  // and add questions from the "Check-in form" editor; that version is stored in
   // public.form_settings and replaces this list on load. Questions the coach
   // adds are `custom` and save their answers in the submission's `answers`
   // jsonb column instead of a column of their own.
@@ -32,6 +32,41 @@
     { key:"files",    label:"File upload" }
   ];
 
+  // Deleting a question keeps a marker (`removed`, always with `legacy`): it's
+  // off the form for good and out of the editor's list, but past answers to it
+  // still show in history, and the coach can put it back. The editors keep
+  // deleted questions at the end of the list.
+  function askedFields(list){ return list.filter(function(f){ return !f.removed; }); }
+  function arrangeFields(list){ return askedFields(list).concat(list.filter(function(f){ return f.removed; })); }
+  // Takes `f` out of the draft `list`; returns the new list. A question that
+  // was never saved is dropped outright.
+  function removeField(list, f){
+    list.forEach(function(c){ if (c.showIf && c.showIf.key === f.key) delete c.showIf; });
+    if (f._new) return list.filter(function(c){ return c !== f; });
+    f.removed = true; f.legacy = true; delete f.showIf;
+    return arrangeFields(list);
+  }
+  function restoreField(list, f){
+    var rest = list.filter(function(c){ return c !== f; });
+    delete f.removed; f.legacy = false;
+    return arrangeFields(askedFields(rest).concat([f], rest.filter(function(c){ return c.removed; })));
+  }
+  function confirmRemove(list, f, extra){
+    if (f._new) return true;
+    var kids = list.filter(function(c){ return !c.removed && c.showIf && c.showIf.key === f.key; }).length;
+    return confirm('Delete “' + f.label + '”? It comes off the form when you save. Past answers stay in client history, and you can put it back from “Deleted questions”.'
+      + (kids ? '\n\n' + kids + ' question' + (kids === 1 ? '' : 's') + ' that only showed based on this answer will now always show.' : '')
+      + (extra ? '\n\n' + extra : ''));
+  }
+  function removedHtml(list, esc){
+    var gone = list.filter(function(f){ return f.removed; });
+    if (!gone.length) return '';
+    return '<details class="cp-fm-gone"><summary>Deleted questions (' + gone.length + ')</summary>'
+      + gone.map(function(f){
+        return '<div class="cp-fm-gone-row"><span>' + esc(f.label) + '</span><button type="button" class="cp-btn-sm" data-fm-restore="' + esc(f.key) + '">Put back</button></div>';
+      }).join('') + '</details>';
+  }
+
   function defaultPreCallField(key){
     return DEFAULT_PRECALL_FIELDS.filter(function(f){ return f.key === key; })[0] || null;
   }
@@ -54,8 +89,9 @@
         hint: String(f.hint || '').trim(),
         placeholder: String(f.placeholder || (def && def.placeholder) || ''),
         required: !!f.required,
-        legacy: !!f.legacy
+        legacy: !!f.legacy || !!f.removed
       };
+      if (f.removed) o.removed = true;
       if (type === 'choice' || type === 'multi') {
         var opts = (Array.isArray(f.options) ? f.options : []).map(function(x){ return String(x).trim(); }).filter(Boolean);
         o.options = opts.length ? opts : (def && def.options ? def.options.slice() : ['Yes','No']);
@@ -74,6 +110,8 @@
   window.CC_PRECALL = {
     defaults: DEFAULT_PRECALL_FIELDS,
     types: PRECALL_FIELD_TYPES,
-    normalize: normalizePreCallFields
+    normalize: normalizePreCallFields,
+    asked: askedFields, arrange: arrangeFields, remove: removeField, restore: restoreField,
+    confirmRemove: confirmRemove, removedHtml: removedHtml
   };
 })();

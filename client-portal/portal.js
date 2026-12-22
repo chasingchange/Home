@@ -293,8 +293,9 @@
         label: String(f.label || '').trim() || 'Untitled question',
         hint: String(f.hint || '').trim(),
         required: !!f.required,
-        legacy: !!f.legacy
+        legacy: !!f.legacy || !!f.removed
       };
+      if (f.removed) o.removed = true;  // deleted by the coach (shared-precall-form.js)
       if (f.type === 'choice' || f.type === 'multi') {
         var opts = (Array.isArray(f.options) ? f.options : []).map(function(x){ return String(x).trim(); }).filter(Boolean);
         o.options = opts.length ? opts : ['Yes','No'];
@@ -330,7 +331,7 @@
 
   // The onboarding form builds the client's profile (birthday, height,
   // current and goal weight), so a saved question list always keeps those
-  // questions. An old "Age" question becomes the birthday one; a missing one
+  // questions, unless the coach deleted one (it's still in the list, `removed`). An old "Age" question becomes the birthday one; a missing one
   // goes back where the default form has it.
   var ONB_PROFILE_KEYS = ['birthday', 'height', 'current_weight', 'goal_weight'];
   function onbEnsureProfileQs(list){
@@ -5666,13 +5667,13 @@
   }
 
   // ─── Coach only: their assignment track (B.1, B.2 … per core) ──────────
-  // The same strip as the Check-in Master Database (checkin-notes/assign.js):
+  // The same strip as the Coach Agenda (checkin-notes/assign.js):
   // each weekly Assignment Library item for a core as a pill coloured by
   // what this client has done with it. Only drawn when isCoachUser (so never
   // for the client, nor in client mode), and the library / waivers are only
-  // fetched then too. Assign from the Master Database or + New assignment.
+  // fetched then too. Assign from the Coach Agenda or + New assignment.
   var TRACK_LETTERS = { body:'B', mind:'M', art:'A', soul:'S', career:'C', life:'L' };
-  var TRACK_PICK_KEY = 'cn-assign-core-v1';  // shared with the Master Database's core pick
+  var TRACK_PICK_KEY = 'cn-assign-core-v1';  // shared with the Coach Agenda's core pick
   var TRACK_RANK = { complete:4, submitted:3, review:3, needs_revision:2, in_progress:2, overdue:2, assigned:1, on_hold:1 };
   var TRACK_LABELS = { assigned:'Assigned', in_progress:'In progress', submitted:'Submitted', review:'In review',
     needs_revision:'Needs revision', overdue:'Overdue', on_hold:'On hold', complete:'Complete' };
@@ -8602,6 +8603,7 @@
   function fmFormLabel(key){ return key === 'pre_call' ? 'Weekly check-in' : pfDef(key).label; }
 
   function fmTypeLabel(t){ var x = fmTypes().filter(function(y){ return y.key === t; })[0]; return x ? x.label : t; }
+  var FQ = window.CC_PRECALL;  // delete / put back helpers, shared with the Coach Agenda's Form tab
   function fmFind(key){ return fmDraft.filter(function(f){ return f.key === key; })[0] || null; }
   function fmCopy(list){ return JSON.parse(JSON.stringify(list)); }
 
@@ -8611,7 +8613,7 @@
   }
 
   var FM_LEDES = {
-    pre_call: 'Every client fills this out before their call. Reword, reorder or add questions, and use “Only show when” to ask a question based on an earlier answer. Nothing changes for clients until you save.',
+    pre_call: 'Every client fills this out before their call. Reword, reorder, add or delete questions, and use “Only show when” to ask a question based on an earlier answer. Nothing changes for clients until you save.',
     midpoint: 'Shows up on a client’s Check-ins tab at the halfway point of their program, on top of that week’s check-in. Nothing changes for clients until you save.',
     renewal: 'Shows up near the end of a client’s program (clients see it as “Next phase planning”) so you can plan what’s next: continuing, their split, cut or bulk. Nothing changes for clients until you save.',
     offboarding: 'The end-of-program reflection. You fill it in with the client on their final call; clients don’t see it.',
@@ -8628,7 +8630,7 @@
     $('cpFormBody').innerHTML = '<p class="cp-caption">Loading…</p>';
     if (fmIsPre()) await loadPreCallForm(); else await loadProgramForms();
     if (fmForm !== formKey) return; // switched while loading
-    fmDraft = fmCopy(fmLiveFields());
+    fmDraft = FQ.arrange(fmCopy(fmLiveFields()));
     fmDue = fmIsPre() || !PF_DUE[fmForm] ? null : Object.assign({}, PF_DUE[fmForm]);
     fmOpenKey = null;
     fmMode = 'edit';
@@ -8691,8 +8693,8 @@
     }
     var h = fmDue ? fmDueHtml() : '';
     h += '<div class="cp-fm-list">';
-    fmDraft.forEach(function(f, i){ h += fmQuestionHtml(f, i); });
-    $('cpFormBody').innerHTML = h + '</div>';
+    FQ.asked(fmDraft).forEach(function(f, i){ h += fmQuestionHtml(f, i); });
+    $('cpFormBody').innerHTML = h + '</div>' + FQ.removedHtml(fmDraft, esc);
   }
 
   // Milestone forms: when the form shows up for clients.
@@ -8728,7 +8730,8 @@
       + '<span class="cp-fm-q-num">'+(i + 1)+'</span>'
       + '<div class="cp-fm-q-main"><div class="cp-fm-q-label">'+esc(f.label)+'</div><div class="cp-fm-q-meta">'+chips+'</div></div>'
       + '<button type="button" class="cp-fm-move" data-fm-move="-1" aria-label="Move up"'+(i === 0 ? ' disabled' : '')+'>↑</button>'
-      + '<button type="button" class="cp-fm-move" data-fm-move="1" aria-label="Move down"'+(i === fmDraft.length - 1 ? ' disabled' : '')+'>↓</button>'
+      + '<button type="button" class="cp-fm-move" data-fm-move="1" aria-label="Move down"'+(i === FQ.asked(fmDraft).length - 1 ? ' disabled' : '')+'>↓</button>'
+      + '<button type="button" class="cp-fm-move cp-fm-del" data-fm-act="delete" aria-label="Delete question" title="Delete question">×</button>'
       + '</div>';
     h += '<div class="cp-fm-q-body"'+(open ? '' : ' hidden')+'>';
     h += '<div><label class="cp-ci-hint">Question</label><input type="text" class="cp-ci-input" data-fm="label" value="'+esc(f.label)+'" maxlength="200" /></div>';
@@ -8746,7 +8749,7 @@
     h += '<div class="cp-fm-row"><label class="cp-fm-check"><input type="checkbox" data-fm="required"'+(f.required ? ' checked' : '')+' /> Required</label></div>';
 
     // Conditional logic: any other pick-one / pick-any question can drive this one.
-    var parents = fmDraft.filter(function(p){ return p.key !== f.key && (p.type === 'choice' || p.type === 'multi'); });
+    var parents = fmDraft.filter(function(p){ return !p.removed && p.key !== f.key && (p.type === 'choice' || p.type === 'multi'); });
     h += '<div class="cp-fm-if"><label class="cp-ci-hint">Only show when…</label>'
       + '<select class="cp-select" data-fm="ifKey"><option value="">Always show this question</option>'
       + parents.map(function(p){ return '<option value="'+esc(p.key)+'"'+(parent && parent.key === p.key ? ' selected' : '')+'>'+esc(p.label)+'</option>'; }).join('')
@@ -8761,9 +8764,8 @@
     h += '</div>';
     h += '<div class="cp-fm-row">'
       + '<button type="button" class="cp-btn-sm" data-fm-act="hide">'+(f.legacy ? 'Show to clients' : 'Hide from clients')+'</button>'
-      + (f.custom ? '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-fm-act="delete">Delete question</button>' : '')
+      + '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-fm-act="delete">Delete question</button>'
       + '</div>';
-    if (!f.custom) h += '<p class="cp-ci-hint" style="margin:0;">Original questions can be hidden but not deleted, so past answers keep showing in check-in history.</p>';
     return h + '</div></div>';
   }
 
@@ -8775,6 +8777,7 @@
       if (f.placeholder) o.placeholder = f.placeholder;
       if (f.required) o.required = true;
       if (f.legacy) o.legacy = true;
+      if (f.removed) o.removed = true;
       if (f.type === 'choice' || f.type === 'multi') o.options = (f.options || []).map(function(x){ return String(x).trim(); }).filter(Boolean);
       if (f.showIf) {
         var p = fmFind(f.showIf.key);
@@ -8796,16 +8799,18 @@
     var q = new URLSearchParams(window.location.search);
     // ?open=curriculum / ?open=database come from the coach nav on other pages.
     var open = q.get('open');
-    if (open !== 'checkin-form' && open !== 'curriculum' && open !== 'database' && open !== 'forms') return;
+    // ?open=form-onboarding etc.: the form picker on the Coach Agenda page.
+    var oneForm = open === 'checkin-form' ? 'pre_call' : /^form-/.test(open || '') && pfDef(open.slice(5)) ? open.slice(5) : '';
+    if (!oneForm && open !== 'curriculum' && open !== 'database' && open !== 'forms') return;
     // Coach tabs stay in the URL (setCoachSection keeps ?open= current), so
     // a refresh or Back lands on the same tab; the form editor is one-off.
-    if (open === 'checkin-form' || !(isCoachUser && state.view === 'coach')) {
+    if (oneForm || !(isCoachUser && state.view === 'coach')) {
       q.delete('open');
       var search = q.toString() ? '?' + q.toString() : '';
       writeUrl(window.location.pathname + search + window.location.hash);
     }
     if (!(isCoachUser && state.view === 'coach')) return;
-    if (open === 'checkin-form') openFormEditor('pre_call');
+    if (oneForm) openFormEditor(oneForm);
     else setCoachSection(open);
   }
   $('cpFormOverlay').addEventListener('click', function(e){ if (e.target.closest('[data-close-form]')) closeFormEditor(); });
@@ -8865,13 +8870,20 @@
   });
 
   $('cpFormBody').addEventListener('click', function(e){
+    var back = e.target.closest('[data-fm-restore]');
+    if (back) {
+      var g = fmFind(back.getAttribute('data-fm-restore')); if (!g) return;
+      fmDraft = FQ.restore(fmDraft, g);
+      fmSetDirty(true); fmRender();
+      return;
+    }
     var card = e.target.closest('[data-fm-key]'); if (!card) return;
     var key = card.getAttribute('data-fm-key');
     var f = fmFind(key); if (!f) return;
     var mv = e.target.closest('[data-fm-move]');
     if (mv) {
       var i = fmDraft.indexOf(f), j = i + parseInt(mv.getAttribute('data-fm-move'), 10);
-      if (j < 0 || j >= fmDraft.length) return;
+      if (j < 0 || j >= FQ.asked(fmDraft).length) return;
       fmDraft.splice(i, 1); fmDraft.splice(j, 0, f);
       fmSetDirty(true); fmRender();
       return;
@@ -8881,9 +8893,10 @@
       var a = act.getAttribute('data-fm-act');
       if (a === 'hide') f.legacy = !f.legacy;
       if (a === 'delete') {
-        if (!confirm('Delete “' + f.label + '”? Clients’ past answers to it will no longer show. (To keep them, hide the question instead.)')) return;
-        fmDraft.splice(fmDraft.indexOf(f), 1);
-        fmDraft.forEach(function(c){ if (c.showIf && c.showIf.key === key) delete c.showIf; });
+        var prof = fmForm === 'onboarding' && ONB_PROFILE_KEYS.indexOf(key) !== -1
+          ? 'New clients’ profiles are filled in from this answer, so without it you’d add it to their profile by hand.' : '';
+        if (!FQ.confirmRemove(fmDraft, f, prof)) return;
+        fmDraft = FQ.remove(fmDraft, f);
         fmOpenKey = null;
       }
       fmSetDirty(true); fmRender();
@@ -8897,7 +8910,7 @@
 
   $('cpFormAdd').addEventListener('click', function(){
     var key = 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    fmDraft.push({ key:key, type:'text', label:'New question', hint:'', custom:true, _new:true });
+    fmDraft = FQ.arrange(fmDraft.concat([{ key:key, type:'text', label:'New question', hint:'', custom:true, _new:true }]));
     fmOpenKey = key;
     fmSetDirty(true);
     fmRender();
@@ -8918,7 +8931,7 @@
     var fields = fmCleaned();
     var empty = fields.filter(function(f){ return (f.type === 'choice' || f.type === 'multi') && !f.options.length; })[0];
     if (empty) { setNote('cpFormNote', '“' + empty.label + '” needs at least one answer choice.', true); return; }
-    if (!fmIsPre() && !fields.filter(function(f){ return !f.legacy; }).length) { setNote('cpFormNote', 'Keep at least one question showing.', true); return; }
+    if (!fields.filter(function(f){ return !f.legacy; }).length) { setNote('cpFormNote', 'Keep at least one question showing.', true); return; }
     var btn = $('cpFormSave');
     var formKey = fmForm;
     btn.disabled = true;
@@ -8937,7 +8950,7 @@
       if (row.fields.due) PF_DUE[formKey] = row.fields.due;
     }
     if (fmForm !== formKey) return;
-    fmDraft = fmCopy(fmLiveFields());
+    fmDraft = FQ.arrange(fmCopy(fmLiveFields()));
     fmSetDirty(false);
     setNote('cpFormNote', 'Saved — clients see the new form next time they open it.');
     if (coachSection === 'forms') renderFormsList(false);

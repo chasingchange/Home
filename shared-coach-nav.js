@@ -9,7 +9,7 @@
   var ITEMS = [
     { key: 'dashboard',  label: 'Dashboard',            href: '../client-portal/',                  local: true },
     { key: 'library',    label: 'Assignment Library',   href: '../assignment-library/' },
-    { key: 'checkins',   label: 'Check-in Master Database', href: '../checkin-notes/' },
+    { key: 'checkins',   label: 'Coach Agenda', href: '../checkin-notes/' },
     { key: 'reminders',  label: 'Reminders',            href: '../reminders/' },
     { key: 'forms',      label: 'Forms',                href: '../client-portal/?open=forms',       local: true },
     { key: 'curriculum', label: 'Competencies',         href: '../client-portal/?open=curriculum',  local: true },
