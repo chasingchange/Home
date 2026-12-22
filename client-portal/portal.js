@@ -7338,7 +7338,7 @@
   var COACH_NOTE_FIELDS = [
     // Checklists for the coach (shared-todo-box.js): tick items off during the call.
     { key:'wins',             label:'Wins',                placeholder:'What went well for them this week?', todo:true },
-    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true }
+    { key:'coach_objectives', label:'Coach Agenda', placeholder:'What do you want to cover or push on?', todo:true }
   ];
   var COACH_FLAGS = [
     { key:'calendar_reviewed', label:'Went over routine' },

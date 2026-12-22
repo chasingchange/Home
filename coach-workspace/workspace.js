@@ -13,7 +13,7 @@
 (function(){
   var PAGES = [
     { label: 'Dashboard',            url: '../client-portal/' },
-    { label: 'Coach Agenda',         url: '../checkin-notes/' },
+    { label: 'Agenda',               url: '../checkin-notes/' },
     { label: 'Assignment Library',   url: '../assignment-library/' },
     { label: 'Reminders',            url: '../reminders/' },
     { label: 'Forms',                url: '../client-portal/?open=forms' },

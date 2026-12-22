@@ -6,19 +6,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Coach Agenda | Chasing Change</title>
+    <title>Agenda | Chasing Change</title>
     <meta name="description" content="Coach-only agenda: weekly check-in notes, and each client's open assignments and to-dos." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../shared.css" />
     <script src="../shared-global-nav.js" defer></script>
-    <script src="../shared-coach-nav.js?v=20261222a" defer></script>
+    <script src="../shared-coach-nav.js?v=20261222b" defer></script>
     <script src="../shared-global-footer.js" defer></script>
     <style>
       body.cc-page{margin:0;background:#eaeaee;color:#071f35;font-family:"Muli","Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:lining-nums;}
       [hidden]{display:none !important;}
-      .cn-wrap{width:min(100%,1360px);margin:0 auto;padding:24px 24px 120px;box-sizing:border-box;}
+      .cn-wrap{width:min(100%,1760px);margin:0 auto;padding:24px 24px 120px;box-sizing:border-box;}
       .cn-back{display:inline-block;font-size:13px;font-weight:700;color:rgba(7,31,53,.55);text-decoration:none;margin-bottom:14px;}
       .cn-back:hover{color:#071f35;}
       .cn-kicker{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(7,31,53,.45);margin:0;}
@@ -70,7 +70,7 @@
       button.cn-plain:focus-visible{outline:2px solid #1a6fa8;outline-offset:2px;}
       .cn-row.is-archived .cn-plain{color:rgba(7,31,53,.6);}
       .cn-none{font-size:13px;color:rgba(7,31,53,.3);padding-left:4px;}
-      @media (max-width:1100px){
+      @media (max-width:1340px){
         .cn-row-head{display:flex;flex-wrap:wrap;gap:8px 10px;}
         .cn-col--name{flex-basis:100%;}
         .cn-col--actions{margin-left:auto;}
@@ -153,8 +153,9 @@
       .cn-row-link:hover{text-decoration:underline;}
       .cn-status{font-size:12px;font-weight:700;color:rgba(7,31,53,.45);min-width:60px;}
       .cn-status.is-error{color:#c01a38;}
-      .cn-objective{margin:0 0 12px;font-size:14px;line-height:1.5;color:rgba(7,31,53,.6);}
-      .cn-objective b{color:rgba(7,31,53,.8);}
+      .cn-client-agenda{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(119,215,112,.14);}
+      .cn-client-agenda p{margin:0;}
+      .cn-client-agenda .cn-client-agenda-text{margin-top:4px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
       .cn-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
       .cn-field{display:grid;gap:6px;align-content:start;}
       .cn-label{font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;}
@@ -221,8 +222,9 @@
       .cn-row.is-folded{padding-bottom:18px;}
       .cn-row.is-folded .cn-row-head{margin-bottom:0;}
       .cn-row.is-folded .cn-row-toggle .cn-day-caret{transform:rotate(-45deg);margin-bottom:0;}
-      /* Their check-in beside your notes. */
-      .cn-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
+      /* Their check-in, your notes, their to-dos & assignments. On a smaller
+         laptop their check-in goes on top so the to-dos stay right of your agenda. */
+      .cn-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;}
       .cn-theirs{border:1px solid rgba(7,31,53,.1);border-radius:12px;background:rgba(7,31,53,.02);padding:12px 14px 6px;}
       .cn-pane-title{margin:0 0 8px;font-family:"Raleway",sans-serif;font-size:13px;font-weight:800;color:#071f35;}
       .cn-theirs .cn-ans{padding:0;border-top:0;}
@@ -230,7 +232,8 @@
       .cn-theirs-empty{margin:0 0 10px;font-size:14px;color:rgba(7,31,53,.5);}
       .cn-mine .cn-claude{margin-top:0;}
       .cn-mine .cn-fields{grid-template-columns:1fr;}
-      @media (max-width:1100px){ .cn-split{grid-template-columns:1fr;} }
+      @media (max-width:1360px){ .cn-split{grid-template-columns:repeat(2,minmax(0,1fr));} .cn-theirs{grid-column:1/-1;} }
+      @media (max-width:800px){ .cn-split{grid-template-columns:minmax(0,1fr);} }
       /* Open assignments & to-dos (assign.js): totals up top, a list per client. */
       .cn-forms{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;}
       .cn-forms>*{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:700;color:rgba(7,31,53,.65);background:rgba(7,31,53,.06);text-decoration:none;}
@@ -389,10 +392,10 @@
       <section id="cnApp" hidden>
         <header class="cn-head">
           <p class="cn-kicker">Coach</p>
-          <h1 class="cn-h1">Coach Agenda</h1>
+          <h1 class="cn-h1">Agenda</h1>
           <nav class="cn-switch" role="tablist" aria-label="Check-ins"><button type="button" role="tab" class="is-active" aria-selected="true" data-cn-tab="notes">Notes</button><button type="button" role="tab" aria-selected="false" data-cn-tab="form">Form</button></nav>
           <p class="cn-lede" id="cnLedeForm" hidden>The weekly form every client fills out before their call. Reword, reorder, add or delete questions, and use “Only show when” to ask a question based on an earlier answer. Nothing changes for clients until you save.</p>
-          <p class="cn-lede" id="cnLedeNotes">Your side of every client's weekly check-in, plus what's overdue, sent in and due next. Click an assignment or to-do to add it to that client's objectives. Write their wins and your objectives here, before or after they fill out their form, and tick off going over their routine and booking their next meeting. Everything saves as you type and shows up on that week's check-in in their portal.</p>
+          <p class="cn-lede" id="cnLedeNotes">Your side of every client's weekly check-in, plus what's overdue, sent in and due next. Click an assignment or to-do to add it to that client's Coach Agenda. Write their wins and your agenda here, before or after they fill out their form, and tick off going over their routine and booking their next meeting. Everything saves as you type and shows up on that week's check-in in their portal.</p>
         </header>
 
         <div id="cnNotesPane">
@@ -413,8 +416,8 @@
           </div>
           <div class="cn-import" id="cnAudit" hidden aria-live="polite"></div>
           <div class="cn-import" id="cnBc" hidden>
-            <label class="cn-label" for="cnBcText" style="margin:0;">Add to every client's Coach's Objectives</label>
-            <p class="cn-hint" style="margin:0;">For something you're telling everyone this week. It's added as a new line at the end of each current client's Coach's Objectives for the week shown above (graduated and terminated clients are skipped, and anyone who already has it isn't given it twice). You can still edit or remove it per client afterwards.</p>
+            <label class="cn-label" for="cnBcText" style="margin:0;">Add to every client's Coach Agenda</label>
+            <p class="cn-hint" style="margin:0;">For something you're telling everyone this week. It's added as a new line at the end of each current client's Coach Agenda for the week shown above (graduated and terminated clients are skipped, and anyone who already has it isn't given it twice). You can still edit or remove it per client afterwards.</p>
             <textarea class="cn-input cn-input--bc" id="cnBcText" data-note-box maxlength="2000" placeholder="- e.g. Holiday schedule: no calls Dec 24–26"></textarea>
             <div class="cn-imp-row">
               <button type="button" class="cn-btn cn-btn--primary" id="cnBcRun">Add to everyone</button>
@@ -424,7 +427,7 @@
           </div>
           <div class="cn-import" id="cnImport" hidden>
             <p class="cn-label" style="margin:0;">Import check-ins from Notion</p>
-            <p class="cn-hint" style="margin:0;">Pre-call forms go to each client's check-in answers. Check In rows fill Wins, Coach's Objectives (from Tyler's Notes) and Talking Points for the week of the check-in. Safe to run again: nothing is duplicated. The last 3 weeks already sync on their own every 10 minutes, so use this for older history.</p>
+            <p class="cn-hint" style="margin:0;">Pre-call forms go to each client's check-in answers. Check In rows fill Wins, Coach Agenda (from Tyler's Notes) and Talking Points for the week of the check-in. Safe to run again: nothing is duplicated. The last 3 weeks already sync on their own every 10 minutes, so use this for older history.</p>
             <div class="cn-imp-row">
               <label class="cn-check"><input type="checkbox" id="cnImpPre" checked /> Client Pre Call Form</label>
               <label class="cn-check"><input type="checkbox" id="cnImpCheck" checked /> Check In database</label>
@@ -493,9 +496,9 @@
     <script src="../shared-precall-form.js?v=20261222a"></script>
     <script src="form.js?v=20261222a"></script>
     <script src="import.js?v=20261119a"></script>
-    <script src="assign.js?v=20261222a"></script>
+    <script src="assign.js?v=20261222b"></script>
     <script src="../shared-note-box.js?v=20261201a"></script>
     <script src="../shared-todo-box.js?v=20261215b"></script>
-    <script src="notes.js?v=20261222a"></script>
+    <script src="notes.js?v=20261222b"></script>
   </body>
 </html>

@@ -1,4 +1,6 @@
-// Coach Agenda (was "Check-in Master Database"): coach-only.
+// Agenda (was "Coach Agenda", "Check-in Master Database"): coach-only.
+// The field labelled "Coach Agenda" is coach_objectives ("Objectives" in the
+// comments below); "Client Agenda" is their form's coaching_call_objective.
 //
 // Open work (assign.js): each client's overdue, submitted and upcoming
 // assignments and to-dos, with totals for everyone at the top. Clicking one
@@ -61,7 +63,7 @@
     // Both are checklists (shared-todo-box.js): tick items off while you go
     // over their check-in. Only Objectives carry unfinished items to next week.
     { key:'wins',             label:'Wins',                placeholder:'What went well for them this week?', todo:true },
-    { key:'coach_objectives', label:'Coach’s Objectives', placeholder:'What do you want to cover or push on?', todo:true, carry:true }
+    { key:'coach_objectives', label:'Coach Agenda', placeholder:'What do you want to cover or push on?', todo:true, carry:true }
   ];
   var INACTIVE = { Graduated:1, Terminated:1 };
   // Same OAuth client and token function as the client portal's Calendar tab
@@ -392,7 +394,7 @@
     if (!targets.length) { $('cnBcLog').textContent = 'No current clients.'; return; }
     var wk = week;
     var label = $('cnWeekLabel').textContent.trim();
-    if (!confirm('Add this to the Coach\'s Objectives of all ' + targets.length + ' current clients' + (label ? ' for ' + label : '') + '?')) return;
+    if (!confirm('Add this to the Coach Agenda of all ' + targets.length + ' current clients' + (label ? ' for ' + label : '') + '?')) return;
     $('cnBcRun').disabled = true;
     $('cnBcLog').textContent = 'Adding…';
     await flushAll();
@@ -480,12 +482,12 @@
     // Points already in Objectives (moved before this change) stay hidden.
     var shown = all.map(function(t, i){ return { t: t, i: i }; }).filter(function(x){ return !tpInObjectives(id, x.t); });
     var h = shown.length
-      ? '<p class="cn-tp-help">Tick a point to move it to Coach’s Objectives.</p><ul class="cn-tp-list">'
+      ? '<p class="cn-tp-help">Tick a point to move it to Coach Agenda.</p><ul class="cn-tp-list">'
         + shown.map(function(x){
           return '<li class="cn-tp-item"><label><input type="checkbox" data-tp-move="' + x.i + '" />'
             + '<span>' + esc(x.t) + '</span></label></li>';
         }).join('') + '</ul>'
-      : '<p class="cn-tp-help">All talking points are in Coach’s Objectives.</p>';
+      : '<p class="cn-tp-help">All talking points are in Coach Agenda.</p>';
     if (notes.length) h += notes.map(function(n){ return '<p class="cn-tp-note">' + esc(n) + '</p>'; }).join('');
     return h;
   }
@@ -1110,7 +1112,7 @@
     var answers = (sub.answers && typeof sub.answers === 'object') ? sub.answers : {};
     var rows = '';
     preCallFields.forEach(function(f){
-      if (f.key === 'coaching_call_objective') return;   // already shown above as "Their focus"
+      if (f.key === 'coaching_call_objective') return;   // already shown above as "Client Agenda"
       var v = f.custom ? answers[f.key] : sub[f.key];
       if (v == null || (Array.isArray(v) ? !v.length : !String(v).trim())) return;
       var html;
@@ -1223,13 +1225,13 @@
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
-    if (window.CheckinAssign) h += window.CheckinAssign.work(c.id) + window.CheckinAssign.html(c.id);   // assign.js
-    // Side by side: what they sent (left) and your notes (right).
+    // Side by side: what they sent, your notes, then their to-dos and
+    // assignments to the right of your agenda (narrow screens: see .cn-split).
     h += '<div class="cn-split"><section class="cn-theirs" aria-label="' + esc(c.name) + '’s check-in">'
       + '<p class="cn-pane-title">Their check-in'
       + (sub ? ' <span class="cn-hint">sent ' + esc(new Date(sub.submitted_at).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })) + '</span>' : '') + '</p>';
     if (sub) {
-      if (sub.coaching_call_objective) h += '<p class="cn-objective"><b>Their focus:</b> ' + esc(sub.coaching_call_objective) + '</p>';
+      if (sub.coaching_call_objective) h += '<div class="cn-client-agenda"><p class="cn-label">Client Agenda</p><p class="cn-client-agenda-text">' + linkify(String(sub.coaching_call_objective)) + '</p></div>';
       h += '<div class="cn-ans">' + subAnswersHtml(sub) + '</div>';
     } else {
       h += '<p class="cn-theirs-empty">They haven’t filled out this week’s check-in yet.</p>';
@@ -1269,7 +1271,10 @@
       var copied = n.notion_pushed_at && n.updated_at && new Date(n.notion_pushed_at) >= new Date(n.updated_at);
       h += '<p class="cn-hint cn-notion-state">' + (copied ? 'In their Notion Check In ✓' : 'Copies to their Notion Check In on the next sync') + '</p>';
     }
-    h += '</section></div></div>';
+    h += '</section>';
+    if (window.CheckinAssign) h += '<section class="cn-tasks" aria-label="' + esc(c.name) + '’s to-dos and assignments">'
+      + window.CheckinAssign.work(c.id) + window.CheckinAssign.html(c.id) + '</section>';   // assign.js
+    h += '</div></div>';
     return h + '</div>';
   }
 
