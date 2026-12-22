@@ -353,16 +353,16 @@
     return '<button type="button" class="cn-wk-item' + (added ? ' is-added' : '') + '" data-wk-add="' + esc(a.id) + '" data-wk-client="' + esc(cid) + '"' + (added ? ' aria-disabled="true"' : '') + '>'
       + '<span class="cn-wk-title">' + esc(cleanTitle(a)) + '<span class="cn-wk-meta">' + esc(meta.join(' · ')) + '</span>'
       + (note ? '<span class="cn-wk-meta">“' + esc(note) + '”</span>' : '') + '</span>'
-      + '<span class="cn-wk-add">' + (added ? '✓ In objectives' : '+ Objective') + '</span></button>';
+      + '<span class="cn-wk-add">' + (added ? '✓ In agenda' : '+ Agenda') + '</span></button>';
   }
 
   // One client's list, in their row.
   function work(cid){
-    var h = '<div class="cn-wk" data-work="' + esc(cid) + '"><div class="cn-wk-head"><span class="cn-label">Open assignments &amp; to-dos</span>';
+    var h = '<div class="cn-wk" data-work="' + esc(cid) + '"><div class="cn-wk-head"><span class="cn-label">Their to-dos &amp; assignments</span>';
     if (!ready) return h + '</div><p class="cn-as-note">' + (error ? esc(error) : 'Loading…') + '</p></div>';
     var g = workOf(cid);
     var any = GROUPS.some(function(x){ return g[x.key].length; });
-    h += (any ? '<span class="cn-hint">Click one to add it to Coach’s Objectives</span>' : '')
+    h += (any ? '<span class="cn-hint">Click one to add it to Coach Agenda</span>' : '')
       + '<a class="cn-minilink" href="../client-portal/?client=' + encodeURIComponent(cid) + '#homework">Open in portal →</a></div>';
     if (!any) return h + '<p class="cn-as-note">Nothing open.</p></div>';
     GROUPS.forEach(function(x){
