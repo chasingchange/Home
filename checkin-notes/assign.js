@@ -4,10 +4,10 @@
 // grouped as overdue, submitted, due in the next 7 days and later. Clicking
 // one adds it to their Coach's Objectives. See "Open work" below.
 //
-// Shows a client's weekly assignment track for a core — B.1, B.2, B.3 … from
-// the Assignment Library (public.assignment_library, scripts/assignment_library.sql)
-// — as pills coloured by what the client has done with each one, and lets the
-// coach assign one with two clicks. Assigning copies the template into
+// Assignments: one core at a time, every assignment in the Assignment Library
+// (public.assignment_library, scripts/assignment_library.sql), listed by code
+// (BN.1, BN.2 …) and coloured by what the client has done with each one. The
+// tabs switch core. The coach can assign one with two clicks. Assigning copies the template into
 // client_assignments exactly like the Assignment Library's Assign button
 // (assignment-library/library.js → plannedRows), so it shows up on the
 // client's To Do's tab the same way.
@@ -124,6 +124,24 @@
     return best || (avail.some(function(c){ return c.key === 'body'; }) ? 'body' : avail[0].key);
   }
 
+  // Every library item (articles, extra credit and items with no week too),
+  // by code; items with no code go last, by title.
+  function listed(core){
+    return lib.filter(function(i){ return (i.core_key || 'general') === core; })
+      .map(function(i){ return { i: i, code: codeOf(i) }; })
+      .sort(function(a, b){
+        return (a.code ? 0 : 1) - (b.code ? 0 : 1)
+          || a.code.localeCompare(b.code, undefined, { numeric: true })
+          || String(a.i.title).localeCompare(String(b.i.title));
+      }).map(function(x){ return x.i; });
+  }
+  function coresListed(){ return CORES.filter(function(c){ return lib.some(function(i){ return (i.core_key || 'general') === c.key; }); }); }
+  // The core shown on their row: the one last picked, else coreFor's guess.
+  function viewOf(cid){
+    var avail = coresListed();
+    return avail.some(function(c){ return c.key === picks[cid]; }) ? picks[cid] : coreFor(cid) || avail[0].key;
+  }
+
   function isWaived(cid, item){ return !!(waived[cid] && waived[cid][item.id]); }
 
   function pillState(cid, item, wk){
@@ -137,46 +155,40 @@
   function html(cid){
     var inner;
     if (!ready) inner = '<p class="cn-as-note">' + (error ? esc(error) : 'Loading assignments…') + '</p>';
-    else {
-      var core = coreFor(cid);
-      if (!core) inner = '<p class="cn-as-note">No weekly assignments in the Assignment Library yet. Give library items a core and a week (B.1, B.2…) and they show up here.</p>';
-      else inner = body(cid, core);
-    }
+    else if (!lib.length) inner = '<p class="cn-as-note">Nothing in the Assignment Library yet. Assignments you add there show up here.</p>';
+    else inner = body(cid, viewOf(cid));
     return '<div class="cn-as" data-assign="' + esc(cid) + '">' + inner + '</div>';
   }
 
   function body(cid, core){
     var wk = opts.programWeek ? opts.programWeek(cid) : null;
-    var items = track(core);
-    var exp = items.filter(function(i){ return isExpected(i) && !pillState(cid, i, wk).waived; });
-    var expDone = exp.filter(function(i){ var s = pillState(cid, i, wk).st; return s === 'done'; }).length;
-    var open = items.filter(function(i){ var s = pillState(cid, i, wk).st; return s === 'open' || s === 'review'; }).length;
-    var nWaived = items.filter(function(i){ return pillState(cid, i, wk).waived; }).length;
-    var avail = coresWithTrack();
-    var h = '<div class="cn-as-head"><span class="cn-label">Assignments</span>';
-    h += avail.length > 1
-      ? '<span class="cn-as-cores" role="tablist">' + avail.map(function(c){
-          return '<button type="button" role="tab" class="cn-as-core' + (c.key === core ? ' is-active' : '') + '" aria-selected="' + (c.key === core) + '" data-as-core="' + c.key + '">' + esc(c.label) + '</button>';
-        }).join('') + '</span>'
-      : '<span class="cn-as-coreone">' + esc(CORE_BY_KEY[core].label) + '</span>';
-    h += '<span class="cn-as-sum">'
-      + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : 'No expected assignments tagged')
+    var rows = listed(core).map(function(i){ return { i: i, s: pillState(cid, i, wk), star: isExpected(i) }; });
+    var exp = rows.filter(function(x){ return x.star && !x.s.waived; });
+    var expDone = exp.filter(function(x){ return x.s.st === 'done'; }).length;
+    var open = rows.filter(function(x){ return x.s.st === 'open' || x.s.st === 'review'; }).length;
+    var nWaived = rows.filter(function(x){ return x.s.waived; }).length;
+    var h = '<div class="cn-as-head"><span class="cn-label">Assignments</span><span class="cn-as-sum">'
+      + (exp.length ? '<b>' + expDone + '/' + exp.length + '</b> expected done' : 'None expected')
       + (open ? ' · ' + open + ' open' : '')
       + (nWaived ? ' · ' + nWaived + ' not needed' : '')
       + '</span></div>';
-    h += '<div class="cn-as-pills">' + items.map(function(i){
-      var s = pillState(cid, i, wk);
-      var code = codeOf(i);
-      var label = code || (String(i.title).length > 16 ? String(i.title).slice(0, 15) + '…' : i.title);
-      var tip = (code ? code + ' · ' : '') + i.title + (isExpected(i) ? ' (expected)' : '') + ' — '
-        + (s.waived ? 'not needed for this client' : s.row ? (LABELS[s.row.status] || s.row.status) : 'not assigned') + (wk && i.week === wk ? ' · this week' : '');
-      return '<button type="button" class="cn-as-pill is-' + s.st + (isExpected(i) ? ' is-expected' : '')
-        + (wk && i.week === wk ? ' is-now' : '') + (sel[cid] === i.id ? ' is-sel' : '') + '" data-as-item="' + esc(i.id) + '" title="' + esc(tip) + '">'
-        + (s.st === 'done' ? '✓ ' : '') + esc(label) + (isExpected(i) ? '<span class="cn-as-star" aria-label="expected">★</span>' : '') + '</button>';
+    var avail = coresListed();
+    if (avail.length) {
+      h += '<div class="cn-as-cores" role="group" aria-label="Core">' + avail.map(function(c){
+        return '<button type="button" class="cn-as-core' + (c.key === core ? ' is-active' : '') + '" aria-pressed="' + (c.key === core) + '" data-as-core="' + c.key + '">' + esc(c.label) + '</button>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="cn-as-list">' + rows.map(function(x){
+      var i = x.i, s = x.s, code = codeOf(i), on = sel[cid] === i.id, now = wk && i.week === wk;
+      var status = s.waived ? 'Not needed' : s.row ? (LABELS[s.row.status] || s.row.status) : 'Not assigned';
+      return '<button type="button" class="cn-as-item is-' + s.st + (on ? ' is-sel' : '') + '" aria-expanded="' + on + '" data-as-item="' + esc(i.id) + '">'
+        + '<span class="cn-as-star">' + (x.star ? '<span role="img" aria-label="Expected" title="Expected">★</span>' : '') + '</span>'
+        + '<span class="cn-as-code">' + esc(code || '–') + '</span>'
+        + '<span class="cn-as-name">' + esc(i.title) + (now ? '<span class="cn-as-now">This week</span>' : '') + '</span>'
+        + '<span class="cn-as-st">' + (s.st === 'done' ? '✓ ' : '') + esc(status) + '</span></button>'
+        + (on ? detail(cid, i.id, wk) : '');
     }).join('') + '</div>';
-    if (sel[cid]) h += detail(cid, sel[cid], wk);
-    else h += '<p class="cn-as-legend">✓ done · <span class="cn-as-key is-open"></span> assigned · <span class="cn-as-key is-review"></span> sent in · <span class="cn-as-key is-none"></span> not assigned · <s>struck</s> not needed · ★ expected · ring = their week now. Click one to assign, see it or mark it not needed.</p>';
-    return h;
+    return h + '<p class="cn-as-legend">★ expected. Click one to assign it, see it or mark it not needed.</p>';
   }
 
   function detail(cid, id, wk){
@@ -208,8 +220,22 @@
 
   function refresh(cid){
     document.querySelectorAll('.cn-as[data-assign="' + cid + '"]').forEach(function(el){
-      var tmp = document.createElement('div'); tmp.innerHTML = html(cid); el.replaceWith(tmp.firstChild);
+      var tmp = document.createElement('div'); tmp.innerHTML = html(cid);
+      var next = tmp.firstChild, old = el.querySelector('.cn-as-list'), top = old ? old.scrollTop : 0;
+      var f = el.contains(document.activeElement) ? document.activeElement : null;
+      var key = f && ['data-as-item', 'data-as-core'].filter(function(k){ return f.hasAttribute(k); })[0];
+      el.replaceWith(next);
+      // Keep their place in the list, and the keyboard focus.
+      var list = next.querySelector('.cn-as-list'); if (list) list.scrollTop = top;
+      var again = key && next.querySelector('[' + key + '="' + f.getAttribute(key) + '"]');
+      if (again) again.focus({ preventScroll: true });
     });
+  }
+
+  // Scroll the list (not the page) to the open item.
+  function showSel(cid){
+    var list = document.querySelector('.cn-as[data-assign="' + cid + '"] .cn-as-list'), it = list && list.querySelector('.is-sel');
+    if (it) list.scrollTop += it.getBoundingClientRect().top - list.getBoundingClientRect().top;
   }
 
   async function assign(cid, id){
@@ -255,7 +281,9 @@
     if (c) {
       picks[cid] = c.getAttribute('data-as-core'); delete sel[cid];
       try { localStorage.setItem(PICK_KEY, JSON.stringify(picks)); } catch (err) { /* storage off */ }
-      refresh(cid); return;
+      refresh(cid);
+      var list = document.querySelector('.cn-as[data-assign="' + cid + '"] .cn-as-list'); if (list) list.scrollTop = 0;
+      return;
     }
     var p = e.target.closest('[data-as-item]');
     if (p) { var id = p.getAttribute('data-as-item'); sel[cid] = sel[cid] === id ? null : id; refresh(cid); return; }
@@ -541,7 +569,7 @@
     if (!a) return;
     if (e.target.closest('[data-au-show]')) {
       var row = document.querySelector('.cn-row[data-client="' + a.cid + '"]');
-      if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'start' }); sel[a.cid] = a.id; refresh(a.cid); }
+      if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'start' }); sel[a.cid] = a.id; var it = itemById(a.id); if (it) picks[a.cid] = it.core_key || 'general'; refresh(a.cid); showSel(a.cid); }
       return;
     }
     if (e.target.closest('[data-au-assign]')) { var p1 = assign(a.cid, a.id); auditRender(); await p1; auditRender(); return; }
