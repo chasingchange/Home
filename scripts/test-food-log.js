@@ -62,5 +62,28 @@ eq('merge: old days kept, new win, same counted', [Object.keys(m1.data.days).len
 const tot = (k) => F.mergeDays({ days: { '2026-12-01': [E1('Rice', 200), E1('Beans', 100)] } }, { days: { '2026-12-01': [{ m: '', f: '', k, p: 20, c: null, t: null, b: null }] } });
 eq('merge: a matching bare total keeps the foods', [tot(301).same, tot(301).data.days['2026-12-01'].length], [1, 2]);
 eq('merge: a different total is new', [tot(900).updated, tot(900).data.days['2026-12-01'].length], [1, 1]);
+
+// Top foods and overeating patterns: 4 weeks from Mon 2026-11-02, pizza on Saturdays.
+const E = (m, f, k, p, c, t) => ({ m, f, k, p, c, t, b: null });
+const wks = (sat, skip) => { const days = {}; for (let i = 0; i < 28; i++) { const d = new Date(Date.UTC(2026, 10, 2 + i)); if (skip && skip(d)) continue;
+  days[d.toISOString().slice(0, 10)] = [E('Lunch', 'Rice bowl', 1000, 60, 130, 25), E('Dinner', 'Salmon', 1000, 80, 40, 58)].concat(d.getUTCDay() === 6 ? sat : []); } return { days }; };
+const pat = (data, target, range) => F.patterns(data, F.analyze(data, range || 0), target);
+const ids = (p) => p.notes.map((n) => n.id);
+const pz = wks([E('Snacks', 'Pizza', 800, 20, 110, 30)]), pp = pat(pz);
+eq('patterns: Saturdays, meal, food and macro found', [pp.basis, pp.high.length, pp.rest.length, ids(pp), pp.notes[0].title], ['usual', 4, 24, ['week', 'meal', 'food', 'macro', 'dense'], 'Saturdays run high']);
+eq('patterns: culprit', pp.culprits, [{ name: 'Pizza', h: 4, r: 0, each: 800, more: 800 }]);
+eq('patterns: target used when it splits the days', [pat(pz, 2100).basis, pat(pz, 2100).notes[0].title], ['target', '4 of 28 days went well over your target']);
+eq('patterns: every day over target falls back to usual', [pat(pz, 1500).basis, pat(pz, 1500).high.length], ['usual', 4]);
+eq('patterns: steady eating finds nothing', [ids(pat(wks([]))), pat(wks([])).high.length], [[], 0]);
+eq('patterns: too few days', [pat(pz, 0, 5).days, ids(pat(pz, 0, 5))], [5, []]);
+eq('patterns: missing weekends', ids(pat(wks([], (d) => d.getUTCDay() % 6 === 0))), ['gaps']);
+const half = wks([]); half.days['2026-11-04'] = [E('Lunch', 'Apple', 90, 0, 24, 0)];
+eq('patterns: half-logged day left out', [pat(half).partial, pat(half).days], [1, 27]);
+const bare = wks([]); Object.keys(bare.days).forEach((d, i) => { bare.days[d] = [E('', '', i % 7 === 5 ? 3000 : 2000, null, null, null)]; });
+eq('patterns: totals only', [ids(pat(bare)), pat(bare).meals, pat(bare).culprits, pat(bare).top[0].foods], [['week'], [], [], []]);
+const reb = wks([]); Object.keys(reb.days).forEach((d, i) => { if (i % 5 < 2) reb.days[d] = [E('', '', i % 5 ? 2800 : 1400, null, null, null)]; });
+eq('patterns: light day then big day', ids(pat(reb)).includes('rebound'), true);
+const top = (key) => F.topFoods(F.analyze(pz, 0), key, 2).map((f) => [f.name, f.n, f.v, Math.round(f.share * 100)]);
+eq('top foods: carbs and fat', [top('c'), top('t')], [[['Rice bowl', 28, 3640, 70], ['Salmon', 28, 1120, 22]], [['Salmon', 28, 1624, 66], ['Rice bowl', 28, 700, 29]]]);
 console.log(bad ? `\n${bad} failed` : '\nAll good.');
 process.exit(bad ? 1 : 0);

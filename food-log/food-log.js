@@ -832,6 +832,7 @@
     b: { label: 'Fiber', unit: 'g', color: '#2b8a3e' }
   };
   var KEYS = ['k', 'p', 'c', 't', 'b'];
+  var FULL = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
   var toMs = function (d) { return Date.parse(d + 'T00:00:00Z'); };
   var toDay = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
   function fmtDay(d, o) {
@@ -870,9 +871,9 @@
       data.days[d].forEach(function (e) {
         if (e.m) meals[e.m] = (meals[e.m] || 0) + (e.k || 0);
         if (e.f) {
-          var fk = e.f.toLowerCase(), f = foods[fk] = foods[fk] || { name: e.f, n: 0, k: 0, p: null };
-          f.n++; f.k += e.k || 0;
-          if (e.p != null) f.p = (f.p || 0) + e.p;
+          var fk = e.f.toLowerCase(), f = foods[fk] = foods[fk] || { name: e.f, n: 0, k: null, p: null, c: null, t: null, b: null };
+          f.n++;
+          KEYS.forEach(function (key) { if (e[key] != null) f[key] = (f[key] || 0) + e[key]; });
         }
       });
     });
@@ -888,6 +889,149 @@
       meals: Object.keys(meals).map(function (m) { return { label: m, v: meals[m] / logged.length }; }).sort(function (a, b) { return b.v - a.v; }),
       foods: Object.keys(foods).map(function (f) { return foods[f]; }).sort(function (a, b) { return b.k - a.k; })
     };
+  }
+
+  // The foods that add up to the most of one nutrient, with their share of it.
+  function topFoods(a, key, n) {
+    var all = a.totals.reduce(function (s, x) { return s + (x[key] || 0); }, 0);
+    return a.foods.filter(function (f) { return f[key] > 0; }).sort(function (x, y) { return y[key] - x[key]; }).slice(0, n)
+      .map(function (f) { return { name: f.name, n: f.n, v: f[key], share: all ? f[key] / all : 0 }; });
+  }
+
+  // Where overeating might happen: compares the high-calorie days with the rest.
+  // A high day is over the calorie target by more than 10%, or, without a target
+  // (or when nearly every day is on one side of it), 15% over a usual day.
+  // Days under half a usual day look half logged, so they're left out.
+  var MIN_DAYS = 7, MIN_SIDE = 3;
+  function list(names) {
+    return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+  function median(arr) {
+    var a = arr.slice().sort(function (x, y) { return x - y; }), m = a.length >> 1;
+    return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : 0;
+  }
+  function patterns(data, a, target) {
+    var withK = a.totals.filter(function (x) { return x.k > 0; });
+    var usual = median(withK.map(function (x) { return x.k; }));
+    var days = withK.filter(function (x) { return x.k >= usual / 2; });
+    var out = { usual: usual, target: target || 0, partial: withK.length - days.length, days: days.length, high: [], rest: [], notes: [], meals: [], culprits: [], top: [] };
+    if (days.length < MIN_DAYS) return out;
+
+    var split = function (line) {
+      out.line = line;
+      out.high = days.filter(function (x) { return x.k > line; });
+      out.rest = days.filter(function (x) { return x.k <= line; });
+      return out.high.length >= MIN_SIDE && out.rest.length >= MIN_SIDE;
+    };
+    out.basis = 'target';
+    var ok = target > 0 && split(target * 1.1);
+    if (!ok) { out.basis = 'usual'; ok = split(usual * 1.15); }
+    var avgOf = function (l, key) { return mean(l.map(function (x) { return x[key]; })); };
+    var note = function (id, title, text) { out.notes.push({ id: id, title: title, text: text }); };
+
+    if (target > 0) {
+      var over = days.filter(function (x) { return x.k > target * 1.1; });
+      if (over.length) note('over', over.length + ' of ' + days.length + ' days went well over your target',
+        'Those days averaged ' + n0(avgOf(over, 'k') - target) + ' calories above your ' + n0(target) + ' target.');
+    }
+
+    // Days of the week that run high.
+    var wk = a.weekday.map(function (w, i) {
+      var l = days.filter(function (x) { return (new Date(toMs(x.d)).getUTCDay() + 6) % 7 === i; });
+      return { label: FULL[w.label], n: l.length, k: avgOf(l, 'k'), l: l };
+    }).filter(function (w) { return w.n; });
+    var mid = median(wk.map(function (w) { return w.k; }));
+    var hot = wk.filter(function (w) { return w.n >= 2 && w.k >= mid * 1.12; });
+    if (hot.length && hot.length <= 3 && wk.length >= 5) {
+      var isHot = function (x) { return hot.some(function (w) { return w.l.indexOf(x) >= 0; }); };
+      var more = avgOf(days.filter(isHot), 'k') - avgOf(days.filter(function (x) { return !isHot(x); }), 'k');
+      note('week', list(hot.map(function (w) { return w.label + 's'; })) + ' run high',
+        'About ' + n0(more) + ' more calories than the rest of your week' + (hot.length > 1 ? ', each day.' : '.')
+        + (hot.length > 1 ? ' That adds up to around ' + n0(more * hot.length) + ' extra a week.' : ''));
+    }
+
+    if (ok) {
+      var H = out.high.length, R = out.rest.length, gap = avgOf(out.high, 'k') - avgOf(out.rest, 'k');
+      out.gap = gap;
+      var meals = {}, foods = {}, tagged = 0, entries = 0;
+      [[out.high, 'h'], [out.rest, 'r']].forEach(function (g) {
+        g[0].forEach(function (x) {
+          var seen = {};
+          data.days[x.d].forEach(function (e) {
+            entries++;
+            if (e.m) {
+              tagged++;
+              var m = meals[e.m] = meals[e.m] || { label: e.m, h: 0, r: 0 };
+              m[g[1]] += (e.k || 0) / g[0].length;
+            }
+            if (e.f) {
+              var id = e.f.toLowerCase(), f = foods[id] = foods[id] || { name: e.f, h: 0, r: 0, hk: 0, rk: 0, n: 0, k: 0 };
+              if (!seen[id]) { seen[id] = 1; f[g[1]]++; }
+              f[g[1] + 'k'] += e.k || 0; f.n++; f.k += e.k || 0;
+            }
+          });
+        });
+      });
+
+      // The meal that grows the most on high days.
+      if (tagged >= entries * 0.8) {
+        out.meals = Object.keys(meals).map(function (m) { var x = meals[m]; x.more = x.h - x.r; return x; })
+          .sort(function (x, y) { return y.more - x.more; });
+        if (out.meals.length < 2) out.meals = [];
+        var big = out.meals[0];
+        if (big && big.more >= gap * 0.35) note('meal', big.label + (/s$/i.test(big.label) ? ' are' : ' is') + ' where most of the extra comes in',
+          n0(big.h) + ' calories on high days, ' + n0(big.r) + ' on other days.');
+      }
+
+      // Foods that show up more on high days, by the calories they add to one.
+      out.culprits = Object.keys(foods).map(function (id) {
+        var f = foods[id];
+        return { name: f.name, h: f.h, r: f.r, each: f.k / f.n, more: f.hk / H - f.rk / R };
+      }).filter(function (f) { return f.h >= 2 && f.h / H >= 2 * f.r / R && f.more >= Math.max(25, gap * 0.05); })
+        .sort(function (x, y) { return y.more - x.more; }).slice(0, 6);
+      var c = out.culprits[0];
+      if (c) note('food', c.name + ' shows up most on high days',
+        'On ' + c.h + ' of ' + H + ' high days, and ' + (c.r ? c.r + ' of ' + R : 'none') + ' of the others. About ' + n0(c.each) + ' calories each time.');
+
+      // Which macro the extra calories are made of.
+      var mac = [['p', 4], ['c', 4], ['t', 9]].map(function (m) {
+        var h = avgOf(out.high, m[0]), r = avgOf(out.rest, m[0]);
+        return h == null || r == null ? null : { key: m[0], g: h - r, k: (h - r) * m[1] };
+      });
+      if (mac.every(Boolean)) {
+        var up = mac.reduce(function (s, m) { return s + Math.max(0, m.k); }, 0);
+        mac.sort(function (x, y) { return y.k - x.k; });
+        if (up && mac[0].k / up >= 0.45) note('macro', 'The extra is mostly ' + METRICS[mac[0].key].label.toLowerCase(),
+          'High days have about ' + n0(mac[0].g) + ' g more ' + METRICS[mac[0].key].label.toLowerCase() + ', which is ' + Math.round(mac[0].k / up * 100) + '% of the extra calories.');
+      }
+
+      out.top = out.high.slice().sort(function (x, y) { return y.k - x.k; }).slice(0, 5).map(function (x) {
+        return { d: x.d, k: x.k, over: x.k - (out.basis === 'target' ? target : usual),
+          foods: data.days[x.d].filter(function (e) { return e.f && e.k; }).sort(function (p, q) { return q.k - p.k; }).slice(0, 3) };
+      });
+    }
+
+    // Eating very little one day, then a lot the next.
+    var byDay = {}, base = target || usual;
+    days.forEach(function (x) { byDay[x.d] = x; });
+    var after = days.filter(function (x) { return x.k < base * 0.8; }).map(function (x) { return byDay[toDay(toMs(x.d) + MS_DAY)]; }).filter(Boolean);
+    var others = days.filter(function (x) { return after.indexOf(x) < 0; });
+    if (after.length >= 3 && others.length >= 3 && avgOf(after, 'k') >= avgOf(others, 'k') * 1.1) note('rebound', 'Light days are often followed by big ones',
+      'The day after eating well under ' + (target ? 'target' : 'your usual') + ' averages ' + n0(avgOf(after, 'k')) + ' calories, against ' + n0(avgOf(others, 'k')) + ' on other days. Eating a bit more on light days may help.');
+
+    // Lots of calories, not much protein: easy to overeat.
+    var dense = a.foods.filter(function (f) { return f.n >= 3 && f.p != null && f.k / f.n >= usual * 0.1 && f.p * 4 < f.k * 0.12; }).slice(0, 3);
+    if (dense.length) note('dense', 'Big on calories, light on protein',
+      list(dense.map(function (f) { return f.name + ' (' + n0(f.k / f.n) + ')'; })) + '. Easy to go over on, so the portion is worth a look.');
+
+    // Gaps can hide the biggest days.
+    var have = {}, missing = [];
+    a.totals.forEach(function (x) { have[x.d] = 1; });
+    for (var ms = toMs(a.start); ms <= toMs(a.end); ms += MS_DAY) if (!have[toDay(ms)]) missing.push(new Date(ms).getUTCDay());
+    var we = missing.filter(function (w) { return w === 0 || w === 6; }).length;
+    if (we >= 3 && we >= missing.length / 2) note('gaps', we + ' of your ' + missing.length + ' unlogged days are weekends',
+      'Big days often go unlogged, so weekends may run higher than these charts show.');
+    return out;
   }
 
   // One bar per day, or per week / month (averaged) when days won't fit.
@@ -964,6 +1108,40 @@
         + (key === 'b' ? '' : '<span class="fd-tile-n">' + note + '</span>') + '</div>';
     }
 
+    // Where overeating might happen: the findings, then what they're based on.
+    function insights(a) {
+      if (a.avg.k == null) return '';
+      var p = patterns(st.data, a, st.targets.k), split = p.high.length >= MIN_SIDE && p.rest.length >= MIN_SIDE;
+      var sub = p.days < MIN_DAYS ? 'This needs at least ' + MIN_DAYS + ' full days of calories. Pick a longer range or log a few more days.'
+        : !split ? (p.high.length ? 'Only ' + p.high.length + (p.high.length === 1 ? ' day stands' : ' days stand') + ' out as high here, too few to compare with the rest.' : 'No days stand out as high here. Your calories are steady.')
+          : 'Compares your ' + p.high.length + ' high days with the other ' + p.rest.length + '. A high day is over ' + n0(p.line) + ' calories, '
+            + (p.basis === 'target' ? '10% above your target.' : '15% above your usual day.');
+      if (p.partial) sub += ' ' + p.partial + (p.partial === 1 ? ' day looks' : ' days look') + ' only partly logged, so ' + (p.partial === 1 ? 'it’s' : 'they’re') + ' left out.';
+      var html = card('Where overeating might happen', sub, p.notes.length ? '<ul class="fd-notes">' + p.notes.map(function (n) {
+        return '<li><b>' + esc(n.title) + '</b><span>' + esc(n.text) + '</span></li>';
+      }).join('') + '</ul><p class="fd-foot">These are patterns in what was logged, not proof of a cause.</p>' : '', 'fd-wide fd-over');
+      if (!split) return html;
+      if (p.culprits.length) {
+        html += card('Likely culprits', 'Foods you have more often on high days.', '<div class="fd-scroll"><table id="fdCulprits"><thead><tr><th>Food</th><th>High days</th><th>Other days</th><th>Calories each</th></tr></thead><tbody>'
+          + p.culprits.map(function (f) {
+            return '<tr><td>' + esc(f.name) + '</td><td>' + f.h + ' of ' + p.high.length + '</td><td>' + f.r + ' of ' + p.rest.length + '</td><td>' + n0(f.each) + '</td></tr>';
+          }).join('') + '</tbody></table></div>');
+      }
+      if (p.meals.length) {
+        var shown = p.meals.slice(0, 6), mx = Math.max.apply(null, shown.map(function (m) { return Math.max(m.h, m.r); })) || 1;
+        html += card('Which meals grow', 'Average calories, biggest jump first.', '<div class="fd-key"><span><i></i>High days</span><span><i class="is-rest"></i>Other days</span></div><div class="fd-vs" id="fdVs">'
+          + shown.map(function (m) {
+            var d = Math.round(m.more);
+            return '<div><p><span>' + esc(m.label) + '</span><b>' + (d > 0 ? '+' : d < 0 ? '−' : '') + n0(Math.abs(d)) + '</b></p>'
+              + [['', m.h], ['is-rest', m.r]].map(function (r) { return '<em><i class="' + r[0] + '" style="width:' + r[1] / mx * 82 + '%"></i><small>' + n0(r[1]) + '</small></em>'; }).join('') + '</div>';
+          }).join('') + '</div>');
+      }
+      return html + card('Your highest days', 'And the biggest foods on each.', '<ul class="fd-top" id="fdTop">' + p.top.map(function (x) {
+        return '<li><span>' + fmtDay(x.d, { weekday: 'short', month: 'short', day: 'numeric' }) + '<small>' + esc(x.foods.map(function (f) { return f.f + ' (' + n0(f.k) + ')'; }).join(', ')) + '</small></span><b>' + n0(x.k)
+          + '<small>' + n0(x.over) + ' over ' + (p.basis === 'target' ? 'target' : 'usual') + '</small></b></li>';
+      }).join('') + '</ul>');
+    }
+
     function render() {
       tip.hidden = true;
       if (!st.data || !Object.keys(st.data.days).length) {
@@ -984,7 +1162,7 @@
         + fmtDay(a.start, { month: 'short', day: 'numeric', year: 'numeric' }) + ' – ' + fmtDay(a.end, { month: 'short', day: 'numeric', year: 'numeric' })
         + ' · ' + a.totals.length + ' of ' + a.span + ' days logged. Averages only count logged days.</p>'
         + '<div class="fd-tiles" id="fdTiles">' + KEYS.map(function (key) { return tile(a, key); }).join('') + '</div>'
-        + '<div class="fd-grid2">' + card('<span id="fdMainT"></span>', '', '<div class="fd-chart" id="fdMain"></div>', 'fd-wide');
+        + '<div class="fd-grid2">' + card('<span id="fdMainT"></span>', '', '<div class="fd-chart" id="fdMain"></div>', 'fd-wide') + insights(a);
 
       var mk = [['p', 4], ['c', 4], ['t', 9]].map(function (x) { return { key: x[0], v: (a.avg[x[0]] || 0) * x[1] }; });
       var mt = mk.reduce(function (s, x) { return s + x.v; }, 0);
@@ -1003,8 +1181,14 @@
         }).join('') + '</div>');
       }
       if (a.foods.length) {
-        html += card('Top foods', 'The foods that add up to the most calories.', '<div class="fd-scroll"><table id="fdFoods"><thead><tr><th>Food</th><th>Times</th><th>Calories</th><th>Protein</th></tr></thead><tbody>'
-          + a.foods.slice(0, 10).map(function (f) { return '<tr><td>' + esc(f.name) + '</td><td>' + f.n + '</td><td>' + n0(f.k) + '</td><td>' + val(f.p, 'p') + '</td></tr>'; }).join('') + '</tbody></table></div>');
+        html += card('Top foods', 'What adds up to the most over these dates, and its share of the total.', '<div class="fd-tops" id="fdFoods">'
+          + ['k', 'c', 't', 'p'].map(function (key) {
+            var top = topFoods(a, key, 8), max = top.length && top[0].v;
+            return !top.length ? '' : '<div><h4 class="fd-h4"><i style="background:' + METRICS[key].color + '"></i>' + METRICS[key].label + '</h4><ol>' + top.map(function (f) {
+              return '<li><span>' + esc(f.name) + ' <small>×' + f.n + '</small></span><b>' + val(f.v, key) + '<small>' + (f.share < 0.01 ? '<1' : Math.round(f.share * 100)) + '%</small></b>'
+                + '<em><i style="width:' + f.v / max * 100 + '%;background:' + METRICS[key].color + '"></i></em></li>';
+            }).join('') + '</ol></div>';
+          }).join('') + '</div>', 'fd-wide');
       }
       html += '</div><details class="fl-card fd-days" id="fdDays"><summary>Every day as a table</summary><div class="fd-scroll"><table><thead><tr><th>Day</th>'
         + KEYS.map(function (key) { return '<th>' + METRICS[key].label + '</th>'; }).join('') + '</tr></thead><tbody>'
@@ -1094,5 +1278,5 @@
     return { v: 1, days: days };
   }
 
-  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, mergeDays: mergeDays, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
+  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, mergeDays: mergeDays, importMessage: importMessage, analyze: analyze, patterns: patterns, topFoods: topFoods, mount: mount, sample: sample, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
