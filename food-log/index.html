@@ -24,7 +24,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-tool-sync.js"></script>
-    <script src="food-log.js?v=20261222c"></script>
+    <script src="../shared-sheet-import.js?v=20261222a"></script>
+    <script src="food-log.js?v=20261222d"></script>
 
     <style>
       body.cc-page {
@@ -142,10 +143,10 @@
           <h2 class="fl-card-title">Upload your food log</h2>
           <p class="fl-card-sub">Upload a newer export any time. It updates the days it covers and keeps the rest.</p>
           <label class="fl-drop" id="flDrop">
-            <b>Drop your PDF or CSV here</b>
-            <small>MyFitnessPal · Cronometer · Lose It! · most food logs with dates and calories</small>
+            <b>Drop your PDF, Excel or CSV here</b>
+            <small>MyFitnessPal · Cronometer · Lose It! · almost any food log with calories or macros</small>
             <span class="fl-drop-btn">Choose file</span>
-            <input type="file" id="flFile" class="fl-file" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv" multiple />
+            <input type="file" id="flFile" class="fl-file" accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,.xlsm,.xlsb,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple />
           </label>
           <p class="fl-msg" id="flMsg" role="status"></p>
 
@@ -154,6 +155,7 @@
             <li><span><b>MyFitnessPal:</b> on the website, open your Food diary, scroll down and choose <b>View Full Report (Printable)</b>. Pick your dates, then print it and save as PDF.</span></li>
             <li><span><b>Cronometer:</b> on the website, open your account’s Export Data and choose Food &amp; Recipe Entries (servings) for a CSV.</span></li>
             <li><span><b>Lose It!:</b> on the website, export your data as a spreadsheet and upload the food log CSV.</span></li>
+            <li><span><b>Your own Excel sheet:</b> name the columns in a row at the top: Date and Calories, plus Meal, Food, Protein, Carbs, Fat and Fiber if you have them.</span></li>
           </ul>
         </section>
 
@@ -225,9 +227,11 @@
           let bad = false, check = false, added = false, stored = true;
           for (const f of files) {
             msg("Reading " + f.name + "…");
-            const res = await CCFoodLog.readFile(f);
+            const res = await CCFoodLog.readFile(f, msg);
             if (res.error) bad = true;
-            else { data = CCFoodLog.merge(data, res); added = true; if (res.off && res.off.length) check = true; }
+            else if (res.guessed && res.guessed !== "year" && data && Object.keys(res.days).some((d) => data.days[d])
+              && !confirm(`“${f.name}” doesn’t say its exact dates. ${CCFoodLog.importMessage({ days: res.days, entries: res.entries, guessed: res.guessed })}\n\nThat replaces days you already have. Add it anyway?`)) { bad = true; notes.push(f.name + " wasn’t added."); continue; }
+            else { data = CCFoodLog.merge(data, res); added = true; if ((res.off && res.off.length) || res.guessed || res.columns || res.ocr) check = true; }
             notes.push((files.length > 1 ? f.name + ": " : "") + CCFoodLog.importMessage(res));
           }
           if (added) {

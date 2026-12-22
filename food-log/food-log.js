@@ -1,9 +1,11 @@
-// The Food Log (/food-log/). Reads a food-diary CSV and charts it.
+// The Food Log (/food-log/). Reads a food diary (PDF, CSV or Excel) and charts it.
 // Exposes window.CCFoodLog:
 //
 //   CCFoodLog.parse(text) → { days, entries, skipped, source, error? }
 //     Reads MyFitnessPal, Cronometer (servings or daily summary) and Lose It!
 //     exports, or any CSV with a date and calories (or macros) column.
+//   CCFoodLog.parseSheets(sheets) → the same shape, plus { overlap: days found on two tabs }
+//     sheets: [[[cell, …], …]] — each Excel tab's rows, numbers and dates left raw.
 //   CCFoodLog.parsePdf(pages) → the same shape, plus { off: days that don't add up }
 //     pages: [[{ s, x, y, w, h }]] — each page's pieces of text, y growing down.
 //     Reads a printed diary: a date heading, then a table of foods.
@@ -59,6 +61,7 @@
     return rows;
   }
   function num(raw, decimalComma) {
+    if (typeof raw === 'number') return isFinite(raw) ? raw : null;
     var s = String(raw == null ? '' : raw).trim();
     if (decimalComma && s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
     var v = parseFloat(s.replace(/[^0-9.\-]/g, ''));
@@ -72,6 +75,8 @@
   var SLASH = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/;
   // The day as written in the file, with no time-zone shift.
   function dayOf(raw, dayFirst) {
+    // Excel keeps a date as days since 1899-12-30 (this range is 1954–2119).
+    if (typeof raw === 'number') return raw >= 20000 && raw < 80000 ? new Date((Math.floor(raw) - 25569) * MS_DAY).toISOString().slice(0, 10) : null;
     var s = String(raw || '').trim(), m;
     if ((m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/))) return ymd(+m[1], +m[2], +m[3]);
     if ((m = s.match(SLASH))) {
@@ -110,28 +115,89 @@
     text = String(text || '').replace(/^\uFEFF/, '');
     var first = text.split(/\r?\n/, 1)[0] || '';
     var delim = [',', ';', '\t'].sort(function (a, b) { return first.split(b).length - first.split(a).length; })[0];
-    var rows = splitRows(text, delim);
-    if (rows.length < 2) return { error: 'empty' };
-    var h = rows[0].map(norm), ix = {};
+    return parseRows(splitRows(text, delim), delim === ';', false);
+  }
+
+  // Header cells → column numbers, or null without a date and a nutrient.
+  function headerCols(row) {
+    var h = row.map(norm), ix = {};
     Object.keys(COLS).forEach(function (key) { ix[key] = findCol(h, COLS[key]); });
-    if (ix.date === -1 || (ix.k === -1 && ix.kj === -1 && ix.p === -1 && ix.c === -1 && ix.t === -1)) return { error: 'columns' };
+    return ix.date === -1 || (ix.k === -1 && ix.kj === -1 && ix.p === -1 && ix.c === -1 && ix.t === -1) ? null : ix;
+  }
+  // Exactly "Total", so the yogurt brand "Total 0%" still counts as a food.
+  var SUMROW = /^((daily|day|grand|weekly|week|meal) )?((sub ?)?totals?|averages?|goals?|targets?|remaining)$/;
+
+  // sheet: an Excel tab, often made by hand. The date or meal may be written
+  // once (or merged) above several foods, and total rows may sit among them.
+  function parseRows(rows, dc, sheet) {
+    if (rows.length < 2) return { error: 'empty' };
+    var ix = null, top = 0;
+    for (; top < Math.min(rows.length, 20) && !ix; top++) ix = headerCols(rows[top]);
+    if (!ix) return { error: 'columns' };
 
     // 13/02/2026 can only be day-first; one such date settles the whole file.
-    var body = rows.slice(1);
+    var body = rows.slice(top);
     var dayFirst = body.some(function (r) { var m = String(r[ix.date] || '').trim().match(SLASH); return m && +m[1] > 12; });
-    var dc = delim === ';';
-    var days = {}, entries = 0, skipped = 0;
+    var days = {}, entries = 0, skipped = 0, lastDay = null, lastMeal = '';
     body.forEach(function (r) {
       function get(key) { return ix[key] === -1 ? null : num(r[ix[key]], dc); }
       function str(key) { return ix[key] === -1 ? '' : String(r[ix[key]] || '').trim(); }
       if (/^(true|yes|1)$/i.test(str('deleted')) || /^exercise$/i.test(str('meal'))) return;
-      var d = dayOf(str('date'), dayFirst);
+      var d = dayOf(r[ix.date], dayFirst), meal = str('meal');
+      if (sheet) {
+        if ([str('date'), meal, str('food')].some(function (x) { return SUMROW.test(norm(x)); })) return;
+        if (!d && !str('date')) d = lastDay;
+        if (d !== lastDay) lastMeal = '';
+        lastDay = d;
+        meal = lastMeal = meal || lastMeal;
+        if (['k', 'kj', 'p', 'c', 't'].every(function (key) { return get(key) == null; })) return;
+      }
       if (!d) { skipped++; return; }
-      var e = { m: str('meal'), f: str('food'), k: get('k'), p: get('p'), c: get('c'), t: get('t'), b: get('b') };
+      var e = { m: meal, f: str('food'), k: get('k'), p: get('p'), c: get('c'), t: get('t'), b: get('b') };
       if (addEntry(days, d, e, get('kj'))) entries++;
     });
     if (!entries) return { error: 'norows' };
     return { days: days, entries: entries, skipped: skipped };
+  }
+
+  // ─── Excel workbooks ─────────────────────────────────────────────────────
+  // Every tab with a food table is read (one per week or month is common).
+  // A day on two tabs, such as a food list and a daily summary, is counted
+  // once, from the tab with more rows for it.
+  function parseSheets(sheets) {
+    var days = {}, skipped = 0, overlap = {}, errors = [], read = 0;
+    sheets.forEach(function (rows) {
+      var res = parseRows(rows, false, true);
+      if (res.error) { errors.push(res.error); return; }
+      read++; skipped += res.skipped;
+      Object.keys(res.days).forEach(function (d) {
+        if (days[d]) overlap[d] = true;
+        if (!days[d] || res.days[d].length > days[d].length) days[d] = res.days[d];
+      });
+    });
+    if (!read) return { error: ['norows', 'columns'].filter(function (e) { return errors.indexOf(e) !== -1; })[0] || 'empty' };
+    var entries = Object.keys(days).reduce(function (n, d) { return n + days[d].length; }, 0);
+    return { days: days, entries: entries, skipped: skipped, overlap: Object.keys(overlap).sort() };
+  }
+  var EXCEL = /\.(xlsx|xlsm|xlsb|xls)$/i;
+  // SheetJS comes through shared-sheet-import.js, which loads it on first use.
+  function readExcel(file) {
+    return root.CCSheet.loadXlsx().then(function (X) {
+      return file.arrayBuffer().then(function (buf) {
+        var wb = X.read(buf, { type: 'array' });
+        var shift = wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904 ? 1462 : 0; // old Mac workbooks count from 1904
+        return parseSheets(wb.SheetNames.map(function (name) {
+          var rows = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: true, blankrows: false });
+          if (!shift) return rows;
+          var ix = null;
+          return rows.map(function (r) {
+            if (!ix) { ix = headerCols(r); return r; }
+            if (typeof r[ix.date] === 'number') r[ix.date] += shift;
+            return r;
+          });
+        }));
+      }).catch(function (e) { return { error: /password/i.test(e && e.message) ? 'xllocked' : 'xlbad' }; });
+    }, function () { return { error: 'xllib' }; });
   }
 
   // ─── PDF diaries ─────────────────────────────────────────────────────────
@@ -182,18 +248,33 @@
     return hits >= 2 || (hits && /^(foods?|food name|item|description)\b/i.test(row.text)) ? { cols: cols, hasDate: hasDate } : null;
   }
 
-  function parsePdf(pages) {
+  // The neat-table reader first; when the PDF isn't laid out that way, the
+  // looser date finder, then the line-by-line reader.
+  // ref: the file's own day, used when the PDF names no year or no date.
+  function parsePdf(pages, ref) {
     var pageRows = pages.map(pdfRows);
     if (!pageRows.some(function (r) { return r.length; })) return { error: 'scan' };
+    var res = readTables(pageRows);
+    if (!res.error) return res;
+    var dating = findDates(pageRows, ref || new Date().toISOString().slice(0, 10));
+    if (res.error === 'pdfdate') {
+      res = readTables(dating.pages, dating);
+      if (!res.error) { res.guessed = dating.guessed; return res; }
+    }
+    return readLines(dating);
+  }
+
+  function readTables(pageRows, dating) {
     var dayFirst = pageRows.some(function (rows) {
-      return rows.some(function (r) { var m = (headingDate(r.text) || r.cells[0].s).match(SLASH); return m && +m[1] > 12; });
+      return rows.some(function (r) { var m = (headingDate(r.text) || (r.cells[0] || { s: '' }).s).match(SLASH); return m && +m[1] > 12; });
     });
-    var days = {}, entries = 0, table = null, sawTable = false, day = null, meal = '', off = {}, mealK = 0, dayK = {};
+    var days = {}, entries = 0, table = null, sawTable = false, day = dating ? dating.start : null, meal = '', off = {}, mealK = 0, dayK = {};
     pageRows.forEach(function (rows) {
       var above = null, last = null; // a name line waiting for its numbers; the last food, for a name that wraps
       rows.forEach(function (row) {
-        var hd = headingDate(row.text);
-        if (hd) { day = dayOf(hd, dayFirst); meal = ''; mealK = 0; above = last = null; return; }
+        var hd = dating ? row.day : headingDate(row.text);
+        if (hd) { day = dating ? hd : dayOf(hd, dayFirst); meal = ''; mealK = 0; above = last = null; if (!dating) return; }
+        if (!row.cells.length) return;
         var h = pdfHeader(row);
         if (h) { table = h === 'exercise' ? null : h; sawTable = sawTable || !!table; above = last = null; return; }
         if (!table) return;
@@ -246,6 +327,342 @@
     return { days: days, entries: entries, skipped: 0, off: Object.keys(off).sort() };
   }
 
+  // ─── PDFs with no neat table ─────────────────────────────────────────────
+  var MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  var WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  var MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+  var WDAY = '(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?';
+  var PRE = '(?:\\b' + WDAY + '\\.?,?\\s+)?';
+  // Each: pattern, then its match → [year or null, month, day].
+  var DATES = [
+    [new RegExp(PRE + '\\b' + MON + '\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b', 'ig'), function (m) { return [+m[4], mon(m[2]), +m[3]]; }],
+    [new RegExp(PRE + '\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+' + MON + ',?\\s+(\\d{4})\\b', 'ig'), function (m) { return [+m[4], mon(m[3]), +m[2]]; }],
+    [/\b(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/g, function (m) { return [+m[1], +m[2], +m[3]]; }],
+    [new RegExp(PRE + '\\b(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{4}|\\d{2})\\b', 'ig'), function (m, df) {
+      var y = +m[4] < 100 ? 2000 + +m[4] : +m[4];
+      return df ? [y, +m[3], +m[2]] : [y, +m[2], +m[3]];
+    }]
+  ];
+  var SHORT = [ // no year; only trusted at the start of a line
+    [new RegExp('^' + PRE + MON + '\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\d.])', 'i'), function (m) { return [null, mon(m[2]), +m[3]]; }],
+    [new RegExp('^' + PRE + '(\\d{1,2})(?:st|nd|rd|th)?\\s+' + MON + '(?![a-z])', 'i'), function (m) { return [null, mon(m[3]), +m[2]]; }],
+    [new RegExp('^' + PRE + '(\\d{1,2})\\/(\\d{1,2})(?![\\/\\d])(?=\\s*(?:$|[:\\-–]))', 'i'), function (m, df) { return df ? [null, +m[3], +m[2]] : [null, +m[2], +m[3]]; }]
+  ];
+  function mon(x) { return MONTHS.indexOf(x.slice(0, 3).toLowerCase()) + 1; }
+  function addDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * MS_DAY).toISOString().slice(0, 10); }
+  function fullDates(text, dayFirst) {
+    var out = [];
+    DATES.forEach(function (p) {
+      p[0].lastIndex = 0;
+      for (var m; (m = p[0].exec(text));) {
+        var v = p[1](m, dayFirst), d = ymd(v[0], v[1], v[2]);
+        if (d && v[0] >= 1990 && v[0] < 2100) { out.push({ d: d, s: m[0] }); text = text.replace(m[0], ' '); p[0].lastIndex = 0; }
+      }
+    });
+    return out;
+  }
+  // The row without its date, cells included.
+  function without(row, s, day) {
+    var cells = row.cells.map(function (c) { return Object.assign({}, c, { s: c.s.replace(s, '').replace(/^[\s:,–-]+/, '').trim() }); })
+      .filter(function (c) { return c.s; });
+    var text = row.text.replace(s, '').replace(/^[\s:,–-]+/, '').trim();
+    if (/^((food|daily|nutrition|meal|my)\s*)*(diary|log|journal|report|summary|date|day|entry|entries|for|of|\s|:)*$/i.test(text)) { text = ''; cells = []; }
+    return Object.assign({}, row, { cells: cells, text: text, day: day });
+  }
+  // Marks the rows that start a new day. Tries, in order: full dates, dates
+  // with no year, weekday names, "Day 1"; else everything is the file's day.
+  // guessed says which of those had to be worked out from the file's own day.
+  function findDates(pages, ref) {
+    var all = [].concat.apply([], pages), stampDay = null;
+    var dayFirst = all.some(function (r) { return /(^|\s)(1[3-9]|2\d|3[01])[\/.\-](0?[1-9]|1[0-2])([\/.\-]\d{2,4})?(?![\d\/])/.test(r.text) && !/(^|\s)\d{1,2}\/(1[3-9]|2\d|3[01])\b/.test(r.text); });
+    function run(find) {
+      var n = 0, out = pages.map(function (rows) {
+        return rows.map(function (row, i) { var x = find(row, i === 0 || i === rows.length - 1); if (x && x.day) n++; return x || row; });
+      });
+      return n ? out : null;
+    }
+    function done(pagesOut, guessed) {
+      var ds = {};
+      pagesOut.forEach(function (rows) { rows.forEach(function (r) { if (r.day) ds[r.day] = 1; }); });
+      ds = Object.keys(ds);
+      return { pages: pagesOut, start: ds.length === 1 ? ds[0] : ds.length ? null : ref, guessed: guessed };
+    }
+    var out = run(function (row, edge) {
+      var f = fullDates(row.text, dayFirst);
+      if (!f.length) return null;
+      var stamp = /printed|generated|exported|created|https?:|page \d+ (of|\/)/i.test(row.text) || (edge && /\d{1,2}:\d{2}/.test(row.text) && !pairs(row.text).any);
+      if (stamp) { stampDay = f[0].d; return Object.assign({}, row, { cells: [], text: '' }); }
+      if (f.length > 1) return Object.assign({}, row, { cells: [], text: '' }); // "From … to …"
+      return without(row, f[0].s, f[0].d);
+    });
+    if (out) return done(out, null);
+    if (stampDay) ref = stampDay;
+    out = run(function (row) {
+      for (var i = 0; i < SHORT.length; i++) {
+        var m = row.text.match(SHORT[i][0]);
+        if (!m) continue;
+        var v = SHORT[i][1](m, dayFirst), y = +ref.slice(0, 4), d = ymd(y, v[1], v[2]);
+        if (!d || d > addDays(ref, 7)) d = ymd(y - 1, v[1], v[2]) || d;
+        if (d) return without(row, m[0], d);
+      }
+      return null;
+    });
+    if (out) return done(out, 'year');
+    // Weekdays and "Day 3": count back so the last one is the latest it can be.
+    var heads = [], wd = new RegExp('^' + WDAY + '\\s*(?:$|[:\\-–])', 'i');
+    all.forEach(function (r) { var m = r.text.match(wd); if (m) heads.push({ r: r, s: m[0], w: WEEK.indexOf(m[1].slice(0, 3).toLowerCase()) }); });
+    if (heads.length) {
+      var at = ref;
+      for (var i = heads.length - 1; i >= 0; i--) {
+        if (i < heads.length - 1 && heads[i].w === heads[i + 1].w) { heads[i].d = heads[i + 1].d; continue; }
+        if (i < heads.length - 1) at = addDays(at, -1);
+        while (new Date(at + 'T00:00:00Z').getUTCDay() !== heads[i].w) at = addDays(at, -1);
+        heads[i].d = at;
+      }
+      return done(run(function (row) { var h = heads.filter(function (x) { return x.r === row; })[0]; return h && without(row, h.s, h.d); }), 'weekday');
+    }
+    var dn = /^day\s*#?(\d{1,3})\b/i, max = 0;
+    all.forEach(function (r) { var m = r.text.match(dn); if (m) max = Math.max(max, +m[1]); });
+    out = max && run(function (row) { var m = row.text.match(dn); return m && without(row, m[0], addDays(ref, +m[1] - max)); });
+    if (out) return done(out, 'number');
+    return { pages: pages, start: ref, guessed: 'none' };
+  }
+
+  // Nutrient names next to numbers, either way round: "Protein: 30 g",
+  // "30g protein", "320 cal", "P 30 C 40 F 10". 'x' is a nutrient we don't
+  // chart; it still claims its number, so "Sat fat 2g" is never fat.
+  var LABELS = [
+    ['x', /^(calories from fat|(saturated|sat\.?|trans|poly\w*|mono\w*)[ -]?(unsaturated )?fats?|(added |total )?sugars?|sodium|salt|cholesterol|potassium|calcium|iron|vitamin \w+)(?![a-z])/i],
+    ['k', /^(total |energy )?(calories|calorie|kcals?|cals?|energy)(?![a-z])\.?/i],
+    ['kj', /^(kj|kilojoules)(?![a-z])/i],
+    ['p', /^(total )?(proteins?|prot|pro)(?![a-z])\.?/i],
+    ['c', /^(total |net )?(carbohydrates?|carbs?|cho)(?![a-z])\.?/i],
+    ['t', /^(total )?fats?(?![a-z])/i],
+    ['b', /^(dietary )?(fiber|fibre)(?![a-z])/i]
+  ];
+  var LETTER = { P: 'p', C: 'c', F: 't' };
+  function tokens(text) {
+    var out = [], i = 0, m;
+    while (i < text.length) {
+      var s = text.slice(i), prev = i ? text[i - 1] : ' ', wordStart = !/[a-z]/i.test(prev);
+      if ((m = s.match(/^[\s:=\-–—|,;()\[\]•·~*]+/))) { if (/[:=]/.test(m[0]) && out.length) out[out.length - 1].colon = true; i += m[0].length; continue; }
+      var t = null;
+      if (wordStart && !/\d/.test(prev) && (m = s.match(/^(\d[\d,]*(?:\.\d+)?|\.\d+)(?:\s?(g|gr|grams?)(?![a-z]))?/i))) {
+        var after = s.slice(m[0].length);
+        // Portions, percentages, fractions and words like "2x" aren't nutrients.
+        if (!m[2] && /^\s?(%|oz|ounces?|mg|mcg|ml|l\b|lbs?|kg|cups?|tbsp|tsp|slices?|pieces?|x\b|\/)/i.test(after)) {
+          var u = after.match(/^\s?(%|[a-z]+|\/\s?\d+)?/i); m = [m[0] + u[0]]; t = { x: 1 };
+        } else t = { n: num(m[1]), g: !!m[2] };
+      }
+      if (!t && wordStart || (!t && /\d/.test(prev))) {
+        for (var j = 0; j < LABELS.length && !t; j++) if ((m = s.match(LABELS[j][1]))) t = { l: LABELS[j][0] };
+        if (!t && (m = s.match(/^[PCF](?=\s*[:=]?\s*\d|\s*(?:$|[\s,;|\/)]))/))) t = { l: LETTER[m[0]], letter: true };
+      }
+      if (!t) { m = s.match(/^[a-z'’]+|^[^\s]/i) || [s[0]]; t = { x: 1 }; }
+      t.a = i; t.z = i + m[0].length; out.push(t); i = t.z;
+    }
+    return out;
+  }
+  // Text → { v: {k,p,c,t,b,kj}, name: what's left, any, labels, nums }
+  function pairs(text) {
+    text = text.replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*([ap]\.?m\b\.?)?/ig, ' ')
+      // "1,850 / 2,000 cal" is eaten / goal
+      .replace(/(\d[\d,.]*\s*(?:g|kcal|cal))\s*(?:\/|\bof\b)\s*\d[\d,.]*\s*(?:g|kcal|cal)(?![a-z])/ig, '$1 ')
+      .replace(/(\d[\d,]+(?:\.\d+)?)\s*(?:\/|\bof\b)\s*\d[\d,.]*(?=\s*(g|kcal|cal|carb|prot|fat|p\b|c\b|f\b|$))/ig, '$1 ');
+    var tk = tokens(text), v = {}, used = [], segs = [], seg = null;
+    tk.forEach(function (t, i) {
+      t.i = i;
+      if (t.x) { seg = null; return; }
+      var last = seg && seg[seg.length - 1];
+      // "Calories 320 kcal": the unit repeats the label
+      if (last && t.l === 'k' && last.n != null && seg.length > 1 && seg[seg.length - 2].l === 'k') { used.push(t); return; }
+      if (!last || (last.l && t.l) || (last.n != null && t.n != null)) segs.push(seg = []);
+      seg.push(t);
+    });
+    segs.forEach(function (g) {
+      if (g.length % 2) g = g.slice(1); // "2 Protein 30": the 2 belongs to the food
+      var many = g.length > 2, next = g.length && tk[g[g.length - 1].i + 1];
+      for (var i = 0; i + 1 < g.length; i += 2) {
+        var L = g[i].l ? g[i] : g[i + 1], N = g[i].l ? g[i + 1] : g[i], first = L === g[i];
+        var sure = L.l === 'k' || L.l === 'kj' || N.g || many || (first && (L.colon || !next || !next.x)) || (L.letter && L.a === N.z);
+        if (!sure || (L.letter && !many && !N.g && !L.colon && L.a !== N.z && N.a !== L.z)) continue;
+        used.push(L, N);
+        if (L.l !== 'x' && v[L.l] == null) v[L.l] = N.n;
+      }
+    });
+    var name = text.split('');
+    used.forEach(function (t) { for (var i = t.a; i < t.z; i++) name[i] = '\u0001'; });
+    name = name.join('').replace(/\u0001+/g, ' ').replace(/[(\[][\s,;:|\/+-]*[)\]]/g, ' ').replace(/\s+/g, ' ')
+      .replace(/(\s*[|,;:=@•·–—-]\s*)+$/, '').replace(/^[\s|,;:=•·–—*.-]+/, '').replace(/(\s*[,;|]\s*){2,}/g, ', ').trim();
+    if (!/[a-z0-9]/i.test(name)) name = '';
+    return { v: v, name: name, any: Object.keys(v).length > 0,
+      labels: tk.length && tk.every(function (t) { return t.l; }) ? tk : null, nums: tk.length && tk.every(function (t) { return t.n != null; }) ? tk : null };
+  }
+
+  var MEALPRE = /^(breakfast|lunch|dinner|supper|snacks?|brunch|(?:morning|afternoon|evening) snack|pre.?workout|post.?workout|meal ?\d+)\s*[:–-]\s*(.+)$/i;
+  var SUMNAME = /^(my |your )?((daily|day|days|day's|grand|meal|breakfast|lunch|dinner|snacks?) )*((sub)?totals?|summary|consumed|eaten|intake|food)( (for|of|the|day|daily|today|eaten|consumed|intake|nutrition|calories|macros))*$/i;
+  var NOTFOOD = /^(my |your |daily |calorie |macro )*(goals?|targets?|remaining|left|budget|exercise|burned|net|averages?|avg|bmr|tdee|steps|weight|water)\b(?! \w+ \w+)/i;
+
+  // Numbers in columns with no headings. Calories are about 4 × protein +
+  // 4 × carbs + 9 × fat, which finds the calorie and fat columns. Protein and
+  // carbs weigh the same, so those two follow the usual printed orders.
+  function guessColumns(rows) {
+    var by = {};
+    rows.forEach(function (r) { (by[r.nums.length] = by[r.nums.length] || []).push(r); });
+    var best = null;
+    Object.keys(by).forEach(function (n) {
+      var list = by[n]; n = +n;
+      if (n < 4 || n > 12 || list.length < 3) return;
+      for (var k = 0; k < n; k++) for (var t = 0; t < n; t++) for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
+        if (k === t || a === k || b === k || a === t || b === t) continue;
+        var errs = list.map(function (r) { var x = r.nums; return Math.abs(x[k] - 4 * x[a] - 4 * x[b] - 9 * x[t]) / Math.max(x[k], 40); }).sort(function (x, y) { return x - y; });
+        var e = errs[Math.floor(errs.length * 0.7)], big = list.filter(function (r) { return r.nums[k] >= 30; }).length;
+        if (e > 0.15 || big < list.length * 0.6) continue;
+        var spread = Math.max(k, t, a, b) - Math.min(k, t, a, b);
+        if (!best || list.length > best.list.length || (list.length === best.list.length && e + spread * 0.005 < best.e))
+          best = { e: e + spread * 0.005, list: list, ix: t > b ? { k: k, p: a, c: b, t: t } : { k: k, c: a, p: b, t: t } };
+      }
+    });
+    return best;
+  }
+
+  function readLines(dating) {
+    var items = [], day = dating.start, meal = '', words = 0, mentions = false, sampleLines = [], plain = [];
+    var valueFirst = null;
+    dating.pages.forEach(function (rows) {
+      var ps = rows.map(function (row) { return pairs(row.text); });
+      // A row of names beside a row of numbers ("Calories  Protein" / "1,850  120").
+      ps.forEach(function (p, i) {
+        if (!p.labels) return;
+        var up = ps[i - 1], dn = ps[i + 1], n = p.labels.length;
+        if (valueFirst == null) valueFirst = !!(up && up.nums && up.nums.length === n);
+        var q = valueFirst ? up : dn;
+        if (!q || !q.nums || q.nums.length !== n || q.taken) return;
+        q.taken = true;
+        p.labels.forEach(function (l, j) { if (l.l !== 'x' && p.v[l.l] == null) p.v[l.l] = q.nums[j].n; });
+        p.any = Object.keys(p.v).length > 0; p.name = '';
+      });
+      items.push({ page: true });
+      rows.forEach(function (row, i) {
+        var p = ps[i];
+        if (row.day) { day = row.day; meal = ''; items.push({ day: day }); }
+        if (!row.text || p.taken) return;
+        words++;
+        if (sampleLines.length < 3 && /[a-z]{3}/i.test(row.text)) sampleLines.push(row.text.slice(0, 60));
+        if (/calor|kcal/i.test(row.text)) mentions = true;
+        var name = p.any ? p.name : row.text.trim(), m;
+        if ((m = name.match(MEALPRE))) { meal = m[1]; name = m[2]; items.push({ meal: true }); }
+        var isMeal = MEAL.test(name);
+        if (isMeal) meal = name.replace(/:$/, '');
+        // For the no-headings reader: a name, then its trailing numbers.
+        var tail = [], cells = row.cells.slice(), c;
+        while ((c = cells[cells.length - 1]) && NUMCELL.test(c.s) && !/%|m?cg|iu/i.test(c.s)) { tail.unshift(num(c.s) || 0); cells.pop(); }
+        if (!tail.length && (m = name.match(/^(.*[a-z)].*?)[\s:=–.-]+(\d{2,4})$/i))) { tail = [+m[2]]; cells = [{ s: m[1] }]; }
+        var label = cells.map(function (x) { return x.s; }).join(' ').replace(/[\s:–.-]+$/, '');
+        if (tail.length && /[a-z]{2}/i.test(label) && !SUMNAME.test(label) && !TOTAL.test(label) && !NOTFOOD.test(label) && !MEAL.test(label)) plain.push({ d: day, m: meal, f: label.replace(MEALPRE, '$2'), nums: tail });
+        items.push({ d: day, m: meal, name: name, v: p.any ? p.v : null, isMeal: isMeal, row: row });
+      });
+    });
+
+    // Lines → foods, meal subtotals and day totals.
+    var foods = [], subs = [], totals = [], cur = null, pend = '';
+    function fits(e, v) { return Object.keys(v).every(function (k) { return e.v[k] == null; }); }
+    items.forEach(function (it) {
+      if (it.page) { pend = ''; return; }
+      if (it.day || it.meal) { cur = null; pend = ''; return; }
+      if (it.isMeal) {
+        pend = ''; cur = null;
+        if (it.v) subs.push(cur = { d: it.d, m: it.m, f: '', v: it.v });
+        return;
+      }
+      if (!it.v) {
+        cur = null;
+        if (SUMNAME.test(it.name) || NOTFOOD.test(it.name)) { cur = { d: it.d, v: {} }; if (SUMNAME.test(it.name)) totals.push(cur); pend = ''; }
+        else pend = it.name;
+        return;
+      }
+      if (NOTFOOD.test(it.name)) { cur = { v: {} }; pend = ''; return; }
+      if (SUMNAME.test(it.name)) { totals.push(cur = { d: it.d, v: it.v }); pend = ''; return; }
+      var name = it.name;
+      if (!name && cur && !pend && fits(cur, it.v)) { Object.assign(cur.v, it.v); return; }
+      if (pend && (!name || /^\d/.test(name) || !/[a-z]{3}/i.test(name))) name = pend + (name ? ', ' + name : '');
+      pend = '';
+      cur = { d: it.d, m: it.m, f: name, v: it.v };
+      if (!name && !foods.some(function (e) { return e.d === it.d; })) totals.push(cur);
+      else foods.push(cur);
+    });
+    function kcal(e) { var v = e.v; return v.k != null ? v.k : v.kj != null ? v.kj / 4.184 : (v.p || 0) * 4 + (v.c || 0) * 4 + (v.t || 0) * 9; }
+    // An unnamed line that equals everything above it is a total.
+    foods = foods.filter(function (e, i) {
+      if (e.f) return true;
+      var before = foods.slice(0, i).filter(function (x) { return x.d === e.d; });
+      var sumOf = function (l) { return l.reduce(function (n, x) { return n + kcal(x); }, 0); };
+      return ![before, before.filter(function (x) { return x.m === e.m; })].some(function (l) { return l.length > 1 && Math.abs(sumOf(l) - kcal(e)) <= Math.max(5, kcal(e) * 0.02); });
+    });
+
+    var columns = false, guess = guessColumns(plain);
+    if (guess && guess.list.length > foods.length) {
+      columns = true;
+      foods = guess.list.map(function (r) { var v = {}; Object.keys(guess.ix).forEach(function (k) { v[k] = r.nums[guess.ix[k]]; }); return { d: r.d, m: r.m, f: r.f, v: v }; });
+    } else if (mentions && !foods.length) {
+      // "Oatmeal … 300" in a log that talks about calories
+      var one = plain.filter(function (r) { return r.nums.length === 1 && r.nums[0] >= 5 && r.nums[0] <= 3000; });
+      if (one.length > 1) { columns = true; foods = one.map(function (r) { return { d: r.d, m: r.m, f: r.f, v: { k: r.nums[0] } }; }); }
+    }
+
+    var days = {}, entries = 0, skipped = 0, off = {};
+    function add(e) {
+      var o = { m: e.m || '', f: e.f || '' };
+      KEYS.forEach(function (k) { o[k] = e.v[k] == null ? null : e.v[k]; });
+      if (kcal(e) > 15000) return;
+      if (!e.d) { skipped++; return; }
+      if (addEntry(days, e.d, o, e.v.kj)) entries++;
+    }
+    foods.forEach(add);
+    // Subtotals count only where no foods were read under them.
+    subs.forEach(function (e) { if (!foods.some(function (x) { return x.d === e.d && x.m === e.m; })) add(e); });
+    totals.forEach(function (e) {
+      if (!e.d || !Object.keys(e.v).length) return;
+      if (!days[e.d]) { add(e); return; }
+      var got = days[e.d].reduce(function (n, x) { return n + x.k; }, 0);
+      if (days[e.d].some(function (x) { return x.f || x.m; }) && Math.abs(got - kcal(e)) > Math.max(5, kcal(e) * 0.02)) off[e.d] = true;
+    });
+    if (!entries) {
+      var seen = {};
+      dating.pages.forEach(function (rows) { rows.forEach(function (r) { if (r.day) seen[r.day] = 1; }); });
+      return skipped ? { error: 'pdfdate' } : { error: 'nonumbers', lines: words, dates: Object.keys(seen).length, sample: sampleLines };
+    }
+    return { days: days, entries: entries, skipped: skipped, off: Object.keys(off).sort(), loose: true, columns: columns, guessed: dating.guessed };
+  }
+
+  var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', tessLoading = null;
+  function tessLib() {
+    if (root.Tesseract) return Promise.resolve(root.Tesseract);
+    return tessLoading = tessLoading || new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = TESS;
+      s.onload = function () { ok(root.Tesseract); };
+      s.onerror = function () { tessLoading = null; fail(new Error('ocr')); };
+      document.head.appendChild(s);
+    });
+  }
+  // A page that's only a picture → its words, placed like PDF text.
+  function ocrPage(page) {
+    return tessLib().then(function (T) {
+      var size = page.getViewport({ scale: 1 }), scale = Math.min(4, 2000 / size.width), vp = page.getViewport({ scale: scale });
+      var c = document.createElement('canvas');
+      c.width = vp.width; c.height = vp.height;
+      return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { return T.recognize(c, 'eng'); }).then(function (res) {
+        var out = [];
+        (res.data.lines || []).forEach(function (l) {
+          var h = (l.bbox.y1 - l.bbox.y0) / scale, y = l.bbox.y0 / scale;
+          l.words.forEach(function (w) { out.push({ s: w.text, x: w.bbox.x0 / scale, y: y, w: (w.bbox.x1 - w.bbox.x0) / scale, h: h }); });
+        });
+        return out;
+      });
+    }).catch(function () { throw new Error('ocr'); });
+  }
+
   var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', pdfLoading = null;
   function pdfLib() {
     if (root.pdfjsLib) return Promise.resolve(root.pdfjsLib);
@@ -257,50 +674,76 @@
       document.head.appendChild(s);
     });
   }
-  function readPdf(file) {
+  // say(text): progress, for the slow job of reading pictures.
+  function readPdf(file, say) {
     return pdfLib().then(function (lib) {
       return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; }).then(function (doc) {
-        var pages = [], chain = Promise.resolve();
+        var pages = [], ocr = false, chain = Promise.resolve();
         for (var n = 1; n <= doc.numPages; n++) (function (n) {
           chain = chain.then(function () { return doc.getPage(n); }).then(function (page) {
             return page.getTextContent().then(function (tc) {
               var H = page.getViewport({ scale: 1 }).height;
-              pages.push(tc.items.map(function (it) {
+              var items = tc.items.map(function (it) {
                 var h = Math.abs(it.transform[3]) || it.height || 8;
                 return { s: it.str, x: it.transform[4], y: H - it.transform[5] - h, w: it.width, h: h };
-              }));
+              });
+              if (items.some(function (it) { return it.s.trim(); })) { pages.push(items); return; }
+              if (say) say('Page ' + n + ' of ' + doc.numPages + ' is a picture. Reading the words in it…');
+              return ocrPage(page).then(function (words) { ocr = ocr || words.length > 0; pages.push(words); });
             });
           });
         })(n);
-        return chain.then(function () { doc.destroy(); return parsePdf(pages); });
+        return chain.then(function () { doc.destroy();
+          var mod = new Date(file.lastModified || Date.now()), named = fullDates(String(file.name).replace(/_/g, ' '), false);
+          var res = parsePdf(pages, named.length ? named[named.length - 1].d : ymd(mod.getFullYear(), mod.getMonth() + 1, mod.getDate()));
+          if (ocr) res.ocr = true;
+          return res;
+        });
       });
     }).catch(function (e) {
-      return { error: e && e.message === 'load' ? 'pdflib' : e && e.name === 'PasswordException' ? 'pdflocked' : 'pdfbad' };
+      return { error: e && e.message === 'load' ? 'pdflib' : e && e.message === 'ocr' ? 'ocr' : e && e.name === 'PasswordException' ? 'pdflocked' : 'pdfbad' };
     });
   }
-  function readFile(file) {
-    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return readPdf(file);
+  function readFile(file, say) {
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return readPdf(file, say);
+    if (EXCEL.test(file.name)) return readExcel(file);
     return file.text().then(parse, function () { return { error: 'columns' }; });
   }
 
   var ERRORS = {
-    scan: 'That PDF is a picture with no text in it, so it can’t be read. Print the diary from the app’s website and save that as a PDF.',
-    pdftable: 'Couldn’t find a food table in that PDF. It needs columns like Calories, Carbs, Fat and Protein.',
-    pdfdate: 'Found a food table in that PDF, but no foods with a date. Check the diary’s dates show in the PDF.',
+    scan: 'Couldn’t find any words in that PDF, even reading it as a picture. A sharper copy may work.',
+    ocr: 'That PDF is a picture, and the picture reader didn’t load. Check your connection and try again.',
+    pdfdate: 'Found foods in that PDF, but couldn’t tell which day they belong to.',
     pdflib: 'Couldn’t load the PDF reader. Check your connection and try again.',
     pdflocked: 'That PDF has a password. Save a copy without one and try again.',
-    pdfbad: 'Couldn’t open that PDF.'
+    pdfbad: 'Couldn’t open that PDF.',
+    xllib: 'Couldn’t load the Excel reader. Check your connection and try again, or save the sheet as CSV.',
+    xllocked: 'That Excel file has a password. Save a copy without one and try again.',
+    xlbad: 'Couldn’t open that Excel file. Try saving it again as .xlsx or CSV.'
+  };
+  var GUESSED = {
+    year: 'The dates had no year, so they were set to {days}.',
+    weekday: 'It only named weekdays, so they were set to the latest matching dates: {days}.',
+    number: 'It only numbered the days, so they were set to {days}.',
+    none: 'It had no date, so it was all put on {days}.'
   };
   function importMessage(res) {
     if (ERRORS[res.error]) return ERRORS[res.error];
+    if (res.error === 'nonumbers') return 'Read that PDF (' + res.lines + (res.lines === 1 ? ' line' : ' lines') + (res.dates ? ', ' + res.dates + (res.dates === 1 ? ' date' : ' dates') : '') + '), but it has no calories or macros to chart.'
+      + (res.sample.length ? ' It says things like “' + res.sample.join('”, “') + '”.' : '');
     if (res.error === 'empty') return 'That file looks empty.';
-    if (res.error === 'columns') return 'Couldn’t find a date column and a calories or macros column. Check it’s the food or nutrition export, saved as CSV.';
+    if (res.error === 'columns') return 'Couldn’t find a date column and a calories or macros column. Check it’s the food or nutrition export, with the column names above the numbers.';
     if (res.error) return 'No food entries found in that file.';
     var n = Object.keys(res.days).length;
     return 'Added ' + n + (n === 1 ? ' day' : ' days') + ' (' + res.entries.toLocaleString() + (res.entries === 1 ? ' entry' : ' entries') + ').'
       + (res.skipped ? ' ' + res.skipped + ' rows had no readable date and were left out.' : '')
+      + (res.overlap && res.overlap.length ? ' ' + res.overlap.length + (res.overlap.length === 1 ? ' day was' : ' days were') + ' on more than one tab, so only the most detailed tab was counted.' : '')
       + (res.off && res.off.length ? ' Check ' + res.off.slice(0, 5).map(function (d) { return fmtDay(d); }).join(', ') + (res.off.length > 5 ? ' and ' + (res.off.length - 5) + ' more' : '')
-        + ': the foods don’t add up to the total printed in the PDF.' : '');
+        + ': the foods don’t add up to the total printed in the PDF.' : '')
+      + (res.guessed ? ' ' + GUESSED[res.guessed].replace('{days}', Object.keys(res.days).sort().filter(function (d, i, a) { return !i || i === a.length - 1; }).map(function (d) { return fmtDay(d); }).join(' to ')) : '')
+      + (res.columns ? ' The numbers had no labels, so what each one means was worked out. Check a day against your PDF.'
+        : res.ocr ? ' It was read from a picture, so check a day against your PDF.'
+          : res.loose ? ' There was no standard table, so it was read line by line. Give the numbers a quick look.' : '');
   }
 
   function merge(data, parsed) {
@@ -578,5 +1021,5 @@
     return { v: 1, days: days };
   }
 
-  root.CCFoodLog = { parse: parse, parsePdf: parsePdf, readFile: readFile, merge: merge, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
+  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
