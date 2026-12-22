@@ -28,7 +28,11 @@
 //       bucket (Notion's file links expire after an hour).
 //
 //   "Check In"  → the coach's side of that client's week
-//         📊 Client Canon (or Client)          → client_id (matched by name)
+//         Client Email                         → client_id (matched to the portal
+//                                                login email; checked first, so a
+//                                                client needs no Client Canon page)
+//         📊 Client Canon (or Client)          → client_id (matched by name, when
+//                                                Client Email is blank or unknown)
 //         Check-In Time (else created time)    → week_start (Monday, US Central)
 //         Wins                                 → client_checkin_coach_notes.wins
 //         Tyler's Notes                        → client_checkin_coach_notes.coach_objectives
@@ -339,14 +343,20 @@ async function importCheckIn(admin: any, page: Json, clients: Client[], overwrit
   }
   for (const u of prop(props, "Client")?.people ?? []) names.push(u.name ?? "", u.person?.email ?? "");
 
-  let client: Client | null = null;
-  for (const n of names.filter(Boolean)) {
-    const byEmail = clients.find((c) => c.names.includes("email:" + n.toLowerCase()));
-    client = byEmail ?? matchClient(clients, n);
-    if (client) break;
+  // The portal's own client list decides who this is: the weekly check-in run
+  // stamps each row with the calendar invitee's email. Emails only ever match
+  // exactly, so an unknown one can't land on someone else's check-in.
+  const clientByEmail = (e: string) => clients.find((c) => c.names.includes("email:" + e.trim().toLowerCase())) ?? null;
+  const email = text(prop(props, "Client Email"));
+  let client: Client | null = email ? clientByEmail(email) : null;
+  if (!client) {
+    for (const n of names.filter(Boolean)) {
+      client = clientByEmail(n) ?? matchClient(clients, n);
+      if (client) break;
+    }
   }
   if (!client) {
-    out.unmatched.push({ name: names.filter(Boolean)[0] || text(prop(props, "Solutions")) || "(no client set)", url: page.url ?? "" });
+    out.unmatched.push({ name: names.filter(Boolean)[0] || email || text(prop(props, "Solutions")) || "(no client set)", url: page.url ?? "" });
     return;
   }
 
