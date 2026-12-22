@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="/Logo.png" />
+    <link rel="apple-touch-icon" href="/Logo.png" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chasing Change — The Food Log</title>
+    <meta
+      name="description"
+      content="Chasing Change The Food Log: upload your MyFitnessPal, Cronometer or Lose It! export and see your calories, macros, meals and habits charted."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700;800&family=Raleway:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../shared.css" />
+    <link rel="stylesheet" href="food-log.css?v=20261222a" />
+    <script src="../shared-global-nav.js" defer></script>
+    <script src="../shared-global-footer.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="../shared-supabase-config.js"></script>
+    <script src="../shared-tool-sync.js"></script>
+    <script src="food-log.js?v=20261222c"></script>
+
+    <style>
+      body.cc-page {
+        margin: 0;
+        background: #eaeaee;
+        color: #071f35;
+        font-family: "Muli", "Mulish", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      [hidden] { display: none !important; }
+      .fl-page * { box-sizing: border-box; }
+
+      .fl-header { max-width: 1240px; margin: 0 auto; padding: 56px 44px 8px; }
+      .fl-h1 { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -0.03em; margin: 0; }
+      .fl-dots { display: flex; gap: 7px; margin: 22px 0 16px; }
+      .fl-dots span { width: 8px; height: 8px; border-radius: 999px; }
+      .fl-kicker {
+        display: flex; align-items: center; gap: 9px; margin: 0;
+        font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+        color: rgba(7, 31, 53, 0.45);
+      }
+      .fl-kicker span { width: 8px; height: 8px; border-radius: 999px; background: #77d770; }
+      .fl-lede { max-width: 640px; margin: 18px 0 0; font-size: 17px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
+
+      .fl-shell {
+        max-width: 1240px; margin: 0 auto; padding: 24px 44px 20px;
+        display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start;
+      }
+      .fl-card {
+        background: #fff; border: 1px solid rgba(7, 31, 53, 0.08); border-radius: 24px;
+        box-shadow: 0 18px 44px rgba(7, 31, 53, 0.07); padding: 28px 30px;
+      }
+      .fl-card-title { font-family: "Raleway", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.01em; margin: 0; }
+      .fl-card-sub { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: rgba(7, 31, 53, 0.55); }
+
+      .fl-drop {
+        margin-top: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+        min-height: 180px; padding: 28px 20px; border-radius: 20px; border: 2px dashed rgba(7, 31, 53, 0.18);
+        background: rgba(7, 31, 53, 0.02); cursor: pointer; transition: border-color 160ms ease, background 160ms ease;
+      }
+      .fl-drop:hover, .fl-drop.is-over { border-color: #071f35; background: rgba(42, 157, 240, 0.06); }
+      .fl-drop b { font-family: "Raleway", sans-serif; font-size: 18px; font-weight: 800; }
+      .fl-drop small { font-size: 13px; color: rgba(7, 31, 53, 0.5); }
+      .fl-drop-btn {
+        display: inline-flex; align-items: center; height: 44px; padding: 0 22px; border-radius: 22px;
+        background: #071f35; color: #fff; font-size: 15px; font-weight: 700;
+      }
+      .fl-unit { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: rgba(7, 31, 53, 0.6); }
+      .fl-unit select { height: 36px; border-radius: 10px; border: 1px solid rgba(7, 31, 53, 0.15); padding: 0 10px; font: inherit; color: #071f35; background: #fff; }
+      .fl-msg { margin: 14px 0 0; font-size: 14px; font-weight: 700; line-height: 1.5; min-height: 21px; }
+      .fl-msg.is-ok { color: #2b8a3e; }
+      .fl-msg.is-error { color: #c92a2a; }
+
+      .fl-steps { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; }
+      .fl-steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.55; color: rgba(7, 31, 53, 0.7); }
+      .fl-steps li::before {
+        content: counter(s); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px;
+        background: rgba(7, 31, 53, 0.07); color: #071f35; font-size: 12px; font-weight: 800;
+      }
+      .fl-steps b { color: #071f35; }
+
+      .fl-aside { display: flex; flex-direction: column; gap: 16px; }
+      .fl-side-kicker { margin: 0; font-family: "Raleway", sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(7, 31, 53, 0.45); }
+      .fl-side-note { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: rgba(7, 31, 53, 0.62); }
+      .fl-side-note a { color: #071f35; font-weight: 800; }
+      .fl-side-note.is-ok { color: #2b8a3e; font-weight: 700; }
+      .fl-side-note.is-error { color: #c92a2a; font-weight: 700; }
+      .fl-actions { margin-top: 16px; display: grid; gap: 10px; }
+      .fl-btn {
+        all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+        height: 46px; border-radius: 23px; background: #071f35; color: #fff; font-size: 15px; font-weight: 700; text-align: center; text-decoration: none;
+      }
+      .fl-btn--ghost { background: #fff; color: #071f35; border: 1px solid rgba(7, 31, 53, 0.14); }
+      .fl-btn--quiet { height: 36px; background: none; color: rgba(7, 31, 53, 0.55); font-size: 13px; }
+      .fl-btn--quiet:hover { color: #c92a2a; }
+      .fl-for { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: #071f35; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.45; }
+      .fl-for small { display: block; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+      .fl-picker:empty { display: none; }
+      .fl-picker { margin-bottom: 14px; }
+
+      .fl-results { max-width: 1240px; margin: 0 auto; padding: 4px 44px 100px; }
+
+      @media (max-width: 980px) {
+        .fl-shell { grid-template-columns: 1fr; padding: 20px 20px 16px; }
+        .fl-aside { position: static; }
+        .fl-header { padding: 40px 20px 8px; }
+        .fl-h1 { font-size: 40px; }
+        .fl-results { padding: 4px 20px 80px; }
+      }
+      @media (max-width: 640px) {
+        .fl-card { padding: 22px 18px; }
+        .fl-h1 { font-size: 34px; }
+        .fl-lede { font-size: 15px; }
+      }
+    </style>
+  </head>
+  <body class="cc-page">
+    <div class="fl-page">
+      <header class="fl-header">
+        <h1 class="fl-h1">The Food Log</h1>
+        <div class="fl-dots">
+          <span style="background:#77d770"></span>
+          <span style="background:#ffbd59"></span>
+          <span style="background:#2a9df0"></span>
+          <span style="background:#aa70d7"></span>
+          <span style="background:#f02348"></span>
+          <span style="background:#f58b1c"></span>
+        </div>
+        <p class="fl-kicker"><span></span>Body</p>
+        <p class="fl-lede">Upload the food log from your tracking app and see your calories, macros, meals and habits in one place.</p>
+      </header>
+
+      <div class="fl-shell">
+        <section class="fl-card">
+          <h2 class="fl-card-title">Upload your food log</h2>
+          <p class="fl-card-sub">Upload a newer export any time. It updates the days it covers and keeps the rest.</p>
+          <label class="fl-drop" id="flDrop">
+            <b>Drop your PDF or CSV here</b>
+            <small>MyFitnessPal · Cronometer · Lose It! · most food logs with dates and calories</small>
+            <span class="fl-drop-btn">Choose file</span>
+            <input type="file" id="flFile" class="fl-file" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv" multiple />
+          </label>
+          <p class="fl-msg" id="flMsg" role="status"></p>
+
+          <h3 class="fl-card-title" style="font-size:17px;margin-top:20px;">Where to find it</h3>
+          <ul class="fl-steps" id="flHow">
+            <li><span><b>MyFitnessPal:</b> on the website, open your Food diary, scroll down and choose <b>View Full Report (Printable)</b>. Pick your dates, then print it and save as PDF.</span></li>
+            <li><span><b>Cronometer:</b> on the website, open your account’s Export Data and choose Food &amp; Recipe Entries (servings) for a CSV.</span></li>
+            <li><span><b>Lose It!:</b> on the website, export your data as a spreadsheet and upload the food log CSV.</span></li>
+          </ul>
+        </section>
+
+        <aside class="fl-aside">
+          <section class="fl-card">
+            <p class="fl-side-kicker">Daily targets</p>
+            <div class="fl-targets" id="flTargets">
+              <label>Calories<input type="number" min="0" inputmode="numeric" data-t="k" /></label>
+              <label>Protein (g)<input type="number" min="0" inputmode="numeric" data-t="p" /></label>
+              <label>Carbs (g)<input type="number" min="0" inputmode="numeric" data-t="c" /></label>
+              <label>Fat (g)<input type="number" min="0" inputmode="numeric" data-t="t" /></label>
+            </div>
+            <p class="fl-side-note" id="flTargetNote">Not sure? Use the <a href="../macro/">Macro Calculator</a>.</p>
+          </section>
+          <section class="fl-card">
+            <p class="fl-side-kicker">Your data</p>
+            <p class="fl-side-note" id="flStatus"></p>
+            <div class="fl-actions">
+              <button type="button" class="fl-btn fl-btn--ghost" id="flSample">Try sample data</button>
+              <button type="button" class="fl-btn fl-btn--quiet" id="flClear" hidden>Remove my food log</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="fl-results"><div id="flView"></div></div>
+    </div>
+
+    <script>
+      (function () {
+        const $ = (s) => document.querySelector(s);
+        const LOCAL = "ccFoodLog.data.v1", TARGETS = "ccFoodLog.targets.v1";
+        const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+        const store = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); return true; } catch (e) { return false; } };
+
+        let data = read(LOCAL);
+        if (!data || !data.days) data = null;
+        let typed = read(TARGETS);   // targets typed here win over the profile's
+        let profile = null;
+        let sample = false;
+        const view = CCFoodLog.mount($("#flView"));
+        const inputs = [...document.querySelectorAll("[data-t]")];
+
+        function msg(text, kind) {
+          const el = $("#flMsg");
+          el.textContent = text;
+          el.classList.toggle("is-ok", kind === "ok");
+          el.classList.toggle("is-error", kind === "error");
+        }
+        function show() {
+          view.set({ data: sample ? CCFoodLog.sample() : data, sample, targets: typed || profile || {} });
+          const n = data ? Object.keys(data.days).length : 0;
+          $("#flStatus").textContent = n
+            ? `${n.toLocaleString()} ${n === 1 ? "day" : "days"} saved in this browser. Your log isn’t uploaded anywhere.`
+            : "Your log is read and saved in this browser only. It isn’t uploaded anywhere.";
+          $("#flClear").hidden = !n;
+          $("#flSample").textContent = sample ? "Hide sample data" : "Try sample data";
+        }
+        function fillTargets() {
+          const t = typed || profile || {};
+          inputs.forEach((i) => { i.value = t[i.dataset.t] || ""; });
+          if (profile && !typed) $("#flTargetNote").textContent = "From your saved Macro Calculator targets. Type over them to try others; clear all four to go back.";
+        }
+
+        async function handleFiles(files) {
+          files = [...(files || [])];
+          if (!files.length) return;
+          const notes = [];
+          let bad = false, check = false, added = false, stored = true;
+          for (const f of files) {
+            msg("Reading " + f.name + "…");
+            const res = await CCFoodLog.readFile(f);
+            if (res.error) bad = true;
+            else { data = CCFoodLog.merge(data, res); added = true; if (res.off && res.off.length) check = true; }
+            notes.push((files.length > 1 ? f.name + ": " : "") + CCFoodLog.importMessage(res));
+          }
+          if (added) {
+            stored = store(LOCAL, data);
+            sample = false;
+            show();
+            if (!stored) notes.push("It’s too big to save in this browser, so you’ll need to upload it again next time.");
+          }
+          msg(notes.join(" "), bad || check || !stored ? "error" : "ok");
+          if (added && !bad && !check) $("#flView").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        $("#flFile").addEventListener("change", async (e) => { const f = [...e.target.files]; e.target.value = ""; handleFiles(f); });
+        const drop = $("#flDrop");
+        ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
+        ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("is-over"); }));
+        drop.addEventListener("drop", (e) => handleFiles(e.dataTransfer && e.dataTransfer.files));
+
+        $("#flTargets").addEventListener("change", () => {
+          const t = {};
+          inputs.forEach((i) => { const v = Math.round(+i.value); if (v > 0) t[i.dataset.t] = v; });
+          typed = Object.keys(t).length ? t : null;
+          store(TARGETS, typed);
+          fillTargets();
+          show();
+        });
+        $("#flSample").addEventListener("click", () => {
+          sample = !sample;
+          show();
+          if (sample) $("#flView").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        $("#flClear").addEventListener("click", () => {
+          if (!confirm("Remove your food log from this browser? You can upload the file again any time.")) return;
+          data = null; store(LOCAL, null); msg(""); show();
+        });
+
+        fillTargets();
+        show();
+
+        // Signed in: start from the targets saved by the Macro Calculator.
+        (async function () {
+          const sb = window.ToolSync && window.ToolSync.getClient();
+          if (!sb) return;
+          const { data: s } = await sb.auth.getSession();
+          const user = s && s.session && s.session.user;
+          if (!user) return;
+          const { data: row } = await sb.from("client_nutrition_targets").select("kcal, protein, carbs, fat").eq("client_id", user.id).maybeSingle();
+          if (!row) return;
+          profile = { k: row.kcal, p: row.protein, c: row.carbs, t: row.fat };
+          if (!typed) { fillTargets(); show(); }
+        })().catch(() => {});
+      })();
+    </script>
+  </body>
+</html>
