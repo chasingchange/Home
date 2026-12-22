@@ -63,17 +63,19 @@
 .fd-top li:last-child { border-bottom: 0; }
 .fd-top small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.45; color: rgba(7,31,53,.65); overflow-wrap: anywhere; }
 .fd-top b { flex: none; text-align: right; }
-.fd-tops { margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 28px 40px; }
-.fd-tops > div { min-width: 0; }
-.fd-h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
-.fd-h4 i { width: 10px; height: 10px; border-radius: 3px; }
-.fd-tops ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 11px; }
-.fd-tops li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 12px; font-size: 14px; }
-.fd-tops li > span { overflow-wrap: anywhere; }
-.fd-tops small { font-size: 12px; font-weight: 400; color: rgba(7,31,53,.62); }
-.fd-tops b small { display: inline-block; min-width: 38px; text-align: right; }
-.fd-tops em { grid-column: 1 / -1; }
-.fd-tops em i { display: block; height: 6px; border-radius: 0 3px 3px 0; }
+.fd-foodseg { margin-top: 16px; width: fit-content; max-width: 100%; }
+.fd-foods td:first-child { font-weight: 700; overflow-wrap: anywhere; }
+.fd-foods .is-on { font-weight: 800; color: #071f35; background: rgba(42,157,240,.09); padding-right: 10px; }
+@media (max-width: 640px) {
+  .fd-foodseg button { padding: 0 12px; }
+  .fd-scroll .fd-foods, .fd-foods tbody { display: block; }
+  .fd-foods thead { display: none; }
+  .fd-foods tr { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; padding: 14px 0; border-bottom: 1px solid rgba(7,31,53,.09); }
+  .fd-scroll .fd-foods td { padding: 0; border: 0; text-align: left; }
+  .fd-foods td:first-child { grid-column: 1 / -1; font-size: 15px; }
+  .fd-foods td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 400; color: rgba(7,31,53,.62); }
+  .fd-foods .is-on { background: none; }
+}
 .fd-days { margin-top: 16px; }
 .fd-days summary { cursor: pointer; font-weight: 800; }
 .fd-days .fd-scroll { max-height: 420px; overflow: auto; }

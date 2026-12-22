@@ -83,7 +83,9 @@ const bare = wks([]); Object.keys(bare.days).forEach((d, i) => { bare.days[d] = 
 eq('patterns: totals only', [ids(pat(bare)), pat(bare).meals, pat(bare).culprits, pat(bare).top[0].foods], [['week'], [], [], []]);
 const reb = wks([]); Object.keys(reb.days).forEach((d, i) => { if (i % 5 < 2) reb.days[d] = [E('', '', i % 5 ? 2800 : 1400, null, null, null)]; });
 eq('patterns: light day then big day', ids(pat(reb)).includes('rebound'), true);
-const top = (key) => F.topFoods(F.analyze(pz, 0), key, 2).map((f) => [f.name, f.n, f.v, Math.round(f.share * 100)]);
-eq('top foods: carbs and fat', [top('c'), top('t')], [[['Rice bowl', 28, 3640, 70], ['Salmon', 28, 1120, 22]], [['Salmon', 28, 1624, 66], ['Rice bowl', 28, 700, 29]]]);
+const top = (key) => F.topFoods(F.analyze(pz, 0), key, 2).map((f) => [f.name, f.n, f.v, f.each.k, f.each.p, f.each.c, f.each.t]);
+eq('top foods: carbs and fat', [top('c'), top('t')], [[['Rice bowl', 28, 3640, 1000, 60, 130, 25], ['Salmon', 28, 1120, 1000, 80, 40, 58]], [['Salmon', 28, 1624, 1000, 80, 40, 58], ['Rice bowl', 28, 700, 1000, 60, 130, 25]]]);
+const part = F.topFoods(F.analyze({ days: { '2026-12-01': [E('', 'Egg', 70, 6, null, null)], '2026-12-02': [E('', 'egg', 90, null, null, null)] } }, 0), 'k', 5)[0];
+eq('top foods: average skips entries with no number', [part.n, part.each.k, part.each.p, part.each.c], [2, 80, 6, null]);
 console.log(bad ? `\n${bad} failed` : '\nAll good.');
 process.exit(bad ? 1 : 0);

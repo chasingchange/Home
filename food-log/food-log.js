@@ -871,9 +871,9 @@
       data.days[d].forEach(function (e) {
         if (e.m) meals[e.m] = (meals[e.m] || 0) + (e.k || 0);
         if (e.f) {
-          var fk = e.f.toLowerCase(), f = foods[fk] = foods[fk] || { name: e.f, n: 0, k: null, p: null, c: null, t: null, b: null };
+          var fk = e.f.toLowerCase(), f = foods[fk] = foods[fk] || { name: e.f, n: 0, k: null, p: null, c: null, t: null, b: null, has: {} };
           f.n++;
-          KEYS.forEach(function (key) { if (e[key] != null) f[key] = (f[key] || 0) + e[key]; });
+          KEYS.forEach(function (key) { if (e[key] != null) { f[key] = (f[key] || 0) + e[key]; f.has[key] = (f.has[key] || 0) + 1; } });
         }
       });
     });
@@ -891,11 +891,15 @@
     };
   }
 
-  // The foods that add up to the most of one nutrient, with their share of it.
+  // The foods that add up to the most of one nutrient (v), and what one
+  // time logging each has on average, counting only entries that say.
   function topFoods(a, key, n) {
-    var all = a.totals.reduce(function (s, x) { return s + (x[key] || 0); }, 0);
     return a.foods.filter(function (f) { return f[key] > 0; }).sort(function (x, y) { return y[key] - x[key]; }).slice(0, n)
-      .map(function (f) { return { name: f.name, n: f.n, v: f[key], share: all ? f[key] / all : 0 }; });
+      .map(function (f) {
+        var each = {};
+        KEYS.forEach(function (x) { each[x] = f[x] == null ? null : f[x] / f.has[x]; });
+        return { name: f.name, n: f.n, v: f[key], each: each };
+      });
   }
 
   // Where overeating might happen: compares the high-calorie days with the rest.
@@ -1088,7 +1092,7 @@
   }
 
   function mount(el) {
-    var st = { data: null, targets: {}, sample: false, range: 30, metric: 'k' };
+    var st = { data: null, targets: {}, sample: false, range: 30, metric: 'k', food: 'k' };
     var tip = document.createElement('div');
     tip.className = 'fd-tip'; tip.hidden = true;
     document.body.appendChild(tip);
@@ -1181,14 +1185,19 @@
         }).join('') + '</div>');
       }
       if (a.foods.length) {
-        html += card('Top foods', 'What adds up to the most over these dates, and its share of the total.', '<div class="fd-tops" id="fdFoods">'
-          + ['k', 'c', 't', 'p'].map(function (key) {
-            var top = topFoods(a, key, 8), max = top.length && top[0].v;
-            return !top.length ? '' : '<div><h4 class="fd-h4"><i style="background:' + METRICS[key].color + '"></i>' + METRICS[key].label + '</h4><ol>' + top.map(function (f) {
-              return '<li><span>' + esc(f.name) + ' <small>×' + f.n + '</small></span><b>' + val(f.v, key) + '<small>' + (f.share < 0.01 ? '<1' : Math.round(f.share * 100)) + '%</small></b>'
-                + '<em><i style="width:' + f.v / max * 100 + '%;background:' + METRICS[key].color + '"></i></em></li>';
-            }).join('') + '</ol></div>';
-          }).join('') + '</div>', 'fd-wide');
+        var tops = ['k', 'p', 'c', 't'].filter(function (key) { return a.avg[key] != null; });
+        if (tops.indexOf(st.food) < 0) st.food = tops[0];
+        var F = METRICS[st.food].label;
+        html += card('Top foods', 'Ranked by total ' + F.toLowerCase() + ' over these dates. The other numbers are for one time you log it.',
+          '<div class="fd-seg fd-foodseg" role="group" aria-label="Rank foods by">' + tops.map(function (key) {
+            return '<button type="button" data-food="' + key + '" aria-pressed="' + (st.food === key) + '">' + METRICS[key].label + '</button>';
+          }).join('') + '</div><div class="fd-scroll"><table class="fd-foods" id="fdFoods"><thead><tr><th>Food</th><th>Times logged</th>'
+          + tops.map(function (key) { return '<th' + (key === st.food ? ' class="is-on"' : '') + '>' + METRICS[key].label + '</th>'; }).join('') + '<th>Total ' + F.toLowerCase() + '</th></tr></thead><tbody>'
+          + topFoods(a, st.food, 10).map(function (f) {
+            return '<tr><td>' + esc(f.name) + '</td><td data-l="Logged">' + f.n + '×</td>'
+              + tops.map(function (key) { return '<td data-l="' + METRICS[key].label + '"' + (key === st.food ? ' class="is-on"' : '') + '>' + val(f.each[key], key) + '</td>'; }).join('')
+              + '<td data-l="Total ' + F.toLowerCase() + '">' + val(f.v, st.food) + '</td></tr>';
+          }).join('') + '</tbody></table></div>', 'fd-wide');
       }
       html += '</div><details class="fl-card fd-days" id="fdDays"><summary>Every day as a table</summary><div class="fd-scroll"><table><thead><tr><th>Day</th>'
         + KEYS.map(function (key) { return '<th>' + METRICS[key].label + '</th>'; }).join('') + '</tr></thead><tbody>'
@@ -1221,10 +1230,10 @@
     }
 
     el.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-range],[data-metric]');
+      var b = e.target.closest('[data-range],[data-metric],[data-food]');
       if (!b) return;
-      var attr = b.hasAttribute('data-range') ? 'data-range' : 'data-metric', v = b.getAttribute(attr);
-      if (attr === 'data-range') st.range = +v; else st.metric = v;
+      var attr = ['data-range', 'data-metric', 'data-food'].filter(function (x) { return b.hasAttribute(x); })[0], v = b.getAttribute(attr);
+      if (attr === 'data-range') st.range = +v; else if (attr === 'data-food') st.food = v; else st.metric = v;
       render();
       var again = el.querySelector('[' + attr + '="' + v + '"]');
       if (again) again.focus({ preventScroll: true });
