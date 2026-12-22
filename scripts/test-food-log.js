@@ -84,7 +84,8 @@ eq('patterns: totals only', [ids(pat(bare)), pat(bare).meals, pat(bare).culprits
 const reb = wks([]); Object.keys(reb.days).forEach((d, i) => { if (i % 5 < 2) reb.days[d] = [E('', '', i % 5 ? 2800 : 1400, null, null, null)]; });
 eq('patterns: light day then big day', ids(pat(reb)).includes('rebound'), true);
 const top = (key) => F.topFoods(F.analyze(pz, 0), key, 2).map((f) => [f.name, f.n, f.v, f.each.k, f.each.p, f.each.c, f.each.t]);
-eq('top foods: carbs and fat', [top('c'), top('t')], [[['Rice bowl', 28, 3640, 1000, 60, 130, 25], ['Salmon', 28, 1120, 1000, 80, 40, 58]], [['Salmon', 28, 1624, 1000, 80, 40, 58], ['Rice bowl', 28, 700, 1000, 60, 130, 25]]]);
+eq('top foods: most per time logged first', [top('c'), top('t')], [[['Rice bowl', 28, 3640, 1000, 60, 130, 25], ['Pizza', 4, 440, 800, 20, 110, 30]], [['Salmon', 28, 1624, 1000, 80, 40, 58], ['Pizza', 4, 120, 800, 20, 110, 30]]]);
+eq('top foods: most logged', F.topFoods(F.analyze(pz, 0), 'n', 9).map((f) => f.n), F.analyze(pz, 0).foods.map((f) => f.n).sort((x, y) => y - x).slice(0, 9));
 const part = F.topFoods(F.analyze({ days: { '2026-12-01': [E('', 'Egg', 70, 6, null, null)], '2026-12-02': [E('', 'egg', 90, null, null, null)] } }, 0), 'k', 5)[0];
 eq('top foods: average skips entries with no number', [part.n, part.each.k, part.each.p, part.each.c], [2, 80, 6, null]);
 console.log(bad ? `\n${bad} failed` : '\nAll good.');

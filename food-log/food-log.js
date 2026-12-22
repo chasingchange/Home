@@ -891,15 +891,17 @@
     };
   }
 
-  // The foods that add up to the most of one nutrient (v), and what one
-  // time logging each has on average, counting only entries that say.
+  // The foods with the most of one nutrient each time they're logged (each: an
+  // average, counting only entries that say), or logged the most times (key 'n').
+  // v is the total over these dates. Ties go to the food logged more often.
   function topFoods(a, key, n) {
-    return a.foods.filter(function (f) { return f[key] > 0; }).sort(function (x, y) { return y[key] - x[key]; }).slice(0, n)
-      .map(function (f) {
-        var each = {};
-        KEYS.forEach(function (x) { each[x] = f[x] == null ? null : f[x] / f.has[x]; });
-        return { name: f.name, n: f.n, v: f[key], each: each };
-      });
+    return a.foods.filter(function (f) { return f[key] > 0; }).map(function (f) {
+      var each = {};
+      KEYS.forEach(function (x) { each[x] = f[x] == null ? null : f[x] / f.has[x]; });
+      return { name: f.name, n: f.n, v: f[key], k: f.k, each: each };
+    }).sort(function (x, y) {
+      return (key === 'n' ? 0 : y.each[key] - x.each[key]) || y.n - x.n || (y.each.k || 0) - (x.each.k || 0);
+    }).slice(0, n);
   }
 
   // Where overeating might happen: compares the high-calorie days with the rest.
@@ -1186,17 +1188,19 @@
       }
       if (a.foods.length) {
         var tops = ['k', 'p', 'c', 't'].filter(function (key) { return a.avg[key] != null; });
-        if (tops.indexOf(st.food) < 0) st.food = tops[0];
-        var F = METRICS[st.food].label;
-        html += card('Top foods', 'Ranked by total ' + F.toLowerCase() + ' over these dates. The other numbers are for one time you log it.',
-          '<div class="fd-seg fd-foodseg" role="group" aria-label="Rank foods by">' + tops.map(function (key) {
-            return '<button type="button" data-food="' + key + '" aria-pressed="' + (st.food === key) + '">' + METRICS[key].label + '</button>';
-          }).join('') + '</div><div class="fd-scroll"><table class="fd-foods" id="fdFoods"><thead><tr><th>Food</th><th>Times logged</th>'
-          + tops.map(function (key) { return '<th' + (key === st.food ? ' class="is-on"' : '') + '>' + METRICS[key].label + '</th>'; }).join('') + '<th>Total ' + F.toLowerCase() + '</th></tr></thead><tbody>'
-          + topFoods(a, st.food, 10).map(function (f) {
-            return '<tr><td>' + esc(f.name) + '</td><td data-l="Logged">' + f.n + '×</td>'
+        if (st.food !== 'n' && tops.indexOf(st.food) < 0) st.food = tops[0];
+        var byN = st.food === 'n', F = byN ? 'Times logged' : METRICS[st.food].label, tot = byN ? 'k' : st.food;
+        var totL = 'Total ' + METRICS[tot].label.toLowerCase(), blank = !byN && a.foods.some(function (f) { return f[st.food] == null; });
+        html += card('Top foods', (byN ? 'The foods logged most often' : 'The foods with the most ' + F.toLowerCase() + ' each time they’re logged') + ', most to least. '
+          + (blank ? 'Foods logged without ' + F.toLowerCase() + ' numbers aren’t ranked. ' : '') + 'Calories and macros are the average for one time.',
+          '<div class="fd-seg fd-foodseg" role="group" aria-label="Rank foods by">' + tops.concat('n').map(function (key) {
+            return '<button type="button" data-food="' + key + '" aria-pressed="' + (st.food === key) + '">' + (key === 'n' ? 'Times logged' : METRICS[key].label) + '</button>';
+          }).join('') + '</div><div class="fd-scroll"><table class="fd-foods" id="fdFoods"><thead><tr><th>Food</th><th' + (byN ? ' class="is-on"' : '') + '>Times logged</th>'
+          + tops.map(function (key) { return '<th' + (key === st.food ? ' class="is-on"' : '') + '>' + METRICS[key].label + '</th>'; }).join('') + '<th>' + totL + '</th></tr></thead><tbody>'
+          + topFoods(a, st.food, 15).map(function (f) {
+            return '<tr><td>' + esc(f.name) + '</td><td data-l="Logged"' + (byN ? ' class="is-on"' : '') + '>' + f.n + '×</td>'
               + tops.map(function (key) { return '<td data-l="' + METRICS[key].label + '"' + (key === st.food ? ' class="is-on"' : '') + '>' + val(f.each[key], key) + '</td>'; }).join('')
-              + '<td data-l="Total ' + F.toLowerCase() + '">' + val(f.v, st.food) + '</td></tr>';
+              + '<td data-l="' + totL + '">' + val(byN ? f.k : f.v, tot) + '</td></tr>';
           }).join('') + '</tbody></table></div>', 'fd-wide');
       }
       html += '</div><details class="fl-card fd-days" id="fdDays"><summary>Every day as a table</summary><div class="fd-scroll"><table><thead><tr><th>Day</th>'
