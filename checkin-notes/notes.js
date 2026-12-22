@@ -148,13 +148,13 @@
   var clientCals = {};  // client_id -> { connected, synced_at } (their own calendar, see client_calendar_snapshot.sql)
   var dash = {};        // client_id -> client_dashboard row (onboard_date / offboard_date / week_now / week_total)
   var pauseRow = {};    // client_id -> client_status row (paused_at / pauses, scripts/client_pause.sql)
-  // Milestone forms: same colors and default weeks as PROGRAM_FORMS in
-  // client-portal/portal.js. ink = a darker shade, for white text on top.
+  // Milestone forms: same default weeks as PROGRAM_FORMS in
+  // client-portal/portal.js. ink = a darker shade of its color, for white text.
   // The coach's saved weeks (form_settings pf_*) replace these on load.
   var MILESTONES = [
-    { key:'midpoint',    label:'Midpoint check-in',   color:'#f58b1c', ink:'#a5560a', mode:'half',       weeks:0 },
-    { key:'renewal',     label:'Next phase planning', color:'#aa70d7', ink:'#7a45a3', mode:'before_end', weeks:2 },
-    { key:'offboarding', label:'Program reflection',  color:'#f02348', ink:'#c01a38', mode:'before_end', weeks:0 }
+    { key:'midpoint',    label:'Midpoint check-in',   ink:'#a5560a', mode:'half',       weeks:0 },
+    { key:'renewal',     label:'Next phase planning', ink:'#7a45a3', mode:'before_end', weeks:2 },
+    { key:'offboarding', label:'Program reflection',  ink:'#c01a38', mode:'before_end', weeks:0 }
   ];
   var timers = {};      // client_id -> debounce timer
   var pending = {};     // client_id -> true while unsaved
@@ -243,7 +243,7 @@
       sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle(),
       // Program dates, for "Week 6 of 12" (same source as the portal's route header).
       sb.from('client_dashboard').select('*'),
-      // Which week each milestone form falls in, for the track by the name.
+      // Which week each milestone form falls in, to color the week pill.
       sb.from('form_settings').select('key, fields').in('key', MILESTONES.map(function(m){ return 'pf_' + m.key; }))
     ]);
     (res[6].data || []).forEach(function(r){
@@ -1008,14 +1008,14 @@
       var day = t ? new Date(t.at) : parseKey(week);
       day.setHours(0, 0, 0, 0);
       var elapsed = Math.round((day - on) / 864e5) - pausedDaysIn(st, on, day, true);
-      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', frac: 'Pre', state: 'pre', total: total, at: 0 };
+      if (elapsed < 0) return { label: 'Starts ' + on.toLocaleDateString(undefined, { month:'short', day:'numeric' }), short: 'Pre', frac: 'Pre', state: 'pre' };
       var w = Math.floor(elapsed / 7) + 1;
-      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', frac: 'Done', state: 'post', total: total, at: total + 1 };
-      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, frac: w + '/' + total, state: w === total ? 'last' : '', num: w, total: total, at: w };
+      if (w > total) return { label: 'Program ended (' + total + ' wks)', short: 'Done', frac: 'Done', state: 'post' };
+      return { label: 'Week ' + w + ' of ' + total, short: 'Wk ' + w, frac: w + '/' + total, state: w === total ? 'last' : '', num: w, total: total };
     }
     // No dates on file: the stored week is only right for the current week.
     if (d.week_now && week === thisWeek()) {
-      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, frac: d.week_now + (d.week_total ? '/' + d.week_total : ''), state: '', num: Number(d.week_now), total: Number(d.week_total) || 0, at: Number(d.week_now) };
+      return { label: 'Week ' + d.week_now + (d.week_total ? ' of ' + d.week_total : ''), short: 'Wk ' + d.week_now, frac: d.week_now + (d.week_total ? '/' + d.week_total : ''), state: '', num: Number(d.week_now), total: Number(d.week_total) || 0 };
     }
     return null;
   }
@@ -1033,19 +1033,6 @@
     var tip = 'Program week at this check-in: ' + pw.label + ms.map(function(m){ return ' · ' + m.label; }).join('');
     return '<span class="cn-wkpill' + (pw.num ? '' : ' is-off') + '"' + (ms.length ? ' style="--wk:' + ms[0].ink + '"' : '') + ' title="' + esc(tip) + '">'
       + (pw.num ? '<b>' + pw.num + '</b>' + (pw.total ? ' / ' + pw.total : '') : esc(pw.frac)) + '</span>';
-  }
-  // The portal's program track (pfTrackHtml) in miniature: one mark per week,
-  // past weeks filled, this week tall, milestone weeks in their color.
-  function weekTrack(id){
-    var pw = programWeek(id); if (!pw || !pw.total) return '';
-    var h = '';
-    for (var w = 1; w <= pw.total; w++) {
-      var ms = milestonesIn(w, pw.total);
-      h += '<span class="cn-trk-wk' + (w < pw.at ? ' is-past' : w === pw.at ? ' is-now' : '') + (ms.length ? ' is-mile' : '') + '"'
-        + (ms.length ? ' style="--pf:' + ms[0].color + '"' : '')
-        + ' title="' + esc('Week ' + w + ms.map(function(m){ return ' · ' + m.label; }).join('') + (w === pw.at ? ' (this check-in)' : '')) + '"></span>';
-    }
-    return '<span class="cn-trk" role="img" aria-label="' + esc(pw.label) + '">' + h + '</span>';
   }
 
   // ─── navigator: every day this week with its clients, down the left side.
@@ -1227,7 +1214,7 @@
     // your status (reviewed their check-in?) · their status (sent it?) · actions.
     function head(name, mine, actions){
       return '<div class="cn-row-head">'
-        + '<div class="cn-col cn-col--name" title="' + esc(c.name) + '">' + name + weekTrack(c.id) + '</div>'
+        + '<div class="cn-col cn-col--name" title="' + esc(c.name) + '">' + name + '</div>'
         + '<div class="cn-col cn-col--week">' + (weekChip(c.id) || '<span class="cn-none">—</span>') + '</div>'
         + '<div class="cn-col cn-col--time">' + timeChip + '</div>'
         + '<div class="cn-col cn-col--mine">' + mine + '</div>'
