@@ -1,0 +1,47 @@
+// Checks for food-log/food-log.js: Excel tabs and PDFs in different layouts.
+// Made-up numbers. Run from the repo root:  node scripts/test-food-log.js
+require('../food-log/food-log.js');
+const F = globalThis.CCFoodLog;
+let bad = 0;
+function eq(name, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+}
+// Lines of a page; "|" starts a new column 90pt along.
+const page = (...lines) => lines.flatMap((l, i) => l.split('|').map((s, j) => ({ s: s.trim(), x: 40 + j * 150, y: 40 + i * 20, w: s.trim().length * 4.5, h: 10 })));
+const pdf = (...lines) => F.parsePdf([page(...lines)], '2026-12-22');
+const rows = (r) => r.error ? r.error : Object.fromEntries(Object.entries(r.days).map(([d, l]) => [d, l.map((e) => [e.m, e.f, e.k, e.p, e.c, e.t])]));
+
+// Excel (46357 = 2026-12-01)
+eq('excel: title, one date per day, totals', rows(F.parseSheets([[['My log'], ['Date', 'Meal', 'Food', 'Calories', 'Protein (g)', 'Carbs', 'Fat'],
+  [46357, 'Breakfast', 'Eggs', 140, 12, 1, 10], ['', '', 'Total 0% yogurt', 90, 18, 5, 0], ['', 'Total', '', 230, 30, 6, 10], [46358.5, 'Lunch', 'Rice', 200, 4, 45, 0]]])),
+  { '2026-12-01': [['Breakfast', 'Eggs', 140, 12, 1, 10], ['Breakfast', 'Total 0% yogurt', 90, 18, 5, 0]], '2026-12-02': [['Lunch', 'Rice', 200, 4, 45, 0]] });
+const two = F.parseSheets([[['Date', 'Calories'], [46357, 230]], [['Date', 'Food', 'Calories'], [46357, 'Eggs', 140], [46357, 'Yogurt', 90]], [['Notes'], ['hi']]]);
+eq('excel: summary tab not double counted', [two.entries, two.overlap], [2, ['2026-12-01']]);
+eq('excel: no date column', F.parseSheets([[['Food', 'Calories'], ['Egg', 70]]]).error, 'columns');
+eq('csv still reads', rows(F.parse('Date,Meal,Calories,Fat (g),Carbohydrates (g),Protein (g)\n2026-12-01,Lunch,"1,200",40,100,90')), { '2026-12-01': [['Lunch', '', 1200, 90, 100, 40]] });
+
+// PDFs
+eq('pdf: standard table', rows(pdf('December 1, 2026', 'Foods|Calories|Carbs|Fat|Protein', 'Breakfast', 'Eggs|140|1|10|12', 'TOTAL:|140|1|10|12')), { '2026-12-01': [['Breakfast', 'Eggs', 140, 12, 1, 10]] });
+eq('pdf: table, no date', [rows(pdf('Foods|Calories|Carbs|Fat|Protein', 'Eggs|140|1|10|12')), pdf('Foods|Calories|Carbs', 'Eggs|140|1').guessed], [{ '2026-12-22': [['', 'Eggs', 140, 12, 1, 10]] }, 'none']);
+eq('pdf: sentences', rows(pdf('Food Diary for Tuesday, Dec 1st, 2026', 'Breakfast: 2 eggs and toast - 320 cal, 18g protein, 25g carbs, 14g fat', 'Lunch', 'Chicken 4 oz 187 cal protein 35g carbs 0g fat 4g sat fat 1g', 'Total: 507 calories')),
+  { '2026-12-01': [['Breakfast', '2 eggs and toast', 320, 18, 25, 14], ['Lunch', 'Chicken 4 oz', 187, 35, 0, 4]] });
+eq('pdf: one nutrient per line', rows(pdf('12/1/2026', 'Protein bar', 'Calories: 200', 'Protein: 20 g', 'Total Carbs: 22 g', 'Total Fat: 7 g', 'Saturated Fat: 3 g', 'Greek yogurt', 'Calories: 90', 'Protein: 18 g')),
+  { '2026-12-01': [['', 'Protein bar', 200, 20, 22, 7], ['', 'Greek yogurt', 90, 18, null, null]] });
+eq('pdf: short letters', rows(pdf('12/1/2026', 'Salmon bowl 520 kcal P 38 C 45 F 18', 'Shake 30P 5C 2F')), { '2026-12-01': [['', 'Salmon bowl', 520, 38, 45, 18], ['', 'Shake', 158, 30, 5, 2]] });
+eq('pdf: daily cards, value over label', rows(pdf('Dec 1, 2026', '1,850|120 g|200 g|60 g', 'Calories|Protein|Carbs|Fat', 'Dec 2, 2026', '1,900|130 g|190 g|65 g', 'Calories|Protein|Carbs|Fat')),
+  { '2026-12-01': [['', '', 1850, 120, 200, 60]], '2026-12-02': [['', '', 1900, 130, 190, 65]] });
+eq('pdf: eaten / goal, goal ignored', rows(pdf('Dec 1, 2026', '1,850 / 2,000 cal', 'Protein 120 g / 150 g', 'Goal 2,000 cal')), { '2026-12-01': [['', '', 1850, 120, null, null]] });
+const cols = pdf('Dec 1, 2026', 'Eggs|140|1|10|12', 'Oats|300|54|5|10', 'Chicken|187|0|4|35', 'Total|627|55|19|57');
+eq('pdf: columns with no headings', [rows(cols), cols.columns], [{ '2026-12-01': [['', 'Eggs', 140, 12, 1, 10], ['', 'Oats', 300, 10, 54, 5], ['', 'Chicken', 187, 35, 0, 4]] }, true]);
+eq('pdf: calories only', rows(pdf('Calorie log Dec 1, 2026', 'Oatmeal - 300', 'Turkey wrap - 450', 'Total - 750')), { '2026-12-01': [['', 'Oatmeal', 300, null, null, null], ['', 'Turkey wrap', 450, null, null, null]] });
+eq('pdf: weekdays', Object.keys(pdf('Monday', 'Eggs 140 cal', 'Tuesday', 'Oats 300 cal').days), ['2026-12-21', '2026-12-22']);
+eq('pdf: day numbers', Object.keys(pdf('Day 1', 'Eggs 140 cal', 'Day 2', 'Oats 300 cal').days), ['2026-12-21', '2026-12-22']);
+eq('pdf: no year', Object.keys(pdf('Mon, Nov 30', 'Eggs 140 cal', 'Dec 31', 'Oats 300 cal').days).sort(), ['2025-12-31', '2026-11-30']);
+eq('pdf: meal subtotal not double counted', rows(pdf('Dec 1, 2026', 'Breakfast 440 cal', 'Eggs 140 cal', 'Oats 300 cal', 'Lunch 500 cal')), { '2026-12-01': [['Breakfast', 'Eggs', 140, null, null, null], ['Breakfast', 'Oats', 300, null, null, null], ['Lunch', '', 500, null, null, null]] });
+eq('pdf: total that disagrees is flagged', pdf('Dec 1, 2026', 'Eggs 140 cal', 'Oats 300 cal', 'Total 900 cal').off, ['2026-12-01']);
+const none = pdf('Dec 1, 2026', 'Breakfast', '2 eggs and toast', 'Lunch', 'Chicken salad');
+eq('pdf: no numbers says what it saw', [none.error, none.dates], ['nonumbers', 1]);
+eq('pdf: blank', F.parsePdf([[]]).error, 'scan');
+console.log(bad ? `\n${bad} failed` : '\nAll good.');
+process.exit(bad ? 1 : 0);

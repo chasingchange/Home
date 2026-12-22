@@ -9,6 +9,7 @@
 //   CCSheet.records(rows, fields)   → { records:[{key:value}], matched:[keys], header:[…] }
 //       fields: [{ key, label, aliases:[…] }]; headers match by name, any case,
 //       ignoring spaces and punctuation ("Meal Type" = "meal_type" = "MealType").
+//   CCSheet.loadXlsx()              → Promise<XLSX> for a page that reads the workbook itself
 //   CCSheet.csv(rows)               → CSV text
 //   CCSheet.download(name, text)
 //   CCSheet.panel(anchorBtn, opts)  → the Import card under a button:
@@ -293,7 +294,7 @@
   }
 
   window.CCSheet = {
-    read: read, parseCsv: parseCsv, records: records, csv: csv, download: download,
+    read: read, loadXlsx: loadXlsx, parseCsv: parseCsv, records: records, csv: csv, download: download,
     truthy: truthy, option: option, panel: panel
   };
 })();

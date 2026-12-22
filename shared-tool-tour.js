@@ -156,11 +156,11 @@
       ]
     },
     'food-log': {
-      path: 'food-log/', title: 'The Food Log', v: 1,
+      path: 'food-log/', title: 'The Food Log', v: 2,
       steps: [
         { title: 'The Food Log', text: 'Turn your food log into charts of your calories, macros and habits. About 30 seconds.' },
         { target: '#flDrop', area: 'section', title: 'Upload your log',
-          text: 'Drop in the PDF or CSV from your tracking app. Where to find it is right underneath.' },
+          text: 'Drop in the PDF, Excel or CSV file from your tracking app. Where to find it is right underneath.' },
         { target: '#flTargets', area: 'section', title: 'Your targets', text: 'Type your daily goals and they show on the charts.' },
         { target: '#flSample', title: 'Just looking?', text: 'Try sample data to see how it works before you upload.' },
         { target: '#fdFilters', title: 'Pick what to see', text: 'Choose the dates, then calories or a macro. The charts follow.' },
