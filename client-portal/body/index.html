@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="../../shared.css" />
     <link rel="stylesheet" href="../core-lists.css?v=20261217c" />
     <link rel="stylesheet" href="../../strong-analysis/strong.css?v=20261213a" />
+    <link rel="stylesheet" href="../../food-log/food-log.css?v=20261222b" />
     <link rel="stylesheet" href="../../body-scan-reader/scan.css?v=20261218b" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
@@ -98,6 +99,9 @@
       .bd-subtab:focus-visible{outline:2px solid #071f35;outline-offset:2px;}
       .bd-subtab.is-active{background:#fff;color:#071f35;box-shadow:0 1px 4px rgba(7,31,53,.12);}
       .bd-subtab small{font-size:11px;opacity:.7;}
+
+      .fl-body .fl-card{background:#fff;border:1px solid rgba(7,31,53,.1);border-radius:18px;padding:24px 26px;}
+      @media(max-width:600px){.fl-body .fl-card{padding:18px;}}
 
       .rt-gate{margin:0;font-size:15px;line-height:1.6;color:rgba(7,31,53,.68);}
 
@@ -615,7 +619,7 @@
 
       <!-- Two top-level navigators, each with its own sub-tabs:
              Fitness   → Training Week, Cardio, Strong, Trainerize (opens Trainerize)
-             Nutrition → Cook Book, Meal Plans, Grocery List
+             Nutrition → Cook Book, Meal Plans, Grocery List, Food Log
              Review    → Body scans (InBody / BodySpec / DEXA)
            The choice is kept in the URL hash (#fitness, #nutrition/mealplans…). -->
       <nav class="bd-tabs" id="bdTabs" role="tablist" aria-label="Body">
@@ -685,6 +689,7 @@
         </div>
         <p class="rt-status rc-cal-status" id="rcCalStatus" role="status" hidden></p>
         <div id="rcBody"><p class="rt-gate" style="margin-top:16px;">Loading…</p></div>
+        <div id="rcVersions" hidden></div>
       </section>
       </div>
       <div class="bd-subpanel" data-sub-panel="strong" hidden>
@@ -740,6 +745,7 @@
         <button type="button" class="bd-subtab is-active" data-body-sub="cookbook" role="tab" aria-selected="true">Cook Book</button>
         <button type="button" class="bd-subtab" data-body-sub="mealplans" role="tab" aria-selected="false">Meal Plans</button>
         <button type="button" class="bd-subtab" data-body-sub="grocery" role="tab" aria-selected="false">Grocery List</button>
+        <button type="button" class="bd-subtab" data-body-sub="foodlog" role="tab" aria-selected="false">Food Log</button>
       </nav>
 
       <div class="bd-subpanel" data-sub-panel="cookbook">
@@ -789,6 +795,28 @@
       <section id="grSection"></section>
       <p class="rt-gate" id="grGate" hidden></p>
       </div>
+      <div class="bd-subpanel fl-body" data-sub-panel="foodlog" hidden>
+      <!-- FOOD LOG (client_food_logs: scripts/client_food_logs.sql), uploaded
+           here or with The Food Log (/food-log/). -->
+      <section class="rt-section" id="fdSection">
+        <div class="rt-head">
+          <div>
+            <p class="cp-kicker">Nutrition · Food Log</p>
+            <h2 class="cp-card-title" style="margin-top:6px;">Food log</h2>
+            <p class="rt-sub" id="fdSubline">Your calories, macros, meals and habits, charted.</p>
+          </div>
+          <div class="rc-actions">
+            <button type="button" class="rt-btn rt-btn--primary" id="fdUpload" hidden>Upload a food log</button>
+            <a class="rt-btn" id="fdTool" href="../../food-log/">Open the full tool</a>
+          </div>
+        </div>
+        <input type="file" id="fdFile" hidden multiple accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,.xlsm,.xlsb,application/pdf,text/csv" />
+        <p class="rt-status" id="fdStatus" role="status" style="margin-top:12px;"></p>
+        <p class="rt-gate" id="fdGate" style="margin-top:16px;">Loading…</p>
+        <div id="fdVersions" hidden></div>
+      </section>
+      <div id="fdView"></div>
+      </div>
       </div>
     </main>
 
@@ -820,7 +848,7 @@
       // the URL hash (#nutrition/mealplans) so a refresh or a shared link lands
       // on the same place. Old single-tab hashes (#mealplans, #grocery,
       // #cookbook) still work.
-      var SUBS = { fitness:['training','cardio','strong'], nutrition:['cookbook','mealplans','grocery'], review:['scans'] };
+      var SUBS = { fitness:['training','cardio','strong'], nutrition:['cookbook','mealplans','grocery','foodlog'], review:['scans'] };
       var LEGACY = { mealplans:'nutrition/mealplans', grocery:'nutrition/grocery', cookbook:'nutrition/cookbook' };
       var last = { fitness:'training', nutrition:'cookbook', review:'scans' };
       function parse(h){
@@ -1239,6 +1267,84 @@
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
     <script src="../../body-scan-reader/scan-parse.js?v=20261218c"></script>
     <script src="../../body-scan-reader/scan.js?v=20261218c"></script>
+    <script src="../../shared-versions.js?v=20261222a"></script>
+    <script src="../../food-log/food-log.js?v=20261222f"></script>
+    <script src="../../food-log/food-store.js?v=20261222a"></script>
+    <script>
+    (async function(){
+      // Nutrition → the client's food log (client_food_logs). Uploaded here or
+      // with The Food Log (/food-log/); both save through food-store.js.
+      // Drawn by CCFoodLog.mount (../../food-log/food-log.js).
+      var $ = function(id){ return document.getElementById(id); };
+      var gate = $('fdGate'), upload = $('fdUpload'), file = $('fdFile');
+      function status(t, bad){ $('fdStatus').textContent = t || ''; $('fdStatus').classList.toggle('is-error', !!bad); }
+      var ctx = await CoreLists.session();
+      if (ctx.gate) {
+        gate.innerHTML = ctx.gate === 'signin'
+          ? '<a href="../" style="color:#071f35;font-weight:800;">Sign in to the client portal</a> to see your food log.'
+          : 'Open a client’s Body page from their portal to see their food log.';
+        return;
+      }
+      $('fdTool').href = '../../food-log/' + (ctx.isCoach ? '?client=' + encodeURIComponent(ctx.clientId) : '');
+      var store = CCFoodStore.create({ sb: ctx.sb, clientId: ctx.clientId, userId: ctx.userId, source: 'Body page' });
+      var both = await Promise.all([
+        store.load(),
+        ctx.sb.from('client_nutrition_targets').select('kcal, protein, carbs, fat').eq('client_id', ctx.clientId).maybeSingle()
+      ]);
+      if (both[0].error) {
+        gate.textContent = ctx.isCoach && both[0].off
+          ? 'Run scripts/client_food_logs.sql in Supabase to turn on food logs.'
+          : 'Couldn’t load your food log. Try again in a bit.';
+        return;
+      }
+      var data = both[0].data, t = both[1].data;
+      var targets = t ? { k:t.kcal, p:t.protein, c:t.carbs, t:t.fat } : {};
+      var view = CCFoodLog.mount($('fdView'));
+      gate.hidden = true;
+      upload.hidden = false;
+      function show(){
+        var n = data ? Object.keys(data.days).length : 0;
+        $('fdView').hidden = !n;
+        view.set({ data: data, targets: targets });
+        $('fdSubline').textContent = n
+          ? n.toLocaleString() + (n === 1 ? ' day' : ' days') + ' saved. A newer export updates the days it covers and keeps the rest.'
+          : ctx.isCoach ? 'No food log saved for ' + (ctx.name || 'this client') + ' yet. Upload their export to chart it.'
+            : 'Upload the export from MyFitnessPal, Cronometer or Lose It! (PDF, Excel or CSV) to see your calories, macros and habits charted.';
+      }
+      var versions = CCVersions.mount($('fdVersions'), {
+        sb: ctx.sb, kind: 'food_log',
+        clientId: function(){ return ctx.clientId; },
+        userId: function(){ return ctx.userId; },
+        onRestore: function(row){ data = CCFoodStore.has(row.data) ? row.data : null; status(''); show(); }
+      });
+      upload.addEventListener('click', function(){ file.click(); });
+      file.addEventListener('change', async function(){
+        var files = Array.from(file.files);
+        file.value = '';
+        if (!files.length || upload.disabled) return;
+        upload.disabled = true;
+        try {
+          var out = await CCFoodStore.importFiles(files, {
+            data: function(){ return data; },
+            say: function(text){ status(text); },
+            add: async function(res){ var m = await store.add(res); if (!m.error) data = m.data; return m; }
+          });
+          show();
+          status(out.text, !out.ok || out.check);
+          versions.refresh();
+        } catch (e) { status('Couldn’t add that file. Try again.', true); }
+        upload.disabled = false;
+      });
+      // Charts size themselves to the page, so redraw when the tab is opened.
+      var seenW = 0;
+      new ResizeObserver(function(){
+        var w = $('fdSection').offsetWidth;
+        if (w && !seenW) show();
+        seenW = w;
+      }).observe($('fdSection'));
+      show();
+    })();
+    </script>
     <script>
     (async function(){
       // Review → the client's body scans (client_body_scans). Added here or
@@ -1374,6 +1480,12 @@
       var plannerUrl = '../../race-planner/' + (ctx.isCoach ? '?client=' + encodeURIComponent(ctx.clientId) : '');
       var edit = document.getElementById('rcEdit');
       edit.href = plannerUrl;
+      CCVersions.mount(document.getElementById('rcVersions'), {
+        sb: ctx.sb, kind: 'race_plan',
+        clientId: function(){ return ctx.clientId; },
+        userId: function(){ return ctx.userId; },
+        onRestore: function(){ location.reload(); }
+      });
       var res = await ctx.sb.from('client_race_plans').select('*').eq('client_id', ctx.clientId).maybeSingle();
       if (res.error) {
         body.innerHTML = '<p class="rt-gate" style="margin-top:16px;">' + (ctx.isCoach
@@ -1632,9 +1744,12 @@
         var snapshot = JSON.parse(JSON.stringify(log));
         saveChain = saveChain.then(function(){
           var next = Object.assign({}, plan, { log:snapshot });
-          return ctx.sb.from('client_race_plans').update({ plan:next, updated_by:ctx.userId }).eq('client_id', ctx.clientId).then(function(r){
+          // Only over the plan this page loaded: one saved or checked off somewhere
+          // else since then is left alone instead of being written over.
+          return ctx.sb.from('client_race_plans').update({ plan:next, updated_by:ctx.userId }).eq('client_id', ctx.clientId).eq('updated_at', row.updated_at).select('updated_at').then(function(r){
             if (r.error) { log = before; flashMsg = 'Couldn’t save that change. Try again.'; flashList = []; render(); }
-            else plan = next;
+            else if (!r.data.length) { log = before; flashMsg = 'This plan was changed somewhere else, so that wasn’t saved. Refresh the page and try again.'; flashList = []; render(); }
+            else { plan = next; row.updated_at = r.data[0].updated_at; }
           });
         });
       }

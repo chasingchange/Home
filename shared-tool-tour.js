@@ -73,7 +73,7 @@
       ]
     },
     'race-planner': {
-      path: 'race-planner/', title: 'Race Planner', v: 1,
+      path: 'race-planner/', title: 'Race Planner', v: 2,
       steps: [
         { title: 'Race Planner', text: 'Build a week-by-week running plan for your race. About a minute to set up.' },
         { target: '#distanceGroup', area: 'section', title: 'Your race', text: 'Pick the distance, the race date and how many weeks to train.' },
@@ -84,6 +84,7 @@
           text: 'How many days you run, which day is the long run, and which days you lift.' },
         { target: '#paceList', area: 'section', title: 'Your paces', text: 'Target pace for each kind of run, worked out from your goal.' },
         { target: '#saveBtn', area: 'section', title: 'Save, print or copy', text: 'Keep your plan, print it, or copy it to send.' },
+        { target: '#rpVersions', title: 'Go back to an older plan', text: 'Saving over a plan keeps the old one here. Restore it any time.' },
         { target: '#gcalCard', title: 'Add to your calendar', text: 'Put every run on your Google Calendar at the time you choose.' },
         { target: '#weeksList', area: 'section', title: 'Week by week', text: 'Every week of the plan. Tap a week to open it.' }
       ]
@@ -156,12 +157,15 @@
       ]
     },
     'food-log': {
-      path: 'food-log/', title: 'The Food Log', v: 2,
+      path: 'food-log/', title: 'The Food Log', v: 3,
       steps: [
         { title: 'The Food Log', text: 'Turn your food log into charts of your calories, macros and habits. About 30 seconds.' },
         { target: '#flDrop', area: 'section', title: 'Upload your log',
           text: 'Drop in the PDF, Excel or CSV file from your tracking app. Where to find it is right underneath.' },
         { target: '#flTargets', area: 'section', title: 'Your targets', text: 'Type your daily goals and they show on the charts.' },
+        { target: '#flPicker', title: 'Choose a client', text: 'Coaches: pick whose Nutrition page to save this to.' },
+        { target: '#flStatus', area: 'section', title: 'Saved for you',
+          text: 'Signed in, your log saves to your Nutrition page. Older copies are kept so you can go back.' },
         { target: '#flSample', title: 'Just looking?', text: 'Try sample data to see how it works before you upload.' },
         { target: '#fdFilters', title: 'Pick what to see', text: 'Choose the dates, then calories or a macro. The charts follow.' },
         { target: '#fdTiles', title: 'Your averages', text: 'What you eat on a typical logged day, next to your targets.' },
