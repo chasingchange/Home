@@ -89,10 +89,10 @@
   }
 
   var COLS = {
-    date: ['date', 'day', 'log date', 'entry date'],
-    meal: ['meal', 'group', 'type', 'meal type', 'meal name'],
-    food: ['food name', 'food', 'name', 'item', 'description', 'food item'],
-    k: ['calories', 'energy kcal', 'calories kcal', 'kcal', 'cals', 'energy', 'cal'],
+    date: ['date', 'day', 'log date', 'entry date', 'activity date'],
+    meal: ['meal', 'group', 'type', 'meal type', 'meal name', 'meal exercise'],
+    food: ['food name', 'food', 'name', 'item', 'description', 'food item', 'item as logged'],
+    k: ['calories', 'energy kcal', 'calories kcal', 'kcal', 'cals', 'energy', 'cal', 'food kcal', 'food calories', 'calories consumed', 'food calories consumed', 'calories eaten', 'total calories', 'total kcal'],
     kj: ['energy kj', 'kj', 'kilojoules'],
     p: ['protein g', 'protein', 'proteins', 'proteins g'],
     c: ['carbohydrates g', 'carbs g', 'carbohydrates', 'carbs', 'total carbs g', 'total carbs', 'net carbs g', 'net carbs'],
@@ -122,6 +122,8 @@
   function headerCols(row) {
     var h = row.map(norm), ix = {};
     Object.keys(COLS).forEach(function (key) { ix[key] = findCol(h, COLS[key]); });
+    // "Date logged", "Date/Time", "Diary date"…
+    if (ix.date === -1) ix.date = h.findIndex(function (x) { return /^date\b|\bdate$/.test(x) && x.length < 25; });
     return ix.date === -1 || (ix.k === -1 && ix.kj === -1 && ix.p === -1 && ix.c === -1 && ix.t === -1) ? null : ix;
   }
   // Exactly "Total", so the yogurt brand "Total 0%" still counts as a food.
@@ -133,7 +135,15 @@
     if (rows.length < 2) return { error: 'empty' };
     var ix = null, top = 0;
     for (; top < Math.min(rows.length, 20) && !ix; top++) ix = headerCols(rows[top]);
-    if (!ix) return { error: 'columns' };
+    if (!ix) {
+      // The likeliest header row, so the message can say what was found.
+      var saw = [];
+      rows.slice(0, 20).forEach(function (row) {
+        var names = row.filter(function (c) { return typeof c === 'string' && /[a-z]{2}/i.test(c) && c.trim().length < 40; });
+        if (names.length > saw.length) saw = names;
+      });
+      return { error: 'columns', saw: saw.slice(0, 8).map(function (c) { return c.trim(); }) };
+    }
 
     // 13/02/2026 can only be day-first; one such date settles the whole file.
     var body = rows.slice(top);
@@ -142,10 +152,11 @@
     body.forEach(function (r) {
       function get(key) { return ix[key] === -1 ? null : num(r[ix[key]], dc); }
       function str(key) { return ix[key] === -1 ? '' : String(r[ix[key]] || '').trim(); }
-      if (/^(true|yes|1)$/i.test(str('deleted')) || /^exercise$/i.test(str('meal'))) return;
+      if (/^(true|yes|1)$/i.test(str('deleted')) || /^exercises?$/i.test(str('meal'))) return;
       var d = dayOf(r[ix.date], dayFirst), meal = str('meal');
       if (sheet) {
         if ([str('date'), meal, str('food')].some(function (x) { return SUMROW.test(norm(x)); })) return;
+        if (!d && /\b(totals?|averages?)$/i.test(str('date'))) return; // "Dec 1–7 total"
         if (!d && !str('date')) d = lastDay;
         if (d !== lastDay) lastMeal = '';
         lastDay = d;
@@ -165,17 +176,17 @@
   // A day on two tabs, such as a food list and a daily summary, is counted
   // once, from the tab with more rows for it.
   function parseSheets(sheets) {
-    var days = {}, skipped = 0, overlap = {}, errors = [], read = 0;
+    var days = {}, skipped = 0, overlap = {}, errors = [], read = 0, saw = [];
     sheets.forEach(function (rows) {
       var res = parseRows(rows, false, true);
-      if (res.error) { errors.push(res.error); return; }
+      if (res.error) { errors.push(res.error); if (res.saw && res.saw.length > saw.length) saw = res.saw; return; }
       read++; skipped += res.skipped;
       Object.keys(res.days).forEach(function (d) {
         if (days[d]) overlap[d] = true;
         if (!days[d] || res.days[d].length > days[d].length) days[d] = res.days[d];
       });
     });
-    if (!read) return { error: ['norows', 'columns'].filter(function (e) { return errors.indexOf(e) !== -1; })[0] || 'empty' };
+    if (!read) return { error: ['norows', 'columns'].filter(function (e) { return errors.indexOf(e) !== -1; })[0] || 'empty', saw: saw };
     var entries = Object.keys(days).reduce(function (n, d) { return n + days[d].length; }, 0);
     return { days: days, entries: entries, skipped: skipped, overlap: Object.keys(overlap).sort() };
   }
@@ -261,7 +272,43 @@
       res = readTables(dating.pages, dating);
       if (!res.error) { res.guessed = dating.guessed; return res; }
     }
-    return readLines(dating);
+    var list = readMealList(dating);
+    return list.error ? readLines(dating) : list;
+  }
+
+  // Lose It! daily logs: "Breakfast … 398", then a row per food ending in its
+  // calories, then "Exercises" the same way, which isn't food. Used only when
+  // the foods add up to the calories printed beside their meals.
+  function readMealList(dating) {
+    var day = dating.start, cur = null, meals = [];
+    dating.pages.forEach(function (rows) {
+      rows.forEach(function (row) {
+        if (row.day) { day = row.day; cur = null; }
+        var n = row.cells.length;
+        if (n < 2) return;
+        var name = row.cells[0].s, m = row.cells[n - 1].s.match(/^(\d[\d,]*)( ?k?cals?)?$/i);
+        if (!m) return;
+        if (n === 2 && /^exercises?$/i.test(name)) { cur = null; return; }
+        if (n === 2 && MEAL.test(name)) { meals.push(cur = { d: day, m: name.replace(/:$/, ''), k: num(m[1]), sum: 0, foods: [] }); return; }
+        if (!cur || !/[a-z]/i.test(name)) return;
+        var k = num(m[1]);
+        cur.sum += k;
+        cur.foods.push({ f: name.replace(/^[\s,]+/, ''), k: k });
+      });
+    });
+    function near(x) { return Math.abs(x.sum - x.k) <= Math.max(5, x.k * 0.02); }
+    var filled = meals.filter(function (x) { return x.d && x.foods.length; });
+    if (!filled.length || filled.filter(near).length < filled.length * 0.8) return { error: 'list' };
+    var days = {}, entries = 0, off = {};
+    meals.forEach(function (x) {
+      if (!x.d) return;
+      if (x.foods.length && !near(x)) off[x.d] = true;
+      (x.foods.length ? x.foods : [{ f: '', k: x.k }]).forEach(function (e) {
+        if (addEntry(days, x.d, { m: x.m, f: e.f, k: e.k, p: null, c: null, t: null, b: null })) entries++;
+      });
+    });
+    if (!entries) return { error: 'list' };
+    return { days: days, entries: entries, skipped: 0, off: Object.keys(off).sort(), guessed: dating.guessed };
   }
 
   function readTables(pageRows, dating) {
@@ -732,7 +779,8 @@
     if (res.error === 'nonumbers') return 'Read that PDF (' + res.lines + (res.lines === 1 ? ' line' : ' lines') + (res.dates ? ', ' + res.dates + (res.dates === 1 ? ' date' : ' dates') : '') + '), but it has no calories or macros to chart.'
       + (res.sample.length ? ' It says things like “' + res.sample.join('”, “') + '”.' : '');
     if (res.error === 'empty') return 'That file looks empty.';
-    if (res.error === 'columns') return 'Couldn’t find a date column and a calories or macros column. Check it’s the food or nutrition export, with the column names above the numbers.';
+    if (res.error === 'columns') return 'Couldn’t find a date column and a calories or macros column. Check it’s the food or nutrition export, with the column names above the numbers.'
+      + (res.saw && res.saw.length > 1 ? ' The columns it found: ' + res.saw.join(', ') + '.' : '');
     if (res.error) return 'No food entries found in that file.';
     var n = Object.keys(res.days).length;
     return 'Added ' + n + (n === 1 ? ' day' : ' days') + ' (' + res.entries.toLocaleString() + (res.entries === 1 ? ' entry' : ' entries') + ').'

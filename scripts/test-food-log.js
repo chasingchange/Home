@@ -21,7 +21,19 @@ eq('excel: summary tab not double counted', [two.entries, two.overlap], [2, ['20
 eq('excel: no date column', F.parseSheets([[['Food', 'Calories'], ['Egg', 70]]]).error, 'columns');
 eq('csv still reads', rows(F.parse('Date,Meal,Calories,Fat (g),Carbohydrates (g),Protein (g)\n2026-12-01,Lunch,"1,200",40,100,90')), { '2026-12-01': [['Lunch', '', 1200, 90, 100, 40]] });
 
+eq('excel: Lose It! export, exercise left out', rows(F.parseSheets([[['Activity Date', 'Name', 'Icon', 'Type', 'Quantity', 'Units', 'Calories', 'Deleted', 'Fat (g)', 'Protein (g)', 'Carbohydrates (g)'],
+  [46357, 'Eggs', 'Egg', 'Breakfast', 2, 'Each', 140, '0', 10, 12, 'n/a'], [46357, 'Walking', 'Walking', 'Exercise', 80, 'minutes', -300, '0', '', '', '']]])), { '2026-12-01': [['Breakfast', 'Eggs', 140, 12, null, 10]] });
+eq('excel: Lose It! recap and detail tabs', rows(F.parseSheets([
+  [['Lose It | December'], ['Activity date', 'Food kcal', 'Exercise kcal', 'Net kcal', 'Breakfast'], [46357, 240, 300, -60, 240], [46358, 500, 0, 500, 500], ['Week total', 740, 300, 440, '']],
+  [['Itemized'], ['Activity date', 'Meal / exercise', 'Item as logged', 'Amount / duration', 'Calories'], [46357, 'Breakfast', 'Eggs', '2 Each', 140], [46357, 'Breakfast', 'Toast', '1 Slice', 100], [46357, 'Exercises', 'Walking', '1 Hour', 300]]])),
+  { '2026-12-01': [['Breakfast', 'Eggs', 140, null, null, null], ['Breakfast', 'Toast', 100, null, null, null]], '2026-12-02': [['', '', 500, null, null, null]] });
+eq('excel: "Dec 1–7 total" rows are not foods or errors', F.parseSheets([[['Date', 'Calories'], [46357, 240], ['Dec 1–7 total', 240]]]).skipped, 0);
+eq('columns error names what it saw', F.importMessage(F.parseSheets([[['When', 'Food', 'Calories'], ['x', 'Egg', 70]]])).includes('When, Food, Calories'), true);
+
 // PDFs
+const lose = (toast) => pdf('Tuesday, December 01, 2026', 'Food kcal|Exercise kcal|Net kcal', '240|300|-60', 'Meal / item|Amount or duration|Calories', 'Breakfast|240', 'Eggs|2 Each|140', 'Toast|1 Slice|' + toast, 'Nutrient data missing for: Fiber', 'Exercises|300', 'Walking|1 Hour|300');
+eq('pdf: Lose It! daily log, exercise left out', rows(lose(100)), { '2026-12-01': [['Breakfast', 'Eggs', 140, null, null, null], ['Breakfast', 'Toast', 100, null, null, null]] });
+eq('pdf: meal list that does not add up is not trusted', !!lose(400).loose, true);
 eq('pdf: standard table', rows(pdf('December 1, 2026', 'Foods|Calories|Carbs|Fat|Protein', 'Breakfast', 'Eggs|140|1|10|12', 'TOTAL:|140|1|10|12')), { '2026-12-01': [['Breakfast', 'Eggs', 140, 12, 1, 10]] });
 eq('pdf: table, no date', [rows(pdf('Foods|Calories|Carbs|Fat|Protein', 'Eggs|140|1|10|12')), pdf('Foods|Calories|Carbs', 'Eggs|140|1').guessed], [{ '2026-12-22': [['', 'Eggs', 140, 12, 1, 10]] }, 'none']);
 eq('pdf: sentences', rows(pdf('Food Diary for Tuesday, Dec 1st, 2026', 'Breakfast: 2 eggs and toast - 320 cal, 18g protein, 25g carbs, 14g fat', 'Lunch', 'Chicken 4 oz 187 cal protein 35g carbs 0g fat 4g sat fat 1g', 'Total: 507 calories')),
