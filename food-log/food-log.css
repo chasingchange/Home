@@ -43,6 +43,39 @@
 .fd-scroll th { font-size: 12px; color: rgba(7,31,53,.62); }
 .fd-scroll th, .fd-scroll td { padding: 8px 8px 8px 0; text-align: right; border-bottom: 1px solid rgba(7,31,53,.07); }
 .fd-scroll th:first-child, .fd-scroll td:first-child { text-align: left; }
+/* Where overeating might happen, and top foods */
+.fd-notes { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.fd-notes li { padding: 16px 18px; border-radius: 16px; background: #f4f6f8; display: grid; gap: 5px; align-content: start; }
+.fd-notes b { font-family: "Raleway", sans-serif; font-feature-settings: "lnum"; font-size: 17px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.fd-notes span { font-size: 14px; line-height: 1.55; color: rgba(7,31,53,.72); overflow-wrap: anywhere; }
+.fd-foot { margin: 14px 0 0; font-size: 13px; color: rgba(7,31,53,.62); }
+.fd-key { margin-top: 14px; display: flex; gap: 18px; font-size: 13px; font-weight: 700; color: rgba(7,31,53,.65); }
+.fd-key span { display: flex; align-items: center; gap: 7px; }
+.fd-key i { width: 10px; height: 10px; border-radius: 3px; background: #071f35; }
+.fd-vs { margin-top: 14px; display: grid; gap: 16px; }
+.fd-vs p { margin: 0 0 6px; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; }
+.fd-vs em { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-style: normal; }
+.fd-vs em i { height: 12px; border-radius: 0 4px 4px 0; background: #071f35; }
+.fd-vs small { font-size: 12px; color: rgba(7,31,53,.65); }
+.fd-vs em i.is-rest, .fd-key i.is-rest { background: #8fa6bb; }
+.fd-top { list-style: none; margin: 12px 0 0; padding: 0; }
+.fd-top li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid rgba(7,31,53,.07); font-size: 15px; font-weight: 700; }
+.fd-top li:last-child { border-bottom: 0; }
+.fd-top small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.45; color: rgba(7,31,53,.65); overflow-wrap: anywhere; }
+.fd-top b { flex: none; text-align: right; }
+.fd-foodseg { margin-top: 16px; width: fit-content; max-width: 100%; }
+.fd-foods td:first-child { font-weight: 700; overflow-wrap: anywhere; }
+.fd-foods .is-on { font-weight: 800; color: #071f35; background: rgba(42,157,240,.09); padding-right: 10px; }
+@media (max-width: 640px) {
+  .fd-foodseg button { padding: 0 12px; }
+  .fd-scroll .fd-foods, .fd-foods tbody { display: block; }
+  .fd-foods thead { display: none; }
+  .fd-foods tr { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; padding: 14px 0; border-bottom: 1px solid rgba(7,31,53,.09); }
+  .fd-scroll .fd-foods td { padding: 0; border: 0; text-align: left; }
+  .fd-foods td:first-child { grid-column: 1 / -1; font-size: 15px; }
+  .fd-foods td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 400; color: rgba(7,31,53,.62); }
+  .fd-foods .is-on { background: none; }
+}
 .fd-days { margin-top: 16px; }
 .fd-days summary { cursor: pointer; font-weight: 800; }
 .fd-days .fd-scroll { max-height: 420px; overflow: auto; }
