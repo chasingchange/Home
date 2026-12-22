@@ -24,6 +24,7 @@
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-tool-sync.js"></script>
     <script src="../shared-client-picker.js"></script>
+    <script src="../shared-versions.js?v=20261222a"></script>
     <script src="../shared-race-log.js?v=20261217a"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
@@ -472,6 +473,7 @@
               <button type="button" class="rp-btn rp-btn--ghost" id="copyBtn">Copy as text</button>
               <button type="button" class="rp-btn rp-btn--ghost" id="resetBtn">Start over</button>
             </div>
+            <div id="rpVersions" hidden></div>
           </section>
 
           <section class="rp-side-card" id="gcalCard">
@@ -1290,7 +1292,7 @@
           el.classList.toggle("is-ok", kind === "ok");
           el.classList.toggle("is-error", kind === "error");
         }
-        const bodyUrl = () => "../client-portal/body/" + (forThem() ? "?client=" + encodeURIComponent(who.clientId) : "") + "#fitness/cardio";
+        const bodyUrl = () => "../client-portal/body/" + (who.isCoach ? "?client=" + encodeURIComponent(who.clientId) : "") + "#fitness/cardio";
         const savedOn = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch (e) { return ""; } };
         const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
@@ -1377,11 +1379,22 @@
         // load (loadSaved) the saved plan fills the form; when a coach switches
         // client with the picker, the form is kept so the plan they just built
         // can be saved to that client.
+        // Older saved plans to go back to (shared-versions.js).
+        const versions = window.CCVersions.mount($("#rpVersions"), {
+          sb, kind: "race_plan",
+          clientId: () => who.clientId,
+          userId: () => who.user && who.user.id,
+          onRestore: (row) => {
+            applySaved(row);
+            setStatus(`Restored. This plan is on ${forThem() ? "their" : "your"} Body page again. <a href="${bodyUrl()}">Open Fitness → Cardio</a>`, "ok");
+          },
+        });
         let showSeq = 0;
         async function showTarget(loadSaved) {
           const seq = ++showSeq;
           who.clientId = forThem() ? target : who.user.id;
           gcalReset();
+          versions.refresh();
           localOff = forThem();
           const box = $("#rpForClient");
           const first = (who.name || "").split(" ")[0] || "their";
@@ -1413,7 +1426,7 @@
           const label = (saved.plan && saved.plan.raceLabel) || saved.race;
           const whose = forThem() ? "their" : "your";
           setStatus(`On ${whose} Body page: <b>${escHtml(label)}</b> plan, ${saved.weeks} weeks, saved ${savedOn(saved.updated_at)}. ` + (loadSaved
-            ? "Change anything and save again to replace it."
+            ? "Change anything and save again to replace it; the old plan is kept under Earlier versions."
             : `Saving replaces it. <a href="#" id="loadSavedLink">Load ${whose} saved plan instead</a>`));
           const ln = $("#loadSavedLink");
           if (ln) ln.addEventListener("click", (e) => {
@@ -1470,7 +1483,13 @@
             updated_by: who.user.id,
           };
           // Keep runs already checked off, moved or skipped on the Body page while the plan starts the same week.
-          const { data: prev } = await sb.from("client_race_plans").select("start_date, plan").eq("client_id", who.clientId).maybeSingle();
+          const { data: prev, error: prevError } = await sb.from("client_race_plans").select("start_date, plan").eq("client_id", who.clientId).maybeSingle();
+          // Couldn't check what's there: don't write over it blind.
+          if (prevError && !/relation|does not exist|schema cache/i.test(prevError.message)) {
+            saveBtn.disabled = false;
+            setStatus("Couldn’t check your saved plan, so nothing was changed. Try again.", "error");
+            return;
+          }
           if (prev && prev.start_date === row.start_date && prev.plan && prev.plan.log) row.plan = { ...lastBuilt, log: prev.plan.log };
           const { error } = await sb.from("client_race_plans").upsert(row, { onConflict: "client_id" });
           saveBtn.disabled = false;
@@ -1482,6 +1501,7 @@
           }
           const whose = forThem() ? who.name.split(" ")[0] + "’s" : "your";
           setStatus(`Saved to ${whose} Body page. <a href="${bodyUrl()}">Open Fitness → Cardio</a>`, "ok");
+          versions.refresh();
         });
 
 

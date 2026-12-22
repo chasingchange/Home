@@ -55,5 +55,12 @@ eq('pdf: total that disagrees is flagged', pdf('Dec 1, 2026', 'Eggs 140 cal', 'O
 const none = pdf('Dec 1, 2026', 'Breakfast', '2 eggs and toast', 'Lunch', 'Chicken salad');
 eq('pdf: no numbers says what it saw', [none.error, none.dates], ['nonumbers', 1]);
 eq('pdf: blank', F.parsePdf([[]]).error, 'scan');
+const E1 = (f, k) => ({ m: 'Lunch', f, k, p: 10, c: null, t: null, b: null });
+const m1 = F.mergeDays({ days: { '2026-12-01': [E1('Rice', 200)], '2026-12-02': [E1('Eggs', 150)], '2026-12-03': [E1('Oats', 300)] } },
+  { days: { '2026-12-02': [{ b: null, k: 150, f: 'Eggs', m: 'Lunch', p: 10, c: null, t: null }], '2026-12-03': [E1('Oats', 350)], '2026-12-04': [E1('Fish', 400)] } });
+eq('merge: old days kept, new win, same counted', [Object.keys(m1.data.days).length, m1.added, m1.updated, m1.same, m1.data.days['2026-12-03'][0].k], [4, 1, 1, 1, 350]);
+const tot = (k) => F.mergeDays({ days: { '2026-12-01': [E1('Rice', 200), E1('Beans', 100)] } }, { days: { '2026-12-01': [{ m: '', f: '', k, p: 20, c: null, t: null, b: null }] } });
+eq('merge: a matching bare total keeps the foods', [tot(301).same, tot(301).data.days['2026-12-01'].length], [1, 2]);
+eq('merge: a different total is new', [tot(900).updated, tot(900).data.days['2026-12-01'].length], [1, 1]);
 console.log(bad ? `\n${bad} failed` : '\nAll good.');
 process.exit(bad ? 1 : 0);

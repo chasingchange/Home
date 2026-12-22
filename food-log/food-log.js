@@ -10,11 +10,13 @@
 //     pages: [[{ s, x, y, w, h }]] — each page's pieces of text, y growing down.
 //     Reads a printed diary: a date heading, then a table of foods.
 //   CCFoodLog.readFile(file) → Promise of either result, by file type
-//   CCFoodLog.merge(data, parsed) → new saved-data object
-//     A newer export replaces the days it covers; other days are kept.
+//   CCFoodLog.mergeDays(data, parsed) → { data, added, updated, same }
+//     A newer export replaces the days it covers; other days are kept. A day
+//     that only has a total never wipes out the foods behind that same total.
+//   CCFoodLog.merge(data, parsed) → just the new data
 //   CCFoodLog.mount(el) → { set({ data, targets, sample }) }
 //
-// Saved data (this browser only, for now):
+// Saved data (client_food_logs.data when signed in, see food-store.js; else this browser):
 //   { v:1, updated:'<iso>', days:{ 'YYYY-MM-DD': [{ m:<meal>, f:<food>,
 //     k:<kcal>, p:<protein g>, c:<carbs g>, t:<fat g>, b:<fiber g> }] } }
 // A nutrient the file doesn't have is null, never 0.
@@ -774,7 +776,8 @@
     number: 'It only numbered the days, so they were set to {days}.',
     none: 'It had no date, so it was all put on {days}.'
   };
-  function importMessage(res) {
+  // m: what mergeDays did with it, to say what was new and what was replaced.
+  function importMessage(res, m) {
     if (ERRORS[res.error]) return ERRORS[res.error];
     if (res.error === 'nonumbers') return 'Read that PDF (' + res.lines + (res.lines === 1 ? ' line' : ' lines') + (res.dates ? ', ' + res.dates + (res.dates === 1 ? ' date' : ' dates') : '') + '), but it has no calories or macros to chart.'
       + (res.sample.length ? ' It says things like “' + res.sample.join('”, “') + '”.' : '');
@@ -783,7 +786,9 @@
       + (res.saw && res.saw.length > 1 ? ' The columns it found: ' + res.saw.join(', ') + '.' : '');
     if (res.error) return 'No food entries found in that file.';
     var n = Object.keys(res.days).length;
-    return 'Added ' + n + (n === 1 ? ' day' : ' days') + ' (' + res.entries.toLocaleString() + (res.entries === 1 ? ' entry' : ' entries') + ').'
+    var parts = m ? [m.added && m.added + ' new', m.updated && m.updated + ' updated', m.same && m.same + ' already saved'].filter(Boolean).join(', ') : '';
+    return (m && !m.added && !m.updated ? 'Nothing new: read ' : 'Added ') + n + (n === 1 ? ' day' : ' days') + ' (' + res.entries.toLocaleString() + (res.entries === 1 ? ' entry' : ' entries') + ')'
+      + (parts && (m.updated || m.same) ? ': ' + parts : '') + '.'
       + (res.skipped ? ' ' + res.skipped + ' rows had no readable date and were left out.' : '')
       + (res.overlap && res.overlap.length ? ' ' + res.overlap.length + (res.overlap.length === 1 ? ' day was' : ' days were') + ' on more than one tab, so only the most detailed tab was counted.' : '')
       + (res.off && res.off.length ? ' Check ' + res.off.slice(0, 5).map(function (d) { return fmtDay(d); }).join(', ') + (res.off.length > 5 ? ' and ' + (res.off.length - 5) + ' more' : '')
@@ -794,9 +799,29 @@
           : res.loose ? ' There was no standard table, so it was read line by line. Give the numbers a quick look.' : '');
   }
 
-  function merge(data, parsed) {
-    return { v: 1, updated: new Date().toISOString(), days: Object.assign({}, data && data.days, parsed.days) };
+  // Entries as plain text, so key order (the database changes it) doesn't matter.
+  function dayKey(list) {
+    return list.map(function (e) { return JSON.stringify([e.m, e.f].concat(KEYS.map(function (k) { return e[k] == null ? null : e[k]; }))); }).join();
   }
+  function onlyTotals(list) { return !list.some(function (e) { return e.f; }); }
+  // The new day is a bare total that agrees with the foods already saved.
+  function lessDetail(old, now) {
+    return onlyTotals(now) && !onlyTotals(old) && KEYS.every(function (k) {
+      var a = sum(old, k), b = sum(now, k);
+      return b == null || (a != null && Math.abs(a - b) <= Math.max(5, a * 0.02));
+    });
+  }
+  function mergeDays(data, parsed) {
+    var days = Object.assign({}, data && data.days), n = { added: 0, updated: 0, same: 0 };
+    Object.keys(parsed.days).forEach(function (d) {
+      var old = days[d], now = parsed.days[d];
+      if (old && (dayKey(old) === dayKey(now) || lessDetail(old, now))) { n.same++; return; }
+      n[old ? 'updated' : 'added']++;
+      days[d] = now;
+    });
+    return { data: { v: 1, updated: new Date().toISOString(), days: days }, added: n.added, updated: n.updated, same: n.same };
+  }
+  function merge(data, parsed) { return mergeDays(data, parsed).data; }
 
   // ─── Numbers ─────────────────────────────────────────────────────────────
   var METRICS = {
@@ -1069,5 +1094,5 @@
     return { v: 1, days: days };
   }
 
-  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
+  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, mergeDays: mergeDays, importMessage: importMessage, analyze: analyze, mount: mount, sample: sample, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
