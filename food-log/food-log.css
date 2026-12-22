@@ -1,0 +1,57 @@
+/* Food Log Reader charts (food-log.js) */
+.fd-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.fd-seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 22px; background: #fff; border: 1px solid rgba(7,31,53,.1); }
+.fd-seg button { all: unset; box-sizing: border-box; cursor: pointer; height: 36px; padding: 0 15px; line-height: 36px; border-radius: 18px; font-size: 14px; font-weight: 700; color: rgba(7,31,53,.65); }
+.fd-seg button:hover { background: rgba(7,31,53,.05); }
+.fd-seg button[aria-pressed="true"] { background: #071f35; color: #fff; }
+.fd-seg button:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+.fd-range { margin: 14px 4px; font-size: 14px; line-height: 1.6; color: rgba(7,31,53,.65); }
+.fd-sample { display: inline-block; margin-right: 6px; padding: 1px 10px; border-radius: 99px; background: #ffbd59; color: #071f35; font-size: 12px; }
+.fd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.fd-tile { background: #fff; border: 1px solid rgba(7,31,53,.08); border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+.fd-tile-l, .fd-legend span { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: rgba(7,31,53,.65); }
+.fd-tile-l i, .fd-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.fd-tile b { font-family: "Raleway", sans-serif; font-feature-settings: "lnum"; font-size: 32px; font-weight: 800; letter-spacing: -.02em; }
+.fd-tile small { margin-left: 5px; font-size: 14px; font-weight: 700; letter-spacing: 0; color: rgba(7,31,53,.55); }
+.fd-tile-n { font-size: 13px; color: rgba(7,31,53,.62); }
+.fd-grid2 { margin-top: 16px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+.fd-wide { grid-column: 1 / -1; }
+.fd-card { min-width: 0; }
+.fd-h3 { margin: 0; font-family: "Raleway", sans-serif; font-size: 19px; font-weight: 800; }
+.fd-sub { margin: 5px 0 0; font-size: 14px; line-height: 1.5; color: rgba(7,31,53,.62); }
+.fd-chart { margin-top: 14px; }
+.fd-chart svg { display: block; }
+.fd-grid { stroke: rgba(7,31,53,.09); }
+.fd-ax { font-size: 12px; fill: rgba(7,31,53,.62); }
+.fd-slot { fill: transparent; }
+.fd-hit { outline: none; }
+.fd-hit:hover .fd-slot, .fd-hit:focus-visible .fd-slot { fill: rgba(7,31,53,.07); }
+.fd-target { stroke: rgba(7,31,53,.65); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
+.fd-target-l { font-size: 12px; font-weight: 800; fill: #071f35; paint-order: stroke; stroke: #fff; stroke-width: 4px; pointer-events: none; }
+.fd-tip { position: fixed; z-index: 9000; pointer-events: none; padding: 8px 12px; border-radius: 10px; background: #071f35; color: rgba(255,255,255,.78); font: 600 12px/1.4 "Muli", system-ui, sans-serif; white-space: nowrap; }
+.fd-tip b { display: block; font-size: 15px; color: #fff; }
+.fd-split { margin-top: 22px; display: flex; gap: 2px; height: 28px; border-radius: 6px; overflow: hidden; }
+.fd-legend { margin-top: 18px; display: grid; gap: 10px; }
+.fd-legend div { display: flex; justify-content: space-between; font-size: 15px; }
+.fd-meals { margin-top: 18px; display: grid; gap: 13px; }
+.fd-meals div { display: grid; grid-template-columns: 90px 1fr 48px; gap: 12px; align-items: center; font-size: 14px; }
+.fd-meals span { overflow-wrap: anywhere; }
+.fd-meals i { display: block; height: 16px; border-radius: 0 4px 4px 0; background: #071f35; }
+.fd-meals b { text-align: right; }
+.fd-scroll { margin-top: 12px; overflow-x: auto; }
+.fd-scroll table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.fd-scroll th { font-size: 12px; color: rgba(7,31,53,.62); }
+.fd-scroll th, .fd-scroll td { padding: 8px 8px 8px 0; text-align: right; border-bottom: 1px solid rgba(7,31,53,.07); }
+.fd-scroll th:first-child, .fd-scroll td:first-child { text-align: left; }
+.fd-days { margin-top: 16px; }
+.fd-days summary { cursor: pointer; font-weight: 800; }
+.fd-days .fd-scroll { max-height: 420px; overflow: auto; }
+.fd-days td { white-space: nowrap; }
+.fl-targets { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fl-targets label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: rgba(7,31,53,.65); }
+.fl-targets input { width: 100%; height: 42px; border-radius: 12px; border: 1px solid rgba(7,31,53,.18); padding: 0 12px; font: inherit; font-size: 16px; color: #071f35; }
+.fl-drop:focus-within { border-color: #071f35; }
+.fl-steps#flHow li { display: block; }
+.fl-steps#flHow li::before { display: none; }
+.fl-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 800px) { .fd-grid2 { grid-template-columns: minmax(0,1fr); } }

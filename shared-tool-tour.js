@@ -118,6 +118,21 @@
         { target: '#bsEdit', title: 'Check the numbers', text: 'Reading reports isn’t perfect. Fix or fill in any value here and save.' }
       ]
     },
+    'food-log': {
+      path: 'food-log/', title: 'Food Log Reader', v: 1,
+      steps: [
+        { title: 'Food Log Reader', text: 'Turn your food log into charts of your calories, macros and habits. About 30 seconds.' },
+        { target: '#flDrop', area: 'section', title: 'Upload your log',
+          text: 'Drop in the CSV from your tracking app. Where to find it is right underneath.' },
+        { target: '#flTargets', area: 'section', title: 'Your targets', text: 'Type your daily goals and they show on the charts.' },
+        { target: '#flSample', title: 'Just looking?', text: 'Try sample data to see how it works before you upload.' },
+        { target: '#fdFilters', title: 'Pick what to see', text: 'Choose the dates, then calories or a macro. The charts follow.' },
+        { target: '#fdTiles', title: 'Your averages', text: 'What you eat on a typical logged day, next to your targets.' },
+        { target: '#fdMain', area: 'section', title: 'Over time', text: 'Point at or tap a bar to see that day.' },
+        { target: '#fdWeek', area: 'section', title: 'Your week', text: 'See which days run high or low.' },
+        { target: '#fdDays', title: 'Every number', text: 'Open this for the full list, day by day.' }
+      ]
+    },
     // ── Body · Nutrition ──────────────────────────────────────────────────
     'macro-calculator': {
       path: 'macro/', title: 'Macro Calculator', v: 1,
