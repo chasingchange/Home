@@ -1,4 +1,4 @@
-/* Food Log Reader charts (food-log.js) */
+/* The Food Log charts (food-log.js) */
 .fd-filters { display: flex; flex-wrap: wrap; gap: 10px; }
 .fd-seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 22px; background: #fff; border: 1px solid rgba(7,31,53,.1); }
 .fd-seg button { all: unset; box-sizing: border-box; cursor: pointer; height: 36px; padding: 0 15px; line-height: 36px; border-radius: 18px; font-size: 14px; font-weight: 700; color: rgba(7,31,53,.65); }

@@ -1,4 +1,4 @@
-// Food Log Reader (/food-log/). Reads a food-diary CSV and charts it.
+// The Food Log (/food-log/). Reads a food-diary CSV and charts it.
 // Exposes window.CCFoodLog:
 //
 //   CCFoodLog.parse(text) → { days, entries, skipped, source, error? }
