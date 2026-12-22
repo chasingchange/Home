@@ -1,6 +1,6 @@
 -- Run this once in the Supabase SQL editor, AFTER client_checkin_coach_notes.sql.
 --
--- "Cancel" on the Check-in Master Database (checkin-notes/): when the coach
+-- "Cancel" on the Coach Agenda (checkin-notes/): when the coach
 -- and a client don't meet this week, the row can be marked cancelled so it
 -- folds down to one line (name, time, "Cancelled — didn't meet"). "Undo"
 -- brings it back. cancelled_at is when it was cancelled; NULL means the

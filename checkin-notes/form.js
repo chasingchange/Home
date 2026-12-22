@@ -1,4 +1,4 @@
-// Check-in Notes → "Form" tab: the coach's editor for the weekly pre-call
+// Coach Agenda → "Form" tab: the coach's editor for the weekly pre-call
 // check-in form every client fills out. Same editor as the coach dashboard's
 // "Check-in form" sheet (client-portal/portal.js → openFormEditor), shown in
 // the page instead of a popup. Saves to public.form_settings (key 'pre_call');
@@ -50,7 +50,7 @@
     var { data, error } = await sb.from('form_settings').select('fields').eq('key', 'pre_call').maybeSingle();
     // No saved version yet (or the table isn't set up): start from the defaults.
     if (!error && data && Array.isArray(data.fields) && data.fields.length) fields = P.normalize(data.fields);
-    draft = copy(fields);
+    draft = P.arrange(copy(fields));
     openKey = null;
     setDirty(false);
     render();
@@ -64,6 +64,7 @@
       if (f.placeholder) o.placeholder = f.placeholder;
       if (f.required) o.required = true;
       if (f.legacy) o.legacy = true;
+      if (f.removed) o.removed = true;
       if (f.type === 'choice' || f.type === 'multi') o.options = (f.options || []).map(function(x){ return String(x).trim(); }).filter(Boolean);
       if (f.showIf) {
         var p = find(f.showIf.key);
@@ -78,13 +79,14 @@
     var fields = cleaned();
     var empty = fields.filter(function(f){ return (f.type === 'choice' || f.type === 'multi') && !f.options.length; })[0];
     if (empty) { setNote('“' + empty.label + '” needs at least one answer choice.', true); return; }
+    if (!fields.some(function(f){ return !f.legacy; })) { setNote('Keep at least one question showing.', true); return; }
     var btn = $('cnFormSave');
     btn.disabled = true;
     setNote('Saving…');
     var { error } = await sb.from('form_settings').upsert({ key:'pre_call', fields:fields, updated_at:new Date().toISOString() });
     btn.disabled = false;
     if (error) { setNote('Could not save: ' + error.message, true); return; }
-    draft = copy(P.normalize(fields));
+    draft = P.arrange(copy(P.normalize(fields)));
     setDirty(false);
     setNote('Saved — clients see the new form next time they open it.');
     render();
@@ -103,8 +105,8 @@
       return;
     }
     var h = '<div class="cp-fm-list">';
-    draft.forEach(function(f, i){ h += questionHtml(f, i); });
-    $('cnFormBody').innerHTML = h + '</div>';
+    P.asked(draft).forEach(function(f, i){ h += questionHtml(f, i); });
+    $('cnFormBody').innerHTML = h + '</div>' + P.removedHtml(draft, esc);
   }
 
   function questionHtml(f, i){
@@ -119,7 +121,8 @@
       + '<span class="cp-fm-q-num">'+(i + 1)+'</span>'
       + '<div class="cp-fm-q-main"><div class="cp-fm-q-label">'+esc(f.label)+'</div><div class="cp-fm-q-meta">'+chips+'</div></div>'
       + '<button type="button" class="cp-fm-move" data-fm-move="-1" aria-label="Move up"'+(i === 0 ? ' disabled' : '')+'>↑</button>'
-      + '<button type="button" class="cp-fm-move" data-fm-move="1" aria-label="Move down"'+(i === draft.length - 1 ? ' disabled' : '')+'>↓</button>'
+      + '<button type="button" class="cp-fm-move" data-fm-move="1" aria-label="Move down"'+(i === P.asked(draft).length - 1 ? ' disabled' : '')+'>↓</button>'
+      + '<button type="button" class="cp-fm-move cp-fm-del" data-fm-act="delete" aria-label="Delete question" title="Delete question">×</button>'
       + '</div>';
     h += '<div class="cp-fm-q-body"'+(open ? '' : ' hidden')+'>';
     h += '<div><label class="cp-ci-hint">Question</label><input type="text" class="cp-ci-input" data-fm="label" value="'+esc(f.label)+'" maxlength="200" /></div>';
@@ -137,7 +140,7 @@
     h += '<div class="cp-fm-row"><label class="cp-fm-check"><input type="checkbox" data-fm="required"'+(f.required ? ' checked' : '')+' /> Required</label></div>';
 
     // Conditional logic: any other pick-one / pick-any question can drive this one.
-    var parents = draft.filter(function(p){ return p.key !== f.key && (p.type === 'choice' || p.type === 'multi'); });
+    var parents = draft.filter(function(p){ return !p.removed && p.key !== f.key && (p.type === 'choice' || p.type === 'multi'); });
     h += '<div class="cp-fm-if"><label class="cp-ci-hint">Only show when…</label>'
       + '<select class="cp-select" data-fm="ifKey"><option value="">Always show this question</option>'
       + parents.map(function(p){ return '<option value="'+esc(p.key)+'"'+(parent && parent.key === p.key ? ' selected' : '')+'>'+esc(p.label)+'</option>'; }).join('')
@@ -152,9 +155,8 @@
     h += '</div>';
     h += '<div class="cp-fm-row">'
       + '<button type="button" class="cp-btn-sm" data-fm-act="hide">'+(f.legacy ? 'Show to clients' : 'Hide from clients')+'</button>'
-      + (f.custom ? '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-fm-act="delete">Delete question</button>' : '')
+      + '<button type="button" class="cp-btn-sm cp-btn-sm--danger" data-fm-act="delete">Delete question</button>'
       + '</div>';
-    if (!f.custom) h += '<p class="cp-ci-hint" style="margin:0;">Original questions can be hidden but not deleted, so past answers keep showing in check-in history.</p>';
     return h + '</div></div>';
   }
 
@@ -261,13 +263,20 @@
     });
 
     body.addEventListener('click', function(e){
+      var back = e.target.closest('[data-fm-restore]');
+      if (back) {
+        var g = find(back.getAttribute('data-fm-restore')); if (!g) return;
+        draft = P.restore(draft, g);
+        setDirty(true); render();
+        return;
+      }
       var card = e.target.closest('[data-fm-key]'); if (!card) return;
       var key = card.getAttribute('data-fm-key');
       var f = find(key); if (!f) return;
       var mv = e.target.closest('[data-fm-move]');
       if (mv) {
         var i = draft.indexOf(f), j = i + parseInt(mv.getAttribute('data-fm-move'), 10);
-        if (j < 0 || j >= draft.length) return;
+        if (j < 0 || j >= P.asked(draft).length) return;
         draft.splice(i, 1); draft.splice(j, 0, f);
         setDirty(true); render();
         return;
@@ -277,9 +286,8 @@
         var a = act.getAttribute('data-fm-act');
         if (a === 'hide') f.legacy = !f.legacy;
         if (a === 'delete') {
-          if (!confirm('Delete “' + f.label + '”? Clients’ past answers to it will no longer show in their check-in history. (To keep them, hide the question instead.)')) return;
-          draft.splice(draft.indexOf(f), 1);
-          draft.forEach(function(c){ if (c.showIf && c.showIf.key === key) delete c.showIf; });
+          if (!P.confirmRemove(draft, f)) return;
+          draft = P.remove(draft, f);
           openKey = null;
         }
         setDirty(true); render();
@@ -293,7 +301,7 @@
 
     $('cnFormAdd').addEventListener('click', function(){
       var key = 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      draft.push({ key:key, type:'text', label:'New question', hint:'', custom:true, _new:true });
+      draft = P.arrange(draft.concat([{ key:key, type:'text', label:'New question', hint:'', custom:true, _new:true }]));
       openKey = key;
       setDirty(true);
       render();

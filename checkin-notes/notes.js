@@ -1,4 +1,8 @@
-// Check-in Notes: coach-only master editor.
+// Coach Agenda (was "Check-in Master Database"): coach-only.
+//
+// Open work (assign.js): each client's overdue, submitted and upcoming
+// assignments and to-dos, with totals for everyone at the top. Clicking one
+// adds it to that client's Coach's Objectives for the week shown.
 //
 // The coach's side of each client's weekly check-in ("Wins" and "Coach's
 // Objectives"), for every client on one page, one week at a time. Rows live
@@ -77,6 +81,7 @@
   var clients = [];     // { id, name, status, email, names: [lowercase full names], first }
   var week = null;      // 'YYYY-MM-DD' (Monday)
   var notes = {};       // client_id -> note row for `week`
+  var notesWeek = null; // week `notes` holds; null while a week is loading
   var prevNotes = {};   // client_id -> same, for the week before
   var subs = {};        // client_id -> latest submission this week (the whole row)
   var preCallFields = window.CC_PRECALL ? window.CC_PRECALL.normalize(window.CC_PRECALL.defaults) : [];
@@ -260,6 +265,14 @@
       programWeek: function(id){ var pw = programWeek(id); return pw && pw.num || null; },
       status: setStatus,
       assigned: addReviewObjective,
+      clients: function(){ return clients.filter(function(c){ return !INACTIVE[c.status] && !isPausedIdle(c); }); },
+      hasObjective: hasObjective,
+      addObjective: addObjective,
+      jump: function(id){
+        // Hidden by the search or filter: clear those first.
+        if (!document.querySelector('.cn-row[data-client="' + id + '"]')) { $('cnSearch').value = ''; $('cnFilter').value = ''; renderList(); }
+        navJump(id);
+      },
       auditClosed: function(){ $('cnAuditBtn').setAttribute('aria-expanded', 'false'); }
     });
     renderCalBar();
@@ -287,6 +300,7 @@
   async function loadWeek(){
     var seq = ++loadSeq;
     var wk = week;
+    notesWeek = null;
     writeWeekParam();
     renderWeekBar();
     $('cnList').innerHTML = '<p class="cn-empty">Loading…</p>';
@@ -337,6 +351,7 @@
     });
     (res[1].data || []).forEach(function(r){ if (!subs[r.client_id]) subs[r.client_id] = r; });
     (res[2].data || []).forEach(function(r){ prep[r.client_id] = r; });
+    notesWeek = wk;
     renderList();
     if (cal.status === 'on' && cal.week !== wk) calLoad();
   }
@@ -507,17 +522,29 @@
     clearTimeout(prepTimers[id]); delete prepTimers[id];
     savePrep(id);
     refreshTpList(id);
+    refreshWork(id);
     queueSave(id, 0);
   }
 
   // Assigning homework from the Assignments strip (or the audit) adds
   // "Review assignment G.2" to that client's Coach's Objectives for the week
   // on screen, so it's checked on the next call.
-  function addReviewObjective(id, code, title){
-    var text = 'Review assignment ' + (code || title);
+  function addReviewObjective(id, code, title){ addObjective(id, 'Review assignment ' + (code || title)); }
+
+  // Is any of these lines already an objective for the week on screen?
+  function hasObjective(id, texts){
+    var keys = texts.map(tpKey);
+    return objItems(notes[id] && notes[id].coach_objectives).some(function(i){ return keys.indexOf(tpKey(i.text)) !== -1; });
+  }
+  function refreshWork(id){ if (window.CheckinAssign) window.CheckinAssign.refreshWork(id); }
+
+  // Adds one open item to a client's Objectives. False while a week is still
+  // loading: `notes` isn't that week's yet, and saving would overwrite it.
+  function addObjective(id, text){
+    if (notesWeek !== week) return false;
     var n = noteFor(id), key = tpKey(text);
     var items = objItems(n.coach_objectives);
-    if (items.some(function(i){ return tpKey(i.text) === key; })) return;
+    if (items.some(function(i){ return tpKey(i.text) === key; })) return true;
     items.push({ text: text, done: false });
     n.coach_objectives = objSerialize(items);
     var ta = document.querySelector('.cn-row[data-client="' + id + '"] [data-field="coach_objectives"]');
@@ -528,7 +555,9 @@
       if (cp) cp.remove();
     }
     refreshTpList(id);
+    refreshWork(id);
     queueSave(id, 0);
+    return true;
   }
 
   async function setOnNotion(clientId, on){
@@ -1023,6 +1052,7 @@
 
   function renderList(){
     renderStats();
+    if (window.CheckinAssign) window.CheckinAssign.renderTotals();
     var list = visibleClients();
     if (!clients.length) { navGroups = []; renderNav(); $('cnList').innerHTML = '<p class="cn-empty">No clients yet.</p>'; return; }
     if (!list.length) { navGroups = []; renderNav(); $('cnList').innerHTML = '<p class="cn-empty">No clients match.</p>'; return; }
@@ -1189,10 +1219,11 @@
         + (checked ? doneChip + '<button type="button" class="cn-archbtn cn-undo" data-archive="0" title="Not done after all: take the check-in back">Undo</button>'
           : '<button type="button" class="cn-archbtn cn-cancelbtn" data-cancel="1" title="Not meeting this week: mark the check-in cancelled">Cancel</button>'
           + '<button type="button" class="cn-archbtn" data-archive="1" title="Done with this check-in: fold it down to one line">Archive</button>'));
+    if (window.CheckinAssign && !checked) h += window.CheckinAssign.glance(c.id);
     h += '<div class="cn-row-body"' + (folded ? ' hidden' : '') + '>';
     h += '<div data-calpart>' + calHtml(c) + '</div>';
     h += '<div class="cn-checks" data-checks>' + checksHtml(c) + '</div>';
-    if (window.CheckinAssign) h += window.CheckinAssign.html(c.id);   // assign.js
+    if (window.CheckinAssign) h += window.CheckinAssign.work(c.id) + window.CheckinAssign.html(c.id);   // assign.js
     // Side by side: what they sent (left) and your notes (right).
     h += '<div class="cn-split"><section class="cn-theirs" aria-label="' + esc(c.name) + '’s check-in">'
       + '<p class="cn-pane-title">Their check-in'
@@ -1283,7 +1314,7 @@
     var ta = e.target.closest('[data-field]'); if (!ta) return;
     var id = ta.closest('[data-client]').getAttribute('data-client');
     noteFor(id)[ta.getAttribute('data-field')] = ta.value;
-    if (ta.getAttribute('data-field') === 'coach_objectives') refreshTpList(id);
+    if (ta.getAttribute('data-field') === 'coach_objectives') { refreshTpList(id); refreshWork(id); }
     queueSave(id);
   });
 
@@ -1378,6 +1409,7 @@
     ta.value = n[key];
     if (window.ccNoteBox) window.ccNoteBox.fit(ta);
     if (window.ccTodoBox) window.ccTodoBox.sync(ta);
+    refreshWork(id);
     btn.remove();
     if (todo && ta._ccTodo) ta._ccTodo.querySelector('.cc-todo-new').focus(); else ta.focus();
     queueSave(id);

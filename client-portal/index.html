@@ -363,7 +363,7 @@
       .cp-habit-remove:focus-visible,.cp-habit-add-cancel:focus-visible{outline:2px solid #071f35;outline-offset:1px;}
       @media(max-width:420px){.cp-habit-grid{grid-template-columns:1fr;}}
 
-      /* ── Coach-only assignment track (To Do List tab) — same pills as the Check-in Master Database */
+      /* ── Coach-only assignment track (To Do List tab) — same pills as the Coach Agenda */
       .cp-hw-track{margin:-8px 0 24px;padding:16px 18px;background:#fff;border:1px dashed rgba(7,31,53,.2);border-radius:18px;}
       .cp-hw-track-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:10px;}
       .cp-hw-track-title{margin:0;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:rgba(7,31,53,.6);}
@@ -877,6 +877,11 @@
       .cp-fm-move{all:unset;cursor:pointer;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:rgba(7,31,53,.5);font-size:14px;}
       .cp-fm-move:hover{background:rgba(7,31,53,.06);}
       .cp-fm-move:disabled{opacity:.25;cursor:default;}
+      .cp-fm-del{font-size:18px;}
+      .cp-fm-del:hover{color:#c01a38;background:rgba(240,35,72,.08);}
+      .cp-fm-gone{margin-top:14px;font-size:14px;color:rgba(7,31,53,.7);}
+      .cp-fm-gone>summary{cursor:pointer;font-weight:700;padding:6px 0;}
+      .cp-fm-gone-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(7,31,53,.08);}
       .cp-fm-q-body{padding:4px 14px 16px 44px;display:grid;gap:12px;}
       .cp-fm-q-body[hidden]{display:none;}
       .cp-fm-q-body .cp-ci-input,.cp-fm-q-body .cp-select{max-width:none;width:100%;}
@@ -2851,7 +2856,7 @@
       <div class="cp-sheet cp-fm-sheet" role="dialog" aria-modal="true" aria-labelledby="cpFormTitle">
         <div class="cp-sheet-head">
           <div><p class="cp-kicker">Check-ins</p><h2 class="cp-sheet-title" id="cpFormTitle">Check-in form</h2>
-            <nav class="cp-ci-switch" id="cpFmSwitch" aria-label="Check-ins"><a href="../checkin-notes/">Notes</a><span class="is-active" aria-current="page">Form</span></nav></div>
+            <nav class="cp-ci-switch" id="cpFmSwitch" aria-label="Check-ins"><a href="../checkin-notes/">Coach Agenda</a><span class="is-active" aria-current="page">Form</span></nav></div>
           <button type="button" class="cp-sheet-close" data-close-form aria-label="Close">×</button>
         </div>
         <div class="cp-fm-forms" id="cpFmForms" aria-label="Which form"></div>
@@ -3021,8 +3026,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js" defer></script>
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-last-active.js?v=20261204a"></script>
-    <script src="../shared-coach-nav.js?v=20261214b"></script>
-    <script src="../shared-precall-form.js?v=20261119a"></script>
+    <script src="../shared-coach-nav.js?v=20261222a"></script>
+    <script src="../shared-precall-form.js?v=20261222a"></script>
     <script src="../shared-trainerize.js?v=20261201a"></script>
     <script src="../shared-race-log.js?v=20261217a"></script>
     <script src="notion-import.js?v=20261201c"></script>
@@ -3032,7 +3037,7 @@
     <script src="../shared-tools.js?v=20261222b"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261218a"></script>
+    <script src="portal.js?v=20261222a"></script>
     <script src="tour.js?v=20261218a"></script>
   </body>
 </html>

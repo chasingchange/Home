@@ -1,4 +1,8 @@
-// Check-in Master Database → Assignments strip (one per client row).
+// Coach Agenda → open work and the Assignments strip (one each per client row).
+//
+// Open work: everything a client still has open (assignments and to-dos),
+// grouped as overdue, submitted, due in the next 7 days and later. Clicking
+// one adds it to their Coach's Objectives. See "Open work" below.
 //
 // Shows a client's weekly assignment track for a core — B.1, B.2, B.3 … from
 // the Assignment Library (public.assignment_library, scripts/assignment_library.sql)
@@ -36,6 +40,8 @@
   var PICK_KEY = 'cn-assign-core-v1';
   var SECTIONS = ['article','relevance','outcome','instructions','implementation','alternative','examples'];
   var SECTION_LABEL = { article:'ARTICLE', relevance:'RELEVANCE', outcome:'OUTCOME', instructions:'TO DO', implementation:'IMPLEMENTATION', alternative:'ALTERNATIVE', examples:'EXAMPLES' };
+
+  var HW_COLS = 'id, client_id, library_id, kind, title, status, due_date, created_at, submitted_at, reviewed_at, client_note, files';
 
   var sb = null, opts = {};
   var ready = false, error = '';
@@ -215,11 +221,12 @@
       core_key: i.core_key || '', status: 'assigned',
       due_date: i.default_due_days != null ? dayKey(new Date(Date.now() + i.default_due_days * 864e5)) : null };
     if (hasCover && i.cover_url) row.cover_url = i.cover_url;
-    var r = await sb.from('client_assignments').insert(row).select('id, client_id, library_id, title, status, due_date, created_at').single();
+    var r = await sb.from('client_assignments').insert(row).select(HW_COLS).single();
     busy[cid] = false;
     if (r.error) { if (opts.status) opts.status(cid, 'Not assigned — ' + r.error.message, true); refresh(cid); return; }
     (hw[cid] = hw[cid] || []).unshift(r.data);
     if (opts.assigned) opts.assigned(cid, code, i.title);
+    refreshWork(cid);
     if (opts.status) opts.status(cid, 'Assigned ' + (code || i.title) + ' · it’s on their To Do’s');
     refresh(cid);
   }
@@ -235,6 +242,7 @@
     if (r.error) { if (opts.status) opts.status(cid, 'Not saved — ' + r.error.message, true); refresh(cid); return; }
     waived[cid] = waived[cid] || {};
     if (on) waived[cid][id] = true; else delete waived[cid][id];
+    refreshWork(cid);
     var code = codeOf(i) || i.title;
     if (opts.status) opts.status(cid, on ? code + ' marked not needed for this client' : code + ' is needed again');
     refresh(cid);
@@ -263,7 +271,7 @@
   async function load(){
     var res = await Promise.all([
       sb.from('assignment_library').select('*'),
-      sb.from('client_assignments').select('id, client_id, library_id, title, status, due_date, created_at'),
+      sb.from('client_assignments').select(HW_COLS),
       sb.from('client_assignment_waivers').select('client_id, library_id')
     ]);
     // Waivers are optional: without scripts/client_assignment_waivers.sql
@@ -282,7 +290,161 @@
       ready = true; error = '';
     }
     document.querySelectorAll('.cn-as[data-assign]').forEach(function(el){ refresh(el.getAttribute('data-assign')); });
+    document.querySelectorAll('.cn-wk[data-work]').forEach(function(el){ refreshWork(el.getAttribute('data-work'), true); });
+    renderTotals();
+    loadedAt = Date.now();
   }
+
+  // ─── Open work ─────────────────────────────────────────────────────────
+  // Overdue follows the portal: the Overdue status, or an open item whose due
+  // date has passed (not on hold). Items marked "not needed" are left out.
+  var GROUPS = [
+    { key:'late',  label:'Overdue' },
+    { key:'in',    label:'Submitted' },
+    { key:'soon',  label:'Due in the next 7 days' },
+    { key:'later', label:'Later, no due date or on hold' }
+  ];
+  var openTotal = '';    // group open in the panel at the top
+  var laterOpen = {};    // client_id -> true while "Later" is unfolded
+  var loadedAt = 0;
+
+  function workOf(cid){
+    var g = { late:[], 'in':[], soon:[], later:[] };
+    var today = dayKey(new Date()), end = new Date(); end.setDate(end.getDate() + 7);
+    var soon = dayKey(end);
+    (hw[cid] || []).forEach(function(a){
+      if (a.status === 'complete') return;
+      if (a.library_id && waived[cid] && waived[cid][a.library_id]) return;
+      var due = a.due_date ? String(a.due_date).slice(0, 10) : '';
+      var k = isSent(a) ? 'in'
+        : a.status === 'on_hold' ? 'later'
+        : a.status === 'overdue' || (due && due < today) ? 'late'
+        : due && due <= soon ? 'soon' : 'later';
+      g[k].push(a);
+    });
+    Object.keys(g).forEach(function(k){
+      g[k].sort(function(a, b){ return String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || String(a.title).localeCompare(String(b.title)); });
+    });
+    return g;
+  }
+
+  function isSent(a){ return a.status === 'submitted' || a.status === 'review'; }
+  function cleanTitle(a){ return String(a.title || 'Untitled').replace(/\s+/g, ' ').trim(); }
+  function objectiveText(a){ return (isSent(a) ? 'Review: ' : 'Follow up: ') + cleanTitle(a); }
+  // Any wording this page may have used for the item (assigning one adds
+  // "Review assignment B.2").
+  function isAdded(cid, a){
+    if (!opts.hasObjective) return false;
+    var t = cleanTitle(a), code = a.kind === 'todo' ? '' : titleCode(t);
+    return opts.hasObjective(cid, [t, 'Review: ' + t, 'Follow up: ' + t, 'Review assignment ' + t].concat(code ? ['Review assignment ' + code] : []));
+  }
+
+  function itemHtml(cid, a){
+    var added = isAdded(cid, a);
+    var meta = [a.kind === 'todo' ? 'To-do' : 'Assignment'];
+    if (a.due_date) meta.push('due ' + shortDate(a.due_date));
+    if (isSent(a)) {
+      if (a.submitted_at) meta.push('sent ' + new Date(a.submitted_at).toLocaleDateString(undefined, { month:'short', day:'numeric' }));
+      if (a.reviewed_at && (!a.submitted_at || new Date(a.reviewed_at) >= new Date(a.submitted_at))) meta.push('reviewed');
+      if (Array.isArray(a.files) && a.files.length) meta.push(a.files.length + ' file' + (a.files.length === 1 ? '' : 's'));
+    } else if (a.status !== 'assigned' && a.status !== 'overdue') meta.push(String(LABELS[a.status] || a.status).toLowerCase());
+    var note = isSent(a) ? String(a.client_note || '').replace(/\s+/g, ' ').trim() : '';
+    if (note.length > 160) note = note.slice(0, 159) + '…';
+    return '<button type="button" class="cn-wk-item' + (added ? ' is-added' : '') + '" data-wk-add="' + esc(a.id) + '" data-wk-client="' + esc(cid) + '"' + (added ? ' aria-disabled="true"' : '') + '>'
+      + '<span class="cn-wk-title">' + esc(cleanTitle(a)) + '<span class="cn-wk-meta">' + esc(meta.join(' · ')) + '</span>'
+      + (note ? '<span class="cn-wk-meta">“' + esc(note) + '”</span>' : '') + '</span>'
+      + '<span class="cn-wk-add">' + (added ? '✓ In objectives' : '+ Objective') + '</span></button>';
+  }
+
+  // One client's list, in their row.
+  function work(cid){
+    var h = '<div class="cn-wk" data-work="' + esc(cid) + '"><div class="cn-wk-head"><span class="cn-label">Open assignments &amp; to-dos</span>';
+    if (!ready) return h + '</div><p class="cn-as-note">' + (error ? esc(error) : 'Loading…') + '</p></div>';
+    var g = workOf(cid);
+    var any = GROUPS.some(function(x){ return g[x.key].length; });
+    h += (any ? '<span class="cn-hint">Click one to add it to Coach’s Objectives</span>' : '')
+      + '<a class="cn-minilink" href="../client-portal/?client=' + encodeURIComponent(cid) + '#homework">Open in portal →</a></div>';
+    if (!any) return h + '<p class="cn-as-note">Nothing open.</p></div>';
+    GROUPS.forEach(function(x){
+      var list = g[x.key]; if (!list.length) return;
+      var items = list.map(function(a){ return itemHtml(cid, a); }).join('');
+      h += x.key === 'later'
+        ? '<details data-wk-later' + (laterOpen[cid] ? ' open' : '') + '><summary class="cn-wk-group">' + x.label + ' (' + list.length + ')</summary>' + items + '</details>'
+        : '<p class="cn-wk-group is-' + x.key + '">' + x.label + ' (' + list.length + ')</p>' + items;
+    });
+    return h + '</div>';
+  }
+
+  // Counts under the name of a folded client.
+  function glanceChips(cid){
+    if (!ready) return '';
+    var g = workOf(cid);
+    return [['late', ' overdue'], ['in', ' submitted'], ['soon', ' due soon']].map(function(x){
+      return g[x[0]].length ? '<span class="cn-chip is-' + x[0] + '">' + g[x[0]].length + x[1] + '</span>' : '';
+    }).join('');
+  }
+  function glance(cid){ return '<div class="cn-glance" data-glance="' + esc(cid) + '">' + glanceChips(cid) + '</div>'; }
+
+  // Totals for every current client, each opening a list of the items.
+  function renderTotals(){
+    var el = document.getElementById('cnWork'); if (!el) return;
+    if (!ready) { el.innerHTML = '<p class="cn-as-note">' + (error ? esc(error) : 'Loading assignments and to-dos…') + '</p>'; return; }
+    var by = (opts.clients ? opts.clients() : []).map(function(c){ return { c: c, g: workOf(c.id) }; });
+    var h = '<div class="cn-work-tabs">' + GROUPS.slice(0, 3).map(function(x){
+      var n = 0, who = 0;
+      by.forEach(function(b){ var k = b.g[x.key].length; n += k; if (k) who++; });
+      return '<button type="button" class="cn-work-tab is-' + x.key + (openTotal === x.key ? ' is-on' : '') + '" data-wk-total="' + x.key + '" aria-expanded="' + (openTotal === x.key) + '">'
+        + '<b>' + n + '</b><span>' + x.label + '</span><small>' + (who ? who + ' client' + (who === 1 ? '' : 's') : 'None') + '</small></button>';
+    }).join('') + '</div>';
+    if (openTotal) {
+      var list = by.filter(function(b){ return b.g[openTotal].length; });
+      h += '<div class="cn-work-panel">' + (list.length ? list.map(function(b){
+        return '<div class="cn-work-client"><button type="button" class="cn-work-name" data-wk-jump="' + esc(b.c.id) + '" title="Go to their row">' + esc(b.c.name) + '</button>'
+          + b.g[openTotal].map(function(a){ return itemHtml(b.c.id, a); }).join('') + '</div>';
+      }).join('') : '<p class="cn-as-note">Nothing here.</p>') + '</div>';
+    }
+    var old = el.querySelector('.cn-work-panel'), top = old ? old.scrollTop : 0;
+    el.innerHTML = h;
+    var now = el.querySelector('.cn-work-panel'); if (now) now.scrollTop = top;
+  }
+
+  function refreshWork(cid, rowOnly){
+    document.querySelectorAll('.cn-wk[data-work="' + cid + '"]').forEach(function(el){
+      var tmp = document.createElement('div'); tmp.innerHTML = work(cid); el.replaceWith(tmp.firstChild);
+    });
+    document.querySelectorAll('.cn-glance[data-glance="' + cid + '"]').forEach(function(el){ el.innerHTML = glanceChips(cid); });
+    if (!rowOnly) renderTotals();
+  }
+
+  document.addEventListener('click', function(e){
+    if (!e.target.closest) return;
+    var t = e.target.closest('[data-wk-total]');
+    if (t) {
+      var k = t.getAttribute('data-wk-total');
+      openTotal = openTotal === k ? '' : k;
+      renderTotals();
+      var nt = document.querySelector('[data-wk-total="' + k + '"]'); if (nt) nt.focus();
+      return;
+    }
+    var j = e.target.closest('[data-wk-jump]');
+    if (j) { if (opts.jump) opts.jump(j.getAttribute('data-wk-jump')); return; }
+    var b = e.target.closest('[data-wk-add]');
+    if (!b || b.classList.contains('is-added')) return;
+    var cid = b.getAttribute('data-wk-client'), id = b.getAttribute('data-wk-add');
+    var a = (hw[cid] || []).filter(function(x){ return String(x.id) === id; })[0];
+    if (!a || !opts.addObjective) return;
+    if (!opts.addObjective(cid, objectiveText(a))) b.querySelector('.cn-wk-add').textContent = 'Week still loading, try again';
+  });
+  document.addEventListener('toggle', function(e){
+    if (!e.target.matches || !e.target.matches('[data-wk-later]')) return;
+    laterOpen[e.target.closest('[data-work]').getAttribute('data-work')] = e.target.open;
+  }, true);
+  // Back from the portal (reviewed something, a client sent work in): reload.
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden || !sb || !loadedAt || Date.now() - loadedAt < 60000) return;
+    loadedAt = Date.now();
+    load();
+  });
 
   // ─── Audit assignments ─────────────────────────────────────────────────
   // On request only. Builds a list of every assignment on each current
@@ -392,6 +554,7 @@
     start: function(client, o){ sb = client; opts = o || {}; return load(); },
     reload: load,
     html: html,
+    work: work, glance: glance, renderTotals: renderTotals, refreshWork: refreshWork,
     // Audit assignments: box is the panel element, list is [{ id, name }] of current clients.
     audit: auditStart,
     lastAudit: auditLast
