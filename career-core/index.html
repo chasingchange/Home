@@ -64,7 +64,7 @@
     <script src="../shared-global-footer.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
-    <script src="../shared-tool-sync.js"></script>
+    <script src="../shared-tool-sync.js?v=20261223"></script>
   </head>
 
 <body class="font-body antialiased cc-page">
@@ -204,8 +204,7 @@
               <h2 class="font-heading text-2xl font-bold">2) Score It</h2>
               <p class="text-brandDark/70 mt-2">Rate each category from 1 (Not Ideal) to 5 (Extremely Ideal).</p>
             </header>
-
-            
+            <div id="scoreGrid" class="mt-6 grid gap-4 sm:grid-cols-2"></div>
             <p id="scorePrompt" class="text-sm text-brandDark/60 mt-4">Complete all five scores to finalize your fit analysis.</p>
 
             <button id="calculateBtn" class="focus-ring mt-6 bg-brandDark text-white font-heading font-semibold px-5 py-2.5 rounded-full hover:opacity-95 transition" type="button">Calculate My Fit</button>
@@ -225,14 +224,13 @@
               </div>
 
               <div class="mt-4 h-3 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Total alignment score" aria-valuemin="0" aria-valuemax="25" aria-valuenow="0">
-                
+                <div id="progressFill" class="h-full rounded-full bg-brandDark transition-all" style="width: 0%"></div>
               </div>
 
               <p id="interpretation" class="mt-4 text-brandDark/85">Add your scores to see your interpretation.</p>
               <p id="realityMessage" class="mt-2 text-brandDark/80 font-semibold"></p>
               <p id="warningMessage" class="mt-2 text-amber-700 font-semibold"></p>
-
-              
+              <div id="scoreBreakdown" class="mt-5 grid gap-2 sm:grid-cols-2 text-sm"></div>
             </div>
           </section>
 
@@ -287,7 +285,7 @@
       const STORAGE_KEY = 'cc-5ps-career-fit-v1';
       const categories = ['Passion', 'Place', 'Problem', 'People', 'Pay'];
 
-      const state = {
+      const blankState = () => ({
         passion: ['', '', ''],
         preferredLocation: '',
         workMode: '',
@@ -307,14 +305,11 @@
           Pay: null
         },
         reflection: ''
-      };
+      });
+      const state = blankState();
 
       const scoreGrid = document.getElementById('scoreGrid');
       const scorePrompt = document.getElementById('scorePrompt');
-
-      function sanitizeText(value) {
-        return String(value || '').replace(/[<>]/g, '').trim();
-      }
 
       function parseCurrency(raw) {
         if (!raw) return 0;
@@ -353,6 +348,7 @@
             getData: () => state,
             setData: (data) => {
               Object.assign(state, data);
+              hydrateInputs();
               renderAll();
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             }
@@ -530,7 +526,7 @@
         inputMap.forEach(([id, writer]) => {
           const el = document.getElementById(id);
           el.addEventListener('input', () => {
-            writer(sanitizeText(el.value));
+            writer(el.value.replace(/[<>]/g, ''));
             saveState();
             renderAll();
           });
@@ -562,8 +558,12 @@
         });
 
         document.getElementById('resetBtn').addEventListener('click', () => {
-          localStorage.removeItem(STORAGE_KEY);
-          window.location.reload();
+          // Save the blank form (not just clear this device) so it resets in the account too.
+          Object.assign(state, blankState());
+          saveState();
+          hydrateInputs();
+          renderAll();
+          document.getElementById('actionMessage').textContent = 'Everything cleared.';
         });
 
         document.getElementById('copySummaryBtn').addEventListener('click', async () => {
@@ -629,13 +629,13 @@
         document.getElementById('monthlyExpenses').value = state.monthlyExpensesRaw || '';
         document.getElementById('targetSalary').value = state.targetSalaryRaw || '';
         document.getElementById('reflection').value = state.reflection || '';
-
-        updateButtonGroup('.work-mode-btn', state.workMode);
-        updateButtonGroup('.industry-btn', state.industry);
       }
 
+      // Typed fields are only filled in by hydrateInputs(): rewriting them on
+      // every keystroke would move the cursor.
       function renderAll() {
-        hydrateInputs();
+        updateButtonGroup('.work-mode-btn', state.workMode);
+        updateButtonGroup('.industry-btn', state.industry);
         renderScoreControls();
         updatePayCalculations();
         updateResults();
@@ -643,6 +643,7 @@
 
       loadState();
       inputBindings();
+      hydrateInputs();
       renderAll();
     })();
   </script>

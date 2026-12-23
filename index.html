@@ -523,8 +523,22 @@
           .filter(Boolean);
       }
 
+      // Filler that says nothing about what someone is looking for.
+      const STOP_WORDS = new Set(
+        "a an and the of for to in on at is it im i am my me we you your be do does how what with want need get getting help show find better more some chasing chase".split(" "),
+      );
+
+      function meaningfulWords(value) {
+        return tokenize(value).filter((word) => word.length > 1 && !STOP_WORDS.has(word));
+      }
+
       function includesPhrase(haystack, needle) {
-        return haystack.includes(normalizeText(needle));
+        return ` ${haystack} `.includes(` ${normalizeText(needle)} `);
+      }
+
+      // "recipe" finds "recipes" and "recipes" finds "recipe", but "workout" doesn't find "work".
+      function hasWord(text, token) {
+        return text.split(" ").some((word) => word.startsWith(token) || (word.length > 3 && token.startsWith(word) && /^(s|es|ed|er|ing)$/.test(token.slice(word.length))));
       }
 
       function scoreResource(resource, normalizedQuery, queryTokens) {
@@ -539,21 +553,27 @@
 
         // 1) Exact title / strong title match
         if (title === normalizedQuery) score += 140;
-        if (title.startsWith(normalizedQuery)) score += 70;
-        if (title.includes(normalizedQuery)) score += 45;
+        if (normalizedQuery.length > 1 && ` ${title}`.includes(` ${normalizedQuery}`)) score += title.startsWith(normalizedQuery) ? 115 : 45;
 
         // 2) Trigger phrase match
+        const queryPhrase = queryTokens.join(" ");
         triggers.forEach((trigger) => {
+          const triggerPhrase = meaningfulWords(trigger).join(" ");
           if (trigger === normalizedQuery) score += 110;
-          else if (trigger.includes(normalizedQuery) || normalizedQuery.includes(trigger)) score += 60;
+          else if (queryPhrase && triggerPhrase && (includesPhrase(triggerPhrase, queryPhrase) || includesPhrase(queryPhrase, triggerPhrase))) score += 60;
         });
 
-        // 3) Tag / keyword matching
+        // 3) Core / tag / keyword matching
         queryTokens.forEach((token) => {
-          if (tags.some((tag) => tag.includes(token))) score += 24;
-          if (keywords.some((keyword) => keyword.includes(token))) score += 20;
-          if (title.includes(token)) score += 18;
+          if (hasWord(normalizeText(resource.core), token)) score += 24;
+          if (tags.some((tag) => hasWord(tag, token))) score += 24;
+          if (keywords.some((keyword) => hasWord(keyword, token))) score += 20;
+          if (hasWord(title, token)) score += 18;
+          if (hasWord(description, token)) score += 8;
         });
+
+        // Nothing above matched: not a result. The boosts below only rank matches.
+        if (!score) return 0;
 
         // Broad-intent routing boosts
         const intentBoosts = [
@@ -577,7 +597,7 @@
 
       function searchResources(query) {
         const normalizedQuery = normalizeText(query);
-        const queryTokens = tokenize(query);
+        const queryTokens = meaningfulWords(query);
 
         return resources
           .map((resource) => ({
@@ -715,7 +735,7 @@
           resultsPanel.innerHTML = `
             <div class="rounded-xl border border-dashed border-black/15 bg-white/75 p-5 text-center">
               <p class="font-heading text-base font-bold text-cc-text">No direct match yet.</p>
-              <p class="mt-1 text-sm text-cc-text/70">Try a simpler phrase or head to Start Line.</p>
+              <p class="mt-1 text-sm text-cc-text/70">Try a simpler phrase, or <a href="./contact/" class="font-semibold underline">tell us what you’re chasing</a>.</p>
             </div>
           `;
           return;
