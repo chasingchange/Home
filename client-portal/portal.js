@@ -6258,7 +6258,7 @@
   // A run from the client's race plan (client_race_plans) that's today, or
   // was missed in the last week, and isn't checked off or skipped sits at the
   // top of the To Do List until it's dealt with: Done, Move (to another day
-  // this week) or Skip (the plan finds a make-up day). It writes plan.log the
+  // this week) or Skip (it stays skipped; later runs adjust). It writes plan.log the
   // same way the Body page's Cardio tab does (shared-race-log.js), so both
   // pages always agree.
   var RUNS_LOOKBACK = 6; // days back a missed run still shows here
@@ -6367,13 +6367,11 @@
       var other = x.d.items.filter(function(y){ return y.run && y !== it && y.pos === t && !y.makeup && y.status !== 'skip'; })[0];
       msg = it.label + ' moved to ' + runsLongDate(row, t) + (other ? '; the ' + other.label.toLowerCase() + ' moved to ' + runsLongDate(row, it.pos) : '') + '.';
     } else if (kind === 'skip') {
-      e.dist = null; e.done = null; e.skip = true;
-      if (it.makeup) msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.';
-      else {
-        var mk = x.RL.findMakeup(x.d, it, x.todayOff);
-        e.makeup = mk;
-        msg = it.label + ' skipped.' + (mk != null ? ' Made up on ' + runsLongDate(row, mk) + '.' : x.RL.MAKEUP[it.type] ? ' No open day left this week to make it up.' : '');
-      }
+      // A skip is a skip: the run doesn't move to another day. The runs after it adjust (derive).
+      e.dist = null; e.done = null; e.makeup = null; e.skip = true;
+      var after = x.RL.derive(log).byKey;
+      var adjusted = x.d.items.some(function(y){ return y.pos >= x.todayOff && after[y.key] && after[y.key].distLabel !== y.distLabel; });
+      msg = it.label + ' on ' + when + ' skipped.' + (adjusted ? ' The runs ahead were adjusted; see your race plan.' : '');
     }
     Object.keys(e).forEach(function(f){ if (e[f] == null || e[f] === false) delete e[f]; });
     if (!Object.keys(e).length) delete log[key];
