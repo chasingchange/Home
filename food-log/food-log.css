@@ -87,4 +87,31 @@
 .fl-steps#flHow li { display: block; }
 .fl-steps#flHow li::before { display: none; }
 .fl-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* What you ate, and meal times */
+.fd-daynav { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fd-step { all: unset; box-sizing: border-box; cursor: pointer; width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(7,31,53,.14); text-align: center; font-size: 24px; line-height: 38px; }
+.fd-step:hover { background: rgba(7,31,53,.05); }
+.fd-step:disabled { opacity: .3; cursor: default; }
+.fd-step:focus-visible, .fd-daylink:focus-visible, .fd-daynav select:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+.fd-daynav select { width: auto; min-width: 0; height: 44px; border-radius: 14px; border: 1px solid rgba(7,31,53,.18); padding: 0 12px; background: #fff; color: #071f35; font: inherit; font-size: 16px; font-weight: 700; }
+.fd-daynav p { margin: 0 0 0 auto; text-align: right; font-size: 17px; }
+.fd-daynav small, .fd-eaten small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.45; color: rgba(7,31,53,.65); }
+.fd-eaten { margin-top: 20px; display: grid; gap: 22px; }
+.fd-eaten header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #071f35; }
+.fd-eaten h4 { margin: 0; font-family: "Raleway", sans-serif; font-feature-settings: "lnum"; font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
+.fd-eaten time { margin-left: 10px; font-family: "Muli", system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #1669ad; white-space: nowrap; }
+.fd-eaten ul { list-style: none; margin: 0; padding: 0; }
+.fd-eaten li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(7,31,53,.07); font-size: 15px; }
+.fd-eaten li span { min-width: 0; overflow-wrap: anywhere; }
+.fd-eaten li b { flex: none; text-align: right; }
+.fd-times { margin-top: 18px; display: grid; gap: 18px; }
+.fd-times p { margin: 0; display: flex; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; }
+.fd-times em { position: relative; display: block; height: 14px; margin: 7px 7px 5px; }
+.fd-times em::before { content: ""; position: absolute; inset: 6px -7px; border-radius: 2px; background: rgba(7,31,53,.08); }
+.fd-times i { position: absolute; top: 3px; height: 8px; min-width: 8px; border-radius: 4px; background: #8fa6bb; }
+.fd-times u { position: absolute; top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #071f35; }
+.fd-times small { font-size: 13px; color: rgba(7,31,53,.65); }
+.fd-daylink { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fd-hit[data-day] { cursor: pointer; }
+@media (max-width: 640px) { .fd-daynav select { flex: 1; } .fd-daynav p { flex-basis: 100%; margin: 6px 0 0; text-align: left; } }
 @media (max-width: 800px) { .fd-grid2 { grid-template-columns: minmax(0,1fr); } }

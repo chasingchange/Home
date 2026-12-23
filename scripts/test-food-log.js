@@ -88,5 +88,23 @@ eq('top foods: most per time logged first', [top('c'), top('t')], [[['Rice bowl'
 eq('top foods: most logged', F.topFoods(F.analyze(pz, 0), 'n', 9).map((f) => f.n), F.analyze(pz, 0).foods.map((f) => f.n).sort((x, y) => y - x).slice(0, 9));
 const part = F.topFoods(F.analyze({ days: { '2026-12-01': [E('', 'Egg', 70, 6, null, null)], '2026-12-02': [E('', 'egg', 90, null, null, null)] } }, 0), 'k', 5)[0];
 eq('top foods: average skips entries with no number', [part.n, part.each.k, part.each.p, part.each.c], [2, 80, 6, null]);
+
+// Meal times and amounts
+const ta = (r) => r.error ? r.error : Object.values(r.days).flat().map((e) => [e.f, e.h || null, e.a || null]);
+eq('times: Cronometer servings csv', ta(F.parse('Day,Time,Group,Food Name,Amount,Energy (kcal)\n2026-12-01,8:05 AM,Breakfast,Eggs,"2.00 large",140\n2026-12-01,,Lunch,Rice,150.50 g,200')), [['Eggs', '08:05', '2 large'], ['Rice', null, '150.5 g']]);
+eq('times: excel time cells, one time over several foods', ta(F.parseSheets([[['Date', 'Time', 'Meal', 'Food', 'Quantity', 'Units', 'Calories'], [46357, 0.3125, 'Breakfast', 'Eggs', 2, 'Each', 140], ['', '', '', 'Toast', 1, 'Slice', 100], ['', '', 'Lunch', 'Rice', '', '', 200], ['', '6:30', 'Dinner', 'Fish', '', '', 300]]])),
+  [['Eggs', '07:30', '2 Each'], ['Toast', '07:30', '1 Slice'], ['Rice', null, null], ['Fish', '18:30', null]]);
+eq('times: inside the date', ta(F.parse('Date,Food,Calories\n2026-12-01 08:15,Eggs,140\n2026-12-01 12:40:00,Rice,200')), [['Eggs', '08:15', null], ['Rice', '12:40', null]]);
+eq('times: one stamp on every row, midnight and time zones ignored', ['2026-12-01 09:00', '2026-12-01T05:00:00Z', '2026-12-01 00:00'].map((d) => ta(F.parse(`Date,Food,Calories\n${d},Eggs,140\n${d.replace('-01', '-02')},Rice,200`)).map((x) => x[1])), [[null, null], [null, null], [null, null]]);
+eq('times: pdf table', ta(pdf('December 1, 2026', 'Foods|Calories|Carbs|Fat|Protein', 'Breakfast 8:30 AM', 'Eggs|140|1|10|12', 'Dinner', 'Fish|300|0|10|50')), [['Eggs', '08:30', null], ['Fish', null, null]]);
+eq('times: pdf lines', ta(pdf('Dec 1, 2026', 'Breakfast (8:30 AM)', 'Eggs 140 cal', 'Lunch', '12:45 PM Rice 200 cal', '3 PM', 'Shake 180 cal')), [['Eggs', '08:30', null], ['Rice', '12:45', null], ['Shake', '15:00', null]]);
+const T = (m, f, k, h) => Object.assign({ m, f, k, p: null, c: null, t: null, b: null }, h ? { h } : {});
+const tm1 = F.mergeDays({ days: { '2026-12-01': [T('Lunch', 'Rice', 200)] } }, { days: { '2026-12-01': [T('Lunch', 'Rice', 200, '12:30')] } });
+eq('merge: times fill in a saved day, and are not lost after', [tm1.updated, tm1.data.days['2026-12-01'][0].h, F.mergeDays(tm1.data, { days: { '2026-12-01': [T('Lunch', 'Rice', 200)] } }).data.days['2026-12-01'][0].h], [1, '12:30', '12:30']);
+eq('day: meals in time order, late snack last', F.dayMeals([T('Snacks', 'Chips', 150, '00:30'), T('Dinner', 'Fish', 300, '18:30'), T('Breakfast', 'Toast', 100, '08:10'), T('Breakfast', 'Eggs', 140, '08:00')]).map((g) => [g.label, g.k, g.foods.map((e) => e.f)]), [['Breakfast', 240, ['Eggs', 'Toast']], ['Dinner', 300, ['Fish']], ['Snacks', 150, ['Chips']]]);
+eq('day: usual meal order without times', F.dayMeals([T('Snacks', 'a', 1), T('Dinner', 'b', 1), T('Lunch', 'c', 1), T('Breakfast', 'd', 1)]).map((g) => g.label), ['Breakfast', 'Lunch', 'Dinner', 'Snacks']);
+const td = { days: { '2026-12-01': [T('Lunch', 'a', 1, '12:00'), T('Dinner', 'b', 1, '18:00')], '2026-12-02': [T('Lunch', 'a', 1, '13:00')] } };
+eq('meal times: usual and range', F.mealTimes(td, F.analyze(td, 0)), { days: 2, first: 750, last: 930, meals: [{ label: 'Lunch', usual: 750, from: 720, to: 780, n: 2 }, { label: 'Dinner', usual: 1080, from: 1080, to: 1080, n: 1 }] });
+eq('meal times: none', F.mealTimes(pz, F.analyze(pz, 0)), null);
 console.log(bad ? `\n${bad} failed` : '\nAll good.');
 process.exit(bad ? 1 : 0);

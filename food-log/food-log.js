@@ -18,7 +18,9 @@
 //
 // Saved data (client_food_logs.data when signed in, see food-store.js; else this browser):
 //   { v:1, updated:'<iso>', days:{ 'YYYY-MM-DD': [{ m:<meal>, f:<food>,
-//     k:<kcal>, p:<protein g>, c:<carbs g>, t:<fat g>, b:<fiber g> }] } }
+//     k:<kcal>, p:<protein g>, c:<carbs g>, t:<fat g>, b:<fiber g>,
+//     h:'HH:MM' (24-hour time eaten), a:<amount, as text> }] } }
+// h and a are there only when the file has them.
 // A nutrient the file doesn't have is null, never 0.
 (function (root) {
   if (root.CCFoodLog) return;
@@ -90,6 +92,56 @@
     return isNaN(d.getTime()) ? null : ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
   }
 
+  // ─── Times ───────────────────────────────────────────────────────────────
+  var CLOCK = '(\\d{1,2}):(\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:\\s*([ap])\\.?m\\b\\.?)?|(\\d{1,2})\\s*([ap])\\.?m\\b\\.?';
+  var CLOCK_ONLY = new RegExp('^(?:' + CLOCK + ')$', 'i');
+  var CLOCK_EDGE = new RegExp('^[(\\[@]?\\s*(?:' + CLOCK + ')(?![\\d:])[)\\]]?|(?:^|[\\s(\\[@])(?:' + CLOCK + ')[)\\]]?:?$', 'i');
+  var CLOCK_IN = new RegExp('[(\\[@]?\\s*\\b(?:(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*([ap])\\.?m\\b\\.?|(\\d{1,2})\\s*([ap])\\.?m\\b\\.?)[)\\]]?', 'i');
+  // Match groups (hour, minute, a/p, bare hour, a/p) → 'HH:MM' or null. With no
+  // am/pm, "Dinner 6:30" means the evening.
+  function hhmm(g, meal) {
+    var h = +(g[0] || g[3]), m = +(g[1] || 0), ap = (g[2] || g[4] || '').toLowerCase();
+    if (m > 59 || h > 23 || (ap && (h < 1 || h > 12))) return null;
+    if (ap) h = h % 12 + (ap === 'p' ? 12 : 0);
+    else if ((/dinner|supper|evening/i.test(meal) && h >= 3 && h < 12) || (/lunch|afternoon/i.test(meal) && h >= 1 && h < 7)) h += 12;
+    return pad(h) + ':' + pad(m);
+  }
+  // A time cell: "8:30 AM", "08:30", or Excel's fraction of a day.
+  function timeOf(raw, meal) {
+    if (typeof raw === 'number') {
+      var min = Math.round((raw - Math.floor(raw)) * 1440) % 1440;
+      return raw >= 0 ? hhmm([Math.floor(min / 60), min % 60, '', '', ''].map(String), meal) : null;
+    }
+    var m = String(raw || '').trim().match(CLOCK_ONLY);
+    return m && hhmm(m.slice(1), meal);
+  }
+  // The time inside a date cell ("2026-12-01 08:15"). Midnight means none was
+  // kept, and a time zone means it isn't the clock time where it was eaten.
+  function timeInDate(raw, meal) {
+    var t = null, m;
+    if (typeof raw === 'number') t = timeOf(raw, '');
+    else if ((m = String(raw || '').trim().match(/\d[T,]?\s*(\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s*[ap]\.?m\.?)?)$/i))) t = timeOf(m[1], '');
+    return t && t !== '00:00' ? timeOf(t, meal) : null;
+  }
+  // A time written with other words → { h, rest }, or null.
+  function takeTime(text, re, meal) {
+    var m = text.match(re);
+    if (!m) return null;
+    var g = m.slice(1);
+    if (g.length > 5 && g.slice(0, 5).every(function (x) { return x == null; })) g = g.slice(5);
+    var h = hhmm(g, meal || text);
+    return h && { h: h, rest: (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').replace(/^[\s:,|–-]+|[\s,|@–-]+$/g, '') };
+  }
+  function amountOf(raw, unit, header) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    s = s.replace(/\d+\.\d+/g, function (x) { return String(+(+x).toFixed(2)); });
+    unit = String(unit || '').trim();
+    if (unit) s += ' ' + unit;
+    else if (/^[\d.]+$/.test(s)) s += /serving/i.test(header) ? (+s === 1 ? ' serving' : ' servings') : '';
+    return s.slice(0, 60);
+  }
+
   var COLS = {
     date: ['date', 'day', 'log date', 'entry date', 'activity date'],
     meal: ['meal', 'group', 'type', 'meal type', 'meal name', 'meal exercise'],
@@ -100,6 +152,9 @@
     c: ['carbohydrates g', 'carbs g', 'carbohydrates', 'carbs', 'total carbs g', 'total carbs', 'net carbs g', 'net carbs'],
     t: ['fat g', 'fat', 'total fat g', 'total fat', 'fats', 'fats g'],
     b: ['fiber g', 'fiber', 'fibre g', 'fibre', 'dietary fiber g', 'dietary fiber'],
+    time: ['time', 'time eaten', 'time logged', 'time of day', 'meal time', 'logged time', 'eaten at', 'logged at'],
+    amt: ['amount', 'quantity', 'qty', 'serving size', 'servings', 'serving', 'portion', 'portion size', 'amount duration'],
+    unit: ['units', 'unit'],
     deleted: ['deleted']
   };
 
@@ -150,7 +205,11 @@
     // 13/02/2026 can only be day-first; one such date settles the whole file.
     var body = rows.slice(top);
     var dayFirst = body.some(function (r) { var m = String(r[ix.date] || '').trim().match(SLASH); return m && +m[1] > 12; });
-    var days = {}, entries = 0, skipped = 0, lastDay = null, lastMeal = '';
+    var days = {}, entries = 0, skipped = 0, lastDay = null, lastMeal = '', lastTime = null;
+    // The same time on every date is an export stamp, not when people ate.
+    var stamps = {};
+    if (ix.time === -1) body.forEach(function (r) { var t = timeInDate(r[ix.date], ''); if (t) stamps[t] = 1; });
+    var datesHaveTimes = Object.keys(stamps).length > 1;
     body.forEach(function (r) {
       function get(key) { return ix[key] === -1 ? null : num(r[ix[key]], dc); }
       function str(key) { return ix[key] === -1 ? '' : String(r[ix[key]] || '').trim(); }
@@ -161,12 +220,21 @@
         if (!d && /\b(totals?|averages?)$/i.test(str('date'))) return; // "Dec 1–7 total"
         if (!d && !str('date')) d = lastDay;
         if (d !== lastDay) lastMeal = '';
+        if (d !== lastDay || meal) lastTime = null;
         lastDay = d;
         meal = lastMeal = meal || lastMeal;
-        if (['k', 'kj', 'p', 'c', 't'].every(function (key) { return get(key) == null; })) return;
+        if (['k', 'kj', 'p', 'c', 't'].every(function (key) { return get(key) == null; })) {
+          if (ix.time !== -1 && r[ix.time] !== '') lastTime = timeOf(r[ix.time], meal) || lastTime;
+          return;
+        }
       }
       if (!d) { skipped++; return; }
       var e = { m: meal, f: str('food'), k: get('k'), p: get('p'), c: get('c'), t: get('t'), b: get('b') };
+      var h = ix.time !== -1 ? (r[ix.time] === '' || r[ix.time] == null ? null : timeOf(r[ix.time], meal)) : datesHaveTimes ? timeInDate(r[ix.date], meal) : null;
+      if (sheet) h = lastTime = h || lastTime;
+      if (h) e.h = h;
+      var a = ix.amt === -1 ? '' : amountOf(r[ix.amt], ix.unit === -1 ? '' : r[ix.unit], rows[top - 1][ix.amt]);
+      if (a) e.a = a;
       if (addEntry(days, d, e, get('kj'))) entries++;
     });
     if (!entries) return { error: 'norows' };
@@ -317,19 +385,20 @@
     var dayFirst = pageRows.some(function (rows) {
       return rows.some(function (r) { var m = (headingDate(r.text) || (r.cells[0] || { s: '' }).s).match(SLASH); return m && +m[1] > 12; });
     });
-    var days = {}, entries = 0, table = null, sawTable = false, day = dating ? dating.start : null, meal = '', off = {}, mealK = 0, dayK = {};
+    var days = {}, entries = 0, table = null, sawTable = false, day = dating ? dating.start : null, meal = '', mealH = null, off = {}, mealK = 0, dayK = {};
     pageRows.forEach(function (rows) {
       var above = null, last = null; // a name line waiting for its numbers; the last food, for a name that wraps
       rows.forEach(function (row) {
         var hd = dating ? row.day : headingDate(row.text);
-        if (hd) { day = dating ? hd : dayOf(hd, dayFirst); meal = ''; mealK = 0; above = last = null; if (!dating) return; }
+        if (hd) { day = dating ? hd : dayOf(hd, dayFirst); meal = ''; mealH = null; mealK = 0; above = last = null; if (!dating) return; }
         if (!row.cells.length) return;
-        var h = pdfHeader(row);
-        if (h) { table = h === 'exercise' ? null : h; sawTable = sawTable || !!table; above = last = null; return; }
+        var head = pdfHeader(row);
+        if (head) { table = head === 'exercise' ? null : head; sawTable = sawTable || !!table; above = last = null; return; }
         if (!table) return;
 
-        var left = table.cols[0].x, name = [], v = {}, got = false;
+        var left = table.cols[0].x, name = [], v = {}, got = false, h = null, tt;
         row.cells.forEach(function (c) {
+          if (CLOCK_ONLY.test(c.s) && (tt = timeOf(c.s, meal))) { h = tt; return; }
           if (!NUMCELL.test(c.s) || c.x2 < left - row.h) { name.push(c.s); return; }
           var best = null, bd = Infinity;
           table.cols.forEach(function (col) {
@@ -341,10 +410,13 @@
         });
         name = name.join(' ');
         if (!got) {
-          if (MEAL.test(name)) { meal = name.replace(/:$/, ''); mealK = 0; above = last = null; }
+          if (!name) { if (h) mealH = h; return; }
+          tt = takeTime(name, CLOCK_EDGE);
+          if (tt && MEAL.test(tt.rest)) { name = tt.rest; h = tt.h; }
+          if (MEAL.test(name)) { meal = name.replace(/:$/, ''); mealH = h && timeOf(h, meal); mealK = 0; above = last = null; }
           else if (last && row.mid - last.mid < row.h * WRAP) { last.e.f += ' ' + name; last.mid = row.mid; }
           else if (above && row.mid - above.mid < row.h * WRAP) { above.s += ' ' + name; above.mid = row.mid; }
-          else above = { s: name, mid: row.mid };
+          else above = { s: name, mid: row.mid, h: h };
           return;
         }
         if (TOTAL.test(name)) {
@@ -359,12 +431,13 @@
         if (table.hasDate) {
           day = dayOf(row.cells[0].s, dayFirst) || (/^\d/.test(row.cells[0].s) ? day : null);
           name = '';
-        } else if (above && row.mid - above.mid < row.h * WRAP) name = (above.s + ' ' + name).trim();
+        } else if (above && row.mid - above.mid < row.h * WRAP) { name = (above.s + ' ' + name).trim(); h = h || above.h; }
         else if (!name) return; // numbers with no food: an unlabelled subtotal
         above = null;
         if (!day) return;
         var e = { m: meal, f: name, k: v.k, p: v.p, c: v.c, t: v.t, b: v.b };
         KEYS.forEach(function (n) { if (e[n] == null) e[n] = null; });
+        if (h || mealH) e.h = h || mealH;
         if (addEntry(days, day, e, v.kj)) {
           entries++; mealK += e.k; dayK[day] = (dayK[day] || 0) + e.k;
           last = { e: e, mid: row.mid };
@@ -576,7 +649,7 @@
   }
 
   function readLines(dating) {
-    var items = [], day = dating.start, meal = '', words = 0, mentions = false, sampleLines = [], plain = [];
+    var items = [], day = dating.start, meal = '', mealH = null, words = 0, mentions = false, sampleLines = [], plain = [];
     var valueFirst = null;
     dating.pages.forEach(function (rows) {
       var ps = rows.map(function (row) { return pairs(row.text); });
@@ -594,40 +667,43 @@
       items.push({ page: true });
       rows.forEach(function (row, i) {
         var p = ps[i];
-        if (row.day) { day = row.day; meal = ''; items.push({ day: day }); }
+        if (row.day) { day = row.day; meal = ''; mealH = null; items.push({ day: day }); }
         if (!row.text || p.taken) return;
         words++;
         if (sampleLines.length < 3 && /[a-z]{3}/i.test(row.text)) sampleLines.push(row.text.slice(0, 60));
         if (/calor|kcal/i.test(row.text)) mentions = true;
-        var name = p.any ? p.name : row.text.trim(), m;
-        if ((m = name.match(MEALPRE))) { meal = m[1]; name = m[2]; items.push({ meal: true }); }
+        var tm = takeTime(row.text, CLOCK_IN) || takeTime(row.text, CLOCK_EDGE), h = tm && tm.h;
+        var name = p.any ? p.name : tm ? tm.rest : row.text.trim(), m;
+        if (tm && !name && !p.any) { mealH = timeOf(h, meal); return; } // a time on its own heads the foods under it
+        if ((m = name.match(MEALPRE))) { meal = m[1]; mealH = h; name = m[2]; items.push({ meal: true }); }
         var isMeal = MEAL.test(name);
-        if (isMeal) meal = name.replace(/:$/, '');
+        if (isMeal) { meal = name.replace(/:$/, ''); mealH = h; }
+        h = h ? timeOf(h, meal) : null;
         // For the no-headings reader: a name, then its trailing numbers.
         var tail = [], cells = row.cells.slice(), c;
         while ((c = cells[cells.length - 1]) && NUMCELL.test(c.s) && !/%|m?cg|iu/i.test(c.s)) { tail.unshift(num(c.s) || 0); cells.pop(); }
         if (!tail.length && (m = name.match(/^(.*[a-z)].*?)[\s:=–.-]+(\d{2,4})$/i))) { tail = [+m[2]]; cells = [{ s: m[1] }]; }
         var label = cells.map(function (x) { return x.s; }).join(' ').replace(/[\s:–.-]+$/, '');
-        if (tail.length && /[a-z]{2}/i.test(label) && !SUMNAME.test(label) && !TOTAL.test(label) && !NOTFOOD.test(label) && !MEAL.test(label)) plain.push({ d: day, m: meal, f: label.replace(MEALPRE, '$2'), nums: tail });
-        items.push({ d: day, m: meal, name: name, v: p.any ? p.v : null, isMeal: isMeal, row: row });
+        if (tail.length && /[a-z]{2}/i.test(label) && !SUMNAME.test(label) && !TOTAL.test(label) && !NOTFOOD.test(label) && !MEAL.test(label)) plain.push({ d: day, m: meal, f: label.replace(MEALPRE, '$2'), h: h || mealH, nums: tail });
+        items.push({ d: day, m: meal, name: name, v: p.any ? p.v : null, isMeal: isMeal, h: h, mh: mealH, row: row });
       });
     });
 
     // Lines → foods, meal subtotals and day totals.
-    var foods = [], subs = [], totals = [], cur = null, pend = '';
+    var foods = [], subs = [], totals = [], cur = null, pend = '', pendH = null;
     function fits(e, v) { return Object.keys(v).every(function (k) { return e.v[k] == null; }); }
     items.forEach(function (it) {
       if (it.page) { pend = ''; return; }
       if (it.day || it.meal) { cur = null; pend = ''; return; }
       if (it.isMeal) {
         pend = ''; cur = null;
-        if (it.v) subs.push(cur = { d: it.d, m: it.m, f: '', v: it.v });
+        if (it.v) subs.push(cur = { d: it.d, m: it.m, f: '', h: it.h, v: it.v });
         return;
       }
       if (!it.v) {
         cur = null;
         if (SUMNAME.test(it.name) || NOTFOOD.test(it.name)) { cur = { d: it.d, v: {} }; if (SUMNAME.test(it.name)) totals.push(cur); pend = ''; }
-        else pend = it.name;
+        else { pend = it.name; pendH = it.h; }
         return;
       }
       if (NOTFOOD.test(it.name)) { cur = { v: {} }; pend = ''; return; }
@@ -635,8 +711,8 @@
       var name = it.name;
       if (!name && cur && !pend && fits(cur, it.v)) { Object.assign(cur.v, it.v); return; }
       if (pend && (!name || /^\d/.test(name) || !/[a-z]{3}/i.test(name))) name = pend + (name ? ', ' + name : '');
+      cur = { d: it.d, m: it.m, f: name, h: it.h || (pend && pendH) || it.mh, v: it.v };
       pend = '';
-      cur = { d: it.d, m: it.m, f: name, v: it.v };
       if (!name && !foods.some(function (e) { return e.d === it.d; })) totals.push(cur);
       else foods.push(cur);
     });
@@ -652,17 +728,18 @@
     var columns = false, guess = guessColumns(plain);
     if (guess && guess.list.length > foods.length) {
       columns = true;
-      foods = guess.list.map(function (r) { var v = {}; Object.keys(guess.ix).forEach(function (k) { v[k] = r.nums[guess.ix[k]]; }); return { d: r.d, m: r.m, f: r.f, v: v }; });
+      foods = guess.list.map(function (r) { var v = {}; Object.keys(guess.ix).forEach(function (k) { v[k] = r.nums[guess.ix[k]]; }); return { d: r.d, m: r.m, f: r.f, h: r.h, v: v }; });
     } else if (mentions && !foods.length) {
       // "Oatmeal … 300" in a log that talks about calories
       var one = plain.filter(function (r) { return r.nums.length === 1 && r.nums[0] >= 5 && r.nums[0] <= 3000; });
-      if (one.length > 1) { columns = true; foods = one.map(function (r) { return { d: r.d, m: r.m, f: r.f, v: { k: r.nums[0] } }; }); }
+      if (one.length > 1) { columns = true; foods = one.map(function (r) { return { d: r.d, m: r.m, f: r.f, h: r.h, v: { k: r.nums[0] } }; }); }
     }
 
     var days = {}, entries = 0, skipped = 0, off = {};
     function add(e) {
       var o = { m: e.m || '', f: e.f || '' };
       KEYS.forEach(function (k) { o[k] = e.v[k] == null ? null : e.v[k]; });
+      if (e.h) o.h = e.h;
       if (kcal(e) > 15000) return;
       if (!e.d) { skipped++; return; }
       if (addEntry(days, e.d, o, e.v.kj)) entries++;
@@ -811,11 +888,25 @@
       return b == null || (a != null && Math.abs(a - b) <= Math.max(5, a * 0.02));
     });
   }
+  // The same foods again: times and amounts are filled in, never lost.
+  function fillIn(old, now) {
+    var changed = false, out = old.map(function (e, i) {
+      var o = Object.assign({}, e);
+      ['h', 'a'].forEach(function (x) { if (now[i][x] && now[i][x] !== e[x]) { o[x] = now[i][x]; changed = true; } });
+      return o;
+    });
+    return changed ? out : null;
+  }
   function mergeDays(data, parsed) {
     var days = Object.assign({}, data && data.days), n = { added: 0, updated: 0, same: 0 };
     Object.keys(parsed.days).forEach(function (d) {
       var old = days[d], now = parsed.days[d];
-      if (old && (dayKey(old) === dayKey(now) || lessDetail(old, now))) { n.same++; return; }
+      if (old && dayKey(old) === dayKey(now)) {
+        var more = fillIn(old, now);
+        if (more) { days[d] = more; n.updated++; } else n.same++;
+        return;
+      }
+      if (old && lessDetail(old, now)) { n.same++; return; }
       n[old ? 'updated' : 'added']++;
       days[d] = now;
     });
@@ -888,6 +979,65 @@
       totals: totals, avg: avg, weekday: weekday,
       meals: Object.keys(meals).map(function (m) { return { label: m, v: meals[m] / logged.length }; }).sort(function (a, b) { return b.v - a.v; }),
       foods: Object.keys(foods).map(function (f) { return foods[f]; }).sort(function (a, b) { return b.k - a.k; })
+    };
+  }
+
+  // Minutes into the day; a snack before 4 AM belongs to the night before.
+  function mins(h) { var x = h.split(':'), m = +x[0] * 60 + +x[1]; return m < 240 ? m + 1440 : m; }
+  function fmtTime(m) {
+    m = Math.round(m) % 1440;
+    return new Date(m * 60000).toLocaleTimeString(undefined, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' });
+  }
+  function mealRank(m) {
+    var i = [/^(pre.?workout|breakfast)/i, /^(morning|brunch)/i, /^lunch/i, /^afternoon/i, /^(dinner|supper)/i, /^evening/i, /^snack/i].findIndex(function (re) { return re.test(m); });
+    return i < 0 ? 9 : i;
+  }
+  // One day's foods by meal → [{ label, from, to (minutes or null), k, p, c, t, b, foods }]
+  // Foods with a time but no meal are grouped by that time.
+  function dayMeals(entries) {
+    var by = {}, out = [];
+    entries.forEach(function (e) {
+      var id = e.m ? 'm' + e.m.toLowerCase() : 'h' + (e.h || '');
+      if (!by[id]) out.push(by[id] = { label: e.m || '', foods: [] });
+      by[id].foods.push(e);
+    });
+    out.forEach(function (g, i) {
+      var t = g.foods.filter(function (e) { return e.h; }).map(function (e) { return mins(e.h); });
+      g.i = i;
+      g.from = t.length ? Math.min.apply(null, t) : null;
+      g.to = t.length ? Math.max.apply(null, t) : null;
+      KEYS.forEach(function (key) { g[key] = sum(g.foods, key); });
+      g.foods = g.foods.map(function (e, j) { return { e: e, j: j }; }).sort(function (x, y) {
+        return (x.e.h ? mins(x.e.h) : 9999) - (y.e.h ? mins(y.e.h) : 9999) || x.j - y.j;
+      }).map(function (x) { return x.e; });
+    });
+    var timed = out.every(function (g) { return g.from != null; });
+    return out.sort(function (x, y) { return (timed ? x.from - y.from : mealRank(x.label) - mealRank(y.label)) || x.i - y.i; });
+  }
+  // When each meal usually happens, over the dates in a (analyze's result), or
+  // null when nothing has a time. first/last: the day's first and last food.
+  function mealTimes(data, a) {
+    var meals = {}, first = [], last = [];
+    a.totals.forEach(function (x) {
+      var all = [], seen = {};
+      data.days[x.d].forEach(function (e) {
+        if (!e.h) return;
+        var t = mins(e.h);
+        all.push(t);
+        if (!e.m || seen[e.m + t]) return;
+        seen[e.m + t] = 1;
+        var m = meals[e.m] = meals[e.m] || { label: e.m, t: [], days: {} };
+        m.t.push(t); m.days[x.d] = 1;
+      });
+      if (all.length) { first.push(Math.min.apply(null, all)); last.push(Math.max.apply(null, all)); }
+    });
+    if (!first.length) return null;
+    return {
+      days: first.length, first: median(first), last: median(last),
+      meals: Object.keys(meals).map(function (k) {
+        var m = meals[k];
+        return { label: m.label, usual: median(m.t), from: Math.min.apply(null, m.t), to: Math.max.apply(null, m.t), n: Object.keys(m.days).length };
+      }).sort(function (x, y) { return x.usual - y.usual; })
     };
   }
 
@@ -1069,7 +1219,7 @@
     return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y
       + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
   }
-  // bars: [{ x label ('' for none), v, tip }]
+  // bars: [{ x label ('' for none), v, tip, day (opens that day when picked) }]
   function columnChart(W, H, bars, o) {
     var L = 46, R = 8, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
     var top = Math.max.apply(null, bars.map(function (b) { return b.v || 0; }).concat(o.target || 0));
@@ -1082,7 +1232,7 @@
     }
     bars.forEach(function (b, i) {
       var cx = L + slot * (i + 0.5);
-      s += '<g class="fd-hit" tabindex="0" data-tip="' + esc(b.tip) + '"><rect class="fd-slot" x="' + (cx - slot / 2) + '" y="' + T + '" width="' + slot + '" height="' + ph + '"/>'
+      s += '<g class="fd-hit" tabindex="0" data-tip="' + esc(b.tip) + '"' + (b.day ? ' data-day="' + b.day + '" role="button" aria-label="See what was eaten ' + fmtDay(b.day) + '"' : '') + '><rect class="fd-slot" x="' + (cx - slot / 2) + '" y="' + T + '" width="' + slot + '" height="' + ph + '"/>'
         + (b.v ? '<path fill="' + o.color + '" d="' + barPath(cx - bw / 2, y(b.v), bw, T + ph - y(b.v)) + '"/>' : '') + '</g>';
       if (b.x) s += '<text class="fd-ax" text-anchor="' + (cx < L + 18 ? 'start' : cx > W - R - 18 ? 'end' : 'middle') + '" x="' + (cx < L + 18 ? L : cx > W - R - 18 ? W - R : cx) + '" y="' + (H - 7) + '">' + esc(b.x) + '</text>';
     });
@@ -1094,7 +1244,7 @@
   }
 
   function mount(el) {
-    var st = { data: null, targets: {}, sample: false, range: 30, metric: 'k', food: 'k' };
+    var st = { data: null, targets: {}, sample: false, range: 30, metric: 'k', food: 'k', day: null };
     var tip = document.createElement('div');
     tip.className = 'fd-tip'; tip.hidden = true;
     document.body.appendChild(tip);
@@ -1112,6 +1262,44 @@
       }
       return '<div class="fd-tile"><span class="fd-tile-l"><i style="background:' + M.color + '"></i>' + M.label + '</span><b>' + n0(v) + '<small>' + M.unit + '</small></b>'
         + (key === 'b' ? '' : '<span class="fd-tile-n">' + note + '</span>') + '</div>';
+    }
+
+    function dayCard(a) {
+      var ds = a.totals.map(function (x) { return x.d; }), i = ds.indexOf(st.day);
+      if (i < 0) { i = ds.length - 1; st.day = ds[i]; }
+      var x = a.totals[i], list = st.data.days[st.day], macros = function (o) {
+        return [['p', 'P'], ['c', 'C'], ['t', 'F']].filter(function (m) { return o[m[0]] != null; }).map(function (m) { return m[1] + ' ' + n0(o[m[0]]) + ' g'; }).join(' · ');
+      };
+      var nav = function (to, sign, label) {
+        return '<button type="button" class="fd-step" id="fd' + label + '" data-go="' + (ds[to] || '') + '" aria-label="' + label + ' logged day"' + (ds[to] ? '' : ' disabled') + '>' + sign + '</button>';
+      };
+      var html = '<div class="fd-daynav">' + nav(i - 1, '‹', 'Previous') + '<select id="fdDaySel" aria-label="Day">' + ds.slice().reverse().map(function (d) {
+        return '<option value="' + d + '"' + (d === st.day ? ' selected' : '') + '>' + fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }) + '</option>';
+      }).join('') + '</select>' + nav(i + 1, '›', 'Next') + '<p><b>' + val(x.k, 'k') + ' calories</b><small>' + macros(x) + '</small></p></div>';
+      html += '<div class="fd-eaten">' + dayMeals(list).map(function (g) {
+        var when = g.from == null ? '' : fmtTime(g.from) + (g.to !== g.from ? ' – ' + fmtTime(g.to) : '');
+        return '<section><header><h4>' + esc(g.label || when || (onlyTotals(g.foods) ? 'Whole day' : 'Foods')) + (g.label && when ? '<time>' + when + '</time>' : '') + '</h4><b>' + val(g.k, 'k') + '</b></header><ul>'
+          + g.foods.map(function (e) {
+            var sub = [e.a, g.to !== g.from && e.h && fmtTime(mins(e.h))].filter(Boolean).join(' · ');
+            return '<li><span>' + (e.f ? esc(e.f) : '<i>Only a total was logged</i>') + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><b>' + val(e.k, 'k') + '<small>' + macros(e) + '</small></b></li>';
+          }).join('') + '</ul></section>';
+      }).join('') + '</div>';
+      if (!list.some(function (e) { return e.h; })) html += '<p class="fd-foot" id="fdNoTimes">No meal times saved for this day. They show here when the file you upload has them. If yours does, upload it again to fill them in.</p>';
+      return card('What you ate', 'Every food, meal by meal. Pick a day here or in the chart above.', html, 'fd-wide fd-dayview');
+    }
+    function timesCard(a) {
+      var t = mealTimes(st.data, a);
+      if (!t) return '';
+      var hrs = Math.round((t.last - t.first) / 30) / 2;
+      var lo = Math.floor(Math.min.apply(null, t.meals.map(function (m) { return m.from; }).concat(t.first)) / 60) * 60;
+      var hi = Math.ceil(Math.max.apply(null, t.meals.map(function (m) { return m.to; }).concat(t.last)) / 60) * 60, w = hi - lo || 60;
+      var pc = function (v) { return (v - lo) / w * 100; };
+      return card('Meal times', 'Your first food is usually around ' + fmtTime(t.first) + ' and your last around ' + fmtTime(t.last) + (hrs > 0 ? ', about ' + hrs + (hrs === 1 ? ' hour' : ' hours') + ' apart' : '')
+        + '. From ' + t.days + (t.days === 1 ? ' day' : ' days') + ' with times.',
+        t.meals.length ? '<div class="fd-times">' + t.meals.map(function (m) {
+          return '<div><p><span>' + esc(m.label) + '</span><b>' + fmtTime(m.usual) + '</b></p><em aria-hidden="true"><i style="left:' + pc(m.from) + '%;width:' + (m.to - m.from) / w * 100 + '%"></i><u style="left:' + pc(m.usual) + '%"></u></em><small>'
+            + (m.from === m.to ? 'Always ' + fmtTime(m.from) : 'Between ' + fmtTime(m.from) + ' and ' + fmtTime(m.to)) + ' · ' + m.n + (m.n === 1 ? ' day' : ' days') + '</small></div>';
+        }).join('') + '</div>' : '', 'fd-wide fd-timescard');
     }
 
     // Where overeating might happen: the findings, then what they're based on.
@@ -1143,7 +1331,7 @@
           }).join('') + '</div>');
       }
       return html + card('Your highest days', 'And the biggest foods on each.', '<ul class="fd-top" id="fdTop">' + p.top.map(function (x) {
-        return '<li><span>' + fmtDay(x.d, { weekday: 'short', month: 'short', day: 'numeric' }) + '<small>' + esc(x.foods.map(function (f) { return f.f + ' (' + n0(f.k) + ')'; }).join(', ')) + '</small></span><b>' + n0(x.k)
+        return '<li><span><button type="button" class="fd-daylink" data-day="' + x.d + '">' + fmtDay(x.d, { weekday: 'short', month: 'short', day: 'numeric' }) + '</button><small>' + esc(x.foods.map(function (f) { return f.f + ' (' + n0(f.k) + ')'; }).join(', ')) + '</small></span><b>' + n0(x.k)
           + '<small>' + n0(x.over) + ' over ' + (p.basis === 'target' ? 'target' : 'usual') + '</small></b></li>';
       }).join('') + '</ul>');
     }
@@ -1168,7 +1356,7 @@
         + fmtDay(a.start, { month: 'short', day: 'numeric', year: 'numeric' }) + ' – ' + fmtDay(a.end, { month: 'short', day: 'numeric', year: 'numeric' })
         + ' · ' + a.totals.length + ' of ' + a.span + ' days logged. Averages only count logged days.</p>'
         + '<div class="fd-tiles" id="fdTiles">' + KEYS.map(function (key) { return tile(a, key); }).join('') + '</div>'
-        + '<div class="fd-grid2">' + card('<span id="fdMainT"></span>', '', '<div class="fd-chart" id="fdMain"></div>', 'fd-wide') + insights(a);
+        + '<div class="fd-grid2">' + card('<span id="fdMainT"></span>', '', '<div class="fd-chart" id="fdMain"></div>', 'fd-wide') + dayCard(a) + timesCard(a) + insights(a);
 
       var mk = [['p', 4], ['c', 4], ['t', 9]].map(function (x) { return { key: x[0], v: (a.avg[x[0]] || 0) * x[1] }; });
       var mt = mk.reduce(function (s, x) { return s + x.v; }, 0);
@@ -1224,6 +1412,7 @@
           : b.mode === 'week' ? 'Week of ' + fmtDay(x.d, { month: 'short', day: 'numeric', year: 'numeric' }) : fmtDay(x.d, { month: 'long', year: 'numeric' });
         return {
           x: i % every ? '' : b.mode === 'month' ? fmtDay(x.d, { month: 'short', year: '2-digit' }) : fmtDay(x.d), v: x.v,
+          day: b.mode === 'day' && x.v != null ? x.d : null,
           tip: x.v == null ? 'Not logged|' + when : n0(x.v) + ' ' + M.unit + '|' + when + (b.mode === 'day' ? '' : ' · ' + x.n + ' logged')
         };
       }), { color: M.color, target: st.targets[st.metric], aria: M.label + ' over time. The same numbers are in the table below.' });
@@ -1233,7 +1422,29 @@
       }), { color: M.color, target: st.targets[st.metric], aria: M.label + ' by day of the week' });
     }
 
+    function openDay(d) {
+      st.day = d; render();
+      el.querySelector('.fd-dayview').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.querySelector('#fdDaySel').focus({ preventScroll: true });
+    }
+    el.addEventListener('change', function (e) {
+      if (e.target.id !== 'fdDaySel') return;
+      st.day = e.target.value; render();
+      el.querySelector('#fdDaySel').focus({ preventScroll: true });
+    });
+    el.addEventListener('keydown', function (e) {
+      var g = (e.key === 'Enter' || e.key === ' ') && e.target.closest('g[data-day]');
+      if (g) { e.preventDefault(); openDay(g.getAttribute('data-day')); }
+    });
     el.addEventListener('click', function (e) {
+      var go = e.target.closest('[data-go]'), day = e.target.closest('[data-day]');
+      if (day) { openDay(day.getAttribute('data-day')); return; }
+      if (go) {
+        st.day = go.getAttribute('data-go'); render();
+        var same = el.querySelector('#' + go.id);
+        (same.disabled ? el.querySelector('#fdDaySel') : same).focus({ preventScroll: true });
+        return;
+      }
       var b = e.target.closest('[data-range],[data-metric],[data-food]');
       if (!b) return;
       var attr = ['data-range', 'data-metric', 'data-food'].filter(function (x) { return b.hasAttribute(x); })[0], v = b.getAttribute(attr);
@@ -1276,6 +1487,8 @@
       Dinner: [['Steak, potatoes & greens', 720, 52, 55, 30, 8], ['Pasta & meatballs', 810, 41, 92, 29, 7], ['Chicken stir fry & rice', 650, 46, 74, 16, 6]],
       Snacks: [['Protein shake', 180, 30, 8, 3, 1], ['Apple & peanut butter', 270, 7, 31, 15, 6]]
     };
+    var AT = { Breakfast: 450, Lunch: 735, Dinner: 1110, Snacks: 930 };
+    var clock = function (m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
     var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     var days = {}, today = Math.floor(Date.now() / MS_DAY) * MS_DAY;
     for (var i = 41; i >= 0; i--) {
@@ -1284,12 +1497,12 @@
       var list = days[d] = [];
       Object.keys(F).forEach(function (m) {
         var f = F[m][Math.floor(rnd() * F[m].length)], x = 0.85 + rnd() * 0.35, q = function (n) { return Math.round(n * x); };
-        list.push({ m: m, f: f[0], k: q(f[1]), p: q(f[2]), c: q(f[3]), t: q(f[4]), b: q(f[5]) });
+        list.push({ m: m, f: f[0], k: q(f[1]), p: q(f[2]), c: q(f[3]), t: q(f[4]), b: q(f[5]), a: Math.round(x * 100) / 100 + ' serving' + (Math.round(x * 100) === 100 ? '' : 's'), h: clock(AT[m] + Math.floor(rnd() * 15) * 5) });
       });
-      if (wd === 6 || wd === 5) list.push({ m: 'Snacks', f: 'Pizza & drinks', k: 640, p: 20, c: 70, t: 24, b: 3 });
+      if (wd === 6 || wd === 5) list.push({ m: 'Snacks', f: 'Pizza & drinks', k: 640, p: 20, c: 70, t: 24, b: 3, a: '2 slices, 1 drink', h: '21:15' });
     }
     return { v: 1, days: days };
   }
 
-  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, mergeDays: mergeDays, importMessage: importMessage, analyze: analyze, patterns: patterns, topFoods: topFoods, mount: mount, sample: sample, esc: esc };
+  root.CCFoodLog = { parse: parse, parseSheets: parseSheets, parsePdf: parsePdf, readFile: readFile, merge: merge, mergeDays: mergeDays, importMessage: importMessage, analyze: analyze, patterns: patterns, topFoods: topFoods, dayMeals: dayMeals, mealTimes: mealTimes, pairs: pairs, mount: mount, sample: sample, esc: esc };
 })(typeof window !== 'undefined' ? window : globalThis);
