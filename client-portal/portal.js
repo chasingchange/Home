@@ -3448,7 +3448,8 @@
     if (src.type === 'todo') {
       todoUi.turnInId = src.id; todoUi.turnInDraft = null;
       var t = findTodo(src.id);
-      if (t && t.status === 'complete') setHwPref('todos', true);
+      if (t && isGoalTodo(t)) setHwPref('goalTodos', true);
+      if (t && t.status === 'complete') setHwPref(isGoalTodo(t) ? 'goalTodosDone' : 'todos', true);
       setPortalTab('homework');
       renderTodoList();
       var el = document.querySelector('[data-turnin-for="' + src.id + '"]');
@@ -3616,7 +3617,13 @@
     var dur = open ? Math.min(620, 380 + h * 0.25) : Math.min(480, 300 + h * 0.18);
     var a = el.animate(frames, { duration:dur, easing: open ? GL_EASE_OPEN : GL_EASE_SHUT, fill: open ? 'none' : 'forwards' });
     el._glAnim = a;
-    a.onfinish = function(){ el._glAnim = null; el.style.overflow = ''; if (done) done(); };
+    a.onfinish = function(){
+      el._glAnim = null; el.style.overflow = '';
+      if (done) done();
+      // A shut animation holds its last frame (height 0). Let go of it once
+      // the element is hidden, or the next open would snap shut when it ends.
+      a.cancel();
+    };
   }
 
   function goalDateLabel(iso, withYear){
@@ -3947,7 +3954,7 @@
       glSaveCollapsed();
       sec.classList.toggle('is-collapsed', shut);
       secBtn.setAttribute('aria-expanded', String(!shut));
-      if (shut) glAnimateHeight(body, false, function(){ if (goalsUi.collapsed[sk]) { body.hidden = true; if (body._glAnim) body._glAnim.cancel(); } });
+      if (shut) glAnimateHeight(body, false, function(){ if (goalsUi.collapsed[sk]) body.hidden = true; });
       else { body.hidden = false; glAnimateHeight(body, true); }
       return;
     }
@@ -3977,6 +3984,8 @@
       }
       goalsUi.open = next;
       if (next) {
+        // Reopened while still settling shut: drop the old copy first.
+        wrap.querySelectorAll('.cp-gl-detail').forEach(function(d){ d.remove(); });
         wrap.classList.add('is-open');
         wrap.querySelector('[data-goal-toggle]').setAttribute('aria-expanded', 'true');
         var holder = document.createElement('div');
@@ -4024,7 +4033,7 @@
     portalData.goals = portalData.goals.filter(function(g){ return g.id !== goal.id; });
     portalData.assignments.forEach(function(a){ if (a.goalId === goal.id) a.goalId = null; });
     if (goalsUi.open === goal.id) goalsUi.open = null;
-    renderGoalsTab();
+    renderGoalsTab(); renderHomeworkTab(); // its to-dos move back to the main list
     return true;
   }
 
@@ -5822,6 +5831,13 @@
   function hwAssignments(){ return (portalData.assignments || []).filter(function(a){ return !isTodo(a); }); }
   function hwTodos(){ return (portalData.assignments || []).filter(isTodo); }
 
+  // To-dos that belong to a goal stay out of the main list: they sit folded
+  // under "Goal to-dos" on the To Do List tab, and inside their goal.
+  function isGoalTodo(t){ return !!(t.goalId && goalById(t.goalId)); }
+  function hwMainTodos(){ return hwTodos().filter(function(t){ return !isGoalTodo(t); }); }
+  function hwGoalTodos(){ return hwTodos().filter(isGoalTodo); }
+  function todoIsOpen(t){ return t.status !== 'complete'; }
+
   function renderHomeworkTab(){
     if (!portalData) return;
     var list = hwAssignments();
@@ -5832,10 +5848,13 @@
     var open = list.filter(isHwOpen).sort(sortByDue);
     var submitted = list.filter(isHwAwaitingCoach).sort(sortByDue);
     var complete = list.filter(function(a){ return a.status === 'complete'; });
-    var todosLeft = todos.filter(function(t){ return t.status !== 'complete'; }).length;
+    var mainTodos = hwMainTodos();
+    var todosLeft = mainTodos.filter(todoIsOpen).length;
+    var goalTodosLeft = hwGoalTodos().filter(todoIsOpen).length;
 
     var sum = [];
-    if (todos.length) sum.push(todosLeft + ' of ' + todos.length + ' to-dos left');
+    if (mainTodos.length) sum.push(todosLeft + ' of ' + mainTodos.length + ' to-dos left');
+    if (goalTodosLeft) sum.push(goalTodosLeft + ' goal to-do' + (goalTodosLeft === 1 ? '' : 's'));
     if (list.length) sum.push(open.length + ' open · ' + submitted.length + ' submitted · ' + complete.length + ' complete');
     var runsLeft = runsDueCount();
     if (runsLeft) sum.unshift(runsLeft + ' run' + (runsLeft === 1 ? '' : 's') + ' to log');
@@ -5882,12 +5901,13 @@
   var cardTodoFor = null;
   function renderHomeworkCard(){
     if (cardTodoFor !== viewingClientId) { cardTodoTicked = {}; cardTodoFor = viewingClientId; }
-    var todos = hwTodos();
-    var open = todos.filter(function(t){ return t.status !== 'complete'; }).sort(sortByDue);
+    var todos = hwMainTodos();
+    var goalLeft = hwGoalTodos().filter(todoIsOpen).length;
+    var open = todos.filter(todoIsOpen).sort(sortByDue);
     var ticked = todos.filter(function(t){ return t.status === 'complete' && cardTodoTicked[t.id]; });
     $('cpHwCardTitle').textContent = open.length
       ? open.length + ' to-do' + (open.length === 1 ? '' : 's') + ' left'
-      : (todos.length ? 'All caught up' : 'Nothing to do yet');
+      : (todos.length ? 'All caught up' : (goalLeft ? 'Goal to-dos only' : 'Nothing to do yet'));
     $('cpHwCardMeta').textContent = ticked.length ? ticked.length + ' checked off' : '';
     var canCheck = isOwnPortal() || isCoachUser;
     var shown = open.slice(0, CARD_TODO_MAX), more = open.length - shown.length;
@@ -5906,6 +5926,7 @@
     }).join('');
     var h = rows ? '<ul class="cp-cl-list">' + rows + '</ul>' : '';
     if (more > 0) h += '<p class="cp-cl-more">+ ' + more + ' more</p>';
+    if (goalLeft) h += '<p class="cp-cl-more">' + goalLeft + ' goal to-do' + (goalLeft === 1 ? '' : 's') + ' left</p>';
     $('cpHwCardList').innerHTML = h;
     renderTasks();
   }
@@ -5981,7 +6002,7 @@
     return t.habitId ? (portalData.habits || []).filter(function(h){ return String(h.id) === String(t.habitId); })[0] || null : null;
   }
 
-  function todoRowHtml(t){
+  function todoRowHtml(t, inGoal){
     var done = t.status === 'complete';
     var canCheck = isOwnPortal() || isCoachUser;
     var habit = todoHabit(t);
@@ -5989,7 +6010,7 @@
     var tags = (t.coreKey ? coreChip(t.coreKey) : '<span class="cp-todo-general">General</span>')
       + (t.dueDate && !done ? dueChip(t) : '')
       + (habit ? '<span class="cp-todo-habit-tag" title="Now tracked on the Habits tab">↻ Now a habit</span>' : '');
-    var tGoal = t.goalId ? goalById(t.goalId) : null;
+    var tGoal = !inGoal && t.goalId ? goalById(t.goalId) : null;
     if (tGoal) tags += '<button type="button" class="cp-todo-goal-tag" data-todo-goal="'+esc(tGoal.id)+'" title="Part of this goal — open it on the Goals tab">🎯 '+esc(tGoal.title)+'</button>';
     var actions = '';
     if (isCoachUser) {
@@ -6083,22 +6104,47 @@
   });
 
   function renderTodoList(){
-    var todos = hwTodos();
     // Editing a to-do that's no longer here (e.g. switched client): close the form.
     if (todoUi.editingId && !findTodo(todoUi.editingId)) { showTodoAddForm(false); return; }
-    if (!todos.length) { $('cpTodoList').innerHTML = ''; return; }
-    var open = todos.filter(function(t){ return t.status !== 'complete'; }).sort(sortByDue);
-    var done = todos.filter(function(t){ return t.status === 'complete'; });
-    var showDone = hwPref('todos');
-    var h = '<p class="cp-goals-section-label">To-dos</p><div class="cp-todo-list">';
-    h += open.map(todoRowHtml).join('');
-    if (!open.length) h += '<div class="cp-todo-row"><span class="cp-todo-label" style="color:rgba(7,31,53,.45);font-weight:600;">All done.</span></div>';
-    if (showDone) h += done.map(todoRowHtml).join('');
-    if (done.length) {
-      h += '<button type="button" class="cp-todo-more" data-todo-more aria-expanded="'+showDone+'">'
-        + (showDone ? 'Hide completed' : 'Show ' + done.length + ' completed') + '</button>';
+    var h = '', main = hwMainTodos(), forGoals = hwGoalTodos();
+    var row = function(t){ return todoRowHtml(t); };
+    var goalRow = function(t){ return todoRowHtml(t, true); };
+    var moreBtn = function(pref, n){
+      return '<button type="button" class="cp-todo-more" data-todo-more="'+pref+'" aria-expanded="'+hwPref(pref)+'">'
+        + (hwPref(pref) ? 'Hide completed' : 'Show ' + n + ' completed') + '</button>';
+    };
+    if (main.length) {
+      var open = main.filter(todoIsOpen).sort(sortByDue);
+      var done = main.filter(function(t){ return !todoIsOpen(t); });
+      h += '<p class="cp-goals-section-label">To-dos</p><div class="cp-todo-list">' + open.map(row).join('');
+      if (!open.length) h += '<div class="cp-todo-row"><span class="cp-todo-label" style="color:rgba(7,31,53,.45);font-weight:600;">All done.</span></div>';
+      if (hwPref('todos')) h += done.map(row).join('');
+      if (done.length) h += moreBtn('todos', done.length);
+      h += '</div>';
     }
-    $('cpTodoList').innerHTML = h + '</div>';
+    // Goal to-dos: one folded line, opening to a short list per goal.
+    if (forGoals.length) {
+      var unfolded = hwPref('goalTodos'), showDone = hwPref('goalTodosDone');
+      var left = forGoals.filter(todoIsOpen), late = left.filter(isHwPastDue).length;
+      var doneN = forGoals.length - left.length;
+      h += '<button type="button" class="cp-hw-done-toggle cp-todo-goals-toggle" data-todo-goals-toggle aria-expanded="'+unfolded+'">'
+        + '<span class="cp-hw-done-caret" aria-hidden="true">'+(unfolded ? '▾' : '▸')+'</span>🎯 Goal to-dos · '
+        + (left.length ? left.length + ' left' : 'all done')
+        + (late ? '<span class="cp-todo-goals-late">' + late + ' overdue</span>' : '') + '</button>';
+      if (unfolded) {
+        h += '<div class="cp-todo-list">';
+        (portalData.goals || []).slice().sort(goalByDate).forEach(function(g){
+          var mine = goalTodos(g);
+          var show = mine.filter(todoIsOpen).concat(showDone ? mine.filter(function(t){ return !todoIsOpen(t); }) : []);
+          if (!show.length) return;
+          h += '<div class="cp-todo-goal-group"><button type="button" class="cp-todo-goal-tag" data-todo-goal="'+esc(g.id)+'" title="Open this goal on the Goals tab">🎯 '+esc(g.title)+'</button>'
+            + show.map(goalRow).join('') + '</div>';
+        });
+        if (doneN) h += moreBtn('goalTodosDone', doneN);
+        h += '</div>';
+      }
+    }
+    $('cpTodoList').innerHTML = h;
   }
 
   // ─── Runs to log (race plan) ──────────────────────────────────────────
@@ -6282,7 +6328,11 @@
 
   $('cpTodoList').addEventListener('click', async function(e){
     if (!portalData) return;
-    if (e.target.closest('[data-todo-more]')) { setHwPref('todos', !hwPref('todos')); renderTodoList(); return; }
+    var fold = e.target.closest('[data-todo-more], [data-todo-goals-toggle]');
+    if (fold) {
+      var pref = fold.getAttribute('data-todo-more') || 'goalTodos';
+      setHwPref(pref, !hwPref(pref)); renderTodoList(); return;
+    }
 
     var tib = e.target.closest('[data-todo-turnin]');
     if (tib) {
