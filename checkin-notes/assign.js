@@ -356,6 +356,14 @@
     return g;
   }
 
+  // "3 days overdue", worded as in the portal; '' when it isn't past due.
+  function overdueFor(a){
+    var due = String(a.due_date || '').slice(0, 10), today = dayKey(new Date());
+    if (!due || due >= today || isSent(a) || a.status === 'on_hold' || a.status === 'complete') return '';
+    var days = Math.round((new Date(today + 'T00:00:00') - new Date(due + 'T00:00:00')) / 864e5);
+    return days + (days === 1 ? ' day' : ' days') + ' overdue';
+  }
+
   function isSent(a){ return a.status === 'submitted' || a.status === 'review'; }
   function cleanTitle(a){ return String(a.title || 'Untitled').replace(/\s+/g, ' ').trim(); }
   function objectiveText(a){ return (isSent(a) ? 'Review: ' : 'Follow up: ') + cleanTitle(a); }
@@ -368,8 +376,8 @@
   }
 
   function itemHtml(cid, a){
-    var added = isAdded(cid, a);
-    var meta = [a.kind === 'todo' ? 'To-do' : 'Assignment'];
+    var added = isAdded(cid, a), late = overdueFor(a);
+    var meta =[a.kind === 'todo' ? 'To-do' : 'Assignment'];
     if (a.due_date) meta.push('due ' + shortDate(a.due_date));
     if (isSent(a)) {
       if (a.submitted_at) meta.push('sent ' + new Date(a.submitted_at).toLocaleDateString(undefined, { month:'short', day:'numeric' }));
@@ -379,7 +387,7 @@
     var note = isSent(a) ? String(a.client_note || '').replace(/\s+/g, ' ').trim() : '';
     if (note.length > 160) note = note.slice(0, 159) + '…';
     return '<button type="button" class="cn-wk-item' + (added ? ' is-added' : '') + '" data-wk-add="' + esc(a.id) + '" data-wk-client="' + esc(cid) + '"' + (added ? ' aria-disabled="true"' : '') + '>'
-      + '<span class="cn-wk-title">' + esc(cleanTitle(a)) + '<span class="cn-wk-meta">' + esc(meta.join(' · ')) + '</span>'
+      + '<span class="cn-wk-title">' + esc(cleanTitle(a)) + '<span class="cn-wk-meta">' + esc(meta.join(' · ')) + (late ? ' · <span class="cn-wk-late">' + late + '</span>' : '') + '</span>'
       + (note ? '<span class="cn-wk-meta">“' + esc(note) + '”</span>' : '') + '</span>'
       + '<span class="cn-wk-add">' + (added ? '✓ In agenda' : '+ Agenda') + '</span></button>';
   }
