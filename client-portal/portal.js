@@ -842,6 +842,19 @@
     if (pwOpen) $('cpPasswordInput').focus(); else $('cpEmailInput').focus();
   });
 
+  // What went wrong with a sign-in or email request, in plain words. Only says
+  // there's no account when Supabase says so.
+  function authErrorText(error, fallback){
+    var code = String((error && error.code) || ''), msg = String((error && error.message) || ''), status = error && error.status;
+    if (code === 'otp_disabled' || code === 'user_not_found' || /signups not allowed|user not found/i.test(msg)) return 'No account found for that email. Ask your coach for an invite.';
+    if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'Incorrect email or password.';
+    if (code === 'email_not_confirmed') return 'Your invite hasn’t been accepted yet. Open the link in your invite email, or ask your coach to resend it.';
+    if (status === 429 || /rate_limit/.test(code)) return 'Too many tries in a short time. Wait a few minutes, then try again.';
+    if (code === 'email_address_invalid' || code === 'validation_failed') return 'That email address doesn’t look right. Check it and try again.';
+    if (!status || /failed to fetch|network|load failed/i.test(msg)) return 'We couldn’t connect. Check your internet and try again.';
+    return fallback;
+  }
+
   // ─── Send magic link ──────────────────────────────────────────────────
   $('cpEmailSubmit').addEventListener('click', async function(){
     var email = $('cpEmailInput').value.trim();
@@ -858,7 +871,7 @@
     setLoading($('cpEmailSubmit'), false, 'Email me a sign-in link');
 
     if (error) {
-      showErr('cpEmailError','No account found for that email. Ask your coach for an invite.');
+      showErr('cpEmailError', authErrorText(error, 'We couldn’t send your sign-in link. Try again in a moment.'));
       return;
     }
 
@@ -879,7 +892,7 @@
 
     setLoading($('cpPasswordSubmit'), false, 'Sign in with password');
 
-    if (error) { showErr('cpEmailError','Incorrect email or password.'); return; }
+    if (error) { showErr('cpEmailError', authErrorText(error, 'We couldn’t sign you in. Try again in a moment.')); return; }
     // Signing in with a password proves one is set — self-heal the flag.
     await sb.from('profiles').upsert({ id: data.user.id, has_password: true }, { onConflict: 'id' });
     markUnlocked(data.user.email);
@@ -890,7 +903,7 @@
 
   // ─── Helpers ──────────────────────────────────────────────────────────
   function showStep(id){
-    ['cpStepEmail','cpStepMagic','cpStepName','cpStepSetPassword','cpStepForgotSent','cpStepBiometric'].forEach(function(s){ $(s).hidden = s!==id; });
+    ['cpStepEmail','cpStepMagic','cpStepName','cpStepSetPassword','cpStepForgotSent','cpStepBiometric','cpStepLoadError'].forEach(function(s){ $(s).hidden = s!==id; });
     hideErr('cpEmailError'); hideErr('cpNameError'); hideErr('cpSetPasswordError'); hideErr('cpBiometricError'); hideErr('cpPasskeyError');
   }
 
@@ -915,7 +928,9 @@
     rememberLogin(user && user.email);
     document.dispatchEvent(new CustomEvent('cc-auth-change'));
     // Get profile from Supabase (role + name)
-    var { data: profile } = await sb.from('profiles').select('*').eq('id', user.id).single();
+    var got = await loadOwnProfile(user.id);
+    if (got.error) { showLoadError(user); return; }
+    var profile = got.data;
 
     if (needsPassword || !profile || profile.has_password !== true) {
       needsPassword = false;
@@ -926,6 +941,32 @@
 
     continueAfterAuthSteps(user, profile);
   }
+
+  // { data, error }: data is null with no error only when there really is no
+  // row, so a dropped connection never looks like a brand-new client.
+  async function loadOwnProfile(id){
+    var res = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
+    if (res.error) {
+      await new Promise(function(done){ setTimeout(done, 800); });
+      res = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
+    }
+    return res;
+  }
+
+  function showLoadError(user){
+    pendingUser = user;
+    $('cpAuth').hidden = false;
+    $('cpDash').hidden = true;
+    showStep('cpStepLoadError');
+  }
+
+  $('cpLoadRetry').addEventListener('click', async function(){
+    var btn = $('cpLoadRetry');
+    if (!pendingUser) { location.reload(); return; }
+    setLoading(btn, true, 'Loading…');
+    await showDash(pendingUser);
+    setLoading(btn, false, 'Try again');
+  });
 
   function continueAfterAuthSteps(user, profile){
     if (!profile || !profile.full_name) {
@@ -1149,6 +1190,35 @@
     if (btn) onbSave('draft');
   });
 
+  // ─── Failed loads ──────────────────────────────────────────────────────
+  // A setup script that hasn't been run (missing table, column or function)
+  // is expected and stays quiet; anything else means data is missing on screen.
+  function realLoadError(res){
+    var e = res && res.error;
+    return !!e && !/^(42P01|42703|42883|PGRST202|PGRST204|PGRST205)$/.test(e.code || '');
+  }
+
+  // names: what didn't load, in plain words. Empty hides the notice.
+  function showLoadIssue(names, retry){
+    var list = names.filter(function(n, i){ return names.indexOf(n) === i; });
+    $('cpLoadIssue').hidden = !list.length;
+    loadIssueRetry = retry || null;
+    if (!list.length) return;
+    var shown = list.length > 4 ? 'Some of this page' : list.join(', ');
+    $('cpLoadIssueText').textContent = 'Didn’t load: ' + shown + '. Nothing was deleted, it just isn’t showing. Check your connection and try again before making changes.';
+  }
+  var loadIssueRetry = null;
+  $('cpLoadIssueRetry').addEventListener('click', async function(){
+    var btn = $('cpLoadIssueRetry');
+    if (!loadIssueRetry) return;
+    setLoading(btn, true, 'Loading…');
+    await loadIssueRetry();
+    setLoading(btn, false, 'Try again');
+  });
+
+  // What each fetchPortalData query holds, in the same order.
+  var PORTAL_LOADS = ['your program details', 'cores', 'tasks', 'notes', 'metrics', 'resources', 'wins', 'onboarding steps', 'program forms', 'non-negotiables', 'check-ins', 'habits', 'goals', 'assignments', 'education', 'habit history', 'coach notes', 'call prep', 'documents', 'education', 'education', 'education', 'program status'];
+
   // ─── Data loading: one client's full portal ────────────────────────────
   async function fetchPortalData(clientId){
     var results = await Promise.all([
@@ -1186,6 +1256,8 @@
       sb.from('client_status').select('*').eq('client_id', clientId).maybeSingle()
     ]);
 
+    var failed = PORTAL_LOADS.filter(function(_n, i){ return realLoadError(results[i]); });
+
     var d = results[0].data || {};
     var st = results[results.length - 1].data || null;
     var coreRows = results[1].data || [];
@@ -1200,6 +1272,7 @@
 
     return {
       clientId: clientId,
+      failed: failed,
       statusRow: st,
       paused: timeline.paused,
       onboardDate: d.onboard_date || '',
@@ -1298,6 +1371,7 @@
     viewingClientName = String(displayName || '').split(' ')[0];
     renderClientModeUi();
     portalData = null;
+    showLoadIssue([]);
     ciEditing = false; ciNew = false;
     ciDraft = null;
     if (hwOpenId) closeHwSheet();
@@ -1309,6 +1383,7 @@
     if (viewingClientId !== clientId) return; // superseded by a newer view
 
     portalData = data;
+    showLoadIssue(data.failed, function(){ return loadClientPortal(clientId, displayName); });
     renderRouteHeader(data);
     $('cpWeekLine2').textContent = weekLabel(data);
 
@@ -1331,7 +1406,13 @@
 
   // ─── Coach: roster (loaded from every client's profile + dashboard row) ─
   async function loadRoster(){
-    var { data: profs } = await sb.from('profiles').select('*');
+    var profRes = await sb.from('profiles').select('*');
+    if (profRes.error) {
+      if (state.view === 'coach') showLoadIssue(['your client list'], loadRoster);
+      return;
+    }
+    var profs = profRes.data;
+    var missed = [];
     var clients = (profs || []).filter(function(p){ return p.role !== 'coach' && p.email !== COACH_EMAIL; });
     var ids = clients.map(function(p){ return p.id; });
 
@@ -1358,6 +1439,8 @@
         // (client_portal_logins.sql not run yet) falls back to the profile.
         sb.rpc('coach_client_logins')
       ]);
+      missed = ['program details', 'tasks', 'assignments to review', 'check-ins', 'client statuses', 'CRM details', 'program forms', 'coach notes', 'sign-in dates']
+        .filter(function(_n, i){ return realLoadError(results[i]); });
       dashRows = results[0].data || [];
       taskRows = results[1].data || [];
       hwRows = results[2].data || [];
@@ -1368,6 +1451,7 @@
       cnRows = results[7].data || [];
       loginRows = results[8].data || [];
     }
+    if (state.view === 'coach') showLoadIssue(missed, loadRoster);
     var loginByClient = {};
     loginRows.forEach(function(r){ loginByClient[r.client_id] = r; });
     ciCoachByClient = {};
@@ -3106,7 +3190,8 @@
     await sb.from('profiles').upsert({ id: user.id, email: user.email, has_password: true }, { onConflict: 'id' });
 
     if (!pendingProfile) {
-      var res = await sb.from('profiles').select('*').eq('id', user.id).single();
+      var res = await loadOwnProfile(user.id);
+      if (res.error) { needsPassword = false; showLoadError(user); return; }
       pendingProfile = res.data;
     } else {
       pendingProfile.has_password = true;
@@ -3123,7 +3208,8 @@
     var email = $('cpEmailInput').value.trim();
     if (!email) { showErr('cpEmailError','Enter your email above first, then tap "Forgot password?" again.'); return; }
 
-    await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+    var { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+    if (error) { showErr('cpEmailError', authErrorText(error, 'We couldn’t send the reset email. Try again in a moment.')); return; }
     $('cpForgotEmail').textContent = email;
     showStep('cpStepForgotSent');
   });
@@ -13422,6 +13508,7 @@
     if (viewingClientId !== clientId || !portalData || qeVisible()) return;
     var data = await fetchPortalData(clientId);
     if (viewingClientId !== clientId || !portalData || qeVisible()) return;
+    if (data.failed.length) return; // keep what's on screen rather than blank it
     ['cores','tasks','onboardDate','offboardDate','route','weekNow','weekTotal','startsOn','flagStatus','flagColor','nextSessionLabel','nextSessionAgenda','reminderDay','reminderChannel','reminderOn'].forEach(function(k){
       portalData[k] = data[k];
     });

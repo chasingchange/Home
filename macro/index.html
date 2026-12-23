@@ -24,7 +24,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
     <script src="../shared-client-picker.js"></script>
-    <script src="../shared-tool-sync.js"></script>
+    <script src="../shared-tool-sync.js?v=20261223"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
 
     <style>
@@ -589,6 +589,20 @@
       }
 
       @media (max-width: 640px) {
+        .mc-look-btn {
+          min-width: 0;
+          padding-left: 10px;
+          padding-right: 10px;
+          overflow-wrap: anywhere;
+        }
+
+        /* Long button groups wrap instead of pushing the page wider than the phone. */
+        .mc-seg {
+          flex-wrap: wrap;
+          max-width: 100%;
+          border-radius: 24px;
+        }
+
         .mc-field--weight, .mc-field--age, .mc-field--height, .mc-field--sex, .mc-field--bf {
           grid-column: span 12;
         }

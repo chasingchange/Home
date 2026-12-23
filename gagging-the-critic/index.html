@@ -75,7 +75,7 @@
     <script src="../shared-coach-export.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
-    <script src="../shared-tool-sync.js"></script>
+    <script src="../shared-tool-sync.js?v=20261223"></script>
   </head>
 <body class="antialiased cc-page">
   <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
@@ -280,10 +280,9 @@
       fields.likelyCase.value = data.likelyCase || "";
       fields.wiserResponse.value = data.wiserResponse || "";
 
-      if (data.factFeeling) {
-        const option = document.querySelector(`input[name="factFeeling"][value="${data.factFeeling}"]`);
-        if (option) option.checked = true;
-      }
+      document.querySelectorAll('input[name="factFeeling"]').forEach((input) => {
+        input.checked = input.value === data.factFeeling;
+      });
     }
 
     function loadSavedState() {
@@ -413,7 +412,8 @@
       document.querySelectorAll('input[name="factFeeling"]').forEach((input) => {
         input.checked = false;
       });
-      localStorage.removeItem(STORAGE_KEY);
+      // Save the blank sheet (not just clear this device) so it resets in the account too.
+      saveState();
       updateSummary();
     }
 

@@ -2035,6 +2035,16 @@
             </div>
           </div>
 
+          <!-- Step: signed in, but their account couldn't be loaded -->
+          <div class="cp-auth-step" id="cpStepLoadError" hidden>
+            <p class="cp-kicker">Client Portal</p>
+            <h1 class="cp-h1">We couldn’t load your account.</h1>
+            <p class="cp-lede">This is usually a connection problem. Your account and everything in it are safe.</p>
+            <div class="cp-actions">
+              <button type="button" class="cp-btn-primary" id="cpLoadRetry">Try again</button>
+            </div>
+          </div>
+
           <!-- Step: Forgot-password email sent -->
           <div class="cp-auth-step" id="cpStepForgotSent" hidden>
             <div class="cp-magic-sent">
@@ -2128,6 +2138,11 @@
         <div class="cp-client-mode-banner" id="cpClientModeBanner" role="status" hidden>
           <span><strong>Client mode</strong> — you're seeing exactly what <span id="cpClientModeName">this client</span> sees. Anything you submit or check off here is saved to their portal.</span>
           <button type="button" id="cpClientModeExit">Back to coach view</button>
+        </div>
+
+        <div class="cp-client-mode-banner" id="cpLoadIssue" role="alert" hidden>
+          <span id="cpLoadIssueText"></span>
+          <button type="button" id="cpLoadIssueRetry">Try again</button>
         </div>
 
         <div class="cp-biometric-banner" id="cpBiometricBanner" hidden>
@@ -3059,7 +3074,7 @@
     <script src="../shared-tools.js?v=20261222c"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261223d"></script>
+    <script src="portal.js?v=20261223e"></script>
     <script src="tour.js?v=20261223a"></script>
   </body>
 </html>
