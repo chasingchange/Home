@@ -1260,14 +1260,17 @@
     </script>
         <script src="../../shared-profile.js?v=20261203a"></script>
     <script src="../../meal-prep-matrix/recipes.js?v=20261217a"></script>
-    <script src="../../meal-prep-matrix/mpm-store.js?v=20261217b"></script>
-    <script src="../../meal-prep-matrix/cookbook-store.js?v=20261217a"></script>
+    <script src="../../meal-prep-matrix/mpm-store.js?v=20261223a"></script>
+    <script src="../../meal-prep-matrix/cookbook-store.js?v=20261223a"></script>
     <script src="meal-paste.js?v=20261223a"></script>
     <script src="meal-plans.js?v=20261223a"></script>
-    <script src="cookbook.js?v=20261217a"></script>
+    <script src="cookbook.js?v=20261223a"></script>
     <script src="meal-helper.js?v=20261205b"></script>
     <script>
     (function(){
+      // Back from the Matrix: browsers can restore this page as it was. Load it
+      // fresh so recipes just added show, and an edit here can't save over them.
+      window.addEventListener('pageshow', function(e){ if (e.persisted) location.reload(); });
       // "Browse recipes" → the Meal Prep Matrix, for this client when the coach is looking.
       var c = new URLSearchParams(location.search).get('client');
       if (!c) return;

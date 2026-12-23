@@ -168,6 +168,9 @@
       .mx-btn--primary { background: #071f35; border-color: #071f35; color: #fff; }
       .mx-btn--primary:hover { background: #0d2f4f; }
       .mx-btn[disabled] { opacity: 0.5; cursor: default; }
+      .mx-picks-save { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+      .mx-picks-save .mx-btn { flex: none; width: 100%; }
+      .mx-picks-save .mx-plan-form { margin-top: 4px; }
       .mx-status { margin: 10px 0 0; min-height: 18px; font-size: 13px; font-weight: 700; color: #2b8a3e; }
       .mx-status.is-error { color: #c92a2a; }
       .mx-status a { color: #071f35; }
@@ -292,6 +295,7 @@
               <button type="button" class="mx-btn" id="mxClear">Clear</button>
               <button type="button" class="mx-btn mx-btn--primary" id="mxCopy">Copy list</button>
             </div>
+            <div id="mxPicksSave"></div>
             <p class="mx-status" id="mxStatus" role="status"></p>
           </div>
         </aside>
@@ -308,8 +312,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="../shared-supabase-config.js"></script>
     <script src="./howto.js"></script>
-    <script src="./mpm-store.js?v=20261217b"></script>
-    <script src="./cookbook-store.js?v=20261217a"></script>
+    <script src="./mpm-store.js?v=20261223a"></script>
+    <script src="./cookbook-store.js?v=20261223a"></script>
     <script>
     (function(){
       var MEALS = [
@@ -330,7 +334,8 @@
       setRecipes(Store.builtins());
 
       // ?meal=Pre-workout (from a meal plan) opens the closest tab and preselects that slot.
-      var wantSlot = Store.slotOf(params.get('meal'));
+      var wantMeal = params.get('meal') || '';
+      var wantSlot = Store.slotsIn(wantMeal)[0] || null;
       var startMeal = { Breakfast:'breakfast', Lunch:'lunch', Dinner:'dinner', Dessert:'dessert', Snacks:'snack', 'Pre-workout':'snack', 'Post-workout':'snack' }[wantSlot] || 'breakfast';
       var state = { meal: startMeal, sub: '', q: '', filters: {}, sort: 'name', desc: false };
       var day = [];
@@ -339,9 +344,9 @@
 
       // Signed-in portal context (null until known).
       var sb = window.supabase && window.CC_SUPABASE_URL ? window.supabase.createClient(window.CC_SUPABASE_URL, window.CC_SUPABASE_KEY) : null;
-      var me = { ready: false, user: null, clientId: null, isCoach: false, plans: null };
+      var me = { ready: false, user: null, clientId: null, isCoach: false, plans: null, plansError: '' };
       var open = null; // the recipe in the pop-up
-      var form = { serve: 1, plan: params.get('plan') || '', slot: '', portion: 1, newTitle: '' };
+      var form = { serve: 1, plan: params.get('plan') || '', slot: '', portion: 1, newTitle: '', picksOpen: false };
 
       function $(id){ return document.getElementById(id); }
       function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
@@ -468,10 +473,10 @@
       function renderDay(){
         if (!picks().length) {
           $('mxDay').innerHTML = '<p class="mx-day-empty">Tap <b>+</b> on a recipe to shortlist it. Most days: one breakfast, one lunch, one dinner, and a snack.</p>';
-          $('mxDayActions').hidden = true;
+          $('mxDayActions').hidden = true; $('mxPicksSave').innerHTML = '';
           return;
         }
-        $('mxDayActions').hidden = false;
+        $('mxDayActions').hidden = false; renderPicksSave();
         $('mxDay').innerHTML = MEALS.map(function(m){
           var items = picks().filter(function(id){ return all[id].meal === m.key; });
           if (!items.length) return '';
@@ -484,6 +489,37 @@
           picks().forEach(function(id){ MACROS.forEach(function(m){ var v = num(all[id][m.k]); if (v == null) gaps = true; else t[m.k] += v; }); });
           return '<div class="mx-day-total"><h4>Day total</h4>' + macroTiles(t) + (gaps ? '<p class="mx-macro-note">Some picks don’t have every macro filled in yet.</p>' : '') + '</div>';
         })();
+      }
+
+      // Everything on the shortlist, into the Cook Book or one meal plan at once.
+      function renderPicksSave(){
+        var box = $('mxPicksSave');
+        if (!me.ready || !picks().length) { box.innerHTML = ''; return; }
+        if (!me.user) { box.innerHTML = '<p class="mx-signin" style="margin-top:12px"><a href="../client-portal/">Log in to your client portal</a> to save these to your Cook Book or a meal plan.</p>'; return; }
+        if (!me.clientId) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div class="mx-picks-save"><button type="button" class="mx-btn" id="mxPicksBook">Add all to Cook Book</button>'
+          + '<button type="button" class="mx-btn mx-btn--primary" id="mxPicksPlanOpen" aria-expanded="' + form.picksOpen + '">Add all to a meal plan</button>'
+          + (form.picksOpen ? '<div class="mx-plan-form">' + (me.plans == null ? plansWaiting() : planPickHtml('mxPicksPlan', 'mxPicksTitle')
+            + '<button type="button" class="mx-btn mx-btn--primary" id="mxPicksPlanGo">Add ' + picks().length + (picks().length === 1 ? ' recipe' : ' recipes') + '</button>') + '</div>' : '')
+          + '</div>';
+      }
+      function dayStatus(msg, err){ $('mxStatus').innerHTML = msg; $('mxStatus').classList.toggle('is-error', !!err); }
+      async function picksToBook(btn){
+        btn.disabled = true; dayStatus('Saving…');
+        try {
+          var res = await Store.addAllToCookbook(sb, me.clientId, picks().map(function(id){ return all[id]; }));
+          dayStatus((res.added ? 'Added ' + res.added + ' to the Cook Book' + (res.already ? ' (' + res.already + ' already there)' : '') : 'Already in the Cook Book') + '. <a href="' + portalLink().book + '">Open it →</a>');
+        } catch (e) { dayStatus('Couldn’t save: ' + esc(e.message || e), true); }
+        btn.disabled = false;
+      }
+      async function picksToPlan(btn){
+        btn.disabled = true; dayStatus('Saving…');
+        try {
+          var entries = picks().map(function(id){ return { slot: Store.FROM_MEAL[all[id].meal], item: Store.portionItem(all[id], 1) }; });
+          var title = await saveToPlan(entries);
+          form.picksOpen = false; renderPicksSave();
+          dayStatus('Added ' + entries.length + ' to “' + esc(title) + '”. <a href="' + portalLink(form.plan).plans + '">See the plan →</a>');
+        } catch (e) { btn.disabled = false; dayStatus('Couldn’t save: ' + esc(e.message || e), true); }
       }
 
       function toggle(id){
@@ -566,17 +602,33 @@
         $('mxRecipe').innerHTML = h;
       }
 
-      function planFormHtml(){
+      function plansWaiting(){ return me.plansError ? '<p class="mx-signin">Couldn’t load meal plans: ' + esc(me.plansError) + '. Refresh the page to try again.</p>' : '<p class="mx-signin">Loading meal plans…</p>'; }
+      function curPlan(){ return (me.plans || []).filter(function(p){ return p.id === form.plan; })[0] || null; }
+      // Which plan (or a new one). Used in the recipe pop-up and under Your picks.
+      function planPickHtml(selId, titleId){
         var plans = me.plans || [];
-        var h = '<div class="mx-plan-form">';
-        if (me.plans == null) return h + '<p class="mx-signin">Loading meal plans…</p></div>';
-        if (!form.plan || (form.plan !== 'new' && !plans.some(function(p){ return p.id === form.plan; }))) form.plan = plans.length ? plans[0].id : 'new';
-        h += '<div class="mx-field"><label class="mx-lbl" for="mxPlan">Meal plan</label><select id="mxPlan">'
+        if (form.plan !== 'new' && !curPlan()) form.plan = plans.length ? plans[0].id : 'new';
+        return '<div class="mx-field"><label class="mx-lbl" for="' + selId + '">Meal plan</label><select id="' + selId + '">'
           + plans.map(function(p){ return '<option value="' + esc(p.id) + '"' + (p.id === form.plan ? ' selected' : '') + '>' + esc(p.title || 'Meal plan') + '</option>'; }).join('')
-          + '<option value="new"' + (form.plan === 'new' ? ' selected' : '') + '>+ New meal plan</option></select></div>';
-        if (form.plan === 'new') h += '<div class="mx-field"><label class="mx-lbl" for="mxNewTitle">Name the new plan</label><input type="text" id="mxNewTitle" value="' + esc(form.newTitle) + '" placeholder="My meal plan" maxlength="80" /></div>';
+          + '<option value="new"' + (form.plan === 'new' ? ' selected' : '') + '>+ New meal plan</option></select></div>'
+          + (form.plan === 'new' ? '<div class="mx-field"><label class="mx-lbl" for="' + titleId + '">Name the new plan</label><input type="text" id="' + titleId + '" value="' + esc(form.newTitle) + '" placeholder="My ideal day" maxlength="80" /></div>' : '');
+      }
+      // The plan's own meals ("Snacks & Sweets"), then any usual ones it doesn't have.
+      function planSlots(){
+        var meals = ((curPlan() || {}).meals || []).filter(function(m){ return m && String(m.name || '').trim(); });
+        return meals.map(function(m){ return m.name; }).concat(Store.SLOTS.filter(function(s){ return !Store.findSlot(meals, s); }));
+      }
+      function planFormHtml(){
+        var h = '<div class="mx-plan-form">';
+        if (me.plans == null) return h + plansWaiting() + '</div>';
+        h += planPickHtml('mxPlan', 'mxNewTitle');
+        var slots = planSlots();
+        if (slots.indexOf(form.slot) < 0) {
+          var named = slots.map(function(n){ return { name: n }; });
+          form.slot = (Store.findSlot(named, form.slot) || Store.findSlot(named, Store.FROM_MEAL[open.meal]) || named[0]).name;
+        }
         h += '<div class="mx-field"><span class="mx-lbl">Meal</span><div class="mx-pills" role="group" aria-label="Meal">'
-          + Store.SLOTS.map(function(s){ return '<button type="button" class="mx-pill' + (s === form.slot ? ' is-active' : '') + '" data-slot="' + s + '" aria-pressed="' + (s === form.slot) + '">' + s + '</button>'; }).join('')
+          + slots.map(function(s){ return '<button type="button" class="mx-pill' + (s === form.slot ? ' is-active' : '') + '" data-slot="' + esc(s) + '" aria-pressed="' + (s === form.slot) + '">' + esc(s) + '</button>'; }).join('')
           + '</div></div>';
         h += '<div class="mx-field"><span class="mx-lbl">Portion</span><div class="mx-pills" role="group" aria-label="Portion">'
           + [[0.5,'Half'],[1,'Full'],[1.5,'1½'],[2,'Double']].map(function(p){ return '<button type="button" class="mx-pill' + (p[0] === form.portion ? ' is-active' : '') + '" data-portion="' + p[0] + '" aria-pressed="' + (p[0] === form.portion) + '">' + p[1] + '</button>'; }).join('')
@@ -588,7 +640,7 @@
         open = all[id]; if (!open) return;
         edit = null;
         form.serve = 1; form.planOpen = false; form.portion = 1;
-        form.slot = wantSlot || Store.FROM_MEAL[open.meal];
+        form.slot = wantMeal || Store.FROM_MEAL[open.meal];
         renderRecipe();
         $('mxModal').hidden = false;
         document.body.style.overflow = 'hidden';
@@ -609,27 +661,34 @@
       }
 
       async function loadPlans(){
+        me.plansError = '';
         try { me.plans = await Store.listPlans(sb, me.clientId); }
-        catch (e) { me.plans = []; }
-        if (open) renderRecipe();
+        catch (e) { me.plansError = e.message || String(e); }
+        if (open && !edit) renderRecipe();
+        renderPicksSave();
+      }
+
+      // Saves to the chosen plan, or makes the new one. → the plan's title
+      async function saveToPlan(entries){
+        if (form.plan === 'new') {
+          var p = await Store.newPlan(sb, me.clientId, me.user.id, form.newTitle.trim() || 'My ideal day', entries);
+          me.plans.push(p);
+          form.plan = p.id; form.newTitle = '';
+          return p.title;
+        }
+        var plan = curPlan();
+        plan.meals = await Store.addToPlan(sb, plan.id, entries);
+        return plan.title || 'your plan';
       }
 
       async function toPlan(){
-        var r = open, btn = $('mxToPlan');
+        var r = open, btn = $('mxToPlan'), slot = form.slot;
         var item = Store.portionItem(r, form.portion);
         btn.disabled = true; status('Saving…');
         try {
-          var title;
-          if (form.plan === 'new') {
-            var p = await Store.newPlan(sb, me.clientId, me.user.id, form.newTitle.trim() || 'My meal plan', form.slot, item);
-            me.plans.push({ id: p.id, title: p.title });
-            form.plan = p.id; title = p.title;
-          } else {
-            await Store.addToPlan(sb, form.plan, form.slot, item);
-            title = (me.plans.filter(function(x){ return x.id === form.plan; })[0] || {}).title || 'your plan';
-          }
-          form.planOpen = false; renderRecipe();
-          status('Added ' + esc(item.name) + ' to ' + esc(form.slot) + ' in “' + esc(title) + '”. <a href="' + portalLink(form.plan).plans + '">See the plan →</a>');
+          var title = await saveToPlan([{ slot: slot, item: item }]);
+          form.planOpen = false; renderRecipe(); renderPicksSave();
+          status('Added ' + esc(item.name) + ' to ' + esc(slot) + ' in “' + esc(title) + '”. <a href="' + portalLink(form.plan).plans + '">See the plan →</a>');
         } catch (e) { btn.disabled = false; status('Couldn’t save: ' + esc(e.message || e), true); }
       }
 
@@ -791,7 +850,15 @@
         var x = e.target.closest('.mx-x'); if (x) return toggle(x.getAttribute('data-id'));
         var o = e.target.closest('[data-open]'); if (o) openRecipe(o.getAttribute('data-open'));
       });
-      $('mxClear').addEventListener('click', function(){ day = []; saveDay(); renderList(); renderDay(); $('mxStatus').textContent = ''; });
+      $('mxClear').addEventListener('click', function(){ day = []; form.picksOpen = false; saveDay(); renderList(); renderDay(); dayStatus(''); });
+      $('mxPicksSave').addEventListener('click', function(e){
+        var b;
+        if ((b = e.target.closest('#mxPicksBook'))) return picksToBook(b);
+        if ((b = e.target.closest('#mxPicksPlanGo'))) return picksToPlan(b);
+        if (e.target.closest('#mxPicksPlanOpen')) { form.picksOpen = !form.picksOpen; renderPicksSave(); if (form.picksOpen && me.plans == null) loadPlans(); }
+      });
+      $('mxPicksSave').addEventListener('change', function(e){ if (e.target.id === 'mxPicksPlan') { form.plan = e.target.value; renderPicksSave(); } });
+      $('mxPicksSave').addEventListener('input', function(e){ if (e.target.id === 'mxPicksTitle') form.newTitle = e.target.value; });
       $('mxCopy').addEventListener('click', function(){
         var lines = [];
         MEALS.forEach(function(m){
@@ -843,7 +910,7 @@
         renderHero();
         await reloadRecipes(open && open.key);
         if (open) renderRecipe();
-        if (canSave() && params.get('plan')) loadPlans();
+        if (canSave()) loadPlans();
       }
 
       renderMeals(); renderSubs(); renderList(); renderDay();

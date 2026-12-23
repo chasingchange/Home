@@ -135,15 +135,16 @@
       ]
     },
     'meal-prep-matrix': {
-      path: 'meal-prep-matrix/', title: 'Meal Prep Matrix', v: 2,
+      path: 'meal-prep-matrix/', title: 'Meal Prep Matrix', v: 3,
       steps: [
         { title: 'Meal Prep Matrix', text: 'Pick a day of meals from recipes that fit your macros.' },
         { target: '#mxMeals', title: 'Choose a meal', text: 'Breakfast, lunch, dinner or snacks.' },
         { target: '#mxSearch', title: 'Search and filter', text: 'Find a recipe by name, or tap a tag to narrow the list.' },
         { target: '#mxCols', title: 'Macros', text: 'Calories, protein, carbs and fat for one serving. Tap a column to sort by it.' },
-        { target: '#mxList', title: 'Recipes', text: 'Tap a recipe to see it, or add it to your picks.' },
+        { target: '#mxList', title: 'Recipes', text: 'Tap a recipe to see how to make it and add it to your Cook Book or a meal plan. Tap + to shortlist it.' },
         { target: '#mxDay', area: 'aside, section', title: 'Your picks', text: 'Your day adds up here with its totals.' },
-        { target: '#mxCopy, #mxDayActions', title: 'Take it with you', text: 'Copy your day to share or save it.' }
+        { target: '#mxPicksSave', title: 'Save your picks', text: 'Add them all to your Cook Book or a meal plan, like your ideal day, in one tap.' },
+        { target: '#mxCopy, #mxDayActions', title: 'Take it with you', text: 'Copy your day to share it.' }
       ]
     },
     'meal-delivery': {
