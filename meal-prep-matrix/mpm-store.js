@@ -26,6 +26,28 @@
     return null;
   }
 
+  // Every slot a combined or numbered name covers: "Snacks & Sweets" → Snacks and
+  // Dessert, "Snack 2" → Snacks. Names with other words in them ("Travel
+  // Breakfast") are the client's own and match nothing.
+  var FILLER = /^(and|or|option|options|morning|afternoon|evening|night|late|early|mid)$/;
+  function slotsIn(name){
+    var one = slotOf(name);
+    if (one) return [one];
+    var words = String(name || '').toLowerCase().replace(/\b(pre|post)[\s-]*workout\b/g, '$1workout').split(/[^a-z]+/)
+      .filter(function(w){ return w && !FILLER.test(w); });
+    var slots = words.map(slotOf);
+    return slots.every(Boolean) ? slots : [];
+  }
+  // The meal or Cook Book section a slot belongs in: the same name, then the
+  // same slot, then a combined one. null if there isn't one.
+  function findSlot(list, slot){
+    var want = String(slot || '').trim().toLowerCase(), target = slotOf(slot);
+    function first(test){ return (list || []).filter(function(x){ return x && test(String(x.name || '')); })[0]; }
+    return first(function(n){ return n.trim().toLowerCase() === want; })
+      || (target && (first(function(n){ return slotOf(n) === target; }) || first(function(n){ return slotsIn(n).indexOf(target) >= 0; })))
+      || null;
+  }
+
   function blankItem(it){ return !it || (!String(it.name || '').trim() && ['kcal','p','c','f'].every(function(k){ return it[k] == null || it[k] === ''; })); }
 
   // Portion: ½ × Taco Bowl, 1½ × Taco Bowl …
@@ -44,7 +66,7 @@
   function addToMeals(meals, slot, item){
     meals = Array.isArray(meals) ? JSON.parse(JSON.stringify(meals)) : [];
     var target = slotOf(slot) || slot;
-    var meal = meals.filter(function(m){ return (slotOf(m && m.name) || (m && m.name)) === target; })[0];
+    var meal = findSlot(meals, slot);
     if (!meal) {
       meal = { name: slot, options: [{ items: [] }] };
       // Keep the usual order: put it before the first slot that comes later.
@@ -71,22 +93,26 @@
     return r.data || [];
   }
 
+  // entries: [{ slot, item }…]
+  function addEntries(meals, entries){
+    return entries.reduce(function(all, e){ return addToMeals(all, e.slot, e.item); }, meals);
+  }
   // Reads the plan fresh so an edit made elsewhere isn't overwritten.
-  async function addToPlan(sb, planId, slot, item){
+  async function addToPlan(sb, planId, entries){
     var r = await sb.from('client_meal_plans').select('id,meals').eq('id', planId).single();
     if (r.error) throw r.error;
-    var meals = addToMeals(r.data.meals, slot, item);
+    var meals = addEntries(r.data.meals, entries);
     var u = await sb.from('client_meal_plans').update({ meals: meals }).eq('id', planId);
     if (u.error) throw u.error;
     return meals;
   }
 
-  async function newPlan(sb, clientId, userId, title, slot, item){
+  async function newPlan(sb, clientId, userId, title, entries){
     var r = await sb.from('client_meal_plans').insert({
       client_id: clientId, created_by: userId, title: title || 'My meal plan', goal: 'maintain',
       targets: { linked: true }, notes: '',
-      meals: addToMeals(['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map(function(n){ return { name: n, options: [{ items: [] }] }; }), slot, item)
-    }).select('id,title').single();
+      meals: addEntries(['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map(function(n){ return { name: n, options: [{ items: [] }] }; }), entries)
+    }).select('id,title,meals').single();
     if (r.error) throw r.error;
     return r.data;
   }
@@ -119,11 +145,16 @@
     return out;
   }
 
+  // Several at once (the Matrix's "Your picks"). → { added, already } counts
+  function addAllToCookbook(sb, clientId, recipes){
+    return window.CBStore.addMeals(sb, clientId, recipes.map(function(r){ return { meal: cookbookMeal(r), section: FROM_MEAL[r.meal] || 'My meals' }; }), builtins());
+  }
+  function cookbookMeal(r){ return { name: r.name, kcal: r.kcal, p: r.p, c: r.c, f: r.f, mpm: r.key || null }; }
+
   async function addToCookbook(sb, clientId, recipe, howto, sectionName){
     // Cook Books are cards now (cookbook-store.js): the meal links to this recipe.
     if (window.CBStore) {
-      return window.CBStore.addMeal(sb, clientId,
-        { name: recipe.name, kcal: recipe.kcal, p: recipe.p, c: recipe.c, f: recipe.f, mpm: recipe.key || null },
+      return window.CBStore.addMeal(sb, clientId, cookbookMeal(recipe),
         sectionName || FROM_MEAL[recipe.meal] || 'My meals', builtins());
     }
     var r = await sb.from('client_cookbooks').select('client_id,title,blocks').eq('client_id', clientId).maybeSingle();
@@ -244,8 +275,8 @@
   }
 
   window.MPMStore = {
-    macroLine: macroLine, SLOTS: SLOTS, FROM_MEAL: FROM_MEAL, MEAL_KEYS: MEAL_KEYS, slotOf: slotOf, portionItem: portionItem, addToMeals: addToMeals,
-    listPlans: listPlans, addToPlan: addToPlan, newPlan: newPlan, addToCookbook: addToCookbook,
+    macroLine: macroLine, SLOTS: SLOTS, FROM_MEAL: FROM_MEAL, MEAL_KEYS: MEAL_KEYS, slotOf: slotOf, slotsIn: slotsIn, findSlot: findSlot, portionItem: portionItem, addToMeals: addToMeals,
+    listPlans: listPlans, addToPlan: addToPlan, newPlan: newPlan, addToCookbook: addToCookbook, addAllToCookbook: addAllToCookbook,
     builtins: builtins, loadRecipes: loadRecipes, saveRecipe: saveRecipe, setHidden: setHidden, resetRecipe: resetRecipe
   };
 })();

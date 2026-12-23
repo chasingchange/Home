@@ -257,9 +257,9 @@
     }
     var plan = list.filter(function(p){ return p.id === o.planId; })[0];
     var slots = (plan.meals || []).map(function(x){ return x.name; }).filter(Boolean);
-    var guess = MPM.slotOf(s.name);
-    MPM.SLOTS.forEach(function(n){ if (slots.indexOf(n) < 0 && (n === guess || ['Breakfast','Lunch','Dinner','Snacks'].indexOf(n) >= 0)) slots.push(n); });
-    if (!o.slot || slots.indexOf(o.slot) < 0) o.slot = slots.filter(function(n){ return MPM.slotOf(n) === guess || n === s.name; })[0] || slots[0];
+    var guess = MPM.slotsIn(s.name)[0] || null;
+    MPM.SLOTS.forEach(function(n){ if (!MPM.findSlot(plan.meals, n) && (n === guess || ['Breakfast','Lunch','Dinner','Snacks'].indexOf(n) >= 0)) slots.push(n); });
+    if (!o.slot || slots.indexOf(o.slot) < 0) o.slot = (MPM.findSlot(slots.map(function(n){ return { name:n }; }), guess || s.name) || { name:slots[0] }).name;
     return '<div class="cb-planform"><label class="cb-lbl" for="cbPlanPick">Meal plan</label>'
       + '<select id="cbPlanPick" class="cb-input">' + list.map(function(p){ return '<option value="' + esc(p.id) + '"' + (p.id === o.planId ? ' selected' : '') + '>' + esc(p.title || 'Meal plan') + '</option>'; }).join('') + '</select>'
       + '<span class="cb-lbl">Meal</span><div class="cb-pills">' + slots.map(function(n){

@@ -234,20 +234,29 @@
     })[0] || null;
   }
 
-  // Adds a meal (from a meal plan or the Matrix) under a section, made if
-  // missing. Reads the Cook Book fresh so an edit made elsewhere is kept.
-  // → { already } or { added, section }
-  async function addMeal(sb, clientId, meal, sectionName, recipes){
+  // Adds meals (from a meal plan or the Matrix), each under its section, made
+  // if missing: list = [{ meal, section }…]. Meals already in the Cook Book are
+  // skipped. Reads the Cook Book fresh so an edit made elsewhere is kept.
+  // → { added, already, section } (counts; section = where the last one went)
+  async function addMeals(sb, clientId, list, recipes){
     var cb = await load(sb, clientId, recipes);
-    var sections = cb.sections;
-    var dupe = sections.some(function(s){ return s.meals.some(function(m){ return m.name.trim().toLowerCase() === String(meal.name).trim().toLowerCase(); }); });
-    if (dupe) return { already:true };
-    var sec = findSection(sections, sectionName);
-    if (!sec) { sec = { id:newId(), name:sectionName || 'My meals', meals:[], notes:[] }; sections.push(sec); }
-    sec.meals.push({ id:newId(), name:String(meal.name || 'Meal'), kcal:n(meal.kcal), p:n(meal.p), c:n(meal.c), f:n(meal.f),
-      mpm: meal.mpm || null, recipe: Array.isArray(meal.recipe) ? meal.recipe : [] });
-    await save(sb, clientId, cb.title, sections);
-    return { added:true, section:sec.name };
+    var sections = cb.sections, out = { added:0, already:0, section:null };
+    list.forEach(function(x){
+      var meal = x.meal, name = String(meal.name || 'Meal'), key = name.trim().toLowerCase();
+      if (sections.some(function(s){ return s.meals.some(function(m){ return m.name.trim().toLowerCase() === key; }); })) { out.already++; return; }
+      var sec = window.MPMStore ? window.MPMStore.findSlot(sections, x.section) : findSection(sections, x.section);
+      if (!sec) { sec = { id:newId(), name:x.section || 'My meals', meals:[], notes:[] }; sections.push(sec); }
+      sec.meals.push({ id:newId(), name:name, kcal:n(meal.kcal), p:n(meal.p), c:n(meal.c), f:n(meal.f),
+        mpm: meal.mpm || null, recipe: Array.isArray(meal.recipe) ? meal.recipe : [] });
+      out.added++; out.section = sec.name;
+    });
+    if (out.added) await save(sb, clientId, cb.title, sections);
+    return out;
+  }
+  // One meal. → { already } or { added, section }
+  async function addMeal(sb, clientId, meal, sectionName, recipes){
+    var r = await addMeals(sb, clientId, [{ meal:meal, section:sectionName }], recipes);
+    return r.added ? { added:true, section:r.section } : { already:true };
   }
 
   function macroLine(m){
@@ -261,6 +270,6 @@
   window.CBStore = {
     newId:newId, parseMacros:parseMacros, mealFromLine:mealFromLine, fromBlocks:fromBlocks,
     blocksToText:blocksToText, textToBlocks:textToBlocks, keptBlocks:keptBlocks,
-    normalize:normalize, load:load, save:save, addMeal:addMeal, findSection:findSection, macroLine:macroLine
+    normalize:normalize, load:load, save:save, addMeal:addMeal, addMeals:addMeals, findSection:findSection, macroLine:macroLine
   };
 })();

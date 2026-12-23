@@ -5279,7 +5279,7 @@
     active.forEach(function(a){
       var waiting = isHwAwaitingCoach(a);
       var when = waiting ? (isCoachUser ? 'Needs review' : 'Submitted')
-        : a.dueDate ? (isHwPastDue(a) ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(a.dueDate))
+        : a.dueDate ? overdueFor(a) || dueText(a)
         : hwStatusDef(a.status).label;
       h += '<div class="cp-task-row cp-plan-hw" data-plan-hw="'+esc(a.id)+'" role="button" tabindex="0">'
         + '<span class="cp-dot" style="background:'+coreColor(a.coreKey)+'"></span>'
@@ -5702,6 +5702,18 @@
     return !!a.dueDate && isHwOpen(a) && a.status !== 'on_hold' && parseLocalDate(a.dueDate) < todayStart();
   }
 
+  // "3 days overdue" (worded as on goals), or '' when it isn't past due.
+  function overdueFor(a){
+    if (!isHwPastDue(a)) return '';
+    var days = Math.round((todayStart() - parseLocalDate(a.dueDate)) / 864e5);
+    return days + (days === 1 ? ' day' : ' days') + ' overdue';
+  }
+  // "Due Nov 20", or "Due Nov 20 · 3 days overdue".
+  function dueText(a){
+    var late = overdueFor(a);
+    return 'Due ' + shortDate(parseLocalDate(a.dueDate)) + (late ? ' · ' + late : '');
+  }
+
   // The status pill, plus a red "Overdue" pill when it's past due — so an
   // overdue to-do reads "In progress · Overdue" without the coach having to
   // set the Overdue status by hand.
@@ -5714,8 +5726,7 @@
 
   function dueChip(a){
     if (!a.dueDate) return '';
-    var d = parseLocalDate(a.dueDate);
-    return '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">Due '+esc(shortDate(d))+'</span>';
+    return '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">'+esc(dueText(a))+'</span>';
   }
 
   // Assigned, due and submitted each get their own bubble:
@@ -5724,10 +5735,7 @@
     var h = '';
     var at = a.createdAt ? new Date(a.createdAt) : null;
     if (at && !isNaN(at)) h += '<span class="cp-due-chip">'+esc('Assigned ' + shortDate(at) + ', ' + shortTime(at))+'</span>';
-    if (a.dueDate) {
-      var d = parseLocalDate(a.dueDate);
-      h += '<span class="cp-due-chip'+(isHwPastDue(a)?' is-overdue':'')+'">'+esc('Due ' + shortDate(d))+'</span>';
-    }
+    h += dueChip(a);
     var st = a.submittedAt ? new Date(a.submittedAt) : null;
     if (st && !isNaN(st)) h += '<span class="cp-due-chip">'+esc('Submitted ' + shortDate(st) + ', ' + shortTime(st))+'</span>';
     return h;
@@ -6000,7 +6008,7 @@
     var rows = shown.concat(ticked).map(function(t){
       var done = t.status === 'complete';
       var late = !done && isHwPastDue(t);
-      var meta = !done && t.dueDate ? (late ? 'Overdue · ' : 'Due ') + shortDate(parseLocalDate(t.dueDate)) : '';
+      var meta = !done && t.dueDate ? overdueFor(t) || dueText(t) : '';
       var core = CORE_DEFS.filter(function(c){ return c.key === t.coreKey; })[0];
       return '<li class="cp-cl-row' + (done ? ' is-done' : '') + '">'
         + '<button type="button" class="cp-cl-check" data-card-todo="'+esc(t.id)+'" role="checkbox" aria-checked="'+done+'" aria-label="'+(done ? 'Not done: ' : 'Done: ')+esc(t.title)+'"'+(canCheck ? '' : ' disabled')+'>'
