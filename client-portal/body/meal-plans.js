@@ -97,7 +97,7 @@
       ] }
   ];
 
-  var st = { cbPick:null, cbTab:null, clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{},
+  var st = { paste:false, pasteText:'', cbPick:null, cbTab:null, clientId:null, isCoach:false, userId:null, plans:[], activeId:null, newOpen:false, newGoal:'cut', newStart:'blank', timers:{},
     profile:null, profileReady:false, clientName:'', exportOpen:false, recipes:[], foods:null, chats:{}, helpBusy:false };
 
   var MACROS = [
@@ -235,7 +235,8 @@
       return '<button type="button" class="mp-chip' + (p.id === st.activeId && !st.newOpen ? ' is-active' : '') + '" data-plan="' + esc(p.id) + '">'
         + '<i class="mp-goal-dot g-' + esc(p.goal) + '"></i><span>' + esc(p.title || 'Meal plan') + '</span></button>';
     }).join('');
-    h += '<button type="button" class="mp-chip mp-chip--add' + (st.newOpen ? ' is-active' : '') + '" data-new>+ New meal plan</button>';
+    h += '<button type="button" class="mp-chip mp-chip--add' + (st.newOpen && !st.paste ? ' is-active' : '') + '" data-new>+ New meal plan</button>'
+      + '<button type="button" class="mp-chip mp-chip--add' + (st.newOpen && st.paste ? ' is-active' : '') + '" data-paste>Paste a plan</button>';
     $('mpPlans').innerHTML = h;
   }
 
@@ -313,6 +314,7 @@
     var box = $('mpNew');
     box.hidden = !st.newOpen;
     if (!st.newOpen) { box.innerHTML = ''; return; }
+    if (st.paste) { renderPaste(box); return; }
     var h = '<div class="mp-new"><h3>What’s this plan for?</h3><div class="mp-new-goals">';
     Object.keys(GOALS).forEach(function(g){
       h += '<button type="button" class="mp-goal-btn' + (st.newGoal === g ? ' is-active' : '') + '" data-new-goal="' + g + '" aria-pressed="' + (st.newGoal === g) + '">'
@@ -337,6 +339,82 @@
       + '</p><div class="mp-new-actions"><button type="button" class="rt-btn rt-btn--primary" data-create>Create plan</button>'
       + (st.plans.length ? '<button type="button" class="rt-btn" data-cancel-new>Cancel</button>' : '') + '</div></div>';
     box.innerHTML = h;
+  }
+
+  // ─── Paste a plan (meal-paste.js reads the text) ───────────────────
+  function renderPaste(box){
+    box.innerHTML = '<div class="mp-new"><h3><label for="mpPaste">Paste a meal plan</label></h3>'
+      + '<p class="mp-new-note" style="margin:0 0 12px;">From a text, a note, an email or a spreadsheet. Meal names, foods, calories and macros are picked out for you to check below.</p>'
+      + '<textarea class="mp-notes mp-paste" id="mpPaste" spellcheck="false" placeholder="Breakfast&#10;Protein shake, 160 cal, 30P / 5C / 3F&#10;OR&#10;Greek yogurt bowl, 380 cal&#10;&#10;Lunch&#10;Chicken taco bowl, 580 cal, 41P / 83C / 10F">' + esc(st.pasteText) + '</textarea>'
+      + '<div id="mpPasteOut" aria-live="polite"></div></div>';
+    renderPasted();
+  }
+  function readPaste(){
+    var res = window.CCMealPaste.parse(st.pasteText);
+    // A food we know, typed with no numbers, gets them, as it does when typed by hand.
+    res.filled = 0;
+    res.plans.forEach(function(p){ p.meals.forEach(function(m){ m.options.forEach(function(o){ o.items.forEach(function(it){
+      if (!window.CCMealPaste.isBlank(it)) return;
+      var k = it.name.toLowerCase(), f = (st.foods || FOODS).filter(function(x){ return x.name.toLowerCase() === k; })[0];
+      if (f && num(f.kcal) != null) { ['kcal','p','c','f'].forEach(function(n){ it[n] = num(f[n]); }); res.filled++; res.blank--; }
+    }); }); }); });
+    return res;
+  }
+  function renderPasted(){
+    var box = $('mpPasteOut'), res = readPaste(), plan = active(), n = res.plans.length, h = '';
+    if (n) {
+      h = '<h3 style="margin-top:20px;">Here’s what it says</h3>' + res.plans.map(function(p){
+        var tg = p.targets;
+        return '<div class="mp-pv">' + (p.title || n > 1 ? '<p class="mp-pv-title">' + esc(p.title || 'Meal plan') + '</p>' : '')
+          + '<p class="mp-pv-sum">Day total ' + macroLine(dayTotal(p)) + (tg ? '<br>Targets: ' + MACROS.filter(function(m){ return num(tg[m.k]) != null; }).map(function(m){ return fmt(tg[m.k]) + (m.k === 'kcal' ? ' kcal' : ' g ' + m.label.toLowerCase()); }).join(' · ') : '') + '</p>'
+          + p.meals.map(function(m){
+              return '<h4>' + esc(m.name) + '</h4>' + m.options.map(function(o, i){
+                return (i ? '<p class="mp-pv-or">OR</p>' : '') + '<ul>' + o.items.map(function(it){
+                  return '<li><span>' + esc(it.name) + '</span><small>' + (window.CCMealPaste.isBlank(it) ? 'No numbers' : fmt(itemKcal(it)) + ' kcal' + ['p','c','f'].filter(function(k){ return num(it[k]) != null; }).map(function(k){ return ' · ' + round(it[k]) + k.toUpperCase(); }).join('')) + '</small></li>';
+                }).join('') + '</ul>';
+              }).join('');
+            }).join('') + (p.notes ? '<h4>Notes</h4><p class="mp-pv-notes">' + esc(p.notes) + '</p>' : '') + '</div>';
+      }).join('')
+        + '<p class="mp-new-note">' + (n > 1 ? 'Each day becomes its own plan. ' : '')
+        + (res.filled ? res.filled + (res.filled === 1 ? ' food had' : ' foods had') + ' no numbers but matched one we know, so those were filled in. ' : '')
+        + (res.blank ? res.blank + (res.blank === 1 ? ' food has' : ' foods have') + ' no calories or macros and won’t count toward the total until you add them. ' : '')
+        + 'You can change anything after it’s added.' + (plan && n === 1 ? ' Adding to the open plan fills its empty meals; a meal that already has foods gets these as an “OR”.' : '') + '</p>';
+    } else if (st.pasteText.trim()) h = '<p class="mp-new-note" role="alert">Couldn’t find any foods in that. Try a meal name on its own line, then one food per line.</p>';
+    h += '<div class="mp-new-actions"><button type="button" class="rt-btn rt-btn--primary" data-paste-new' + (n ? '' : ' disabled') + '>' + (n > 1 ? 'Create ' + n + ' plans' : 'Create plan') + '</button>'
+      + (plan && n < 2 ? '<button type="button" class="rt-btn" data-paste-add' + (n ? '' : ' disabled') + '>Add to “' + esc(plan.title || 'Meal plan') + '”</button>' : '')
+      + '<button type="button" class="rt-btn" data-cancel-new>Cancel</button></div>';
+    box.innerHTML = h;
+  }
+  async function createPasted(btn){
+    var res = readPaste(), now = Date.now();
+    if (!res.plans.length) return;
+    var ok = await insertPlans(res.plans.map(function(p, i){
+      var goal = p.goal || st.newGoal;
+      return { title: p.title || GOALS[goal].label + ' plan', goal: goal,
+        targets: p.targets ? Object.assign({ linked:false }, p.targets) : profileTargets() ? { linked:true } : {},
+        meals: p.meals, notes: p.notes,
+        created_at: new Date(now + i).toISOString() }; // keeps the days in order
+    }), btn);
+    if (ok) st.pasteText = '';
+  }
+  function addPasted(plan){
+    var p = readPaste().plans[0];
+    if (!p) return;
+    p.meals.forEach(function(m){
+      var key = function(x){ return slotOf(x.name) || String(x.name || '').trim().toLowerCase(); };
+      var mine = plan.meals.filter(function(x){ return key(x) === key(m); })[0];
+      if (mine) {
+        var kept = mine.options.filter(function(o){ return o.items.some(function(it){ return String(it.name || '').trim() || !window.CCMealPaste.isBlank(it); }); });
+        mine.options = kept.concat(m.options);
+        return;
+      }
+      var order = MEAL_NAMES.indexOf(slotOf(m.name)), at = plan.meals.length;
+      if (order >= 0) for (var i = 0; i < plan.meals.length; i++) if (MEAL_NAMES.indexOf(slotOf(plan.meals[i].name)) > order) { at = i; break; }
+      plan.meals.splice(at, 0, m);
+    });
+    if (p.notes) plan.notes = [plan.notes, p.notes].filter(Boolean).join('\n');
+    st.pasteText = ''; st.paste = st.newOpen = false; st.cbPick = null;
+    render(); queueSave(plan);
   }
 
   function numInput(val, path, placeholder, label){
@@ -508,6 +586,11 @@
   });
 
   function onInput(e){
+    if (e.target.id === 'mpPaste') {
+      // 'change' fires as a button below is pressed: redrawing then would lose the press.
+      if (st.pasteText !== e.target.value) { st.pasteText = e.target.value; renderPasted(); }
+      return;
+    }
     var el = e.target, path = el.getAttribute && el.getAttribute('data-path');
     var plan = active();
     if (!path || !plan) return;
@@ -556,8 +639,11 @@
     var plan = active();
 
     if (b.hasAttribute('data-plan')) { st.activeId = b.getAttribute('data-plan'); st.newOpen = false; render(); return; }
-    if (b.hasAttribute('data-new')) { st.newOpen = true; render(); return; }
-    if (b.hasAttribute('data-cancel-new')) { st.newOpen = false; render(); return; }
+    if (b.hasAttribute('data-new')) { st.newOpen = true; st.paste = false; render(); return; }
+    if (b.hasAttribute('data-paste')) { st.newOpen = st.paste = true; render(); $('mpPaste').focus(); return; }
+    if (b.hasAttribute('data-cancel-new')) { st.paste = false; st.newOpen = !st.plans.length; render(); return; }
+    if (b.hasAttribute('data-paste-new')) { await createPasted(b); return; }
+    if (b.hasAttribute('data-paste-add')) { if (plan) addPasted(plan); return; }
     if (b.hasAttribute('data-new-goal')) { st.newGoal = b.getAttribute('data-new-goal'); renderNew(); return; }
     if (b.hasAttribute('data-create')) { await createPlan(b); return; }
     if (!plan) return;
@@ -677,17 +763,20 @@
     }, btn);
   }
 
-  async function insertPlan(row, btn){
+  function insertPlan(row, btn){ return insertPlans([row], btn); }
+  async function insertPlans(rows, btn){
     if (btn) btn.disabled = true;
-    row.client_id = st.clientId;
-    row.created_by = st.userId;
-    var r = await sb.from('client_meal_plans').insert(row).select('*').single();
+    rows.forEach(function(row){ row.client_id = st.clientId; row.created_by = st.userId; });
+    var r = await sb.from('client_meal_plans').insert(rows).select('*');
     if (btn) btn.disabled = false;
-    if (r.error) { alert('Couldn’t create the plan: ' + r.error.message); return; }
-    st.plans.push(normalize(r.data));
-    st.activeId = r.data.id; st.newOpen = false;
+    if (r.error) { alert('Couldn’t create the plan: ' + r.error.message); return false; }
+    var made = (r.data || []).map(normalize).sort(function(a, b){ return a.created_at < b.created_at ? -1 : 1; });
+    if (!made.length) return false;
+    st.plans = st.plans.concat(made);
+    st.activeId = made[0].id; st.newOpen = st.paste = false;
     render();
     var title = $('mpEditor').querySelector('.mp-title'); if (title) { title.focus(); title.select(); }
+    return true;
   }
 
   function normalize(p){

@@ -157,7 +157,7 @@
       ]
     },
     'food-log': {
-      path: 'food-log/', title: 'The Food Log', v: 5,
+      path: 'food-log/', title: 'The Food Log', v: 6,
       steps: [
         { title: 'The Food Log', text: 'Turn your food log into charts of your calories, macros and habits. About 30 seconds.' },
         { target: '#flDrop', area: 'section', title: 'Upload your log',
@@ -169,7 +169,9 @@
         { target: '#flSample', title: 'Just looking?', text: 'Try sample data to see how it works before you upload.' },
         { target: '#fdFilters', title: 'Pick what to see', text: 'Choose the dates, then calories or a macro. The charts follow.' },
         { target: '#fdTiles', title: 'Your averages', text: 'What you eat on a typical logged day, next to your targets.' },
-        { target: '#fdMain', area: 'section', title: 'Over time', text: 'Point at or tap a bar to see that day.' },
+        { target: '#fdMain', area: 'section', title: 'Over time', text: 'Point at a bar for its number. Tap a day to see its foods.' },
+        { target: '.fd-dayview', title: 'What you ate', text: 'Every food that day, meal by meal, with amounts and times if your file has them.' },
+        { target: '.fd-timescard', title: 'Meal times', text: 'When you usually eat each meal, and how much that moves around.' },
         { target: '.fd-over', title: 'Where overeating might happen', text: 'Patterns behind your high days. The cards below it show likely culprits, meals and your highest days.' },
         { target: '#fdWeek', area: 'section', title: 'Your week', text: 'See which days run high or low.' },
         { target: '#fdFoods', area: 'section', title: 'Top foods', text: 'Your top 15. Rank them by calories, protein, carbs, fat or times logged.' },

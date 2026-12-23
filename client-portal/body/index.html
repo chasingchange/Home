@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="../../shared.css" />
     <link rel="stylesheet" href="../core-lists.css?v=20261217c" />
     <link rel="stylesheet" href="../../strong-analysis/strong.css?v=20261213a" />
-    <link rel="stylesheet" href="../../food-log/food-log.css?v=20261222h" />
+    <link rel="stylesheet" href="../../food-log/food-log.css?v=20261223a" />
     <link rel="stylesheet" href="../../body-scan-reader/scan.css?v=20261218b" />
     <script>
       // ?embed=1 = shown inside the core pop-up on the portal: no site nav,
@@ -386,6 +386,19 @@
       .mp-start small{font-size:13px;line-height:1.45;color:rgba(7,31,53,.65);}
       .mp-start em{font-style:normal;align-self:flex-start;margin-top:6px;font-size:12px;font-weight:800;color:#071f35;background:#f1f1f4;padding:3px 9px;border-radius:999px;}
       .mp-new-note{margin:12px 0 0;font-size:13px;color:rgba(7,31,53,.65);}
+      .mp-new .mp-paste{min-height:200px;}
+      .mp-pv{margin-top:10px;padding:16px 18px;border-radius:14px;background:#fff;border:1px solid rgba(7,31,53,.1);}
+      .mp-pv p{margin:0;}
+      .mp-pv-title{font-family:"Raleway",sans-serif;font-size:17px;font-weight:800;}
+      .mp-pv-sum{font-size:14px;line-height:1.5;font-weight:700;color:rgba(7,31,53,.7);}
+      .mp-pv h4{margin:14px 0 2px;font-family:"Raleway",sans-serif;font-size:15px;font-weight:800;}
+      .mp-pv ul{list-style:none;margin:0;padding:0;}
+      .mp-pv li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid rgba(7,31,53,.07);font-size:15px;}
+      .mp-pv li span{min-width:0;overflow-wrap:anywhere;}
+      .mp-pv li small{flex:none;font-size:13px;line-height:1.7;color:rgba(7,31,53,.65);}
+      .mp-pv-or{padding:6px 0;font-size:12px;font-weight:800;color:rgba(7,31,53,.6);}
+      .mp-pv-notes{white-space:pre-line;font-size:14px;line-height:1.5;color:rgba(7,31,53,.7);}
+      @media (max-width:560px){.mp-pv li{flex-direction:column;gap:0;}}
       .mp-new-actions{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;}
 
       /* Editor */
@@ -1249,7 +1262,8 @@
     <script src="../../meal-prep-matrix/recipes.js?v=20261217a"></script>
     <script src="../../meal-prep-matrix/mpm-store.js?v=20261217b"></script>
     <script src="../../meal-prep-matrix/cookbook-store.js?v=20261217a"></script>
-    <script src="meal-plans.js?v=20261217a"></script>
+    <script src="meal-paste.js?v=20261223a"></script>
+    <script src="meal-plans.js?v=20261223a"></script>
     <script src="cookbook.js?v=20261217a"></script>
     <script src="meal-helper.js?v=20261205b"></script>
     <script>
@@ -1268,7 +1282,7 @@
     <script src="../../body-scan-reader/scan-parse.js?v=20261218c"></script>
     <script src="../../body-scan-reader/scan.js?v=20261218c"></script>
     <script src="../../shared-versions.js?v=20261222a"></script>
-    <script src="../../food-log/food-log.js?v=20261222i"></script>
+    <script src="../../food-log/food-log.js?v=20261223a"></script>
     <script src="../../food-log/food-store.js?v=20261222a"></script>
     <script>
     (async function(){

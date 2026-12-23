@@ -5,7 +5,7 @@
 -- 1. client_food_logs: a client's food log, one row per client. Written by The
 --    Food Log (/food-log/) and the Body page (Nutrition → Food Log); a coach
 --    saves for a client from either. Both go through food-log/food-store.js.
---    data: { v:1, updated:'<iso>', days:{ 'YYYY-MM-DD': [{ m, f, k, p, c, t, b }] } }
+--    data: { v:1, updated:'<iso>', days:{ 'YYYY-MM-DD': [{ m, f, k, p, c, t, b, h?, a? }] } }
 --          (see food-log/food-log.js). days_logged / first_day / last_day are a
 --          quick look without opening the JSON.
 --
