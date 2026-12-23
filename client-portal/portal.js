@@ -10176,20 +10176,43 @@
   // takes a pattern + range. "until" is an inclusive local date (or '').
   var CAL_RRULE = { daily:'FREQ=DAILY', weekdays:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly:'FREQ=WEEKLY', biweekly:'FREQ=WEEKLY;INTERVAL=2', monthly:'FREQ=MONTHLY' };
   var CAL_GRAPH_DAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  var CAL_DAY_CODES = ['SU','MO','TU','WE','TH','FR','SA'];
+
+  // The weekdays (0 = Sunday) a repeat is pinned to; [] when it isn't.
+  // Hand-picked days are saved as 'days:MO,TU'.
+  function calRepeatDays(repeat){
+    if (repeat === 'weekdays') return [1,2,3,4,5];
+    var m = /^days:(.+)$/.exec(repeat || ''), picked = m ? m[1].split(',') : [];
+    return [0,1,2,3,4,5,6].filter(function(d){ return picked.indexOf(CAL_DAY_CODES[d]) >= 0; });
+  }
+  function calRepeatRule(repeat){
+    if (CAL_RRULE[repeat]) return CAL_RRULE[repeat];
+    var days = calRepeatDays(repeat);
+    return days.length ? 'FREQ=WEEKLY;BYDAY=' + days.map(function(d){ return CAL_DAY_CODES[d]; }).join(',') : '';
+  }
+  // The first date on or after `date` (YYYY-MM-DD) the repeat lands on. A
+  // series has to start on one of its own days, or the calendar adds a stray
+  // event on the start date.
+  function calRepeatFirstDate(repeat, date){
+    var days = calRepeatDays(repeat), d = parseLocalDate(date);
+    if (!days.length) return date;
+    while (days.indexOf(d.getDay()) < 0) d = calAddDays(d, 1);
+    return calDateKey(d);
+  }
 
   function calGoogleRecurrence(repeat, until){
-    var rule = 'RRULE:' + CAL_RRULE[repeat];
+    var rule = 'RRULE:' + calRepeatRule(repeat);
     // UNTIL is UTC: the end of the chosen day in the client's own time zone.
     if (until) rule += ';UNTIL=' + new Date(until + 'T23:59:59').toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
     return [rule];
   }
 
   function calOutlookRecurrence(repeat, until, start){
-    var day = CAL_GRAPH_DAYS[start.getDay()];
+    var days = calRepeatDays(repeat);
+    if (!days.length) days = [start.getDay()];
     var pattern = repeat === 'daily' ? { type:'daily', interval:1 }
-      : repeat === 'weekdays' ? { type:'weekly', interval:1, daysOfWeek:['monday','tuesday','wednesday','thursday','friday'], firstDayOfWeek:'sunday' }
       : repeat === 'monthly' ? { type:'absoluteMonthly', interval:1, dayOfMonth:start.getDate() }
-      : { type:'weekly', interval:repeat === 'biweekly' ? 2 : 1, daysOfWeek:[day], firstDayOfWeek:'sunday' };
+      : { type:'weekly', interval:repeat === 'biweekly' ? 2 : 1, daysOfWeek:days.map(function(d){ return CAL_GRAPH_DAYS[d]; }), firstDayOfWeek:'sunday' };
     var range = until ? { type:'endDate', startDate:calDateKey(start), endDate:until } : { type:'noEnd', startDate:calDateKey(start) };
     return { pattern:pattern, range:range };
   }
@@ -10200,7 +10223,7 @@
 
   async function calProviderCreate(provider, f){
     var body = calTimesBody(provider, f.start, f.end, false);
-    var repeat = CAL_RRULE[f.repeat] ? f.repeat : '';
+    var repeat = calRepeatRule(f.repeat) ? f.repeat : '';
     var desc = calJoinDesc(f.notes, calSafeUrl(f.joinUrl)), loc = String(f.location || '').trim();
     if (provider === 'google') {
       body.summary = f.title;
@@ -10255,7 +10278,7 @@
       if (loc != null) body.location = { displayName: loc };
       if (f.description != null) body.body = { contentType:'text', content:f.description };
     }
-    if (CAL_RRULE[f.repeat] && !f.allDay) calAddRecurrence(provider, body, f.repeat, f.until || '', f.start, f.end);
+    if (calRepeatRule(f.repeat) && !f.allDay) calAddRecurrence(provider, body, f.repeat, f.until || '', f.start, f.end);
     return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), body));
   }
 
@@ -11088,6 +11111,29 @@
     var sel = $('cpCalFormRepeat');
     sel.classList.toggle('is-empty', !sel.value);
     $('cpCalFormUntilField').hidden = !sel.value || sel.hidden;
+    calFormDaysUi();
+  }
+  // The day buttons under "On certain days". Until one is tapped, the pick
+  // follows the event's own date.
+  function calFormDaysUi(){
+    var f = calUi.form, sel = $('cpCalFormRepeat'), date = $('cpCalFormDate').value;
+    if (!f) return;
+    var on = sel.value === 'days' && !sel.hidden;
+    $('cpCalFormDays').hidden = !on;
+    if (on && !f.daysTouched && date) f.days = [parseLocalDate(date).getDay()];
+    $('cpCalFormDays').querySelectorAll('[data-cal-formday]').forEach(function(b){
+      b.setAttribute('aria-pressed', f.days.indexOf(+b.getAttribute('data-cal-formday')) >= 0 ? 'true' : 'false');
+    });
+    var first = date && !sel.hidden ? calRepeatFirstDate(calFormRepeatValue(), date) : date;
+    var hint = $('cpCalFormDaysHint');
+    hint.hidden = first === date;
+    hint.textContent = first === date ? '' : 'Starts ' + parseLocalDate(first).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' });
+  }
+  // The form's repeat as it's saved: '', 'weekly', 'days:MO,TU'…
+  function calFormRepeatValue(){
+    var v = $('cpCalFormRepeat').value;
+    if (v !== 'days') return v;
+    return 'days:' + calUi.form.days.slice().sort().map(function(d){ return CAL_DAY_CODES[d]; }).join(',');
   }
   // Fills the panel's shared fields and opens it.
   function calFormFill(v){
@@ -11098,7 +11144,10 @@
     $('cpCalFormLocation').value = v.location || '';
     $('cpCalFormJoin').value = v.link || '';
     $('cpCalFormNotes').value = v.notes || '';
-    $('cpCalFormRepeat').value = v.repeat || '';
+    var picked = /^days:/.test(v.repeat || '');
+    calUi.form.days = picked ? calRepeatDays(v.repeat) : [];
+    calUi.form.daysTouched = picked;
+    $('cpCalFormRepeat').value = picked ? 'days' : v.repeat || '';
     $('cpCalFormUntil').value = v.until || '';
     $('cpCalFormSave').disabled = false;
     calFormError('');
@@ -11188,9 +11237,14 @@
     if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Links need to start with https://');
     var title = $('cpCalFormTitle').value.trim() || (o.title === '(No title)' ? '' : o.title) || 'New event';
     var locVal = $('cpCalFormLocation').value.trim(), notesVal = $('cpCalFormNotes').value.trim();
-    var repeat = !ev.seriesId && !o.allDay ? $('cpCalFormRepeat').value : '';
+    var repeat = !ev.seriesId && !o.allDay ? calFormRepeatValue() : '';
     var until = repeat ? $('cpCalFormUntil').value : '';
-    if (until && until < date) return calFormError('The repeat end date needs to be on or after the event date.');
+    if (repeat === 'days:') return calFormError('Pick at least one day to repeat on.');
+    if (repeat) {
+      date = calRepeatFirstDate(repeat, date);
+      start = new Date(date + 'T' + st); end = new Date(date + 'T' + en);
+    }
+    if (until && until < date) return calFormError('The repeat end date needs to be on or after the first event.');
     var queue = calQueued(ev.provider) || calIsPending(ev);
     if (!queue && !calCanWrite(ev.provider)) {
       return calFormError('Reconnect ' + calProviderName(ev.provider) + ' first — the portal needs permission to change your calendar.');
@@ -11265,8 +11319,13 @@
     if (joinRaw && !calSafeUrl(joinRaw)) return calFormError('Links need to start with https://');
     var title = $('cpCalFormTitle').value.trim() || 'New event';
     var locVal = $('cpCalFormLocation').value.trim(), notesVal = $('cpCalFormNotes').value.trim();
-    var repeat = $('cpCalFormRepeat').value, until = repeat ? $('cpCalFormUntil').value : '';
-    if (until && until < date) return calFormError('The repeat end date needs to be on or after the event date.');
+    var repeat = calFormRepeatValue(), until = repeat ? $('cpCalFormUntil').value : '';
+    if (repeat === 'days:') return calFormError('Pick at least one day to repeat on.');
+    if (repeat) {
+      date = calRepeatFirstDate(repeat, date);
+      start = new Date(date + 'T' + st); end = new Date(date + 'T' + en);
+    }
+    if (until && until < date) return calFormError('The repeat end date needs to be on or after the first event.');
     var clientId = viewingClientId;
 
     f.saving = true; $('cpCalFormSave').disabled = true; calFormError('');
@@ -11703,9 +11762,16 @@
   });
   $('cpCalFormSave').addEventListener('click', calSaveForm);
   $('cpCalFormRepeat').addEventListener('change', calFormRepeatUi);
+  $('cpCalFormDays').addEventListener('click', function(e){
+    var b = e.target.closest('[data-cal-formday]'), f = calUi.form; if (!b || !f) return;
+    var d = +b.getAttribute('data-cal-formday'), i = f.days.indexOf(d);
+    if (i >= 0) f.days.splice(i, 1); else f.days.push(d);
+    f.daysTouched = true;
+    calFormDaysUi();
+  });
   $('cpCalFormStart').addEventListener('input', calFormDur);
   $('cpCalFormEnd').addEventListener('input', calFormDur);
-  $('cpCalFormDate').addEventListener('input', calFormDur);
+  $('cpCalFormDate').addEventListener('input', function(){ calFormDur(); calFormDaysUi(); });
   $('cpCalFormNotes').addEventListener('input', calFormNotesFit);
   // Enter in a one-line field saves; Escape closes the panel.
   $('cpCalFormOverlay').addEventListener('keydown', function(e){

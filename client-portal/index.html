@@ -1524,6 +1524,11 @@
       .cp-cal-panel-arrow input{margin-left:0;}
       .cp-cal-panel-dur{font-size:14px;color:rgba(7,31,53,.45);white-space:nowrap;}
       .cp-cal-panel-repeat{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;}
+      .cp-cal-panel-days{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;padding:4px 0;}
+      .cp-cal-panel-days[hidden]{display:none;}
+      .cp-cal-panel-days button{all:unset;box-sizing:border-box;cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(7,31,53,.65);background:#f0f1f4;}
+      .cp-cal-panel-days button[aria-pressed="true"]{background:#071f35;color:#fff;}
+      .cp-cal-panel-days button:focus-visible{outline:2px solid #0071e3;outline-offset:2px;}
       .cp-cal-panel-until{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:rgba(7,31,53,.45);}
       .cp-cal-panel-until[hidden]{display:none;}
       .cp-cal-panel-until .cp-cal-panel-plain{margin-left:0;}
@@ -2558,6 +2563,7 @@
                       <option value="">Repeat</option>
                       <option value="daily">Every day</option>
                       <option value="weekdays">Every weekday (Mon–Fri)</option>
+                      <option value="days">On certain days</option>
                       <option value="weekly">Every week</option>
                       <option value="biweekly">Every 2 weeks</option>
                       <option value="monthly">Every month</option>
@@ -2566,6 +2572,16 @@
                       <label for="cpCalFormUntil">until</label>
                       <input type="date" id="cpCalFormUntil" class="cp-cal-panel-plain" />
                     </span>
+                    <div class="cp-cal-panel-days" id="cpCalFormDays" role="group" aria-label="Repeat on" hidden>
+                      <button type="button" data-cal-formday="0" aria-label="Sunday" aria-pressed="false">S</button>
+                      <button type="button" data-cal-formday="1" aria-label="Monday" aria-pressed="false">M</button>
+                      <button type="button" data-cal-formday="2" aria-label="Tuesday" aria-pressed="false">T</button>
+                      <button type="button" data-cal-formday="3" aria-label="Wednesday" aria-pressed="false">W</button>
+                      <button type="button" data-cal-formday="4" aria-label="Thursday" aria-pressed="false">T</button>
+                      <button type="button" data-cal-formday="5" aria-label="Friday" aria-pressed="false">F</button>
+                      <button type="button" data-cal-formday="6" aria-label="Saturday" aria-pressed="false">S</button>
+                    </div>
+                    <span class="cp-cal-panel-muted" id="cpCalFormDaysHint" aria-live="polite" hidden></span>
                     <span class="cp-cal-panel-muted" id="cpCalFormEditNote" hidden></span>
                   </div>
                 </div>
@@ -3043,7 +3059,7 @@
     <script src="../shared-tools.js?v=20261222c"></script>
     <script src="../shared-profile.js?v=20261203a"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="portal.js?v=20261223a"></script>
+    <script src="portal.js?v=20261223b"></script>
     <script src="tour.js?v=20261223a"></script>
   </body>
 </html>
