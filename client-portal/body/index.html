@@ -1279,7 +1279,7 @@
     </script>
     <script src="../../shared-sheet-import.js?v=20261217a"></script>
     <script src="../core-lists.js?v=20261217c"></script>
-    <script src="../../shared-race-log.js?v=20261217a"></script>
+    <script src="../../shared-race-log.js?v=20261223a"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
     <script src="../../body-scan-reader/scan-parse.js?v=20261218c"></script>
@@ -1557,7 +1557,7 @@
       // Run logic (cleanDesc, cols, timeOf, derive, …) lives in shared-race-log.js, so the race
       // planner's Sync calendar button reads a plan's skips, moves and edits the same way.
       var RL = CCRaceLog.create(plan);
-      var RUN = RL.RUN, HARD = RL.HARD, MAKEUP = RL.MAKEUP, CUT = RL.CUT;
+      var RUN = RL.RUN, HARD = RL.HARD, CUT = RL.CUT;
       var cleanDesc = RL.cleanDesc, cols = RL.cols, paceSec = RL.paceSec, paceRange = RL.paceRange, timeOf = RL.timeOf;
       var fmtExact = RL.fmtExact, fmtD = RL.fmtD, parseDist = RL.parseDist, cutShort = RL.cutShort;
       var log = (plan.log && typeof plan.log === 'object' && !Array.isArray(plan.log)) ? JSON.parse(JSON.stringify(plan.log)) : {};
@@ -1567,9 +1567,6 @@
       function longDate(o){ return dateOf(o).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }); }
 
       function derive(){ return RL.derive(log); }
-
-      // The best day this week (from today on) to make up a skipped key run (shared-race-log.js).
-      function findMakeup(d, it){ return RL.findMakeup(d, it, todayOff); }
 
       function rowHtml(it, o, first, ghost){
         var date = dateOf(o);
@@ -1666,9 +1663,6 @@
 
       function adjustments(){
         var out = [];
-        D.items.forEach(function(x){
-          if (x.makeup && x.pos >= todayOff && !x.status) out.push('Make-up ' + x.label.toLowerCase() + ' on ' + longDate(x.pos) + ', for the one skipped ' + longDate(x.of.pos) + '.');
-        });
         D.items.filter(function(x){ return x.was && x.pos >= todayOff && x.status !== 'skip' && !x.replaced; })
           .sort(function(a, b){ return a.pos - b.pos; })
           .forEach(function(x){ out.push(longDate(x.pos) + ' · ' + x.label + ': ' + x.distLabel + ' (was ' + x.was + '), ' + x.why + '.'); });
@@ -1712,7 +1706,7 @@
             '<p class="rc-h3-sub">' + esc(w.key) + (w.isRace ? '' : ' · long run ' + esc(weekLong(w, cur))) + esc(weekDone(cur)) + '</p>' + dayRows(cur);
         }
 
-        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or edit, move or skip one. Edit a run to change its distance (the planned one stays beside it). Skip a run, cut one short, or go longer on a long run and the runs after it update on their own. Est. time is distance × estimated pace. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
+        html += '<h3 class="rc-h3">Every week</h3><p class="rc-h3-sub">Tap a week to see each day. Check off runs as you do them, or edit, move or skip one. Edit a run to change its distance (the planned one stays beside it). A skipped run stays skipped; use Move to do it another day. Skip runs, cut one short, or go longer on a long run and the runs after it update on their own when they need to. Est. time is distance × estimated pace. ~ means a rough total, warm-up and cool-down included.</p><div class="rc-weeks">' + plan.weeks.map(function(w, i){
           return '<details class="rc-week' + (i === idx ? ' is-now' : '') + '" data-i="' + i + '"' + (openWeeks.indexOf(String(i)) >= 0 ? ' open' : '') + '><summary>' +
             '<span class="rc-week-num">Week ' + (i + 1) + '</span>' +
             '<span class="rc-phase" style="background:' + (PHASE[w.phase] || PHASE.base) + '">' + esc(w.phase) + '</span>' +
@@ -1802,25 +1796,9 @@
             msg = it.label + ' on ' + when + ' changed to ' + fmtExact(v) + (plannedLabel ? ' (planned ' + plannedLabel + ')' : '') + (it.pos <= todayOff ? ' and checked off' : '') + '.';
           }
         } else if (kind === 'skip') {
-          e.dist = null;
-          if (it.makeup) {
-            e.skip = true; e.done = null;
-            msg = 'Make-up ' + it.label.toLowerCase() + ' skipped.';
-          } else {
-            e.done = null;
-            var mk = findMakeup(d, it);
-            e.skip = true; e.makeup = mk;
-            if (mk != null) {
-              var swap = d.items.filter(function(x){ return x.run && x.pos === mk && x.type === 'easy' && x.status !== 'skip'; })[0];
-              msg = it.label + ' skipped. Made up on ' + longDate(mk) + (swap ? ', in place of the easy run' : '') + '.';
-            } else if (it.type === 'long') {
-              msg = 'Long run skipped. No open day left this week to make it up.';
-            } else if (MAKEUP[it.type]) {
-              msg = it.label + ' skipped. No open day left this week to make it up.';
-            } else {
-              msg = it.label + ' skipped.';
-            }
-          }
+          // A skip is a skip: the run doesn't move to another day. The runs after it adjust (derive).
+          e.dist = null; e.done = null; e.makeup = null; e.skip = true;
+          msg = it.label + ' on ' + when + ' skipped.';
         } else if (kind === 'unskip') {
           e.skip = null; e.makeup = null;
           delete log['m' + key.replace(/^m/, '')];

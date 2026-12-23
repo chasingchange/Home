@@ -3,7 +3,7 @@
 //
 // CCRaceLog.create(plan) takes a plan saved by the race planner (client_race_plans.plan)
 // and returns its helpers. derive(log) applies plan.log (runs checked off, moved, skipped,
-// made up or edited) and returns every run as it now stands: { items, byKey, eased, raceOff }.
+// or edited) and returns every run as it now stands: { items, byKey, eased, raceOff }.
 // Each item's pos is its day in the plan (days since start_date), after moves.
 (function(){
   function create(plan){
@@ -34,16 +34,17 @@
     // plan.log, keyed by a run's day in the plan as saved (days since start_date):
     //   { done:true }            checked off
     //   { to:<day> }             moved to another day of the same week (swaps with a run already there)
-    //   { skip:true, makeup:<day>|null }  skipped; a key run is made up on <day> that week when there's room
+    //   { skip:true }            skipped. A skip is a skip: the run never moves to another day by itself
+    //                            (that's what Move is for); the runs after it adjust instead (see derive).
     //   { dist:<number> }        edited: the client ran (or will run) this distance instead of the planned one.
     //                            The planned distance still shows beside it. A long run cut short makes the next
     //                            long runs build back from what was run; a run cut to under half counts as missed.
     //                            A long run edited longer lifts the long runs after it to match (see derive).
-    // and 'm<day>' → { done | skip } for the make-up run itself. A long run that's skipped and not made
-    // up eases the next long runs back up (no more than STEP longer than the last one run).
+    // A skipped long run eases the next long runs back up (no more than STEP longer than the last one run).
+    // Older logs may also hold skip's makeup:<day>, with 'm<day>' → { done } for the make-up run, from when
+    // skips were made up automatically. Only make-ups that were actually run still count.
     var RUN = { long:1, medium:1, easy:1, tempo:1, speed:1, hills:1, race:1 };
     var HARD = { long:1, medium:1, tempo:1, speed:1, hills:1, race:1 };
-    var MAKEUP = { long:1, medium:1, tempo:1, speed:1, hills:1 };
     var STEP = unit === 'km' ? 2.5 : 1.5;
     var LIGHTER = 0.8;
     var CUT = 0.5;
@@ -130,15 +131,15 @@
           if (other) { other.pos = it.pos; other.swapped = true; }
           it.pos = t; it.moved = true;
         });
-      // statuses and make-ups
+      // statuses (and, from older logs, make-up runs that were checked off)
       items.slice().forEach(function(it){
         var e = log[it.key] || {};
         if (!it.run) return;
         if (e.skip) {
           it.status = 'skip';
-          if (e.makeup != null) {
-            var m = log['m' + it.key] || {};
-            var mk = { key:'m' + it.key, o0:it.o0, wi:it.wi, pos:+e.makeup, type:it.type, label:it.label, color:it.color, desc:it.desc, dist:it.dist, distLabel:it.distLabel, approx:it.approx, pace:it.pace, note:it.note, run:true, makeup:true, of:it, status: m.skip ? 'skip' : m.done ? 'done' : '' };
+          var m = log['m' + it.key] || {};
+          if (e.makeup != null && m.done && !m.skip) {
+            var mk = { key:'m' + it.key, o0:it.o0, wi:it.wi, pos:+e.makeup, type:it.type, label:it.label, color:it.color, desc:it.desc, dist:it.dist, distLabel:it.distLabel, approx:it.approx, pace:it.pace, note:it.note, run:true, makeup:true, of:it, status:'done' };
             it.madeUp = mk; items.push(mk);
           }
         } else if (e.done) it.status = 'done';
@@ -239,31 +240,8 @@
       return { items:items, byKey:byKey, eased:eased, raceOff:raceOff };
     }
 
-    // The best day this week (from todayOff on) to make up a skipped key run: never the day
-    // before or after another hard run; an empty day first, then in place of an easy run.
-    // d is derive(log) as it stands before the skip. Returns a plan day, or null.
-    function findMakeup(d, it, todayOff){
-      var w = plan.weeks[it.wi];
-      if (!MAKEUP[it.type] || !w || w.isRace) return null;
-      var live = d.items.filter(function(x){ return x.run && x !== it && x.status !== 'skip' && !x.replaced; });
-      var at = function(o){ return live.filter(function(x){ return x.pos === o; }); };
-      var hardAt = function(o){ return at(o).some(function(x){ return HARD[x.type]; }); };
-      var best = null;
-      for (var c = Math.max(it.wi * 7, todayOff); c <= it.wi * 7 + 6 && c < d.raceOff - 1; c++) {
-        if (c === it.pos) continue;
-        var here = at(c), score;
-        if (!here.length) score = 0;
-        else if (here.length === 1 && here[0].type === 'easy' && !here[0].makeup) score = 1;
-        else continue;
-        if (hardAt(c - 1) || hardAt(c + 1)) continue;
-        var dist = Math.abs(c - it.pos);
-        if (!best || score < best.score || (score === best.score && dist < best.dist)) best = { c:c, score:score, dist:dist };
-      }
-      return best ? best.c : null;
-    }
-
     return {
-      unit:unit, n:n, RUN:RUN, HARD:HARD, MAKEUP:MAKEUP, CUT:CUT, findMakeup:findMakeup,
+      unit:unit, n:n, RUN:RUN, HARD:HARD, CUT:CUT,
       cleanDesc:cleanDesc, cols:cols, paceSec:paceSec, paceRange:paceRange, timeOf:timeOf,
       fmtExact:fmtExact, fmtD:fmtD, parseDist:parseDist, cutShort:cutShort, derive:derive
     };
