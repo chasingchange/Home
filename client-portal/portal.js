@@ -5659,14 +5659,14 @@
     foot += '<span class="cp-todo-general">'+(hwIsArticle(a) ? 'Article' : 'Assignment')+'</span>';
     if (a.files.length) foot += '<span class="cp-due-chip">📎 '+a.files.length+'</span>';
     if (a.coachFeedback) foot += '<span class="cp-due-chip">💬 Feedback</span>';
-    // Coach only: a check bubble to mark it reviewed (reviewed_at), without
-    // opening it. A new submission after the review un-ticks it.
+    // Coach only: a check bubble that marks it complete (same as "Mark
+    // complete" inside the assignment) without opening it.
     var rev = '';
     if (isCoachUser) {
-      var on = hwIsReviewed(a);
+      var on = a.status === 'complete';
       rev = '<button type="button" class="cp-hw-rev'+(on ? ' is-on' : '')+'" data-hw-rev="'+esc(a.id)+'" aria-pressed="'+on+'"'
-        + ' title="'+(on ? 'Reviewed' + (a.reviewedAt ? ' ' + esc(shortDate(new Date(a.reviewedAt))) : '') + ' · click to undo' : 'Mark reviewed')+'"'
-        + ' aria-label="'+(on ? 'Reviewed. Click to undo' : 'Mark reviewed')+'">✓</button>';
+        + ' title="'+(on ? 'Complete · click to undo' : 'Mark complete')+'"'
+        + ' aria-label="Mark '+esc(a.title)+' complete">✓</button>';
     }
     return '<div class="cp-hw-card" role="button" tabindex="0" data-hw-id="'+esc(a.id)+'">'
       + '<div class="cp-hw-card-top"><span class="cp-hw-pills">'+hwStatusPills(a)+'</span><span class="cp-hw-card-right">'+dueChip(a)+rev+'</span></div>'
@@ -5949,24 +5949,37 @@
     if (next === 'complete' && t.goalId) goalAutoStart(goalById(t.goalId));
   });
 
-  function hwIsReviewed(a){
-    return !!a.reviewedAt && (!a.submittedAt || new Date(a.reviewedAt) >= new Date(a.submittedAt));
-  }
-  async function toggleHwReviewed(id){
+  // The check bubble on an assignment card: complete (and reviewed), or, when
+  // it's already complete, back to the status it had before.
+  var hwBeforeDone = {}; // assignment id → { status, reviewed_at } when ticked this visit
+  async function toggleHwComplete(btn){
+    var id = btn.getAttribute('data-hw-rev');
     var a = (portalData.assignments || []).filter(function(x){ return x.id === id; })[0];
-    if (!a || !isCoachUser) return;
-    var prev = a.reviewedAt;
-    a.reviewedAt = hwIsReviewed(a) ? null : new Date().toISOString();
-    renderHomeworkTab();
-    var r = await sb.from('client_assignments').update({ reviewed_at: a.reviewedAt }).eq('id', id).select().single();
-    if (r.error) { a.reviewedAt = prev; renderHomeworkTab(); alert('Could not mark it reviewed: ' + r.error.message); return; }
+    if (!a || !isCoachUser || btn.disabled) return;
+    var done = a.status !== 'complete';
+    var before = { status: a.status, reviewed_at: a.reviewedAt || null };
+    var row = done
+      ? { status: 'complete', reviewed_at: new Date().toISOString() }
+      : hwBeforeDone[id] || { status: a.submittedAt ? 'submitted' : 'assigned', reviewed_at: null };
+    function paint(on){ btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
+    btn.disabled = true;
+    paint(done);
+    var r = await sb.from('client_assignments').update(row).eq('id', id).select().single();
+    if (r.error) {
+      btn.disabled = false;
+      paint(!done);
+      alert('Could not ' + (done ? 'mark it complete' : 'reopen it') + ': ' + r.error.message);
+      return;
+    }
+    if (done) hwBeforeDone[id] = before; else delete hwBeforeDone[id];
+    if (!portalData) return;
     replaceAssignment(r.data); renderHomeworkTab();
   }
 
   function onHwCardActivate(e){
     var revBtn = e.target.closest('[data-hw-rev]');
     if (revBtn) {
-      if (e.type === 'click') { e.preventDefault(); toggleHwReviewed(revBtn.getAttribute('data-hw-rev')); }
+      if (e.type === 'click') { e.preventDefault(); toggleHwComplete(revBtn); }
       return;   // Enter / Space on the bubble clicks it; don't open the card
     }
     if (e.type === 'click' && e.target.closest('[data-hw-done-toggle]')) {
