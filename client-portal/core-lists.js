@@ -44,10 +44,16 @@
 //       carry over to the rows that use them.
 //     views?: [{ key, label, filter?(data), sort?(a, b) }] — first is the default
 //     actions?: [{ label, run(api, button) }]
-//     importable?: { template:[[…row]], hint? } — the coach gets an
-//       "Import CSV / Excel" button (shared-sheet-import.js must be loaded).
+//     importable?: { template:[[…row]] or examples:[[…row]], hint?, matchBy?, addNote? }
+//       — the client and the coach both get an "Import CSV / Excel" button
+//       (shared-sheet-import.js must be loaded). `template` is the whole sample
+//       file; `examples` is just its rows, under the list's own column names.
 //       Columns match the file's headers by key, label or column `aliases`;
-//       rows whose title matches an existing item update it, the rest are added.
+//       rows whose title (or every matchBy column) matches an existing item
+//       update it, the rest are added.
+//     pasteable?: { hint, placeholder, noun, …how to read it, see list-paste.js }
+//       — a "Paste a list" button for the client and the coach
+//       (shared-sheet-import.js and list-paste.js must be loaded).
 //     empty, foot? }
 (function(){
   var SUPABASE_URL = window.CC_SUPABASE_URL || 'https://datrgkjqwyfcbmtwwifm.supabase.co';
@@ -181,16 +187,37 @@
     } });
     var choiceCols = cols.filter(function(c){ return c.editChoices && c.type === 'select'; });
     if (choiceCols.length) actions.push({ label: def.choicesLabel || 'Edit ' + choiceCols.map(function(c){ return label(c).toLowerCase(); }).join(' & '), run: function(){ openChoices(); } });
-    if (def.importable && ctx.isCoach && window.CCSheet) actions.push({ label:'Import CSV / Excel', run:function(api, btn){
+    if (def.importable && window.CCSheet) actions.push({ label:'Import CSV / Excel', run:function(api, btn){
       var fields = cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){ return { key:c.key, label:label(c), aliases:c.aliases || [] }; });
       window.CCSheet.panel(btn, {
         title:'Import ' + def.title,
         hint: def.importable.hint || 'Pick a CSV or Excel file. The first row should name the columns; only the ' + label(titleCol()) + ' column is required.',
         fields: fields,
         modes: true,
-        addNote: 'items with the same name are updated',
-        template: { name: def.key + '-template.csv', rows: def.importable.template || [fields.map(function(f){ return f.label; })] },
+        addNote: def.importable.addNote || 'items with the same name are updated',
+        template: { name: def.key + '-template.csv', rows: def.importable.template || [fields.map(function(f){ return f.label; })].concat(def.importable.examples || []) },
         onFile: importFile
+      });
+    } });
+    // The same list as plain text, sorted into columns (list-paste.js).
+    if (def.pasteable && window.CCSheet && window.CCListPaste) actions.push({ label:'Paste a list', run:function(api, btn){
+      window.CCSheet.panel(btn, {
+        title:'Paste into ' + def.title, hint: def.pasteable.hint, modes: true,
+        addNote: (def.importable && def.importable.addNote) || 'items with the same name are updated',
+        paste: {
+          placeholder: def.pasteable.placeholder, noun: def.pasteable.noun,
+          parse: function(text){
+            return window.CCListPaste.parse(text, Object.assign({ title:titleCol().key, fields:cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){
+              return { key:c.key, label:label(c), aliases:c.aliases, type:c.type, options:c.type === 'select' ? optsOf(c) : c.options };
+            }) }, def.pasteable));
+          },
+          line: function(r){
+            return [r[titleCol().key] || r[(cols.filter(function(c){ return c.type === 'url'; })[0] || {}).key] || '', cols.filter(function(c){ return !c.title && r[c.key]; }).map(function(c){
+              return c.type === 'check' ? label(c) : c.type === 'select' ? r[c.key] : label(c) + ': ' + r[c.key];
+            }).join(' · ')];
+          },
+          onRecords: function(res, mode, say){ return importRecords(res, 'your list', mode, say); }
+        }
       });
     } });
     views.forEach(function(v, i){ if (v.key === saved) st.view = i; });
@@ -660,15 +687,44 @@
         case 'select': return window.CCSheet.option(v, optsOf(c));
         case 'number': case 'money': { var n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; }
         case 'tags': return String(v).split(/[,;]+/).map(function(t){ return t.trim(); }).filter(Boolean);
+        case 'date': return isoDate(v);
+        case 'url': return splitLink(v).link || v;
         default: return v;
       }
+    }
+    // "2026-01-05", "1/5/26", "Jan 5, 2026" → "2026-01-05" ('' when it isn't a date).
+    function isoDate(v){
+      v = String(v || '').trim();
+      function p2(n){ return (n < 10 ? '0' : '') + n; }
+      function iso(y, m, d){
+        var t = new Date(y, m - 1, d);
+        return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d ? y + '-' + p2(m) + '-' + p2(d) : '';
+      }
+      var m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/.exec(v);
+      if (m) return iso(+m[1], +m[2], +m[3]);
+      m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?!\d)/.exec(v);
+      if (m) {
+        var y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+        return +m[1] > 12 ? iso(y, +m[2], +m[1]) : iso(y, +m[1], +m[2]);   // 25/12/2026 can only be day first
+      }
+      if (!/[a-z]{3}/i.test(v) || !/\d{4}/.test(v)) return '';
+      var t = new Date(v);
+      return isNaN(t) ? '' : iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
     }
     function nameKey(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 
     async function importFile(file, mode, say){
-      var tk = titleCol().key;
       var fields = cols.filter(function(c){ return c.type !== 'calc'; }).map(function(c){ return { key:c.key, label:label(c), aliases:c.aliases || [] }; });
-      var res = window.CCSheet.records(await window.CCSheet.read(file, { links: !!linkCol }), fields);
+      var links = cols.some(function(c){ return c.type === 'url'; });
+      return importRecords(window.CCSheet.records(await window.CCSheet.read(file, { links: links }), fields), file.name, mode, say);
+    }
+    // Rows from a file or a paste → the list. source: what to call it.
+    async function importRecords(res, source, mode, say){
+      var tk = titleCol().key;
+      // The item's link: linkBy, else the list's first link column.
+      var linkCol = cols.filter(function(c){ return def.linkBy ? c.key === def.linkBy : c.type === 'url'; })[0] || null;
+      var matchBy = def.importable.matchBy || [tk];
+      function rowKey(d){ return nameKey(d[tk]) && matchBy.map(function(k){ return nameKey(d[k]); }).join('|'); }
       if (res.matched.indexOf(tk) === -1 && !(linkCol && res.matched.indexOf(linkCol.key) !== -1))
         throw new Error('Couldn’t find a “' + label(titleCol()) + '” column. Name the first row’s columns like the template.');
       // One entry per name (a name twice in the file: later cells fill in).
@@ -685,41 +741,45 @@
         res.matched.forEach(function(k){
           var c = cols.filter(function(x){ return x.key === k; })[0];
           if (!c || r[k] === '') return;
-          d[k] = k === tk ? name : cellValue(c, r[k]);
+          var val = k === tk ? name : cellValue(c, r[k]);
+          if (c.type === 'date' && !val) return;   // not a date: leave it as it was
+          d[k] = val;
         });
         d[tk] = name;
-        if (link) d[linkCol.key] = link;
+        if (link) d[linkCol.key] = link = splitLink(link).link || link;
         // Same link = same item (two links can make the same name, e.g. "Amazon item").
-        var key = link ? 'url:' + linkKey(link) : nameKey(name);
+        var key = link ? 'url:' + linkKey(link) : rowKey(d);
         if (!byName[key]) { byName[key] = d; order.push(key); } else Object.assign(byName[key], d);
       });
-      if (!order.length) throw new Error('No rows with a ' + label(titleCol()) + ' in that file.');
+      if (!order.length) throw new Error('No rows with a ' + label(titleCol()) + ' in ' + source + '.');
 
       say('Saving ' + order.length + ' item' + (order.length === 1 ? '' : 's') + '…');
-      if (mode === 'replace') {
-        var del = await ctx.sb.from('client_list_items').delete().eq('client_id', ctx.clientId).eq('list_key', def.key);
-        if (del.error) throw new Error('Couldn’t clear the list: ' + del.error.message);
-        st.items = [];
-      }
+      // Replace: the old rows go only once the new ones are saved.
+      var old = mode === 'replace' ? st.items : [], keep = mode === 'replace' ? [] : st.items;
       var existing = {};
-      st.items.forEach(function(it){
-        var k = nameKey(it.data[tk]); if (k && !existing[k]) existing[k] = it;
+      keep.forEach(function(it){
+        var k = rowKey(it.data); if (k && !existing[k]) existing[k] = it;
         var lk = linkCol && it.data[linkCol.key] ? 'url:' + linkKey(it.data[linkCol.key]) : '';
         if (lk && !existing[lk]) existing[lk] = it;
       });
       var updates = [], inserts = [];
       var pos = st.items.reduce(function(m, it){ return Math.max(m, it.position || 0); }, 0);
       order.forEach(function(k){
-        var d = byName[k], it = existing[k] || (k.indexOf('url:') === 0 ? existing[nameKey(d[tk])] : null);
+        var d = byName[k], it = existing[k] || (k.indexOf('url:') === 0 ? existing[rowKey(d)] : null);
         if (it && linkCol && k.indexOf('url:') === 0 && it.data[linkCol.key] && linkKey(it.data[linkCol.key]) !== k.slice(4)) it = null;   // same name, different link: its own item
         if (it) { delete d[tk]; Object.assign(it.data, d); updates.push(it); return; }   // keeps the name as it's written here
         var data = {};
         cols.forEach(function(c){ if (c.type === 'tags') data[c.key] = []; else if (c.type === 'check') data[c.key] = false; });
+        if (def.defaults) Object.assign(data, def.defaults(views[st.view]));
         inserts.push({ client_id:ctx.clientId, list_key:def.key, data:Object.assign(data, d), position:++pos, created_by:ctx.userId });
       });
       for (var i = 0; i < inserts.length; i += 200) {
         var ins = await ctx.sb.from('client_list_items').insert(inserts.slice(i, i + 200));
-        if (ins.error) throw new Error('Couldn’t add the items: ' + ins.error.message);
+        if (ins.error) { if (i) await load(); throw new Error('Couldn’t add the items: ' + ins.error.message); }
+      }
+      for (var j = 0; j < old.length; j += 100) {
+        var del = await ctx.sb.from('client_list_items').delete().in('id', old.slice(j, j + 100).map(function(it){ return it.id; }));
+        if (del.error) { await load(); throw new Error('The new items are in, but the old ones couldn’t be removed: ' + del.error.message); }
       }
       var bad = (await Promise.all(updates.map(function(it){
         return ctx.sb.from('client_list_items').update({ data:it.data }).eq('id', it.id);
@@ -728,7 +788,7 @@
       var parts = [];
       if (inserts.length) parts.push(inserts.length + ' added');
       if (updates.length) parts.push(updates.length + ' updated');
-      status('Imported ' + file.name + ': ' + parts.join(', ') + '.' + (bad.length ? ' ' + bad.length + ' couldn’t be updated: ' + bad[0].error.message : ''), !!bad.length);
+      status('Imported ' + source + ': ' + parts.join(', ') + '.' + (bad.length ? ' ' + bad.length + ' couldn’t be updated: ' + bad[0].error.message : ''), !!bad.length);
     }
 
     async function saveLabels(){

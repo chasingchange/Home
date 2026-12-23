@@ -25,7 +25,7 @@
     { target: '[data-portal-tab="portal"]', tab: true, title: 'Your Start Line',
       text: 'Home base. You land here every time you sign in, with your whole week at a glance.' },
     { target: '#cpCoreList', title: 'The Six Cores',
-      text: 'Body, Art, Mind, Soul, Career and Life. Tap any core to open its page.' },
+      text: 'Body, Art, Mind, Soul, Career and Life. Tap any core to open its page. Already have a list? Import a CSV or Excel file, or paste it in.' },
     { target: '#cpCoreList [data-core="body"]', title: 'Body: Fitness, Nutrition & Review',
       text: 'Tap Body for Fitness (training week, cardio, Strong lifts), Nutrition (cook book, meal plans, grocery list, food log) and Review (your body scans).' },
     { target: '[data-portal-tab="habits"]', tab: true, title: 'Habits',

@@ -46,7 +46,9 @@
     <script src="../../shared-supabase-config.js"></script>
     <script src="../../shared-last-active.js?v=20261204a"></script>
     <script src="../core-page.js"></script>
-    <script src="../core-lists.js?v=20261217c"></script>
+    <script src="../../shared-sheet-import.js?v=20261223a"></script>
+    <script src="../list-paste.js?v=20261223a"></script>
+    <script src="../core-lists.js?v=20261223a"></script>
     <script>
     (async function(){
       // Mind: the Fear List and Skills — living lists the client and coach
@@ -74,6 +76,15 @@
           { key:'all', label:'All' }
         ],
         defaults:function(){ return { status:'Not yet' }; },
+        importable:{
+          hint:'One row per fear, with a row of column names on top. Only Fear is required. Status: ' + FEAR.join(', ') + '.',
+          examples:[['Speaking up in meetings','I stumble and nobody remembers a week later','Ask one question on Monday','Not yet']]
+        },
+        pasteable:{
+          hint:'One fear per line. After a dash, add the worst that could happen, or put details underneath, like “Next step to face it: …”.',
+          placeholder:'Speaking up in meetings - I stumble over my words\nNext step to face it: Ask one question Monday\n\nAsking for a raise',
+          noun:['fear','fears'], rest:'worst'
+        },
         addLabel:'Add a fear',
         empty:'Nothing here yet. Start with one fear that’s holding you back right now.'
       }, ctx);
@@ -94,6 +105,15 @@
           { key:'all', label:'All' }
         ],
         defaults:function(){ return { status:'Want to learn' }; },
+        importable:{
+          hint:'One row per skill, with a row of column names on top. Only Skill is required. Status: ' + SKILL.join(', ') + '.',
+          examples:[['Public speaking','Learning','To lead with confidence','Weekly speaking club']]
+        },
+        pasteable:{
+          hint:'One skill per line. Headings like “Learning” set the status; after a dash, add why it matters.',
+          placeholder:'Learning\nPublic speaking - to lead with confidence\n\nWant to learn\nSpanish',
+          noun:['skill','skills'], group:'status', rest:'why'
+        },
         addLabel:'Add a skill',
         empty:'No skills yet. Add one you’ve always wanted to learn or master.'
       }, ctx);
