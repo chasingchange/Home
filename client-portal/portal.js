@@ -10135,10 +10135,10 @@
     return e;
   }
 
-  async function calApi(provider, method, rawId, body, retried){
+  async function calApi(provider, method, rawId, body, retried, query){
     var url, headers = { 'Content-Type':'application/json' };
     if (provider === 'google') {
-      url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events' + (rawId ? '/' + encodeURIComponent(rawId) : '');
+      url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events' + (rawId ? '/' + encodeURIComponent(rawId) : '') + (query || '');
       headers.Authorization = 'Bearer ' + await calGoogleAccessToken(retried);
     } else {
       var token;
@@ -10149,7 +10149,7 @@
     }
     var res = await fetch(url, { method:method, headers:headers, body: body ? JSON.stringify(body) : undefined });
     // Google: the token may have been cut short — get a fresh one, once.
-    if (res.status === 401 && provider === 'google' && !retried) return calApi(provider, method, rawId, body, true);
+    if (res.status === 401 && provider === 'google' && !retried) return calApi(provider, method, rawId, body, true, query);
     if (res.status === 401) throw calReconnectError(provider);
     if (!res.ok) {
       var err = new Error(calProviderName(provider) + ' Calendar API error (' + res.status + ')');
@@ -10202,9 +10202,12 @@
 
   function calGoogleRecurrence(repeat, until){
     var rule = 'RRULE:' + calRepeatRule(repeat);
-    // UNTIL is UTC: the end of the chosen day in the client's own time zone.
-    if (until) rule += ';UNTIL=' + new Date(until + 'T23:59:59').toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    if (until) rule += calGoogleUntil(until);
     return [rule];
+  }
+  // UNTIL is UTC: the end of the chosen day in the client's own time zone.
+  function calGoogleUntil(until){
+    return ';UNTIL=' + new Date(until + 'T23:59:59').toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   }
 
   function calOutlookRecurrence(repeat, until, start){
@@ -10215,6 +10218,109 @@
       : { type:'weekly', interval:repeat === 'biweekly' ? 2 : 1, daysOfWeek:days.map(function(d){ return CAL_GRAPH_DAYS[d]; }), firstDayOfWeek:'sunday' };
     var range = until ? { type:'endDate', startDate:calDateKey(start), endDate:until } : { type:'noEnd', startDate:calDateKey(start) };
     return { pattern:pattern, range:range };
+  }
+
+  // A series' own rule as the form's { repeat, until }, or null when it's
+  // something the form can't show (every 3 weeks, 10 times, last Friday…).
+  function calReadRepeat(provider, master){
+    var freq, interval, days = [], until = '';
+    if (provider === 'google') {
+      var lines = (master.recurrence || []).filter(function(l){ return /^RRULE:/.test(l); }), parts = {};
+      if (lines.length !== 1) return null;
+      lines[0].slice(6).split(';').forEach(function(kv){ var i = kv.indexOf('='); parts[kv.slice(0, i)] = kv.slice(i + 1); });
+      for (var k in parts) if (['FREQ','INTERVAL','BYDAY','UNTIL','WKST'].indexOf(k) < 0) return null;
+      freq = parts.FREQ; interval = +(parts.INTERVAL || 1);
+      if (parts.BYDAY) days = parts.BYDAY.split(',').map(function(c){ return CAL_DAY_CODES.indexOf(c); });
+      var u = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)Z)?$/.exec(parts.UNTIL || '');
+      if (parts.UNTIL && !u) return null;
+      if (u) until = u[4] ? calDateKey(new Date(Date.UTC(+u[1], u[2] - 1, +u[3], +u[4], +u[5], +u[6]))) : u[1] + '-' + u[2] + '-' + u[3];
+    } else {
+      var rec = master.recurrence;
+      if (!rec || !rec.pattern || !rec.range || rec.range.type === 'numbered') return null;
+      freq = { daily:'DAILY', weekly:'WEEKLY', absoluteMonthly:'MONTHLY' }[rec.pattern.type]; interval = rec.pattern.interval || 1;
+      if (freq === 'WEEKLY') days = (rec.pattern.daysOfWeek || []).map(function(d){ return CAL_GRAPH_DAYS.indexOf(String(d).toLowerCase()); });
+      if (rec.range.type === 'endDate') until = rec.range.endDate;
+    }
+    if (days.indexOf(-1) >= 0) return null;
+    var repeat = '', own = calMapProviderEvent(provider, master).start.getDay();
+    days.sort();
+    if (freq === 'WEEKLY') {
+      var plain = !days.length || (days.length === 1 && days[0] === own);
+      if (interval === 2) repeat = plain ? 'biweekly' : '';
+      else if (interval === 1) repeat = plain ? 'weekly' : days.join() === '1,2,3,4,5' ? 'weekdays'
+        : 'days:' + days.map(function(d){ return CAL_DAY_CODES[d]; }).join(',');
+    } else if (interval === 1 && !days.length) repeat = freq === 'DAILY' ? 'daily' : freq === 'MONTHLY' ? 'monthly' : '';
+    return repeat ? { repeat:repeat, until:until } : null;
+  }
+
+  // The series' rule with a new last day ('' = never ends), nothing else changed.
+  function calRecurrenceUntil(provider, master, until){
+    if (provider === 'google') return master.recurrence.map(function(l){
+      if (!/^RRULE:/.test(l)) return l;
+      return 'RRULE:' + l.slice(6).split(';').filter(function(kv){ return !/^(UNTIL|COUNT)=/.test(kv); }).join(';') + (until ? calGoogleUntil(until) : '');
+    });
+    var range = { type: until ? 'endDate' : 'noEnd', startDate:master.recurrence.range.startDate };
+    if (until) range.endDate = until;
+    if (master.recurrence.range.recurrenceTimeZone) range.recurrenceTimeZone = master.recurrence.range.recurrenceTimeZone;
+    return { pattern:master.recurrence.pattern, range:range };
+  }
+
+  // What a series carries over when it's split in two.
+  var CAL_COPY_FIELDS = {
+    google: ['summary','description','location','attendees','conferenceData','reminders','colorId','visibility','transparency','guestsCanModify','guestsCanInviteOthers','guestsCanSeeOtherGuests','attachments','extendedProperties'],
+    outlook: ['subject','body','location','attendees','isReminderOn','reminderMinutesBeforeStart','showAs','sensitivity','categories','isOnlineMeeting','onlineMeetingProvider']
+  };
+
+  // Changes how a series repeats, from one of its occurrences on. Earlier
+  // ones stay as they were: the old series ends the day before and a new one
+  // takes over. repeat '' stops it after this occurrence. Returns the ids of
+  // the old series and the one that now holds this occurrence.
+  async function calProviderSetSeries(provider, eventId, f, repeat, until){
+    var google = provider === 'google';
+    var occ = await calApi(provider, 'GET', calRawId(eventId));
+    var masterId = google ? occ.recurringEventId : occ.seriesMasterId;
+    if (!masterId) {
+      await calProviderUpdate(provider, eventId, Object.assign({}, f, { repeat:repeat, until:until }));
+      return { oldId:eventId, newId:eventId };
+    }
+    var master = await calApi(provider, 'GET', masterId);
+    var cur = calReadRepeat(provider, master), mapped = calMapProviderEvent(provider, occ), oldId = provider + ':' + masterId;
+    var origAt = google ? occ.originalStartTime && occ.originalStartTime.dateTime : occ.originalStart;
+    var orig = origAt ? new Date(origAt) : mapped.start;
+
+    // Same pattern, new last day (or stopping here): the series stays whole,
+    // and any other edits go on this occurrence only.
+    if (!repeat || (cur && cur.repeat === repeat)) {
+      var last = repeat ? until : calDateKey(orig);
+      if (!repeat || until !== cur.until) await calApi(provider, 'PATCH', masterId, { recurrence:calRecurrenceUntil(provider, master, last) });
+      if (+f.start !== +mapped.start || +f.end !== +mapped.end || f.title != null || f.location != null || f.description != null) {
+        await calProviderUpdate(provider, eventId, f);
+      }
+      return { oldId:oldId, newId:oldId };
+    }
+
+    var body = calEditBody(provider, f);
+    calAddRecurrence(provider, body, repeat, until, f.start, f.end);
+    if (orig <= calMapProviderEvent(provider, master).start) {   // the first one: nothing earlier to keep
+      await calApi(provider, 'PATCH', masterId, body);
+      return { oldId:oldId, newId:oldId };
+    }
+    var copy = {};
+    CAL_COPY_FIELDS[provider].forEach(function(k){ if (occ[k] != null) copy[k] = occ[k]; });
+    var made = await calApi(provider, 'POST', '', Object.assign(copy, body), false, google ? '?conferenceDataVersion=1&supportsAttachments=true' : '');
+    try {
+      await calApi(provider, 'PATCH', masterId, { recurrence:calRecurrenceUntil(provider, master, calDateKey(calAddDays(orig, -1))) });
+    } catch (e) {
+      try { await calApi(provider, 'DELETE', made.id); } catch (e2) { /* best effort */ }   // don't leave both running
+      throw e;
+    }
+    return { oldId:oldId, newId:provider + ':' + made.id };
+  }
+
+  // A split-off series keeps the core and creator of the one it came from.
+  function calCopySeriesMeta(clientId, ids){
+    var m = calState.meta[ids.oldId];
+    if (ids.newId !== ids.oldId && m) return calSaveMeta(clientId, ids.newId, { core:m.core, createdBy:m.createdBy });
   }
 
   function calMapProviderEvent(provider, data){
@@ -10266,6 +10372,12 @@
   // `repeat` turns a one-off event into a series. `joinUrl` is only sent by
   // coach edits queued before notes existed; those wrote the link to location.
   async function calProviderUpdate(provider, eventId, f){
+    var body = calEditBody(provider, f);
+    if (calRepeatRule(f.repeat) && !f.allDay) calAddRecurrence(provider, body, f.repeat, f.until || '', f.start, f.end);
+    return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), body));
+  }
+
+  function calEditBody(provider, f){
     var body = calTimesBody(provider, f.start, f.end, !!f.allDay);
     var loc = f.location != null ? f.location : f.joinUrl;
     if (provider === 'google') {
@@ -10278,8 +10390,7 @@
       if (loc != null) body.location = { displayName: loc };
       if (f.description != null) body.body = { contentType:'text', content:f.description };
     }
-    if (calRepeatRule(f.repeat) && !f.allDay) calAddRecurrence(provider, body, f.repeat, f.until || '', f.start, f.end);
-    return calMapProviderEvent(provider, await calApi(provider, 'PATCH', calRawId(eventId), body));
+    return body;
   }
 
   async function calProviderDelete(provider, eventId){
@@ -10353,10 +10464,12 @@
             location:p.location || '', notes:p.notes || '', repeat:p.repeat || '', until:p.until || '' });
           await calSaveMeta(clientId, ev.id, { core:p.core || null, createdBy:'coach' });
         } else if (op.op === 'move') {
-          await calProviderUpdate(provider, op.eventId, { start:new Date(p.start), end:new Date(p.end), allDay:!!p.allDay,
+          var edit = { start:new Date(p.start), end:new Date(p.end), allDay:!!p.allDay,
             title:p.title, joinUrl:p.joinUrl == null ? undefined : calSafeUrl(p.joinUrl),
             location:p.location == null ? undefined : p.location, description:p.description == null ? undefined : p.description,
-            repeat:p.repeat || '', until:p.until || '' });
+            repeat:p.repeat || '', until:p.until || '' };
+          if (p.series) await calCopySeriesMeta(clientId, await calProviderSetSeries(provider, op.eventId, edit, p.series.repeat, p.series.until));
+          else await calProviderUpdate(provider, op.eventId, edit);
         } else if (op.op === 'delete') {
           await calProviderDelete(provider, op.eventId);
           await calDeleteMeta(clientId, op.eventId);
@@ -10658,6 +10771,7 @@
               else { e.notes = d.notes; e.joinUrl = d.link; e.joinSource = d.link ? 'notes' : ''; }
             }
             if (p.repeat) { e.repeat = p.repeat; e.until = p.until || ''; }
+            if (p.series) e.seriesEdit = p.series;
           });
         }
       });
@@ -11110,21 +11224,56 @@
   function calFormRepeatUi(){
     var sel = $('cpCalFormRepeat');
     sel.classList.toggle('is-empty', !sel.value);
-    $('cpCalFormUntilField').hidden = !sel.value || sel.hidden;
+    $('cpCalFormUntilField').hidden = !sel.value || sel.value === 'keep';
     calFormDaysUi();
+  }
+  // Whether the pattern itself (not just its last day) was changed.
+  function calFormSeriesChanged(){
+    var f = calUi.form;
+    return !!(f && f.series) && calFormRepeatValue() !== f.series.repeat;
+  }
+  // The repeat picker's extra choice on a series: leave its rule alone.
+  // Drops out once the rule is known to be one of the listed ones.
+  function calFormKeepOption(label){
+    var sel = $('cpCalFormRepeat'), opt = sel.querySelector('option[value="keep"]');
+    if (!label) { if (opt) opt.remove(); return; }
+    if (!opt) { opt = document.createElement('option'); opt.value = 'keep'; sel.insertBefore(opt, sel.firstChild); }
+    opt.textContent = label;
+  }
+  function calFormSetRepeat(repeat, until){
+    var f = calUi.form, picked = /^days:/.test(repeat || '');
+    f.days = picked ? calRepeatDays(repeat) : [];
+    f.daysTouched = picked;
+    $('cpCalFormRepeat').value = picked ? 'days' : repeat || '';
+    $('cpCalFormUntil').value = until || '';
+  }
+  // Reads the series' current rule off the calendar into the open form.
+  async function calFormLoadSeries(f, ev){
+    var sel = $('cpCalFormRepeat'), cur = null;
+    sel.disabled = true; calFormKeepOption('Loading repeat…');
+    try { cur = calReadRepeat(ev.provider, await calApi(ev.provider, 'GET', calRawId(ev.seriesId))); } catch (e) { /* can still pick a new one */ }
+    if (calUi.form !== f || f.saving) return;
+    sel.disabled = false;
+    if (cur) { f.series = cur; calFormSetRepeat(cur.repeat, cur.until); calFormKeepOption(''); }
+    else calFormKeepOption('Repeats (keep as is)');
+    calFormRepeatUi();
   }
   // The day buttons under "On certain days". Until one is tapped, the pick
   // follows the event's own date.
   function calFormDaysUi(){
     var f = calUi.form, sel = $('cpCalFormRepeat'), date = $('cpCalFormDate').value;
     if (!f) return;
-    var on = sel.value === 'days' && !sel.hidden;
+    var on = sel.value === 'days';
     $('cpCalFormDays').hidden = !on;
     if (on && !f.daysTouched && date) f.days = [parseLocalDate(date).getDay()];
     $('cpCalFormDays').querySelectorAll('[data-cal-formday]').forEach(function(b){
       b.setAttribute('aria-pressed', f.days.indexOf(+b.getAttribute('data-cal-formday')) >= 0 ? 'true' : 'false');
     });
-    var first = date && !sel.hidden ? calRepeatFirstDate(calFormRepeatValue(), date) : date;
+    if (f.series) {
+      $('cpCalFormEditNote').textContent = !calFormSeriesChanged() ? 'Changes apply to this one only, unless you change the repeat.'
+        : sel.value ? 'Changes apply from this one on. Earlier ones stay as they are.' : 'This will be the last one. Earlier ones stay as they are.';
+    }
+    var first = date && (!f.series || calFormSeriesChanged()) ? calRepeatFirstDate(calFormRepeatValue(), date) : date;
     var hint = $('cpCalFormDaysHint');
     hint.hidden = first === date;
     hint.textContent = first === date ? '' : 'Starts ' + parseLocalDate(first).toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' });
@@ -11144,11 +11293,7 @@
     $('cpCalFormLocation').value = v.location || '';
     $('cpCalFormJoin').value = v.link || '';
     $('cpCalFormNotes').value = v.notes || '';
-    var picked = /^days:/.test(v.repeat || '');
-    calUi.form.days = picked ? calRepeatDays(v.repeat) : [];
-    calUi.form.daysTouched = picked;
-    $('cpCalFormRepeat').value = picked ? 'days' : v.repeat || '';
-    $('cpCalFormUntil').value = v.until || '';
+    calFormSetRepeat(v.repeat, v.until);
     $('cpCalFormSave').disabled = false;
     calFormError('');
     calRenderFormChips();
@@ -11173,18 +11318,19 @@
     calFormFill({ date:calDateKey(day), start:calHHMM(h), end:calHHMM(Math.min(h + 1, 23.75)) });
   }
 
-  // Add mode offers the calendar choice. A repeating series' occurrence
-  // can't change its repeat (only that one occurrence is edited), an
+  // Add mode offers the calendar choice. On a repeating series, a new repeat
+  // applies from that occurrence on; other edits are that one's only. An
   // all-day event has no times, and a Meet / Teams link is the calendar's.
   function calFormMode(m){
     $('cpCalFormProvidersField').hidden = m.editing;
     $('cpCalFormStartField').hidden = m.allDay;
     $('cpCalFormEndField').hidden = m.allDay;
     $('cpCalFormRepeatRow').hidden = m.allDay;
-    $('cpCalFormRepeat').hidden = m.series;
-    var note = $('cpCalFormEditNote');
-    note.textContent = m.series ? 'Repeating · changes apply to this one only' : '';
-    note.hidden = !m.series;
+    var sel = $('cpCalFormRepeat');
+    sel.disabled = false;
+    sel.querySelector('option[value=""]').textContent = m.series ? 'Stop after this one' : 'Repeat';
+    calFormKeepOption(m.series ? 'Repeats (keep as is)' : '');
+    $('cpCalFormEditNote').hidden = !m.series;
     var join = $('cpCalFormJoin');
     join.readOnly = m.conference;
     join.title = m.conference ? 'This video link comes from the calendar app itself.' : '';
@@ -11198,7 +11344,10 @@
       return;
     }
     var link = calSafeUrl(ev.joinUrl);
+    var series = !!ev.seriesId && !ev.allDay;
+    var rep = series ? ev.seriesEdit || { repeat:'keep', until:'' } : { repeat:ev.repeat, until:ev.until };
     calUi.form = { provider:ev.provider, core:ev.core || null, coreTouched:true, saving:false, editId:id,
+      series: series ? { repeat:'keep', until:'' } : null,
       orig:{ title:ev.title, joinUrl:link, joinSource:ev.joinSource || (link ? 'location' : ''), location:ev.location || '', notes:ev.notes || '',
         allDay:ev.allDay, days:Math.max(1, calDayDiff(ev.end, ev.start)) } };
     calFormMode({ editing:true, allDay:ev.allDay, series:!!ev.seriesId, conference:ev.joinSource === 'conference' });
@@ -11214,8 +11363,10 @@
       date: calDateKey(ev.start),
       start: calHHMM(ev.start.getHours() + ev.start.getMinutes() / 60),
       end: calHHMM(ev.end.getHours() + ev.end.getMinutes() / 60),
-      location: ev.location, link: link, notes: ev.notes, repeat: ev.repeat, until: ev.until
+      location: ev.location, link: link, notes: ev.notes, repeat: rep.repeat, until: rep.until
     });
+    // Queued edits have no live calendar to read the current repeat from.
+    if (series && !calQueued(ev.provider) && !calIsPending(ev)) calFormLoadSeries(calUi.form, ev);
   }
 
   async function calSaveEdit(){
@@ -11239,12 +11390,21 @@
     var locVal = $('cpCalFormLocation').value.trim(), notesVal = $('cpCalFormNotes').value.trim();
     var repeat = !ev.seriesId && !o.allDay ? calFormRepeatValue() : '';
     var until = repeat ? $('cpCalFormUntil').value : '';
-    if (repeat === 'days:') return calFormError('Pick at least one day to repeat on.');
-    if (repeat) {
-      date = calRepeatFirstDate(repeat, date);
+    // A series' new repeat; null leaves it alone.
+    var series = null;
+    if (f.series) {
+      var sv = calFormRepeatValue(), su = sv && sv !== 'keep' ? $('cpCalFormUntil').value : '';
+      if (sv !== f.series.repeat || su !== f.series.until) series = { repeat:sv, until:su };
+      if (series && su && su < calDateKey(ev.start)) return calFormError('The repeat end date needs to be on or after this event.');
+    }
+    var pattern = repeat || (calFormSeriesChanged() ? series.repeat : '');
+    if (pattern === 'days:') return calFormError('Pick at least one day to repeat on.');
+    if (pattern) {
+      date = calRepeatFirstDate(pattern, date);
       start = new Date(date + 'T' + st); end = new Date(date + 'T' + en);
     }
-    if (until && until < date) return calFormError('The repeat end date needs to be on or after the first event.');
+    var lastDay = until || (series && series.until);
+    if (lastDay && lastDay < date) return calFormError('The repeat end date needs to be on or after the first event.');
     var queue = calQueued(ev.provider) || calIsPending(ev);
     if (!queue && !calCanWrite(ev.provider)) {
       return calFormError('Reconnect ' + calProviderName(ev.provider) + ' first — the portal needs permission to change your calendar.');
@@ -11275,10 +11435,24 @@
           if (location !== undefined) payload.location = location;
           if (description !== undefined) { payload.description = description; delete payload.joinUrl; }
           if (repeat) { payload.repeat = repeat; payload.until = until; }
+          if (series) payload.series = series; else delete payload.series;
           if (ev.moveOp) await calUpdateOp(ev.moveOp, payload);
           else await calQueueOp(clientId, ev.provider, 'move', ev.id, payload);
           if (coreChanged) calSetCore(id, core || 'none');
         }
+      } else if (series) {
+        var ids = await calProviderSetSeries(ev.provider, id, changes, series.repeat, series.until);
+        calCopySeriesMeta(clientId, ids);
+        if (coreChanged) {
+          if (ids.newId === ids.oldId) calSetCore(id, core || 'none');
+          else calSaveMeta(clientId, ids.newId, { core:core || 'none' });
+        }
+        try { await calRefetch(ev.provider); }
+        catch (e) { calSetStatus('Saved. Reload the page to see the new repeat.'); }
+        if (viewingClientId !== clientId) return;
+        var next = calState[ev.provider].events.filter(function(x){ return x.id === id || (x.seriesId === ids.newId && x.start >= start); })[0];
+        if (next) selId = next.id;
+        calSaveSnapshot(clientId, ev.provider);
       } else {
         var raw = calState[ev.provider].events.filter(function(x){ return x.id === id; })[0];
         var updated = await calProviderUpdate(ev.provider, id, changes);
