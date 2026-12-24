@@ -5,6 +5,7 @@
 //     A plan is one day of eating, shaped as meal-plans.js saves it; text split
 //     into days ("Monday", "Day 2", "Rest day") gives one plan per day.
 //     title, goal and targets are null when the text doesn't say.
+//   CCMealPaste.read(line) → { name, v:{ kcal, p, c, f }, any } for one food or meal
 //     foods: how many were read. blank: how many of those have no numbers.
 //
 // Numbers beside foods are read by CCFoodLog.pairs (food-log/food-log.js).
@@ -233,5 +234,5 @@
     }) };
   }
 
-  root.CCMealPaste = { parse: parse, isBlank: isBlank };
+  root.CCMealPaste = { parse: parse, isBlank: isBlank, read: function(line){ return read(String(line || '')); } };
 })(typeof window !== 'undefined' ? window : globalThis);

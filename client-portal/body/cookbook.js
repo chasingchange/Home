@@ -116,17 +116,20 @@
   async function saveNow(){
     clearTimeout(st.timer); st.timer = null;
     st.saving = true;
+    var ok = true;
     try {
       await Store.save(sb, st.clientId, st.title, st.sections);
       status('Saved.');
       setTimeout(function(){ if ($('cbStatus').textContent === 'Saved.') status(''); }, 2000);
     } catch (e) {
+      ok = false;
       status(/sections/.test(e.message || '') ? 'Couldn’t save: run scripts/client_cookbook_sections.sql in Supabase.'
         : /row-level security|permission/i.test(e.message || '') ? 'Couldn’t save: editing the Cook Book needs scripts/notion_client_import.sql re-run in Supabase.'
         : 'Couldn’t save: ' + e.message, true);
     }
     st.saving = false;
     if (window.CCMealPlans && window.CCMealPlans.cookbookChanged) window.CCMealPlans.cookbookChanged();
+    return ok;
   }
   window.addEventListener('beforeunload', function(e){ if (st.timer) { saveNow(); e.preventDefault(); e.returnValue = ''; } });
 
@@ -166,7 +169,7 @@
     if (!st.sections.length) {
       h += '<div class="cb-empty-state"><p>' + (st.isCoach
         ? 'No Cook Book yet. Add their go-to meals, import it from their Notion dashboard, or pull recipes from the Meal Prep Matrix.'
-        : 'No Cook Book yet. Add the meals you make most: breakfasts, lunches, a travel-day order, an emergency meal… Type your own, or pick from the Meal Prep Matrix.') + '</p>'
+        : 'No Cook Book yet. Add the meals you make most: breakfasts, lunches, a travel-day order, an emergency meal… Type your own, paste a list, import a CSV or Excel file, or pick from the Meal Prep Matrix.') + '</p>'
         + '<div class="cb-starters">' + ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Travel Day', 'Emergency Meal'].map(function(n){
             return '<button type="button" class="mp-mini" data-starter="' + esc(n) + '">+ ' + esc(n) + '</button>';
           }).join('') + '</div></div>';
@@ -199,7 +202,7 @@
     }
     box.innerHTML = h;
     $('cbImport').hidden = !(st.isCoach && !st.sections.length);
-    $('cbSheet').hidden = !st.isCoach;
+    $('cbSheet').hidden = $('cbPaste').hidden = false;
     $('cbAdd').hidden = false;
   }
 
@@ -500,7 +503,7 @@
     }
   }
 
-  // ── Imports (coach): Notion, and a spreadsheet ──
+  // ── Imports: Notion (coach), and a spreadsheet (client or coach) ──
   async function call(body){
     var r = await sb.functions.invoke('notion-client-import', { body: body });
     if (r.error) {
@@ -568,11 +571,34 @@
     if (match && !recipe.length) { m.mpm = match.key; ['kcal','p','c','f'].forEach(function(k){ if (m[k] == null) m[k] = num(match[k]); }); }
     return m;
   }
+  // Pasted text → the same rows a file gives (list-paste.js; macros by meal-paste.js).
+  function parsePaste(text){
+    var secs = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert', 'Pre-workout', 'Post-workout', 'Travel Day', 'Emergency Meal', 'Date Night'];
+    var own = st.sections.map(function(s){ return s.name; });
+    return window.CCListPaste.parse(text, {
+      title:'name', group:'category', anyGroup:true,
+      fields: SHEET_FIELDS.map(function(f){
+        return Object.assign({ type: /^(ingredients|steps|notes)$/.test(f.key) ? 'long' : f.key === 'link' ? 'url' : f.key === 'category' ? 'select' : 'text' }, f, f.key === 'category' ? { options: own.concat(secs) } : null);
+      }),
+      read: function(line){
+        var r = window.CCMealPaste.read(line), v = {};
+        [['kcal','calories'],['p','protein'],['c','carbs'],['f','fat']].forEach(function(k){ if (r.v[k[0]] != null) v[k[1]] = String(r.v[k[0]]); });
+        return { name: r.any && /^(?:macros?|per serving|nutrition|total)?$/i.test(r.name) ? '' : r.name, values: v };
+      }
+    });
+  }
+  function pasteLine(r){
+    return [r.name, [r.category, r.calories && r.calories + ' kcal', r.protein && r.protein + 'P', r.carbs && r.carbs + 'C', r.fat && r.fat + 'F',
+      r.ingredients && sheetList(r.ingredients).length + ' ingredients', r.steps && 'Instructions', r.notes && 'Notes', r.link && 'Link'].filter(Boolean).join(' · ')];
+  }
   async function importSheet(file, mode, say){
-    var res = window.CCSheet.records(await window.CCSheet.read(file), SHEET_FIELDS);
+    return importMeals(window.CCSheet.records(await window.CCSheet.read(file), SHEET_FIELDS), file.name, mode, say);
+  }
+  async function importMeals(res, source, mode, say){
     if (res.matched.indexOf('name') === -1) throw new Error('Couldn’t find a “Meal” column. Name the first row’s columns like the template.');
     var rows = res.records.filter(function(r){ return r.name; });
-    if (!rows.length) throw new Error('No meals in that file.');
+    if (!rows.length) throw new Error('No meals in ' + source + '.');
+    var before = JSON.parse(JSON.stringify(st.sections));
     if (mode === 'replace') st.sections = [];
     rows.forEach(function(r){
       var cat = String(r.category || '').trim() || 'My meals';
@@ -582,9 +608,12 @@
     });
     say('Saving ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + '…');
     st.converted = false;
-    await saveNow();
+    if (!await saveNow()) {   // the reason is in the status line; put the Cook Book back
+      st.sections = before; paint();
+      throw new Error('That didn’t save, so nothing was changed. Try again in a bit.');
+    }
     paint();
-    status((mode === 'replace' ? 'Replaced the Cook Book with ' : 'Added ') + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' from ' + file.name + '.');
+    status((mode === 'replace' ? 'Replaced the Cook Book with ' : 'Added ') + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' from ' + source + '.');
   }
 
   // ── Loading ──
@@ -657,6 +686,19 @@
         hint:'One row per meal, with a row of column names on top. Only Meal is required. Category (Breakfast, Travel Day…) becomes a section; ingredients and steps can be split with ; or new lines.',
         fields:SHEET_FIELDS, modes: allMeals().length > 0, addNote:'meals go under the matching section',
         template:{ name:'cookbook-template.csv', rows:SHEET_TEMPLATE }, onFile:importSheet
+      });
+    });
+    $('cbPaste').addEventListener('click', function(){
+      if (!window.CCSheet || !window.CCListPaste) { status('The paste reader didn’t load. Refresh the page.', true); return; }
+      window.CCSheet.panel($('cbPaste'), {
+        title:'Paste into your Cook Book',
+        hint:'Paste meals or whole recipes from anywhere. Headings like “Breakfast” become sections, and calories, macros, ingredients and steps are picked out for you.',
+        modes: allMeals().length > 0, addNote:'meals go under the matching section',
+        paste:{
+          placeholder:'Breakfast\nOvernight oats, 365 cal, 34P / 43C / 7F\nIngredients:\n- 1/2 cup oats\n- 1 scoop protein powder\nSteps:\n1. Mix in a jar\n2. Chill overnight',
+          noun:['meal','meals'], parse:parsePaste, line:pasteLine,
+          onRecords:function(res, mode, say){ return importMeals(res, 'your list', mode, say); }
+        }
       });
     });
     $('cbClose').addEventListener('click', closeSheet);

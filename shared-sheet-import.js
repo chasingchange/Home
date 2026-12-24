@@ -15,6 +15,9 @@
 //   CCSheet.panel(anchorBtn, opts)  → the Import card under a button:
 //       opts: { title, hint, fields, template:{ name, rows }, modes?:bool,
 //               onFile(file, mode) → Promise }   mode is 'add' or 'replace'
+//       or, for a "Paste a list" card (client-portal/list-paste.js), in place of
+//       the file: paste:{ placeholder, noun:[one, many], parse(text) → { records, matched },
+//               line(record) → [name, details], onRecords(result, mode, say) → Promise }
 //
 // Excel files need SheetJS, loaded from cdnjs the first time one is picked.
 (function () {
@@ -215,6 +218,12 @@
     + '.ccs-btn:focus-visible{outline:2px solid #2a9df0;outline-offset:2px;}'
     + '.ccs-btn[disabled]{opacity:.55;cursor:default;}'
     + '.ccs-link{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:#1a6fa8;text-decoration:underline;text-underline-offset:2px;}'
+    + '.ccs-pop--paste{width:440px;}'
+    + '.ccs-pop textarea{display:block;width:100%;box-sizing:border-box;height:150px;margin:0 0 10px;padding:10px 12px;border:1px solid rgba(7,31,53,.18);border-radius:10px;background:#fff;color:#071f35;font:inherit;font-size:16px;line-height:1.45;resize:vertical;}'
+    + '.ccs-pop textarea:focus{outline:none;border-color:#2a9df0;}'
+    + '.ccs-prev{list-style:none;margin:0 0 12px;padding:0;max-height:180px;overflow-y:auto;font-size:13px;line-height:1.4;}'
+    + '.ccs-prev li{padding:6px 2px;border-top:1px solid rgba(7,31,53,.08);overflow-wrap:anywhere;}'
+    + '.ccs-prev small{display:block;font-size:12px;color:rgba(7,31,53,.6);}'
     + '.ccs-msg{margin:10px 0 0 !important;font-size:13px !important;}'
     + '.ccs-msg.is-error{color:#c0392b !important;}';
   function addCss() {
@@ -233,17 +242,20 @@
     if (closeOpen) { var was = closeOpen.anchor === anchor; closeOpen(); if (was) return; }
     addCss();
     var box = document.createElement('div');
-    box.className = 'ccs-pop';
+    var paste = opts.paste || null;
+    box.className = 'ccs-pop' + (paste ? ' ccs-pop--paste' : '');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', opts.title || 'Import');
     var cols = (opts.fields || []).filter(function (f) { return !f.hidden; });
     box.innerHTML = '<h3>' + esc(opts.title || 'Import from a spreadsheet') + '</h3>'
       + '<p>' + esc(opts.hint || 'Pick a CSV or Excel file. The first row should name the columns.') + '</p>'
       + (cols.length ? '<p class="ccs-cols">Columns: ' + cols.map(function (f) { return '<b>' + esc(f.label || f.key) + '</b>'; }).join(', ') + '</p>' : '')
+      + (paste ? '<textarea spellcheck="false" aria-label="' + esc(opts.title || 'Paste a list') + '" placeholder="' + esc(paste.placeholder || '') + '"></textarea><ul class="ccs-prev" aria-live="polite" hidden></ul>' : '')
       + (opts.modes ? '<div class="ccs-modes" role="radiogroup">'
         + '<label><input type="radio" name="ccsMode" value="add" checked /><span>Add to what’s there' + (opts.addNote ? ' <small style="color:rgba(7,31,53,.55)">(' + esc(opts.addNote) + ')</small>' : '') + '</span></label>'
-        + '<label><input type="radio" name="ccsMode" value="replace" /><span>Replace everything with the file</span></label></div>' : '')
-      + '<div class="ccs-row"><button type="button" class="ccs-btn ccs-btn--primary" data-ccs-pick>Choose file…</button>'
+        + '<label><input type="radio" name="ccsMode" value="replace" /><span>Replace everything with ' + (paste ? 'this list' : 'the file') + '</span></label></div>' : '')
+      + '<div class="ccs-row"><button type="button" class="ccs-btn ccs-btn--primary" data-ccs-pick' + (paste ? ' disabled>Add' : '>Choose file…') + '</button>'
+      + (paste ? '<button type="button" class="ccs-link" data-ccs-cancel>Cancel</button>' : '')
       + (opts.template ? '<button type="button" class="ccs-link" data-ccs-template>Download a template</button>' : '')
       + '</div><p class="ccs-msg" role="status"></p>'
       + '<input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden />';
@@ -257,19 +269,46 @@
       box.style.left = Math.max(8, left) + window.scrollX + 'px';
       box.style.top = r.bottom + 6 + window.scrollY + 'px';
     }
-    function onDoc(e) { if (!box.contains(e.target) && !anchor.contains(e.target)) close(); }
-    function onKey(e) { if (e.key === 'Escape') { close(); anchor.focus(); } }
+    // A half-typed paste isn't thrown away by a stray tap or the phone keyboard opening.
+    function typed() { return paste && ta.value.trim(); }
+    function onResize() { if (paste) place(); else close(); }
+    function onDoc(e) { if (!typed() && !box.contains(e.target) && !anchor.contains(e.target)) close(); }
+    function onKey(e) { if (e.key === 'Escape' && !(typed() && !confirm('Close without adding what you pasted?'))) { close(); anchor.focus(); } }
     function close() {
       document.removeEventListener('mousedown', onDoc, true);
       document.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
       box.remove();
       closeOpen = null;
     }
     close.anchor = anchor;
     closeOpen = close;
 
-    pickBtn.addEventListener('click', function () { input.value = ''; input.click(); });
+    var ta = box.querySelector('textarea'), prev = box.querySelector('.ccs-prev'), parsed = null;
+    if (paste) {
+      var noun = paste.noun || ['item', 'items'];
+      ta.addEventListener('input', function () {
+        parsed = paste.parse(ta.value);
+        var n = parsed.records.length;
+        prev.hidden = !n;
+        prev.innerHTML = parsed.records.map(function (r) {
+          var l = paste.line(r);
+          return '<li>' + esc(l[0]) + (l[1] ? '<small>' + esc(l[1]) + '</small>' : '') + '</li>';
+        }).join('');
+        pickBtn.disabled = !n;
+        pickBtn.textContent = n ? 'Add ' + n + ' ' + noun[n === 1 ? 0 : 1] : 'Add';
+        say(ta.value.trim() && !n ? 'Couldn’t find any ' + noun[1] + ' in that. Try one per line.' : '');
+      });
+      box.querySelector('[data-ccs-cancel]').addEventListener('click', function () { close(); anchor.focus(); });
+      pickBtn.addEventListener('click', async function () {
+        if (!parsed || !parsed.records.length) return;
+        var m = box.querySelector('input[name=ccsMode]:checked'), mode = m ? m.value : 'add';
+        if (mode === 'replace' && !confirm('Replace everything with this list? What’s there now will be removed.')) return;
+        pickBtn.disabled = ta.disabled = true;
+        try { await paste.onRecords(parsed, mode, say); close(); return; } catch (e) { say(e.message || String(e), true); }
+        pickBtn.disabled = ta.disabled = false;
+      });
+    } else pickBtn.addEventListener('click', function () { input.value = ''; input.click(); });
     var tpl = box.querySelector('[data-ccs-template]');
     if (tpl) tpl.addEventListener('click', function () { download(opts.template.name, csv(opts.template.rows)); });
     input.addEventListener('change', async function () {
@@ -287,9 +326,9 @@
     });
     document.addEventListener('mousedown', onDoc, true);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', onResize);
     place();
-    pickBtn.focus();
+    (paste ? ta : pickBtn).focus();
     return close;
   }
 

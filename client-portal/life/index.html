@@ -51,7 +51,9 @@
     <script src="../../shared-supabase-config.js"></script>
     <script src="../../shared-last-active.js?v=20261204a"></script>
     <script src="../core-page.js"></script>
-    <script src="../core-lists.js?v=20261217c"></script>
+    <script src="../../shared-sheet-import.js?v=20261223a"></script>
+    <script src="../list-paste.js?v=20261223a"></script>
+    <script src="../core-lists.js?v=20261223a"></script>
     <script>
     (async function(){
       // Life: Relationships (Circle of Influence, Companion Chart),
@@ -84,6 +86,15 @@
           { key:'all', label:'All' },
           { key:'due', label:'Overdue for a hang', sort:function(a, b){ return String(a.last_hang || '0').localeCompare(String(b.last_hang || '0')); } }
         ],
+        importable:{
+          hint:'One row per person, with a row of column names on top. Only Name is required. Split more than one relationship or activity with commas.',
+          examples:[['Jordan','Friend, Mentor','Lifting, church','Austin','2026-01-05']]
+        },
+        pasteable:{
+          hint:'One person per line. Add details after the name, split with commas.',
+          placeholder:'Jordan, Friend, lifting\nSam, Family, Where: Austin',
+          noun:['person','people'], group:'types', values:true, rest:'tags'
+        },
         addLabel:'Add a person',
         empty:'No one here yet. Add the people you spend the most time with. ' + who
       }, ctx));
@@ -108,6 +119,15 @@
             return t(b) - t(a);
           } }
         ],
+        importable:{
+          hint:'One row per person, with a row of column names on top. Only Name is required. Name your criteria here first, then use the same names in your file. Scores are 0–10; Total is added up for you.',
+          examples:[['Jordan','8','7','9','6','8']]
+        },
+        pasteable:{
+          hint:'One person per line, with their scores in the same order as your criteria.',
+          placeholder:'Jordan 8 7 9 6 8\nSam 6 9 7 8 7',
+          noun:['person','people'], numbers:['c1','c2','c3','c4','c5']
+        },
         addLabel:'Add a person',
         foot:'Click a column name to rename it (“Faith”, “Ambition”, “Humor”…). Total adds up all five.',
         empty:'No one scored yet. Name your five criteria, then add the people you’re considering. ' + who
@@ -142,6 +162,16 @@
           { key:'all', label:'All' }
         ],
         defaults:function(){ return { status:'Considering' }; },
+        importable:{
+          hint:'One row per place, with a row of column names on top. Only Neighborhood (or Listing link) is required. Status: ' + STATUSES.join(', ') + '. Requirements and Dealbreaker: yes / no.',
+          matchBy:['name','address'], addNote:'places with the same link, or the same neighborhood and address, are updated',
+          examples:[['East Side','Considering','Austin','100 Example St','1850','1','1','15','2026-03-01','yes','no','yes','no','https://www.example.com/listing','Quiet street, close to the gym']]
+        },
+        pasteable:{
+          hint:'One place per line, or a name with its details underneath, like “Monthly cost: 1850”.',
+          placeholder:'East Side\nCity: Austin\nMonthly cost: 1850\nBeds: 1\n\nDowntown, $2,100, Toured',
+          noun:['place','places'], values:true, rest:'notes'
+        },
         addLabel:'Add a place',
         empty:'No places yet. Add the neighborhoods or listings you’re weighing. ' + who
       }, ctx));
@@ -160,6 +190,15 @@
           { key:'todo', label:'To try', filter:function(d){ return !d.done; }, empty:'You’ve done everything on your list. Add something new.' },
           { key:'all', label:'All' }
         ],
+        importable:{
+          hint:'One row per place or activity, with a row of column names on top. Only What is required. Type: Activity or Location. With: Self, Dates, Friends, Family, split with commas. Done: yes / no.',
+          examples:[['Pottery class','Activity','Self, Friends','no'],['Barton Springs','Location','Friends','yes']]
+        },
+        pasteable:{
+          hint:'One place or activity per line. Headings like “Activities” or “Locations” set the type.',
+          placeholder:'Activities\nPottery class - Friends\nSunset hike\n\nLocations\nBarton Springs',
+          noun:['experience','experiences'], group:'type', done:'done'
+        },
         addLabel:'Add an experience',
         empty:'Nothing here yet. Add places and activities that restore you. ' + who
       }, ctx));

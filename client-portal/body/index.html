@@ -773,6 +773,7 @@
             <a class="rt-btn" data-matrix-link href="../../meal-prep-matrix/">Browse Meal Prep Matrix</a>
             <button type="button" class="rt-btn" id="cbImport" hidden>Import from Notion</button>
             <button type="button" class="rt-btn" id="cbSheet" hidden>Import CSV / Excel</button>
+            <button type="button" class="rt-btn" id="cbPaste" hidden>Paste a list</button>
             <button type="button" class="rt-btn rt-btn--primary" id="cbAdd" hidden>+ Add a meal</button>
           </div>
         </div>
@@ -1262,9 +1263,9 @@
     <script src="../../meal-prep-matrix/recipes.js?v=20261217a"></script>
     <script src="../../meal-prep-matrix/mpm-store.js?v=20261223a"></script>
     <script src="../../meal-prep-matrix/cookbook-store.js?v=20261223a"></script>
-    <script src="meal-paste.js?v=20261223a"></script>
+    <script src="meal-paste.js?v=20261223b"></script>
     <script src="meal-plans.js?v=20261223a"></script>
-    <script src="cookbook.js?v=20261223a"></script>
+    <script src="cookbook.js?v=20261223b"></script>
     <script src="meal-helper.js?v=20261205b"></script>
     <script>
     (function(){
@@ -1277,8 +1278,9 @@
       document.querySelectorAll('[data-matrix-link]').forEach(function(a){ a.href = '../../meal-prep-matrix/?client=' + encodeURIComponent(c); });
     })();
     </script>
-    <script src="../../shared-sheet-import.js?v=20261217a"></script>
-    <script src="../core-lists.js?v=20261217c"></script>
+    <script src="../../shared-sheet-import.js?v=20261223a"></script>
+    <script src="../list-paste.js?v=20261223a"></script>
+    <script src="../core-lists.js?v=20261223a"></script>
     <script src="../../shared-race-log.js?v=20261223a"></script>
     <script src="../../shared-race-calendar.js?v=20261214a"></script>
     <script src="../../strong-analysis/strong.js?v=20261213a"></script>
@@ -1880,7 +1882,7 @@
           { key:'category', label:'Category', type:'select', options:CATS, colors:COLORS, addable:true, editChoices:true, filterable:true, w:'minmax(0,1.2fr)', aliases:['Type','Group','Aisle','Section','Kind'] },
           { key:'cadence', label:'Cadence', type:'select', options:['Weekly','Monthly'], colors:CADENCE_COLORS, addable:true, editChoices:true, filterable:true, w:'minmax(0,1fr)', aliases:['Frequency','How often','Buy'] }
         ],
-        // Coach: "Import CSV / Excel" (shared-sheet-import.js).
+        // "Import CSV / Excel", for the client and the coach (shared-sheet-import.js).
         importable:{
           hint:'Pick a CSV or Excel file with a row of column names on top. Only Item (or Link) is required; an Item that’s just a link gets a name made from it, and the link is kept. Category: ' + CATS.join(', ') + ', or your own. Cadence: Weekly, Monthly, or your own. Have: yes / no.',
           template:[
@@ -1891,6 +1893,11 @@
             ['Hot sauce','','Condiment/Topping','Monthly','yes'],
             ['Creatine','https://www.example.com/creatine-monohydrate','Supplement','Monthly','yes']
           ]
+        },
+        pasteable:{
+          hint:'Paste a list from Notes, a text or anywhere else, one item per line or split with commas. Headings like “Snacks” set the category; add “weekly” or “monthly” after an item if you like.',
+          placeholder:'Meal Prep\nChicken breast - weekly\nRice\n\nSnacks: Greek yogurt, bananas, almonds',
+          noun:['item','items'], group:'category', anyGroup:true, items:true, done:'have'
         },
         actions:[{
           label:'Uncheck all',
@@ -1903,7 +1910,7 @@
           }
         }],
         addLabel:'Add an item',
-        empty: ctx.isCoach ? 'No grocery list yet. Import it from their Notion dashboard, or add items here.' : 'No grocery list yet. Add the foods you buy most — your coach will help you tune it.'
+        empty: ctx.isCoach ? 'No grocery list yet. Import it from their Notion dashboard, or add items here.' : 'No grocery list yet. Add the foods you buy most, paste a list, or import a CSV or Excel file. Your coach will help you tune it.'
       }, ctx);
       if (ctx.isCoach) {
         var tools = document.querySelector('#grSection .cl-tools');
