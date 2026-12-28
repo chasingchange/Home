@@ -3622,13 +3622,15 @@
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setPortalMenuOpen(false); });
 
   // Touch screens: the cover photo's Reposition/Change/Remove buttons show only
-  // after the photo is tapped, and hide again on a tap anywhere else.
+  // after the photo is tapped, and hide again on a tap anywhere else. The tap
+  // also opens the board full screen (openVisionFull), so taps inside that
+  // viewer don't count: the buttons are there once it's closed.
   document.addEventListener('click', function(e){
     if (!e.target.closest('#cpPortalTabs')) setPortalMenuOpen(false);
     var band = $('cpVisionBand');
-    if (e.target.closest('#cpVisionControls')) return;
+    if (e.target.closest('#cpVisionControls, .cc-viewer')) return;
     var onPhoto = !!e.target.closest('#cpVisionFrame') && band.classList.contains('has-image') && !band.classList.contains('is-repositioning');
-    band.classList.toggle('show-controls', onPhoto && !band.classList.contains('show-controls'));
+    band.classList.toggle('show-controls', onPhoto);
   });
 
   $('cpPortalTabs').addEventListener('click', function(e){
@@ -12272,6 +12274,17 @@
     band.classList.toggle('is-repositioning', editing);
     if (editing || !url) band.classList.remove('show-controls');
     band.classList.toggle('has-image', !!url);
+    // The photo is a button that opens the whole board full screen, except
+    // while it's being dragged into place.
+    if (url && !editing) {
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-label', 'Vision board, open full screen');
+    } else {
+      img.removeAttribute('tabindex');
+      img.removeAttribute('role');
+      img.removeAttribute('aria-label');
+    }
     $('cpVisionHint').hidden = !editing;
     $('cpVisionEmptyBtn').hidden = !(isOwner && !url);
     $('cpVisionEmptyBtn').querySelector('.cp-vision-empty-text').textContent = isCoachUser
@@ -12328,6 +12341,18 @@
     visionEdit = { x: parsed.x, y: parsed.y, z: parsed.z };
     renderVisionBand();
   }
+
+  // Clicking the banner shows the whole, uncropped board over the page.
+  function openVisionFull(){
+    if (visionEdit || !portalData || !portalData.visionBoardUrl || !window.CCFileViewer) return;
+    window.CCFileViewer.show('Vision board', 'img', parseVisionUrl(portalData.visionBoardUrl).src);
+  }
+  $('cpVisionImg').addEventListener('click', openVisionFull);
+  $('cpVisionImg').addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    openVisionFull();
+  });
 
   $('cpVisionRepositionBtn').addEventListener('click', startVisionReposition);
   $('cpVisionCancelPosBtn').addEventListener('click', function(){
