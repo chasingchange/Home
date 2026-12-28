@@ -103,8 +103,195 @@ const NORMALIZED_EXERCISE_MATRIX = [
   { "Exercise": "Hanging Knee Raise", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Hip flexors", "Movement Type": "compound", "Pattern / Angle": "hanging · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
   { "Exercise": "Ab Wheel Rollout", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Lats, shoulders", "Movement Type": "compound", "Pattern / Angle": "kneeling · bilateral", "Equipment": "Bodyweight", "Difficulty": "Intermediate" },
   { "Exercise": "Cable Crunch", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques", "Movement Type": "machine", "Pattern / Angle": "kneeling · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
-  { "Exercise": "Machine Crunch", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques", "Movement Type": "machine", "Pattern / Angle": "seated · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" }
+  { "Exercise": "Machine Crunch", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques", "Movement Type": "machine", "Pattern / Angle": "seated · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+
+  // Popular gym-app staples. "Movement Type" is worked out by the rules below.
+  { "Exercise": "Push-Up", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Incline Push-Up", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "incline · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Decline Push-Up", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "decline · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Knee Push-Up", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Chest Dip", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "decline · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Decline Dumbbell Bench Press", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "decline · bilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Dumbbell Floor Press", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Barbell Floor Press", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Incline Dumbbell Fly", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "incline · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Low-to-High Cable Fly", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "incline · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "High-to-Low Cable Fly", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "decline · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Smith Machine Decline Bench Press", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "decline · bilateral", "Equipment": "Smith Machine", "Difficulty": "Novice" },
+  { "Exercise": "Cable Chest Press", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Svend Press", "Primary Muscle": "Chest", "Secondary Muscle(s)": "Triceps, front delts", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Weight Plate", "Difficulty": "Beginner" },
+
+  { "Exercise": "Conventional Deadlift", "Primary Muscle": "Back", "Secondary Muscle(s)": "Glutes, hamstrings, forearms", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Sumo Deadlift", "Primary Muscle": "Back", "Secondary Muscle(s)": "Glutes, quads, adductors", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Trap Bar Deadlift", "Primary Muscle": "Back", "Secondary Muscle(s)": "Quads, glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Rack Pull", "Primary Muscle": "Back", "Secondary Muscle(s)": "Glutes, upper traps, forearms", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Chin-Up", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Wide-Grip Pull-Up", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Bodyweight", "Difficulty": "Intermediate" },
+  { "Exercise": "Assisted Pull-Up Machine", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Close-Grip Lat Pulldown", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Wide-Grip Lat Pulldown", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Reverse-Grip Lat Pulldown", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Inverted Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "horizontal · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Pendlay Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "horizontal · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Underhand Barbell Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "horizontal · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Seal Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "prone · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Chest-Supported Dumbbell Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "incline · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Meadows Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "horizontal · unilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Smith Machine Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "horizontal · bilateral", "Equipment": "Smith Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Single-Arm Cable Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "seated · unilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Kettlebell Row", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "horizontal · unilateral", "Equipment": "Kettlebell", "Difficulty": "Beginner" },
+  { "Exercise": "Band Pulldown", "Primary Muscle": "Back", "Secondary Muscle(s)": "Biceps, rear delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Band", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Pullover", "Primary Muscle": "Back", "Secondary Muscle(s)": "Chest, triceps", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Barbell Shrug", "Primary Muscle": "Back", "Secondary Muscle(s)": "Upper traps, forearms", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Barbell", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Shrug", "Primary Muscle": "Back", "Secondary Muscle(s)": "Upper traps, forearms", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Back Extension", "Primary Muscle": "Back", "Secondary Muscle(s)": "Glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+
+  { "Exercise": "Seated Barbell Overhead Press", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, upper chest", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Push Press", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, quads", "Movement Type": "", "Pattern / Angle": "overhead · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Standing Dumbbell Shoulder Press", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, upper chest", "Movement Type": "", "Pattern / Angle": "overhead · bilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Landmine Press", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, upper chest", "Movement Type": "", "Pattern / Angle": "incline · unilateral", "Equipment": "Barbell", "Difficulty": "Beginner" },
+  { "Exercise": "Kettlebell Overhead Press", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, upper chest", "Movement Type": "", "Pattern / Angle": "overhead · unilateral", "Equipment": "Kettlebell", "Difficulty": "Novice" },
+  { "Exercise": "Pike Push-Up", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, upper chest", "Movement Type": "", "Pattern / Angle": "overhead · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Handstand Push-Up", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Triceps, upper chest", "Movement Type": "", "Pattern / Angle": "overhead · bilateral", "Equipment": "Bodyweight", "Difficulty": "Athlete" },
+  { "Exercise": "Cable Front Raise", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper chest", "Movement Type": "", "Pattern / Angle": "front · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Plate Front Raise", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper chest", "Movement Type": "", "Pattern / Angle": "front · bilateral", "Equipment": "Weight Plate", "Difficulty": "Beginner" },
+  { "Exercise": "Band Lateral Raise", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper traps", "Movement Type": "", "Pattern / Angle": "lateral · bilateral", "Equipment": "Band", "Difficulty": "Beginner" },
+  { "Exercise": "Face Pull", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper back", "Movement Type": "", "Pattern / Angle": "rear · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Band Pull-Apart", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper back", "Movement Type": "", "Pattern / Angle": "rear · bilateral", "Equipment": "Band", "Difficulty": "Beginner" },
+  { "Exercise": "Barbell Upright Row", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper traps", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Dumbbell Upright Row", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper traps", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Cable Upright Row", "Primary Muscle": "Shoulders", "Secondary Muscle(s)": "Upper traps", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+
+  { "Exercise": "Triceps Dip", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Chest, front delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Bench Dip", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Chest, front delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Assisted Dip Machine", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Chest, front delts", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Diamond Push-Up", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Chest, front delts", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Overhead Dumbbell Triceps Extension", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "overhead · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Lying Dumbbell Triceps Extension", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Triceps Kickback", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Cable Triceps Kickback", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Reverse-Grip Pressdown", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Triceps Extension Machine", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "JM Press", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Chest", "Movement Type": "", "Pattern / Angle": "flat · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Band Pressdown", "Primary Muscle": "Triceps", "Secondary Muscle(s)": "Forearms", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Band", "Difficulty": "Beginner" },
+
+  { "Exercise": "Incline Dumbbell Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "incline · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Barbell Preacher Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Barbell", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Preacher Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "seated · unilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Spider Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "prone · bilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Zottman Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Cross-Body Hammer Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Reverse Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Barbell", "Difficulty": "Beginner" },
+  { "Exercise": "Cable Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Rope Hammer Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Bayesian Cable Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Cable", "Difficulty": "Novice" },
+  { "Exercise": "Biceps Curl Machine", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Band Curl", "Primary Muscle": "Biceps", "Secondary Muscle(s)": "Forearms, brachialis", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Band", "Difficulty": "Beginner" },
+
+  { "Exercise": "Goblet Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Kettlebell Goblet Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Kettlebell", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Box Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Pause Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Overhead Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, shoulders, abs", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Barbell", "Difficulty": "Athlete" },
+  { "Exercise": "Zercher Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Bodyweight Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Pistol Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Bodyweight", "Difficulty": "Athlete" },
+  { "Exercise": "Jump Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, calves", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Smith Machine Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Smith Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Pendulum Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Machine", "Difficulty": "Novice" },
+  { "Exercise": "Belt Squat", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Machine", "Difficulty": "Novice" },
+  { "Exercise": "Single-Leg Press", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, adductors", "Movement Type": "", "Pattern / Angle": "seated · unilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Single-Leg Extension", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Hip flexors", "Movement Type": "", "Pattern / Angle": "seated · unilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Lunge", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Barbell Lunge", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Barbell", "Difficulty": "Novice" },
+  { "Exercise": "Walking Lunge", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Bodyweight Lunge", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Step-Up", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes, hamstrings", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Thruster", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Shoulders, glutes, triceps", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Wall Sit", "Primary Muscle": "Quads", "Secondary Muscle(s)": "Glutes", "Movement Type": "", "Pattern / Angle": "upright · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+
+  { "Exercise": "Single-Leg Romanian Deadlift", "Primary Muscle": "Hamstrings", "Secondary Muscle(s)": "Glutes, lower back", "Movement Type": "", "Pattern / Angle": "hip-hinge · unilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Dumbbell Stiff-Leg Deadlift", "Primary Muscle": "Hamstrings", "Secondary Muscle(s)": "Glutes, lower back", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+  { "Exercise": "Good Morning", "Primary Muscle": "Hamstrings", "Secondary Muscle(s)": "Glutes, lower back", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Barbell", "Difficulty": "Intermediate" },
+  { "Exercise": "Standing Leg Curl", "Primary Muscle": "Hamstrings", "Secondary Muscle(s)": "Calves", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Stability Ball Leg Curl", "Primary Muscle": "Hamstrings", "Secondary Muscle(s)": "Glutes, calves", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Cable Pull-Through", "Primary Muscle": "Hamstrings", "Secondary Muscle(s)": "Glutes, lower back", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+
+  { "Exercise": "Bodyweight Glute Bridge", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Hamstrings, quads", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Single-Leg Glute Bridge", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Hamstrings, quads", "Movement Type": "", "Pattern / Angle": "supine · unilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Hip Thrust Machine", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Hamstrings, quads", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Kettlebell Swing", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Hamstrings, quads", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Kettlebell", "Difficulty": "Novice" },
+  { "Exercise": "Kettlebell Deadlift", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Hamstrings, quads", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Kettlebell", "Difficulty": "Beginner" },
+  { "Exercise": "Curtsy Lunge", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Hamstrings, quads", "Movement Type": "", "Pattern / Angle": "upright · unilateral", "Equipment": "Dumbbell", "Difficulty": "Novice" },
+  { "Exercise": "Cable Hip Abduction", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Tensor fasciae latae", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Band Lateral Walk", "Primary Muscle": "Glutes", "Secondary Muscle(s)": "Tensor fasciae latae", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Band", "Difficulty": "Beginner" },
+
+  { "Exercise": "Standing Barbell Calf Raise", "Primary Muscle": "Calves", "Secondary Muscle(s)": "Soleus", "Movement Type": "", "Pattern / Angle": "standing · bilateral", "Equipment": "Barbell", "Difficulty": "Beginner" },
+  { "Exercise": "Donkey Calf Raise", "Primary Muscle": "Calves", "Secondary Muscle(s)": "Soleus", "Movement Type": "", "Pattern / Angle": "hip-hinge · bilateral", "Equipment": "Machine", "Difficulty": "Beginner" },
+  { "Exercise": "Dumbbell Seated Calf Raise", "Primary Muscle": "Calves", "Secondary Muscle(s)": "Soleus", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Dumbbell", "Difficulty": "Beginner" },
+
+  { "Exercise": "Crunch", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Sit-Up", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Decline Sit-Up", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "decline · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Bicycle Crunch", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Reverse Crunch", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Lying Leg Raise", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Hanging Leg Raise", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "hanging · bilateral", "Equipment": "Bodyweight", "Difficulty": "Intermediate" },
+  { "Exercise": "Captain's Chair Knee Raise", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "vertical · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Plank", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "prone · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Side Plank", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "lateral · unilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Russian Twist", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "seated · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "V-Up", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Novice" },
+  { "Exercise": "Toes-to-Bar", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "hanging · bilateral", "Equipment": "Bodyweight", "Difficulty": "Athlete" },
+  { "Exercise": "Mountain Climber", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "prone · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Dead Bug", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "supine · bilateral", "Equipment": "Bodyweight", "Difficulty": "Beginner" },
+  { "Exercise": "Cable Woodchop", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Cable", "Difficulty": "Beginner" },
+  { "Exercise": "Pallof Press", "Primary Muscle": "Abs", "Secondary Muscle(s)": "Obliques, hip flexors", "Movement Type": "", "Pattern / Angle": "standing · unilateral", "Equipment": "Cable", "Difficulty": "Beginner" }
 ];
+
+// Other names people search for.
+const EXERCISE_ALIASES = {
+  "Barbell Bench Press": ["Bench Press", "Flat Bench"],
+  "Pec Deck": ["Chest Fly Machine", "Butterfly"],
+  "Cable Fly": ["Cable Crossover"],
+  "Standing Overhead Press": ["Overhead Press", "Military Press", "OHP"],
+  "Reverse Pec Deck": ["Reverse Fly Machine", "Rear Delt Machine"],
+  "Rear Delt Raise": ["Dumbbell Reverse Fly", "Rear Delt Fly"],
+  "Dumbbell Lateral Raise": ["Side Raise", "Lateral Raise"],
+  "Front Raise": ["Dumbbell Front Raise"],
+  "Barbell Row": ["Bent Over Row"],
+  "Single-Arm Dumbbell Row": ["One Arm Dumbbell Row"],
+  "Conventional Deadlift": ["Deadlift", "Barbell Deadlift"],
+  "Trap Bar Deadlift": ["Hex Bar Deadlift"],
+  "Romanian Deadlift": ["RDL"],
+  "Barbell Back Squat": ["Squat", "Back Squat"],
+  "Bulgarian Split Squat": ["Rear Foot Elevated Split Squat"],
+  "Cable Pressdown": ["Triceps Pushdown", "Tricep Pushdown"],
+  "Rope Pressdown": ["Rope Pushdown"],
+  "Skullcrusher": ["Lying Triceps Extension", "Skull Crusher"],
+  "Triceps Dip": ["Dips"],
+  "Dumbbell Curl": ["Bicep Curl", "Biceps Curl"],
+  "Hip Abduction Machine": ["Hip Abductor"],
+  "Back Extension": ["Hyperextension"],
+  "Push-Up": ["Press Up"],
+  "Ab Wheel Rollout": ["Ab Roller"]
+};
+
+// Well-known staples, best first within each muscle: Split Sculptor suggests these first.
+const TOP_PICKS = new Set([
+  "Barbell Bench Press", "Dumbbell Bench Press", "Incline Dumbbell Press", "Machine Chest Press", "Cable Fly", "Pec Deck", "Dumbbell Chest Fly",
+  "Barbell Row", "Pull-Up", "Single-Arm Dumbbell Row", "Lat Pulldown", "Seated Cable Row", "Chest Supported Row Machine", "Dumbbell Shrug", "Back Extension",
+  "Seated Dumbbell Shoulder Press", "Standing Overhead Press", "Machine Shoulder Press", "Dumbbell Lateral Raise", "Cable Lateral Raise", "Face Pull", "Rear Delt Raise",
+  "Close-Grip Bench Press", "Triceps Dip", "Rope Pressdown", "Overhead Cable Triceps Extension", "Overhead Dumbbell Triceps Extension", "Skullcrusher",
+  "Dumbbell Curl", "Hammer Curl", "Barbell Curl", "Incline Dumbbell Curl", "Cable Curl", "Cable Preacher Curl",
+  "Barbell Back Squat", "Bulgarian Split Squat", "Goblet Squat", "Leg Press", "Hack Squat", "Leg Extension",
+  "Romanian Deadlift", "Dumbbell Romanian Deadlift", "Lying Leg Curl", "Seated Leg Curl", "Stability Ball Leg Curl",
+  "Barbell Hip Thrust", "Dumbbell Hip Thrust", "Reverse Lunge", "Hip Abduction Machine", "Cable Glute Kickback",
+  "Standing Calf Raise", "Seated Calf Raise", "Calf Raise Machine",
+  "Hanging Knee Raise", "Cable Crunch", "Crunch", "Ab Wheel Rollout"
+]);
+const TOP_PICK_ORDER = [...TOP_PICKS];
 
 const COLUMN_ORDER = [
   "Exercise",
@@ -123,6 +310,19 @@ function splitPatternAngle(patternAngle = "") {
 
 function inferMovementPattern(exerciseName = "") {
   const name = exerciseName.toLowerCase();
+  if (name.includes("pallof") || name.includes("plank") || name.includes("dead bug") || name.includes("mountain climber")) return "anti-extension";
+  if (name.includes("woodchop") || name.includes("twist")) return "rotation";
+  if (name.includes("leg press") || name.includes("single-leg press") || name.includes("wall sit") || name.includes("thruster")) return name.includes("calf") ? "calf raise" : "squat";
+  if (name.includes("push-up")) return "press";
+  if (name.includes("assisted pull-up")) return "vertical pull";
+  if (name.includes("shrug")) return "shrug";
+  if (name.includes("raise") && /lateral|front|rear delt/.test(name)) return "raise";
+  if (name.includes("face pull") || name.includes("pull-apart")) return "rear fly";
+  if (name.includes("pullover")) return "pullover";
+  if (name.includes("step-up")) return "lunge";
+  if (name.includes("back extension") || name.includes("good morning") || name.includes("pull-through") || name.includes("swing") || name.includes("rack pull")) return "hinge";
+  if (name.includes("sit-up") || name.includes("leg raise") || name.includes("v-up") || name.includes("toes-to-bar")) return "flexion";
+  if (name.includes("lateral walk")) return "abduction";
   if (name.includes("press") && name.includes("calf")) return "calf raise";
   if (name.includes("bench") || name.includes("press") || name.includes("dip")) return "press";
   if (name.includes("fly")) return name.includes("rear") ? "rear fly" : "fly";
@@ -155,7 +355,20 @@ function inferJointType(exerciseName = "", movementPattern = "") {
     "preacher",
     "skullcrusher",
     "crunch",
-    "tibialis"
+    "tibialis",
+    "pullover",
+    "shrug",
+    "pull-apart",
+    "lateral walk",
+    "band pressdown",
+    "plank",
+    "sit-up",
+    "twist",
+    "v-up",
+    "toes-to-bar",
+    "mountain climber",
+    "dead bug",
+    "wall sit"
   ];
   if (singleJointKeywords.some((keyword) => name.includes(keyword))) return "single";
   if (["fly", "rear fly", "curl", "extension", "abduction", "calf raise", "flexion", "dorsiflexion"].includes(movementPattern)) return "single";
@@ -205,13 +418,19 @@ const BASE_EXERCISE_MATRIX = SANITIZED_NORMALIZED_EXERCISE_MATRIX.map((row) => {
     equipment_needed: row.Equipment,
     difficulty: row.Difficulty,
     fatigue: row.Difficulty === "Athlete" ? "high" : row.Difficulty === "Intermediate" ? "medium" : "low",
-    tags: []
+    aliases: EXERCISE_ALIASES[row.Exercise] || [],
+    tags: TOP_PICKS.has(row.Exercise) ? ["top-pick"] : [],
+    popularity: TOP_PICK_ORDER.indexOf(row.Exercise)
   };
 });
 
 function toMovementSummary(exercise) {
   const pattern = exercise.movementPattern;
   if (pattern === "press") return `Press the weight away from your body in a controlled ${exercise.angle} path.`;
+  if (pattern === "raise") return "Raise your arms with a slight elbow bend, pause at shoulder height, then lower slowly.";
+  if (pattern === "shrug") return "Lift your shoulders straight up toward your ears, pause, then lower under control.";
+  if (pattern === "pullover") return "Reach the weight back overhead with soft elbows, then pull it back over your chest.";
+  if (pattern === "rotation") return "Turn your torso against resistance while your hips stay steady.";
   if (pattern === "fly") return "Move your arms in a wide arc and bring them together under control.";
   if (pattern === "rear fly") return "Open your arms backward to train the rear shoulder and upper back.";
   if (pattern === "row") return "Pull the weight toward your torso and squeeze your upper back.";

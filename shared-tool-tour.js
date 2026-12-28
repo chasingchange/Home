@@ -51,13 +51,17 @@
       ]
     },
     'split-sculptor': {
-      path: 'split-sculptor/', title: 'Split Sculptor', v: 1,
+      path: 'split-sculptor/', title: 'Split Sculptor', v: 2,
       steps: [
         { title: 'Split Sculptor', text: 'Answer a few questions and get a training week built around your goal, schedule and equipment.' },
-        { target: '#timeline, #step-counter', title: 'Your progress', text: 'Shows which step you’re on. There are about ten short questions.' },
-        { target: '.screen.active', title: 'One question at a time',
-          text: 'Tap the option that fits. A short note under each answer explains why it matters.' },
-        { target: '#next-btn', title: 'Next and Back', text: 'Move through the steps. You can go back and change any answer.' },
+        { target: '#step-progress', title: 'Your progress', text: 'Shows which of the 8 steps you’re on. Tap a segment to jump to it.' },
+        { target: '#s1.active, #s2.active, #s3.active, #s4.active, #s5.active, #s6.active', title: 'One question at a time',
+          text: 'Tap the option that fits. You can change any answer later.' },
+        { target: '#s7.active #builder-day-tabs', title: 'Your days', text: 'Your week comes filled in. Tap a day to see it, or add one.' },
+        { target: '#s7.active [data-priority]', area: '.ss-seg', title: 'Priority Target', text: 'The muscle that day focuses on. Change it and the day updates.' },
+        { target: '#s7.active [data-swap]', area: '.ss-ex', title: 'Swap an exercise', text: 'Don’t like one? Tap Swap for top picks, search, or type your own. Tap the sets and reps to change them.' },
+        { target: '#s7.active #weekly-volume-summary', title: 'Weekly sets', text: 'How many sets each muscle gets, next to its target.' },
+        { target: '#next-btn', title: 'Next and Back', text: 'Move through the steps and your training days.' },
         { title: 'Your split', text: 'At the end you get your full week of sessions, ready to save, print or send.' }
       ]
     },
