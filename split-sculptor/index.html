@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Muli:wght@300;400;600;700&family=Museo+Moderno:wght@500;700&family=Raleway:wght@500;700;800&display=swap" rel="stylesheet" />
-<script src="../exercise-matrix/data.js"></script>
+<script src="../exercise-matrix/data.js?v=20261228"></script>
 <link rel="stylesheet" href="../shared.css?v=20261222a" />
 <script src="../shared-global-nav.js" defer></script>
 <script src="../shared-global-footer.js" defer></script>
@@ -22,7 +22,7 @@
 <script src="../shared-tool-sync.js?v=20261223"></script>
 <style>
 :root {
-  --bg: #f5f5f7;
+  --bg: #eaeaee;
   --surface: #ffffff;
   --surface2: #edf2f7;
   --border: rgba(7,31,53,0.14);
@@ -33,52 +33,20 @@
   --radius: 12px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 1.5rem 1.25rem 3rem; }
-.page-shell { max-width: 980px; margin: 0 auto; }
-.brand-header { margin-bottom: 1.25rem; border-radius: 24px; overflow: hidden; border: 1px solid rgba(7,31,53,0.08); background: #fff; box-shadow: 0 24px 80px rgba(204, 234, 255,0.2); }
-.brand-header-inner { position: relative; padding: 1.5rem 1.5rem 1.25rem; }
-.brand-row { display: flex; align-items: stretch; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.brand-main { display: flex; align-items: center; gap: .7rem; min-width: 240px; }
-.brand-logo { width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(7,31,53,0.12); background: rgba(255,255,255,0.7); padding: .2rem; }
-.brand-title { font-family: 'Museo Moderno', sans-serif; font-size: clamp(2rem, 4vw, 3rem); font-weight: 700; line-height: 1.1; }
-.brand-subrow { margin-top: .55rem; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-.start-line-card { position: relative; min-width: clamp(220px, 30vw, 320px); border-radius: 18px; padding: 1rem 1.2rem; border: 1px solid rgba(255,255,255,0.55); background: linear-gradient(135deg, rgba(255,255,255,0.42), rgba(255,255,255,0.22)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 16px 34px rgba(7,31,53,0.16); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); overflow: hidden; isolation: isolate; text-decoration: none; color: var(--text); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
-.start-line-title { display: block; font-family: 'Raleway', sans-serif; font-weight: 800; font-size: clamp(1rem,2.2vw,1.3rem); letter-spacing: .03em; text-transform: uppercase; }
-.start-line-sub { display: block; margin-top: .25rem; font-size: .9rem; font-weight: 700; color: rgba(7,31,53,.72); }
-.start-line-card::before, .start-line-card::after { content: ''; position: absolute; inset: -65% -20%; pointer-events: none; }
-.start-line-card::before { background: radial-gradient(circle at 20% 30%, rgba(255,255,255,0.42), rgba(255,255,255,0) 42%), radial-gradient(circle at 74% 68%, rgba(204, 234, 255,.28), rgba(204, 234, 255,0) 44%); opacity: .95; z-index: -1; }
-.start-line-card::after { background: repeating-linear-gradient(110deg, rgba(255,255,255,.2) 0 14px, rgba(255,255,255,.04) 14px 28px); transform: translateX(-28%) translateY(8%) rotate(6deg); opacity: 0; transition: transform .45s ease, opacity .45s ease; }
-.start-line-card:hover { transform: translateY(-3px) scale(1.01); border-color: rgba(255,255,255,.78); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 22px 40px rgba(7,31,53,.2); }
-.start-line-card:hover::after { opacity: 1; transform: translateX(12%) translateY(-5%) rotate(6deg); animation: waterFlow 1.8s linear infinite; }
-@keyframes waterFlow { 0% { background-position: 0 0; } 100% { background-position: 160px 0; } }
-.brand-tool-title { margin-top: .85rem; text-align: center; font-family: 'Raleway', sans-serif; font-size: clamp(1.4rem, 3.1vw, 2rem); font-weight: 800; }
-.top-glow { position: absolute; top: -100px; right: -100px; width: 280px; height: 280px; border-radius: 999px; background: rgba(204, 234, 255,0.2); filter: blur(36px); }
-.app { max-width: 980px; margin: 0 auto; }
-.header { display: none; }
-.header-spacer { flex: 1; }
-.step-counter { font-family: 'Raleway', sans-serif; font-size: 12px; color: var(--muted); font-weight: 700; display: none; }
-.progress-track { display: none; }
-.progress-fill { height: 100%; width: 14%; background: linear-gradient(90deg, #59c352, var(--accent)); transition: width .2s ease; }
-.focus-pill-row { display: grid; grid-template-columns: 2fr 2fr 4fr; gap: .35rem; margin-bottom: .85rem; }
-.focus-pill { border: 1px solid var(--border); border-radius: 999px; padding: .5rem .8rem; text-align: center; background: #fff; font-family: 'Raleway', sans-serif; font-weight: 800; font-size: .74rem; letter-spacing: .09em; text-transform: uppercase; }
-.focus-pill.vision { color: #1f4a1f; border-color: rgba(204, 234, 255,.48); background: linear-gradient(135deg, rgba(255,255,255,.46), rgba(204, 234, 255,.24)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
-.focus-pill.diet { color: #2f5b2f; border-color: rgba(204, 234, 255,.42); background: linear-gradient(135deg, rgba(255,255,255,.44), rgba(204, 234, 255,.2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
-.focus-pill.fitness { color: #1e4b36; border-color: rgba(204, 234, 255,.42); background: linear-gradient(135deg, rgba(255,255,255,.44), rgba(204, 234, 255,.22)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
-.timeline { display: grid; grid-template-columns: repeat(8, minmax(80px, 1fr)); gap: .35rem; margin-bottom: 1.7rem; }
-.t-block { appearance: none; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .45rem; }
-.t-step { font-family: 'Raleway', sans-serif; font-size: .62rem; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
-.t-group { display: block; margin-bottom: .35rem; font-family: 'Raleway', sans-serif; font-size: .58rem; letter-spacing: .2em; text-transform: uppercase; font-weight: 800; color: rgba(7,31,53,.58); white-space: normal; word-break: break-word; line-height: 1.25; }
-.t-time { font-size: .78rem; font-weight: 700; margin-top: .15rem; }
-.t-duration { font-size: .72rem; color: var(--muted); margin-top: .1rem; }
+body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 1.5rem 44px 3rem; }
+body.cc-page { background: var(--bg); }
+.page-shell { max-width: 1152px; margin: 0 auto; }
+.app { margin: 0 auto; }
 .screen { display: none; }
 .screen.active { display: block; }
+.screen:not(#s7):not(#s8) { background: #fff; border: 1px solid rgba(7,31,53,.08); border-radius: 24px; box-shadow: 0 18px 44px rgba(7,31,53,.07); padding: 28px 30px; }
 .step-eyebrow { font-family: 'Raleway', sans-serif; font-size: clamp(1.25rem, 3vw, 1.7rem); line-height: 1.2; font-weight: 800; letter-spacing: .02em; color: var(--text); margin-bottom: .45rem; }
 .step-title { font-family: 'Muli', sans-serif; font-size: clamp(1rem, 2vw, 1.15rem); line-height: 1.4; margin-bottom: .45rem; color: var(--muted); font-weight: 600; }
 .step-sub { color: var(--text); max-width: 780px; line-height: 1.6; margin-bottom: 1.2rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
 .chip { border: 1px solid var(--border); border-radius: 999px; padding: .52rem .95rem; font-size: .9rem; cursor: pointer; background: var(--surface); color: var(--muted); transition: .15s; }
-.chip:hover { border-color: #59c352; color: var(--text); }
-.chip.on { background: var(--accent-dim); border-color: #59c352; color: var(--text); font-weight: 700; }
+.chip:not(.on):hover { border-color: var(--text); color: var(--text); }
+.chip.on { background: var(--text); border-color: var(--text); color: #fff; font-weight: 700; }
 .startup-choice-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: .85rem .9rem; margin-bottom: .9rem; }
 .startup-choice-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .55rem; }
 .startup-choice-controls { margin-top: .65rem; display: grid; gap: .55rem; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
@@ -91,63 +59,6 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
 .sum-val { font-weight: 700; text-align: right; }
 .week ul { list-style: none; display: grid; gap: .5rem; }
 .week li { border: 1px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font-size: .9rem; }
-.timeline .t-block { cursor: pointer; transition: .15s ease; }
-.timeline .t-block:hover { border-color: #59c352; transform: translateY(-1px); }
-.timeline .t-block.active { background: var(--accent-dim); border-color: #59c352; }
-.builder-tools { display: grid; gap: .6rem; margin: 1rem 0; }
-.filter-row { display: flex; flex-wrap: wrap; gap: .5rem; }
-.fchip { border: 1px solid var(--border); border-radius: 999px; padding: .44rem .82rem; font-size: .82rem; cursor: pointer; background: var(--surface); color: var(--muted); }
-.fchip.on { background: var(--accent-dim); border-color: #59c352; color: var(--text); font-weight: 700; }
-.builder-layout { display: grid; grid-template-columns: 1fr; gap: .8rem; }
-.exercise-bank { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .75rem; max-height: 560px; overflow: auto; }
-.exercise-card { border: 1px solid var(--border); border-radius: 9px; padding: .52rem .6rem; margin-bottom: .45rem; background: #fff; cursor: grab; }
-.exercise-meta { font-size: .72rem; color: var(--muted); margin-top: .2rem; }
-.day-grid { display: grid; gap: .75rem; }
-.day-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .75rem; }
-.day-card h4 { font-family: 'Raleway', sans-serif; font-size: .95rem; margin-bottom: .55rem; }
-.slot-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: .5rem; margin-bottom: .45rem; }
-.slot-label { font-size: .72rem; font-family: 'Raleway', sans-serif; letter-spacing: .07em; color: var(--muted); font-weight: 700; }
-.slot-drop { min-height: 40px; border: 1px dashed rgba(7,31,53,.25); border-radius: 8px; padding: .38rem .55rem; background: #fff; display: flex; align-items: center; justify-content: space-between; }
-.slot-drop.dragover { border-color: #59c352; background: var(--accent-dim); }
-.slot-drop .placeholder { color: #9aa4af; font-size: .8rem; }
-.slot-drop .filled { font-size: .86rem; color: var(--text); font-weight: 600; }
-.slot-drop button { border: 0; background: transparent; color: #8f9aa6; cursor: pointer; font-size: .95rem; }
-.priority-rank-list { display: grid; gap: .65rem; margin-top: .75rem; max-width: 860px; }
-.priority-rank-item { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: .7rem; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: .65rem .75rem; }
-.priority-rank-label { font-family: 'Raleway', sans-serif; font-weight: 700; font-size: .8rem; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
-.priority-rank-select, .slot-select, .slot-muscle-select { font-family: 'Muli', sans-serif; border: 1px solid var(--border); border-radius: 8px; padding: .42rem .5rem; background: #fff; color: var(--text); }
-.priority-rank-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-.priority-rank-custom-wrap { margin-top: .45rem; }
-.priority-rank-custom-input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .42rem .5rem; font-family: 'Muli', sans-serif; background: #fff; color: var(--text); }
-.priority-rank-item.missing-priority,
-.day-card.missing-priority { background: rgba(255, 138, 138, 0.16); border-color: rgba(230, 106, 106, 0.5); }
-.rank-help { margin-top: .75rem; font-size: .85rem; color: var(--muted); }
-.slot-row { border: 1px solid rgba(7,31,53,.1); border-radius: 10px; padding: .55rem; grid-template-columns: 1fr; gap: .5rem; }
-.slot-controls { display: grid; grid-template-columns: 140px 1fr 92px 118px 72px repeat(2, 32px); gap: .45rem; align-items: center; }
-.slot-meta { display: flex; align-items: center; justify-content: space-between; }
-.slot-status-light { width: 12px; height: 12px; border-radius: 999px; border: 1px solid rgba(7,31,53,.2); display: inline-block; margin-left: .5rem; }
-.slot-row.prescription-empty { border-color: rgba(7,31,53,.18); background: #fff; }
-.slot-row.prescription-empty .slot-status-light { background: #c7d0d8; border-color: rgba(7,31,53,.24); }
-.slot-row.prescription-partial { border-color: rgba(243,156,18,.6); background: rgba(243,156,18,.14); }
-.slot-row.prescription-partial .slot-status-light { background: #f39c12; border-color: #e38b07; }
-.slot-row.prescription-complete { border-color: rgba(89,195,82,.62); background: rgba(204, 234, 255,.2); }
-.slot-row.prescription-complete .slot-status-light { background: #59c352; border-color: #469f41; }
-.slot-suggestion { margin-top: .45rem; font-size: .84rem; color: var(--text); line-height: 1.6; border: 1px solid rgba(204, 234, 255,.38); border-left: 4px solid #59c352; border-radius: 9px; background: rgba(204, 234, 255,.14); padding: .58rem .7rem; }
-.slot-suggestion strong { font-family: 'Raleway', sans-serif; letter-spacing: .04em; font-size: .7rem; text-transform: uppercase; color: #1f4a1f; margin-right: .28rem; }
-.slot-suggestion-primary { display: block; margin-top: .5rem; padding-top: .38rem; border-top: 1px dashed rgba(7,31,53,.24); color: var(--text); font-family: 'Raleway', sans-serif; font-size: .84rem; letter-spacing: .02em; font-weight: 800; }
-.slot-suggestion-priority { display: block; margin-top: .38rem; font-size: .78rem; font-weight: 700; color: rgba(7,31,53,.88); }
-.slot-choice-guide { margin-top: .45rem; border: 1px solid rgba(7,31,53,.14); border-radius: 9px; background: #fff; padding: .55rem .65rem; }
-.slot-choice-guide-title { display: block; font-family: 'Raleway', sans-serif; font-size: .68rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin-bottom: .32rem; }
-.slot-choice-guide ul { margin: 0; padding-left: 1rem; display: grid; gap: .22rem; }
-.slot-choice-guide li { font-size: .8rem; line-height: 1.45; color: var(--text); }
-.slot-select option[data-suggested="1"] { font-weight: 700; }
-.slot-custom-wrap { display: grid; gap: .35rem; margin-top: .35rem; }
-.slot-custom-input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .46rem .55rem; font-family: 'Muli', sans-serif; background: #fff; color: var(--text); }
-.slot-custom-error { font-size: .78rem; color: #b91c1c; font-weight: 700; }
-.slot-custom-note { font-size: .76rem; color: var(--muted); font-weight: 700; }
-.slot-help-trigger-wrap { display: flex; align-items: center; justify-content: flex-start; min-height: 32px; }
-.slot-help-icon { border: 0; background: #fff; border-radius: 999px; border: 1px solid rgba(7,31,53,.1); color: var(--text); font-size: .75rem; font-weight: 700; width: 1.25rem; height: 1.25rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.slot-help-icon:hover { border-color: #59c352; }
 .exercise-detail-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(7,31,53,.45); z-index: 60; padding: 1rem; }
 .exercise-detail-modal.open { display: flex; }
 .exercise-detail-panel { width: min(640px, 100%); background: #fff; border: 1px solid rgba(7,31,53,.05); border-radius: 24px; box-shadow: 0 16px 34px rgba(7,31,53,.16); padding: 1.5rem; }
@@ -166,31 +77,16 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
 .exercise-detail-list-card ol,
 .exercise-detail-list-card ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
 .exercise-detail-list-card li { font-size: .86rem; line-height: 1.45; color: var(--text); }
-.builder-day-tabs { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .7rem; }
-.builder-day-tab { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: .35rem .72rem; font-family: 'Raleway', sans-serif; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; color: var(--muted); font-weight: 700; }
-.builder-day-tab.on { background: var(--accent-dim); border-color: #59c352; color: var(--text); }
-.builder-day-actions { display: flex; justify-content: flex-end; margin-bottom: .65rem; }
-.day-heading-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .55rem; }
-.day-type-badge { border: 1px solid rgba(89,195,82,.45); background: rgba(204, 234, 255,.16); border-radius: 999px; padding: .22rem .6rem; font-family: 'Raleway', sans-serif; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text); font-weight: 800; }
-.day-type-control { min-width: 180px; }
-.day-type-control label { display: block; margin-bottom: .25rem; font-family: 'Raleway', sans-serif; font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
-.day-type-control select { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .4rem .48rem; font-family: 'Muli', sans-serif; background: #fff; color: var(--text); }
-.btn-compact { padding: .55rem .8rem; white-space: nowrap; }
 .equipment-wrap { display: none; margin-top: .8rem; border: 1px solid var(--border); border-radius: 12px; padding: .7rem; background: #fff; }
 .equipment-wrap.show { display: block; }
 .equipment-search { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .46rem .55rem; font-family: 'Muli', sans-serif; margin-bottom: .55rem; }
 .equipment-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .4rem; max-height: 170px; overflow: auto; }
 .equipment-item { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .5rem; font-size: .86rem; cursor: pointer; display: flex; gap: .45rem; align-items: center; }
 .equipment-item.on { border-color: #59c352; background: var(--accent-dim); font-weight: 700; }
-@media (max-width: 900px) { .builder-layout { grid-template-columns: 1fr; } }
 .nav { display: flex; align-items: center; gap: .55rem; margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid rgba(7,31,53,0.1); }
 .btn { font-family: 'Muli', sans-serif; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); padding: .55rem 1rem; cursor: pointer; color: var(--muted); }
 .btn:disabled { opacity: .35; pointer-events: none; }
 .btn-p { background: var(--accent); border-color: var(--accent); color: var(--text); font-weight: 700; }
-.dots { margin-left: auto; display: flex; gap: .35rem; }
-.dot { width: 6px; height: 6px; border-radius: 50%; background: #9ea8b1; }
-.dot.cur { width: 18px; border-radius: 999px; background: var(--accent); }
-.dot.done { background: #59c352; }
 .macro-embed { margin-top: .95rem; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .macro-embed iframe { width: 100%; min-height: 720px; border: 0; background: #fff; }
 .manual-macro-wrap { margin-top: .95rem; display: none; }
@@ -243,18 +139,6 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
 .info-card h3 { font-family: 'Raleway', sans-serif; font-size: 1.05rem; color: var(--text); margin-bottom: .4rem; }
 .info-card .lead { font-size: .9rem; color: var(--muted); margin-bottom: .65rem; line-height: 1.55; }
 .info-card .evidence { font-size: .84rem; color: rgba(7,31,53,0.86); line-height: 1.55; margin-bottom: .6rem; }
-.exercise-guide-card { margin-bottom: .95rem; }
-.exercise-guide-card h3 { margin-bottom: .45rem; }
-.exercise-guide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .28rem; }
-.exercise-guide-list li { font-size: .84rem; line-height: 1.5; color: var(--text); }
-.volume-framework { display: grid; gap: .55rem; margin: .7rem 0; }
-.volume-tier { border-radius: 10px; padding: .6rem .7rem; }
-.volume-tier.beginner { border: 1px solid rgba(204, 234, 255,0.45); background: rgba(204, 234, 255,0.12); }
-.volume-tier.intermediate { border: 1px solid rgba(94,188,90,0.5); background: rgba(94,188,90,0.17); }
-.volume-tier.advanced { border: 1px solid rgba(66,153,63,0.58); background: rgba(66,153,63,0.22); }
-.volume-tier strong { display: block; font-family: 'Raleway', sans-serif; font-size: .78rem; letter-spacing: .04em; color: var(--text); margin-bottom: .2rem; }
-.volume-tier span { display: block; font-weight: 700; color: #174017; margin-bottom: .2rem; }
-.volume-tier p { margin: 0; font-size: .84rem; line-height: 1.5; color: rgba(7,31,53,0.9); }
 .meal-prep-list { list-style: none; margin: .3rem 0 .2rem; padding: 0; display: grid; gap: .4rem; }
 .meal-prep-list li { font-size: .84rem; line-height: 1.5; color: var(--text); }
 .gear-pick { display: flex; gap: .9rem; align-items: center; flex-wrap: wrap; border: 1px solid rgba(204, 234, 255,0.45); background: rgba(204, 234, 255,0.1); border-radius: 10px; padding: .7rem .8rem; margin-top: .75rem; }
@@ -263,20 +147,8 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
 .gear-pick .gear-info strong { display: block; font-size: .92rem; color: var(--text); margin-bottom: .2rem; }
 .gear-pick .gear-info p { margin: 0; font-size: .82rem; line-height: 1.5; color: rgba(7,31,53,0.9); }
 .gear-pick a.btn { flex-shrink: 0; text-decoration: none; }
-.weekly-volume-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: .95rem; box-shadow: 0 10px 24px rgba(7,31,53,0.08); }
-.weekly-volume-head { display: flex; flex-wrap: wrap; gap: .55rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
-.weekly-volume-head h3 { font-family: 'Raleway', sans-serif; font-size: 1.02rem; margin: 0; }
-.weekly-volume-goal { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid rgba(89,195,82,.45); background: rgba(204, 234, 255,.16); border-radius: 999px; padding: .25rem .6rem; font-size: .8rem; font-weight: 700; color: var(--text); }
-.weekly-volume-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .7rem; }
-.weekly-volume-pane { border: 1px solid rgba(7,31,53,.1); border-radius: 10px; padding: .68rem .72rem; background: #f8fafc; }
-.weekly-volume-pane h4 { font-family: 'Raleway', sans-serif; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: .42rem; }
 .weekly-volume-list { list-style: none; display: grid; gap: .38rem; padding: 0; margin: 0; }
 .weekly-volume-list li { display: flex; justify-content: space-between; gap: .7rem; border: 1px solid rgba(7,31,53,.08); border-radius: 8px; padding: .42rem .5rem; background: #fff; font-size: .86rem; }
-.weekly-volume-status { font-family: 'Raleway', sans-serif; font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; border-radius: 999px; padding: .17rem .45rem; white-space: nowrap; }
-.weekly-volume-status.within { background: rgba(204, 234, 255,.24); color: #1f4a1f; border: 1px solid rgba(89,195,82,.46); }
-.weekly-volume-status.below { background: rgba(255,209,102,.28); color: #7d5313; border: 1px solid rgba(243,176,63,.45); }
-.weekly-volume-status.above { background: rgba(255,138,138,.2); color: #8a1f1f; border: 1px solid rgba(220,38,38,.42); }
-.weekly-volume-status.none { background: rgba(7,31,53,.06); color: var(--muted); border: 1px solid rgba(7,31,53,.16); }
 .weekly-volume-insight { margin-top: .7rem; border: 1px solid rgba(204, 234, 255,.36); border-left: 4px solid #59c352; border-radius: 10px; background: rgba(204, 234, 255,.12); padding: .58rem .72rem; color: var(--text); font-size: .84rem; line-height: 1.56; }
 .summary-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: .8rem; align-items: start; }
 .summary-main { min-width: 0; }
@@ -288,15 +160,118 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
 .past-split-controls select { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .45rem .5rem; font-family: 'Muli', sans-serif; background: #fff; color: var(--text); }
 .past-split-actions { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .85rem; }
 .past-split-msg { margin-top: .75rem; font-size: .85rem; color: var(--muted); min-height: 1.2rem; }
-.group-pill { display: block; margin-bottom: .35rem; font-family: 'Raleway', sans-serif; letter-spacing: .2em; font-size: .58rem; color: rgba(7,31,53,.58); text-transform: uppercase; font-weight: 800; white-space: normal; word-break: break-word; line-height: 1.25; }
-.group-pill.vision { color: #2f5b2f; }
-.group-pill.diet { color: #7d5313; }
-.group-pill.fitness { color: #204a7a; }
-.cc-title-coaching { margin: .35rem auto 0; }
-@media (max-width: 840px) { .timeline { grid-template-columns: repeat(2, minmax(120px, 1fr)); } .summary-layout { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .header { flex-direction: column; align-items: flex-start; } .manual-macro-grid { grid-template-columns: 1fr; } .sum-row { flex-direction: column; } .start-line-card { width: 100%; } .past-split-controls { grid-template-columns: 1fr; } .focus-pill-row { grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: .5rem; } }
-@media (max-width: 700px) { .priority-rank-item { grid-template-columns: 1fr; } .priority-rank-controls { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .slot-controls { grid-template-columns: 1fr; } .exercise-detail-grid { grid-template-columns: 1fr; } .split-workout-main { grid-template-columns: 1fr; } .split-workout-prescription { text-align: left; justify-self: start; white-space: normal; } .weekly-volume-layout { grid-template-columns: 1fr; } .summary-workout-line { grid-template-columns: 1fr; } .summary-workout-line .lift { white-space: normal; } }
+@media (max-width: 840px) { .summary-layout { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .manual-macro-grid { grid-template-columns: 1fr; } .sum-row { flex-direction: column; } .past-split-controls { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .exercise-detail-grid { grid-template-columns: 1fr; } .split-workout-main { grid-template-columns: 1fr; } .split-workout-prescription { text-align: left; justify-self: start; white-space: normal; } .summary-workout-line { grid-template-columns: 1fr; } .summary-workout-line .lift { white-space: normal; } }
+
+/* Progress bar: one tappable segment per step */
+.ss-progress { margin: 0 0 24px; }
+.ss-segs { display: flex; gap: 4px; }
+.ss-segs button { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; }
+.ss-segs button::before { content: ''; width: 100%; height: 6px; border-radius: 99px; background: rgba(7,31,53,.12); }
+.ss-segs .done::before { background: #77d770; }
+.ss-segs .cur::before { background: var(--text); }
+.ss-progress p { margin-top: 4px; font-size: 14px; color: var(--ss-soft); }
+.ss-progress b { color: var(--text); }
+
+/* Microcycle Builder */
+:root { --ss-soft: rgba(7,31,53,.6); --ss-line: rgba(7,31,53,.12); }
+.ss-page button:focus-visible, .ss-page summary:focus-visible, .ss-dialog button:focus-visible { outline: 2px solid #2a9df0; outline-offset: 2px; }
+.ss-grid { display: grid; grid-template-columns: minmax(0,1fr) 380px; gap: 28px; align-items: start; margin-top: 12px; }
+.ss-grid > * { min-width: 0; }
+.ss-card { background: #fff; border: 1px solid rgba(7,31,53,.08); border-radius: 24px; box-shadow: 0 18px 44px rgba(7,31,53,.07); padding: 26px 28px; }
+.ss-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; padding: 8px 0 12px; overflow-x: auto; scrollbar-width: none; background: var(--bg); }
+.ss-tabs::-webkit-scrollbar { display: none; }
+.ss-page .ss-tab { flex: 1 0 auto; min-width: 116px; padding: 10px 14px; text-align: left; line-height: 1.3; cursor: pointer; border: 1px solid var(--ss-line); border-radius: 16px; background: #fff; color: var(--text); font-family: 'Muli', 'Mulish', sans-serif; letter-spacing: 0; }
+.ss-tab b { display: block; font-family: 'Raleway', sans-serif; font-weight: 800; font-size: 15px; font-feature-settings: 'lnum'; white-space: nowrap; }
+.ss-tab small { font-size: 13px; font-weight: 600; color: var(--ss-soft); white-space: nowrap; }
+.ss-page .ss-tab.on { background: var(--text); border-color: var(--text); color: #fff; }
+.ss-tab.on small { color: rgba(255,255,255,.7); }
+.ss-page .ss-tab.add { flex: 0 0 auto; min-width: 0; border-style: dashed; background: none; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.ss-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ss-top h3, .ss-hero h3 { text-transform: none; }
+.ss-top h3 { font-family: 'Raleway', sans-serif; font-weight: 800; font-size: 22px; font-feature-settings: 'lnum'; }
+.ss-page .ss-link, .ss-dialog .ss-link { border: 0; background: none; padding: 10px 4px; cursor: pointer; font-family: 'Muli', 'Mulish', sans-serif; font-size: 14px; font-weight: 700; color: var(--ss-soft); }
+.ss-lab { margin: 16px 0 8px; font-size: 13px; font-weight: 700; color: var(--ss-soft); }
+.ss-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 24px; background: rgba(7,31,53,.05); max-width: 100%; }
+.ss-page .ss-seg button, .ss-dialog .ss-seg button { border: 0; background: none; border-radius: 99px; min-height: 40px; padding: 8px 15px; cursor: pointer; font-family: 'Muli', 'Mulish', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--ss-soft); }
+.ss-page .ss-seg button.on, .ss-dialog .ss-seg button.on { background: var(--text); color: #fff; }
+.ss-list { margin-top: 20px; }
+.ss-ex { border-top: 1px solid var(--ss-line); padding: 16px 0; }
+.ss-row { display: grid; grid-template-columns: 10px minmax(0,1fr) auto auto 32px; gap: 14px; align-items: center; }
+.ss-dot { width: 10px; height: 10px; border-radius: 99px; background: #77d770; }
+.ss-dot.no { background: #fff; border: 2px solid rgba(7,31,53,.3); }
+.ss-name b { display: block; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.ss-name small { font-size: 14px; color: var(--ss-soft); }
+.ss-page .ss-pill, .ss-dialog .ss-pill { min-height: 44px; padding: 0 14px; cursor: pointer; border: 1px solid var(--ss-line); border-radius: 14px; background: #fff; color: var(--text); font-family: 'Muli', 'Mulish', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
+.ss-page .ss-pill.go { background: var(--text); border-color: var(--text); color: #fff; }
+.ss-page .ss-clear { width: 44px; height: 44px; margin-left: -6px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ss-soft); }
+.ss-edit { margin: 14px 0 0 24px; padding: 14px 16px; border-radius: 16px; background: #f5f5f7; display: grid; justify-items: start; gap: 4px; }
+.ss-edit .ss-lab { margin: 4px 0; }
+.ss-edit .ss-seg { background: #fff; }
+.ss-page .ss-edit .ss-link { color: #c92a2a; }
+.ss-why { margin-left: 24px; font-size: 14px; color: var(--ss-soft); }
+.ss-why summary { width: max-content; max-width: 100%; padding-top: 8px; cursor: pointer; font-weight: 700; }
+.ss-why p { margin-top: 6px; max-width: 60ch; line-height: 1.55; }
+.ss-page .ss-why .ss-link { color: var(--text); text-decoration: underline; }
+.ss-page .ss-add { width: 100%; min-height: 50px; margin-top: 6px; cursor: pointer; border: 1px dashed rgba(7,31,53,.3); border-radius: 16px; background: none; color: var(--text); font-family: 'Muli', 'Mulish', sans-serif; font-weight: 700; font-size: 16px; }
+.ss-side { position: sticky; top: 20px; display: grid; gap: 16px; }
+.ss-side > * { min-width: 0; }
+.ss-k { font-family: 'Raleway', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ss-soft); }
+.ss-hero { background: var(--text); color: #fff; border-radius: 24px; box-shadow: 0 24px 60px rgba(7,31,53,.24); padding: 26px 28px; }
+.ss-hero .ss-k { color: rgba(255,255,255,.6); }
+.ss-hero h3 { margin: 8px 0 20px; font-family: 'Raleway', sans-serif; font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -.02em; font-feature-settings: 'lnum'; }
+.ss-stats { display: flex; flex-wrap: wrap; gap: 28px; }
+.ss-stats span { font-size: 13px; color: rgba(255,255,255,.65); }
+.ss-stats b { display: block; font-size: 22px; color: #fff; }
+.ss-key { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--ss-soft); }
+.ss-vol { margin-top: 14px; }
+.ss-vol div:first-child { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.ss-vol span { color: var(--ss-soft); }
+.ss-bar { position: relative; height: 7px; margin-top: 6px; border-radius: 99px; overflow: hidden; background: rgba(7,31,53,.08); }
+.ss-bar u, .ss-bar i { position: absolute; top: 0; bottom: 0; }
+.ss-bar u { background: rgba(7,31,53,.13); }
+.ss-bar i { left: 0; border-radius: 99px; }
+.ss-learn summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.ss-learn p { margin-top: 10px; font-size: 14px; line-height: 1.55; color: var(--ss-soft); }
+.ss-learn p b { color: var(--text); }
+.ss-page .nav { justify-content: space-between; border-top: 0; padding-top: 0; }
+.ss-page .nav .btn { min-height: 50px; padding: 0 30px; border-radius: 25px; background: #fff; color: var(--text); font-weight: 700; font-size: 16px; }
+.ss-page .nav .btn-p { background: var(--text); border-color: var(--text); color: #fff; }
+
+/* Summary cards */
+#s8 .summary-layout { gap: 28px; }
+#s8 .summary-card, #s8 .week { background: #fff; border: 1px solid rgba(7,31,53,.08); border-radius: 24px; box-shadow: 0 18px 44px rgba(7,31,53,.07); padding: 24px 26px; }
+#s8 .summary-main .week { margin-top: 20px; }
+#s8 .week h3 { margin-bottom: .4rem; }
+
+/* Swap list */
+.ss-dialog { margin: auto; border: 0; padding: 0; width: min(560px, 100%); max-width: 100%; max-height: 86vh; border-radius: 24px; color: var(--text); background: #fff; box-shadow: 0 24px 60px rgba(7,31,53,.35); }
+.ss-dialog::backdrop { background: rgba(7,31,53,.55); }
+.ss-sheet { display: grid; gap: 12px; padding: 22px 24px; }
+.ss-sheet > * { min-width: 0; }
+.ss-sheet .ss-seg { justify-self: start; }
+.ss-sheet .ss-lab { margin: 8px 0 0; }
+.ss-sheet input { width: 100%; min-width: 0; height: 50px; padding: 0 14px; border: 1px solid rgba(7,31,53,.2); border-radius: 15px; background: #fff; color: var(--text); font-family: 'Muli', 'Mulish', sans-serif; font-size: 16px; }
+.ss-dialog .ss-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 8px; padding: 12px 16px; text-align: left; cursor: pointer; border: 1px solid var(--ss-line); border-radius: 16px; background: #fff; color: var(--text); font-family: 'Muli', 'Mulish', sans-serif; font-size: 16px; letter-spacing: 0; }
+.ss-pick b { display: block; }
+.ss-pick small { font-size: 14px; font-weight: 400; color: var(--ss-soft); }
+.ss-dialog .ss-pick.on { background: var(--text); color: #fff; }
+.ss-pick.on small { color: rgba(255,255,255,.7); }
+.ss-own { display: flex; gap: 8px; }
+@media (max-width: 980px) { body.cc-page { padding-left: 20px; padding-right: 20px; } .ss-grid { grid-template-columns: minmax(0,1fr); } .ss-side { position: static; } }
+@media (max-width: 640px) { .ss-tabs { top: calc(3.25rem + env(safe-area-inset-top, 0px)); } .ss-grid, .ss-progress { scroll-margin-top: calc(3.25rem + env(safe-area-inset-top, 0px)); } }
+@media (max-width: 640px) {
+  .screen:not(#s7):not(#s8) { padding: 22px 18px; }
+  .ss-card { padding: 20px 18px; }
+  .ss-row { grid-template-columns: 10px minmax(0,1fr) auto; }
+  .ss-row .ss-rx { grid-column: 2; grid-row: 2; justify-self: start; }
+  .ss-row .go { grid-column: 3; grid-row: 1; }
+  .ss-row .ss-clear { grid-column: 3; grid-row: 2; justify-self: end; }
+  .ss-edit, .ss-why { margin-left: 0; }
+  .ss-page .ss-seg button, .ss-dialog .ss-seg button { padding: 8px 13px; }
+  .ss-dialog { margin: auto 0 0; width: 100%; border-radius: 24px 24px 0 0; }
+}
 </style>
 </head>
 <body class="cc-page">
@@ -309,23 +284,14 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
     <p class="cc-tool-lede">Strong programs are built from priorities, constraints, and recovery capacity—not random workouts. Use this builder to design a split that aligns your goals, nutrition strategy, and training days into one plan.</p>
   </header>
 
-<div class="app">
-  <div class="header">
-    
-    <div class="step-counter" id="step-counter">STEP 1 OF 9</div>
+<div class="app ss-page">
+  <div class="ss-progress" id="step-progress">
+    <div class="ss-segs" id="step-segs"></div>
+    <p id="step-counter"></p>
   </div>
-  <div class="progress-track"><div class="progress-fill" id="prog"></div></div>
-
-  <div class="focus-pill-row">
-    <div class="focus-pill vision">Vision</div>
-    <div class="focus-pill diet">Diet</div>
-    <div class="focus-pill fitness">Fitness</div>
-  </div>
-
-  <div class="timeline" id="timeline"></div>
 
   <div class="screen active" id="s1">
-    <div class="step-eyebrow">STEP 1 · MACROCYCLE</div>
+    <div class="step-eyebrow">Macrocycle</div>
     <h1 class="step-title">What do you want to improve this quarter?</h1>
     <p class="step-sub">Choose one primary outcome so every other decision supports a clear target.</p>
     <div class="startup-choice-card" id="startup-macrocycle-card"></div>
@@ -340,7 +306,7 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
   </div>
 
   <div class="screen" id="s2">
-    <div class="step-eyebrow">STEP 2 · MESOCYCLE</div>
+    <div class="step-eyebrow">Mesocycle</div>
     <h2 class="step-title">What strategy are you running this month?</h2>
     <p class="step-sub">Use the strategy that best matches your macrocycle goal.</p>
     <div class="chips" id="meso-chips"></div>
@@ -348,7 +314,7 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
   </div>
 
   <div class="screen" id="s3">
-    <div class="step-eyebrow">STEP 3 · NUTRITION</div>
+    <div class="step-eyebrow">Nutrition</div>
     <h2 class="step-title">What do you need to eat to support your goal?</h2>
     <p class="step-sub">Select the calorie direction that fits your goal. Protein anchor: ~0.9–1.0g per lb bodyweight.</p>
     <div class="chips" id="nutrition-chips"></div>
@@ -373,7 +339,7 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
   </div>
 
   <div class="screen" id="s4">
-    <div class="step-eyebrow">STEP 4 · MACRO CALCULATOR</div>
+    <div class="step-eyebrow">Macro Calculator</div>
     <h2 class="step-title">What Are Your Macro Targets?</h2>
     <p class="step-sub">Use the macro calculator, then choose how you want to store your macro plan.</p>
     <div class="chips" id="macro-calc-chips">
@@ -398,9 +364,9 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
   </div>
 
   <div class="screen" id="s5">
-    <div class="step-eyebrow">STEP 5 · TRAINING DAYS</div>
+    <div class="step-eyebrow">Training Days</div>
     <h2 class="step-title">How many days can you train each week?</h2>
-    <p class="step-sub">Set your weekly frequency and your session time limit first, then we'll guide your priority selection so it divides your week appropriately.</p>
+    <p class="step-sub">Set your weekly frequency and your session time limit first. You’ll fine-tune each day in the Microcycle Builder.</p>
     <div class="chips" id="freq-chips">
       <div class="chip" data-v="2">2 days</div>
       <div class="chip on" data-v="3">3 days</div>
@@ -421,15 +387,7 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
   </div>
 
   <div class="screen" id="s6">
-    <div class="step-eyebrow">STEP 6 · PRIORITY</div>
-    <h2 class="step-title">How should we prioritize your week?</h2>
-    <p class="step-sub">Pick your primary muscle for each training day. For plans over 3 days, each day can use its own split type (Push, Pull, Legs, Upper, Lower). The first compound, first machine, and first isolated slot each auto-target that day’s selected priority muscle.</p>
-    <div class="priority-rank-list" id="priority-rank-list"></div>
-    <p class="rank-help" id="priority-rank-help"></p>
-  </div>
-
-  <div class="screen" id="s7">
-    <div class="step-eyebrow">STEP 7 · TRAINING ENVIRONMENT</div>
+    <div class="step-eyebrow">Training Environment</div>
     <h2 class="step-title">Where are you training most often?</h2>
     <p class="step-sub">This helps us infer equipment and tailor your day builder.</p>
     <div class="chips" id="gym-chips">
@@ -444,54 +402,34 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
     </div>
   </div>
 
-  <div class="screen" id="s8">
-    <div class="step-eyebrow">STEP 8 · MICROCYCLE BUILDER</div>
+  <div class="screen" id="s7">
+    <div class="step-eyebrow">Microcycle Builder</div>
     <h2 class="step-title">Build each training day</h2>
-    <p class="step-sub">The first Compound, Machine, and Isolated slots default to your day priority (still editable), while remaining slots are manual. Suggestions auto-adjust to your mesocycle (for example: hypertrophy biases 10+ reps, compounds often around 4 sets, isolations slightly lower). You can also add extra training days here if your week expands.</p>
-    <div class="info-card exercise-guide-card">
-      <h3>Exercise Guide</h3>
-      <ul class="exercise-guide-list">
-        <li>★ = Recommended exercise for this muscle group based on your selected priority</li>
-        <li>! = Beginner movement</li>
-        <li>!! = Novice movement</li>
-        <li>!!! = Intermediate movement</li>
-        <li>!!!! = Advanced movement</li>
-        <li>!!!!! = Athlete-level movement</li>
-      </ul>
-    </div>
-    <div class="info-card">
-      <h3>How Much Training Volume Do You Actually Need to Build Muscle?</h3>
-      <p class="lead">Most people either do too little or way too much. Muscle growth isn’t about guessing. It’s about hitting the right number of high-quality sets per muscle each week based on your training experience.</p>
-      <p class="evidence">Research consistently shows muscle growth improves as weekly training volume increases, with the strongest hypertrophy results occurring around 10–20 hard sets per muscle group per week (Schoenfeld et al., 2017; Baz-Valle et al., 2022). Those numbers assume each muscle is trained about twice a week — on a 3-day split, where every muscle only gets one session, we scale the weekly targets down so they actually fit in that one workout.</p>
-      <p class="step-sub" style="margin-bottom:.45rem;">Here’s the framework we use inside Chasing Change:</p>
-      <div class="volume-framework">
-        <div class="volume-tier beginner">
-          <strong>Beginner (0–1 year lifting)</strong>
-          <span>6–10 sets per muscle per week</span>
-          <p>Focus: learning technique, building consistency, and recovering well between sessions.</p>
-        </div>
-        <div class="volume-tier intermediate">
-          <strong>Intermediate (1–3 years lifting)</strong>
-          <span>10–15 sets per muscle per week</span>
-          <p>Focus: progressive overload, balanced programming, and visible physique changes.</p>
-        </div>
-        <div class="volume-tier advanced">
-          <strong>Advanced (3+ years lifting)</strong>
-          <span>12–20 sets per muscle per week</span>
-          <p>Focus: specialization, symmetry, and targeted muscle development.</p>
-        </div>
+    <p class="step-sub">We filled in your week. Swap anything you don’t like.</p>
+    <div class="ss-grid">
+      <div>
+        <div class="ss-tabs" id="builder-day-tabs"></div>
+        <div class="ss-card" id="builder-out"></div>
       </div>
+      <aside class="ss-side">
+        <div class="ss-hero" id="week-card" aria-live="polite"></div>
+        <div class="ss-card" id="weekly-volume-summary"></div>
+        <div class="ss-card ss-learn">
+          <details>
+            <summary>How Much Training Volume Do You Actually Need to Build Muscle?</summary>
+            <p>Most people either do too little or way too much. It’s about hitting the right number of high-quality sets per muscle each week based on your training experience.</p>
+            <p><b>Beginner (0–1 year lifting):</b> 6–10 sets per muscle per week. Learn technique, build consistency, and recover well between sessions.</p>
+            <p><b>Intermediate (1–3 years lifting):</b> 10–15 sets per muscle per week. Progressive overload, balanced programming, and visible physique changes.</p>
+            <p><b>Advanced (3+ years lifting):</b> 12–20 sets per muscle per week. Specialization, symmetry, and targeted muscle development.</p>
+            <p>Research consistently shows muscle growth improves as weekly training volume increases, with the strongest hypertrophy results occurring around 10–20 hard sets per muscle group per week (Schoenfeld et al., 2017; Baz-Valle et al., 2022). Those numbers assume each muscle is trained about twice a week. On a 3-day split, where every muscle only gets one session, we scale the weekly targets down so they fit in that one workout.</p>
+          </details>
+        </div>
+      </aside>
     </div>
-        <div class="builder-layout">
-      <div class="day-grid" id="builder-out"></div>
-    </div>
-    <div id="weekly-volume-summary"></div>
-    <p class="step-sub" id="builder-validation-msg"></p>
-    <div class="builder-day-tabs" id="builder-day-tabs" style="margin-top:.7rem;margin-bottom:0;"></div>
   </div>
 
-  <div class="screen" id="s9">
-    <div class="step-eyebrow">STEP 9 · MACROCYCLE SUMMARIES</div>
+  <div class="screen" id="s8">
+    <div class="step-eyebrow">Macrocycle Summaries</div>
     <h2 class="step-title">Split</h2>
     <p class="step-sub">Execute this plan for four weeks, then reassess and modify as needed.</p>
     <div class="summary-layout">
@@ -581,7 +519,6 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
   <div class="nav">
     <button class="btn" id="back-btn" disabled>Back</button>
     <button class="btn btn-p" id="next-btn">Next</button>
-    <div class="dots" id="dot-row"></div>
   </div>
 </div>
 </div>
@@ -600,21 +537,14 @@ body { font-family: 'Muli', sans-serif; background: var(--bg); color: var(--text
     <div class="exercise-detail-list-wrap" id="exercise-detail-list-wrap"></div>
   </div>
 </div>
+<dialog class="ss-dialog" id="swap-dialog" aria-label="Choose an exercise"><div class="ss-sheet" id="swap-sheet"></div></dialog>
 <p id="lastUpdatedStamp" style="text-align:center;margin:1rem 0 1.4rem;font-size:.78rem;opacity:.7;">Last updated: —</p>
 
 <script>
-const TOTAL_STEPS = 9;
-const STEP_TIMING = [
-  { name: 'Macrocycle', duration: '3 months', group: 'VISION' },
-  { name: 'Mesocycle', duration: '4 weeks', group: 'VISION' },
-  { name: 'Nutrition', duration: '3 months', group: 'DIET' },
-  { name: 'Macros', duration: 'Now', group: 'DIET' },
-  { name: 'Training Days', duration: '1 week', group: 'FITNESS' },
-  { name: 'Priority', duration: 'Now', group: 'FITNESS' },
-  { name: 'Environment', duration: 'Now', group: 'FITNESS' },
-  { name: 'Microcycle', duration: '1 week', group: 'FITNESS' },
-  { name: 'Macrocycle Summaries', duration: '' }
-];
+const TOTAL_STEPS = 8;
+const BUILDER_STEP = 7;
+const SUMMARY_STEP = 8;
+const STEP_NAMES = ['Macrocycle', 'Mesocycle', 'Nutrition', 'Macros', 'Training Days', 'Environment', 'Microcycle', 'Macrocycle Summaries'];
 const currentQuarter = getCurrentQuarterInfo();
 const state = {
   step: 1,
@@ -723,9 +653,9 @@ const gymRules = {
 };
 
 const allowedCategories = {
-  'Commercial Gym': ['Barbell', 'Dumbbell', 'Machines', 'Body Weight', 'Carries'],
-  'Apartment Gym': ['Dumbbell', 'Machines', 'Body Weight', 'Carries'],
-  'Home Gym': ['Barbell', 'Dumbbell', 'Body Weight', 'Carries']
+  'Commercial Gym': ['Barbell', 'Dumbbell', 'Machines', 'Kettlebell', 'Band', 'Body Weight', 'Carries'],
+  'Apartment Gym': ['Dumbbell', 'Machines', 'Kettlebell', 'Band', 'Body Weight', 'Carries'],
+  'Home Gym': ['Barbell', 'Dumbbell', 'Machines', 'Kettlebell', 'Band', 'Body Weight', 'Carries']
 };
 
 const HOME_EQUIPMENT_OPTIONS = [
@@ -736,8 +666,8 @@ const HOME_EQUIPMENT_OPTIONS = [
 
 const baseSlotPattern = ['Compound', 'Compound', 'Machine', 'Machine', 'Isolated', 'Isolated'];
 
-const setOptions = ['', '2', '3', '4', '5', '6'];
-const repOptions = ['', '3 - 5', '4 - 6', '6 - 8', '8 - 10', '10 - 12', '12 - 15', '15 - 20'];
+const SET_OPTIONS = ['2', '3', '4', '5', '6'];
+const REP_OPTIONS = ['3 - 5', '4 - 6', '6 - 8', '8 - 10', '8 - 12', '10 - 12', '10 - 15', '12 - 15', '12 - 20', '15 - 20'];
 
 const mesoPrescription = {
   'Hypertrophy': {
@@ -788,7 +718,7 @@ function buildExerciseId(exercise) {
 }
 
 const VALID_MATRIX_CATEGORIES = new Set(['compound', 'machine', 'isolation']);
-const VALID_EQUIPMENT = new Set(['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Smith Machine', 'Bodyweight', 'Weight Plate']);
+const VALID_EQUIPMENT = new Set(['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Smith Machine', 'Bodyweight', 'Weight Plate', 'Kettlebell', 'Band']);
 const VALID_PRIMARY_MUSCLES = new Set(['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Triceps', 'Biceps', 'Calves', 'Abs']);
 const VALID_DIFFICULTIES = ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Athlete'];
 const DEBUG_MODE = /localhost|127\.0\.0\.1/.test(window.location.hostname) || window.location.search.includes('debug=1');
@@ -819,23 +749,7 @@ function assignFallbackDifficulty(exercise = {}) {
   return 'Novice';
 }
 
-function formatDifficulty(difficulty) {
-  const map = {
-    beginner: '!',
-    novice: '!!',
-    intermediate: '!!!',
-    advanced: '!!!!',
-    athlete: '!!!!!'
-  };
-  return map[difficulty?.toLowerCase()] || '';
-}
 
-function formatExerciseLabel(exercise, isRecommended) {
-  const stars = isRecommended ? '★ ' : '';
-  const difficulty = formatDifficulty(exercise.difficulty);
-  const spacer = difficulty ? `${difficulty} ` : '';
-  return `${stars}${spacer}${exercise.name}`.trim();
-}
 
 function normalizeExerciseRecord(exercise) {
   const equipment = (exercise.equipment || '').trim() || 'Bodyweight';
@@ -844,6 +758,7 @@ function normalizeExerciseRecord(exercise) {
   if (equipment === 'Barbell') category = 'Barbell';
   else if (equipment === 'Dumbbell') category = 'Dumbbell';
   else if (equipment === 'Machine' || equipment === 'Cable' || equipment === 'Smith Machine') category = 'Machines';
+  else if (equipment === 'Kettlebell' || equipment === 'Band') category = equipment;
   const rawDifficulty = String(exercise.difficulty || '').trim();
   const fallbackDifficulty = assignFallbackDifficulty({ ...exercise, matrixCategory });
   const difficulty = VALID_DIFFICULTIES.includes(rawDifficulty) ? rawDifficulty : fallbackDifficulty;
@@ -862,7 +777,8 @@ function normalizeExerciseRecord(exercise) {
     difficulty,
     fatigue: exercise.fatigue || 'medium',
     tags: Array.isArray(exercise.tags) ? exercise.tags : [],
-    movementType: exercise.movementType || ''
+    movementType: exercise.movementType || '',
+    popularity: exercise.popularity >= 0 ? exercise.popularity : Infinity
   };
 }
 
@@ -922,6 +838,15 @@ function getBaseSplitTypesForFreq(freq = state.freq) {
   return template.map((line) => extractFocusName(line));
 }
 
+// Picking a frequency always gives at least that many days, even after deleting some.
+function ensureBaseDays() {
+  if (!state.dayTypes[state.freq]) state.dayTypes[state.freq] = {};
+  getBaseSplitTypesForFreq(state.freq).forEach((type, index) => {
+    const dayKey = `d${index + 1}`;
+    if (!state.dayTypes[state.freq][dayKey]) state.dayTypes[state.freq][dayKey] = type;
+  });
+}
+
 function getMicrocycleDayTypes() {
   const baseTypes = getBaseSplitTypesForFreq(state.freq);
   const customDaysForFreq = state.customDays[state.freq] || {};
@@ -929,7 +854,8 @@ function getMicrocycleDayTypes() {
   if (!state.dayTypes[state.freq]) state.dayTypes[state.freq] = {};
   const dayTypesForFreq = state.dayTypes[state.freq];
   const dayTypeCount = Object.keys(dayTypesForFreq).length;
-  const totalDays = Math.max(baseTypes.length, customCount, dayTypeCount);
+  // Once a plan has its own days, trust that count so a deleted day stays deleted.
+  const totalDays = dayTypeCount ? Math.max(dayTypeCount, customCount) : Math.max(baseTypes.length, customCount);
   const fallbackType = baseTypes[baseTypes.length - 1] || 'Upper';
   const dayTypeOptions = getDayTypeOptionsForFrequency(state.freq);
   const sequenceFallback = dayTypeOptions.length ? dayTypeOptions : ['Push', 'Pull', 'Legs'];
@@ -1009,7 +935,10 @@ function oneChip(groupId, key, isNum = false) {
     if (!chip) return;
     document.querySelectorAll(`#${groupId} .chip`).forEach(c => c.classList.remove('on'));
     chip.classList.add('on');
-    state[key] = isNum ? parseInt(chip.dataset.v, 10) : chip.dataset.v;
+    const value = isNum ? parseInt(chip.dataset.v, 10) : chip.dataset.v;
+    const changed = state[key] !== value;
+    const oldPattern = getSlotPatternForSession();
+    state[key] = value;
     if (key === 'macro') {
       state.meso = mesoByMacro[state.macro];
       state.nutrition = nutritionByMacro[state.macro];
@@ -1018,20 +947,21 @@ function oneChip(groupId, key, isNum = false) {
     }
     if (key === 'macroPlan') buildMacroRule();
     if (key === 'freq') {
+      ensureBaseDays();
       applyPriorityProfileForFrequency();
       buildFrequencyRule();
-      applyPriorityTargetsToBaseRows();
-      buildPriorityRanker();
+      state.activeBuilderDay = 1;
+      if (changed) resetAutoRows(state.customDays[state.freq]);
     }
     if (key === 'sessionMinutes') {
-      ensureDayPlan();
+      if (getSlotPatternForSession().length !== oldPattern.length) applySessionPattern();
       buildFrequencyRule();
-      applyPriorityTargetsToBaseRows();
     }
-    if (key === 'gymType') buildGymRule();
-    if (key === 'meso' && state.step >= 8) renderDayCards();
-    if (key === 'freq' || key === 'priority' || key === 'gymType' || key === 'sessionMinutes') buildWorkoutBuilder();
-    if (state.step >= 9) buildSummary();
+    if (key === 'gymType') {
+      buildGymRule();
+      if (changed) Object.values(state.customDays).forEach(resetAutoRows);
+    }
+    buildWorkoutBuilder();
   });
 }
 
@@ -1043,17 +973,20 @@ function applyPriorityProfileForFrequency() {
   const split = getSplitForFreq();
   const existing = state.dayPriorities || {};
   const next = {};
+  const timesSeen = {};
   split.forEach((line, i) => {
     const dayKey = `d${i + 1}`;
     const focus = extractFocusName(line);
     const focusMuscles = getDayFocusMuscles(focus).filter((muscle) => getPriorityMuscles().includes(muscle));
+    // A day type that repeats (Upper / Lower / Upper / Lower) defaults to a new big muscle each time.
+    const bigMuscles = focusMuscles.filter((muscle) => ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes'].includes(muscle));
+    timesSeen[focus] = (timesSeen[focus] ?? -1) + 1;
+    const defaultMuscle = bigMuscles[timesSeen[focus] % bigMuscles.length] || focusMuscles[0] || '';
     const existingValue = existing[dayKey];
-    if (existingValue === '') {
-      next[dayKey] = '';
-    } else if (existingValue && !getPriorityMuscles().includes(existingValue)) {
+    if (existingValue && !getPriorityMuscles().includes(existingValue)) {
       next[dayKey] = existingValue;
     } else {
-      next[dayKey] = focusMuscles.includes(existingValue) ? existingValue : (focusMuscles[0] || '');
+      next[dayKey] = focusMuscles.includes(existingValue) ? existingValue : defaultMuscle;
     }
   });
   state.dayPriorities = next;
@@ -1063,82 +996,15 @@ function applyPriorityProfileForFrequency() {
   state.priority = chosen[0] || state.priorities[0] || 'Back';
 }
 
-function buildPriorityRanker() {
-  const list = document.getElementById('priority-rank-list');
-  const split = getSplitForFreq();
-  const dayTypeOptions = getDayTypeOptionsForFrequency(state.freq);
-  list.innerHTML = split.map((line, i) => {
-    const dayKey = `d${i + 1}`;
-    const focus = extractFocusName(line);
-    const options = getDayFocusMuscles(focus).filter((muscle) => getPriorityMuscles().includes(muscle));
-    const selected = state.dayPriorities[dayKey] ?? '';
-    const isCustom = !!selected && !options.includes(selected);
-    const opts = [
-      `<option value=""${selected === '' ? ' selected' : ''}>Select priority</option>`,
-      ...options.map((muscle) => `<option value="${muscle}"${selected === muscle ? ' selected' : ''}>${muscle}</option>`),
-      `<option value="__custom__"${isCustom ? ' selected' : ''}>Custom…</option>`
-    ].join('');
-    const dayTypeSelect = `<select class="priority-rank-select" data-day-type="${dayKey}">
-        ${dayTypeOptions.map((type) => `<option value="${type}"${focus === type ? ' selected' : ''}>${type}</option>`).join('')}
-      </select>`;
-    return `<div class="priority-rank-item${selected ? '' : ' missing-priority'}">
-      <div class="priority-rank-label">Day ${i + 1} · ${focus}</div>
-      <div>
-        <div class="priority-rank-controls">
-        ${dayTypeSelect}
-        <select class="priority-rank-select" data-day-priority="${dayKey}">${opts}</select>
-        </div>
-        ${isCustom ? `<div class="priority-rank-custom-wrap"><input type="text" class="priority-rank-custom-input" data-day-priority-custom="${dayKey}" placeholder="Enter custom priority muscle" value="${selected.replace(/"/g, '&quot;')}" /></div>` : ''}
-      </div>
-    </div>`;
-  }).join('');
-  list.querySelectorAll('[data-day-type]').forEach((select) => {
-    select.onchange = () => {
-      if (!state.dayTypes[state.freq]) state.dayTypes[state.freq] = {};
-      state.dayTypes[state.freq][select.dataset.dayType] = select.value;
-      applyPriorityProfileForFrequency();
-      applyPriorityTargetsToBaseRows();
-      buildPriorityRanker();
-      buildWorkoutBuilder();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  list.querySelectorAll('[data-day-priority]').forEach((select) => {
-    select.onchange = () => {
-      state.dayPriorities[select.dataset.dayPriority] = select.value === '__custom__' ? '' : select.value;
-      applyPriorityProfileForFrequency();
-      applyPriorityTargetsToBaseRows();
-      buildPriorityRanker();
-      buildWorkoutBuilder();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  list.querySelectorAll('[data-day-priority-custom]').forEach((input) => {
-    input.oninput = () => {
-      state.dayPriorities[input.dataset.dayPriorityCustom] = input.value.trim();
-      applyPriorityProfileForFrequency();
-      applyPriorityTargetsToBaseRows();
-      buildPriorityRanker();
-      buildWorkoutBuilder();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  const picks = split.map((line, i) => {
-    const focus = extractFocusName(line);
-    return `Day ${i + 1} (${focus}): ${state.dayPriorities[`d${i + 1}`] || 'Not selected'}`;
-  });
-  document.getElementById('priority-rank-help').textContent = `Priority picks (${split.length}/${state.freq} days): ${picks.join(' · ')}.`;
-}
 
-function buildTimeline() {
-  const wrap = document.getElementById('timeline');
-  wrap.innerHTML = STEP_TIMING.map((x, i) => {
-    return `<button class="t-block" data-step="${i + 1}"><div class="t-step">STEP ${i + 1}</div><div class="t-time">${x.name}</div><div class="t-duration">${x.duration}</div></button>`;
-  }).join('');
+function buildProgress() {
+  const wrap = document.getElementById('step-segs');
+  wrap.innerHTML = STEP_NAMES.map((name, i) => `<button type="button" data-step="${i + 1}" title="${name}" aria-label="Step ${i + 1}: ${name}"></button>`).join('');
   wrap.addEventListener('click', (e) => {
-    const btn = e.target.closest('.t-block');
+    const btn = e.target.closest('[data-step]');
     if (!btn) return;
     state.step = parseInt(btn.dataset.step, 10);
+    state.activeBuilderDay = 1;
     showStep(state.step);
   });
 }
@@ -1180,11 +1046,11 @@ function buildFrequencyRule() {
   const guide = document.getElementById('freq-priority-guide');
   if (!guide) return;
   if (state.freq === 2) {
-    guide.textContent = `${timeContext} Priority guidance: choose at least 2 day priorities (one for each day). Any muscle is allowed, and you can still add extra days later in the builder.`;
+    guide.textContent = `${timeContext} You’ll set each day’s Priority Target in the Microcycle Builder, and you can add extra days there too.`;
   } else if (state.freq === 3) {
-    guide.textContent = `${timeContext} Priority guidance: choose 1 push muscle, 1 pull muscle, and 1 leg muscle (P/P/L). You can still add extra days later in the builder if needed.`;
+    guide.textContent = `${timeContext} You’ll set each day’s Priority Target in the Microcycle Builder: 1 push muscle, 1 pull muscle, and 1 leg muscle (P/P/L). You can add extra days there too.`;
   } else {
-    guide.textContent = `${timeContext} Priority guidance: choose one priority per current training day based on each day focus. Additional days can be added in the builder with their own day type + priority.`;
+    guide.textContent = `${timeContext} You’ll set each day’s Day Type and Priority Target in the Microcycle Builder, and you can add extra days there too.`;
   }
 }
 
@@ -1199,18 +1065,21 @@ function buildGymRule() {
 function equipmentAllowsExercise(exercise) {
   if (state.gymType !== 'Home Gym') return true;
   const selected = state.homeEquipment || [];
-  if (!selected.length) return true;
-  const equip = (exercise.equipment || '').toLowerCase();
+  if (!selected.length) return exercise.category !== 'Machines';
+  const has = (item) => selected.includes(item);
+  const equip = exercise.equipment || '';
   const name = (exercise.name || '').toLowerCase();
-  if (exercise.category === 'Body Weight') return true;
-  if (equip.includes('barbell') && selected.includes('Barbell')) return true;
-  if (equip.includes('dumbbell') && selected.includes('Dumbbells')) return true;
-  if (equip.includes('smith') && selected.includes('Smith Machine')) return true;
-  if (equip.includes('cable') && selected.includes('Cable Tower')) return true;
-  if (name.includes('pull up') && selected.includes('Pull-up Bar')) return true;
-  if (name.includes('dip') && selected.includes('Dip Bars')) return true;
-  if (equip.includes('machine')) return selected.some((item) => item.includes('Machine') || item.includes('Lat Pulldown') || item.includes('Leg Extension'));
-  return selected.some((item) => name.includes(item.toLowerCase()));
+  if (equip === 'Barbell') return has('Barbell');
+  if (equip === 'Dumbbell') return has('Dumbbells');
+  if (equip === 'Kettlebell') return has('Kettlebells');
+  if (equip === 'Band') return has('Bands');
+  if (equip === 'Smith Machine') return has('Smith Machine');
+  if (equip === 'Weight Plate') return has('Plates');
+  if (equip === 'Cable') return has('Cable Tower') || (name.includes('pulldown') && has('Lat Pulldown'));
+  if (equip === 'Machine') return /leg (extension|curl)|single-leg extension/.test(name) && has('Leg Extension / Curl');
+  if (/pull-up|chin-up|hanging|toes-to-bar/.test(name)) return has('Pull-up Bar');
+  if (/\bdips?\b|captain/.test(name) && !name.includes('bench')) return has('Dip Bars');
+  return true;
 }
 
 function renderEquipmentOptions() {
@@ -1227,6 +1096,7 @@ function renderEquipmentOptions() {
       if (state.homeEquipment.includes(value)) state.homeEquipment = state.homeEquipment.filter((item) => item !== value);
       else state.homeEquipment.push(value);
       renderEquipmentOptions();
+      Object.values(state.customDays).forEach(resetAutoRows);
       buildWorkoutBuilder();
     };
   });
@@ -1372,11 +1242,6 @@ function getExerciseLabel(entry = {}) {
   return resolved?.name || entry.name || '';
 }
 
-function getCustomPlaceholder(slotType) {
-  if (slotType === 'Compound') return 'Enter custom compound movement';
-  if (slotType === 'Machine') return 'Enter custom machine movement';
-  return 'Enter custom isolated movement';
-}
 
 function getSlotExerciseOptions({ slotCategory, selectedMuscle, trainingEnvironment, daySplit }) {
   const allowed = allowedCategories[trainingEnvironment] || allowedCategories[state.gymType];
@@ -1412,14 +1277,6 @@ function getSlotPatternForSession() {
   return [...baseSlotPattern];
 }
 
-function getAutoTargetMuscle(slotType, slotIndex, dayPriority, dayFocus) {
-  const slotPattern = getSlotPatternForSession();
-  const primarySlotIndex = slotPattern.indexOf(slotType);
-  if (primarySlotIndex < 0) return '';
-  const isPrimarySlot = slotIndex === primarySlotIndex;
-  if (isPrimarySlot) return dayPriority || '';
-  return '';
-}
 
 function isAnchorSlot(dayRows, rowIndex) {
   const row = dayRows[rowIndex];
@@ -1428,75 +1285,105 @@ function isAnchorSlot(dayRows, rowIndex) {
   return firstIndex === rowIndex && ['Compound', 'Machine', 'Isolated'].includes(row.slot);
 }
 
-function getResolvedTargetMuscle(dayRows, slotType, slotIndex, dayPriority, dayFocus) {
-  const autoTarget = getAutoTargetMuscle(slotType, slotIndex, dayPriority, dayFocus);
-  if (autoTarget) return autoTarget;
-  return dayRows && dayRows[slotIndex]?.targetMuscle ? dayRows[slotIndex].targetMuscle : '';
+
+
+// Row flags: `auto` = we picked the exercise, so we may re-pick it when the setup
+// changes. `rxOwn` = the person set the sets/reps, so the mesocycle leaves them alone.
+function makeRow(slot, extra = {}) {
+  const { sets, reps } = getSlotPrescription(slot);
+  return { slot, baseSlot: slot, name: '', id: '', exercise: { source: 'matrix', value: '' }, targetMuscle: '', sets, reps, auto: true, ...extra };
 }
 
-function applyPriorityTargetsToBaseRows() {
-  const split = getSplitForFreq();
-  if (!state.customDays[state.freq]) return;
-  split.forEach((line, i) => {
-    const dayKey = `d${i + 1}`;
-    const dayRows = state.customDays[state.freq][dayKey];
-    if (!dayRows) return;
-    const dayPriority = getPriorityTargetForDay(i);
-    const dayFocus = extractFocusName(line);
-    for (let rowIndex = 0; rowIndex < dayRows.length; rowIndex += 1) {
-      if (isAnchorSlot(dayRows, rowIndex)) {
-        dayRows[rowIndex].targetMuscle = getResolvedTargetMuscle(dayRows, dayRows[rowIndex].slot, rowIndex, dayPriority, dayFocus);
-      }
-    }
+function rowIsFilled(row) {
+  return row.exercise?.source === 'custom' ? !!row.exercise.value : !!resolveExerciseByEntry(row);
+}
+
+function setRowExercise(row, exercise) {
+  row.id = exercise?.id || '';
+  row.name = exercise?.name || '';
+  row.exercise = { source: 'matrix', value: row.id };
+  if (exercise) row.targetMuscle = getMuscle(exercise);
+}
+
+function resetAutoRows(dayMap) {
+  Object.values(dayMap || {}).forEach((rows) => rows.forEach((row) => {
+    if (!row.auto) return;
+    setRowExercise(row, null);
+    row.targetMuscle = '';
+    if (row.baseSlot) row.slot = row.baseSlot;
+  }));
+}
+
+// Session length changed: trim or add base rows on every plan. Rows people added stay.
+function applySessionPattern() {
+  const pattern = getSlotPatternForSession();
+  Object.values(state.customDays).forEach((dayMap) => {
+    Object.keys(dayMap).forEach((dayKey) => {
+      const base = dayMap[dayKey].filter((row) => !row.custom).slice(0, pattern.length);
+      while (base.length < pattern.length) base.push(makeRow(pattern[base.length]));
+      dayMap[dayKey] = [...base, ...dayMap[dayKey].filter((row) => row.custom)];
+    });
   });
 }
 
 function ensureDayPlan() {
-  const slotPattern = getSlotPatternForSession();
   const split = getSplitForFreq();
   if (state.activeBuilderDay > split.length) state.activeBuilderDay = 1;
   if (!state.customDays[state.freq]) state.customDays[state.freq] = {};
+  const plan = state.customDays[state.freq];
   split.forEach((line, i) => {
     const dayKey = `d${i + 1}`;
-    const dayFocus = extractFocusName(line);
-    const dayPriority = getPriorityTargetForDay(i);
-    if (!state.customDays[state.freq][dayKey]) {
-      state.customDays[state.freq][dayKey] = slotPattern.map((slot, idx) => ({
-        slot,
-        name: '',
-        id: '',
-        exercise: { source: 'matrix', value: '' },
-        targetMuscle: getAutoTargetMuscle(slot, idx, dayPriority, dayFocus) || '',
-        sets: getSlotPrescription(slot).sets,
-        reps: getSlotPrescription(slot).reps
-      }));
-    } else {
-      const existingRows = state.customDays[state.freq][dayKey];
-      // Rows added with "+ Add" are tagged `custom` and kept as-is; only the base
-      // slot rows follow the session-length pattern.
-      const baseRows = existingRows.filter((row) => !row.custom);
-      const addedRows = existingRows.filter((row) => row.custom);
-      const normalizedRows = baseRows.slice(0, slotPattern.length);
-      while (normalizedRows.length < slotPattern.length) {
-        const idx = normalizedRows.length;
-        const slot = slotPattern[idx];
-        normalizedRows.push({
-          slot,
-          name: '',
-          id: '',
-          exercise: { source: 'matrix', value: '' },
-          targetMuscle: getAutoTargetMuscle(slot, idx, dayPriority, dayFocus) || '',
-          sets: getSlotPrescription(slot).sets,
-          reps: getSlotPrescription(slot).reps
-        });
+    if (!plan[dayKey]) plan[dayKey] = getSlotPatternForSession().map((slot) => makeRow(slot));
+    plan[dayKey].forEach((row) => {
+      const suggested = getSlotPrescription(row.slot);
+      if (!row.rxOwn || !row.sets) row.sets = suggested.sets;
+      if (!row.rxOwn || !row.reps) row.reps = suggested.reps;
+    });
+  });
+  fillAutoRows();
+}
+
+// Fills empty auto rows: the first Compound and Machine go to the day's Priority Target,
+// and everything else goes to whichever muscle is furthest below its weekly sets.
+function fillAutoRows() {
+  const split = getSplitForFreq();
+  const plan = state.customDays[state.freq];
+  const allRows = () => split.flatMap((_, i) => plan[`d${i + 1}`]);
+  if (!allRows().some((row) => row.auto && !rowIsFilled(row))) return;
+  const ranges = getVolumeGoalRanges();
+  const usedThisWeek = new Set(allRows().map((row) => getExerciseLabel(row)).filter(Boolean));
+  split.forEach((line, i) => {
+    const rows = plan[`d${i + 1}`];
+    const focus = extractFocusName(line);
+    const priority = getPriorityTargetForDay(i);
+    rows.forEach((row, rowIndex) => {
+      if (!row.auto || rowIsFilled(row)) return;
+      const totals = sumWeeklySets();
+      const need = (muscle) => (ranges[muscle][0] - totals[muscle]) / ranges[muscle][0];
+      const order = getDayFocusMuscles(focus).sort((a, b) => need(b) - need(a));
+      const roomForPriority = ranges[priority] && totals[priority] + Number(row.sets) <= ranges[priority][1];
+      if (row.slot !== 'Isolated' && isAnchorSlot(rows, rowIndex) && roomForPriority) order.unshift(priority);
+      const usedToday = new Set(rows.map((entry) => getExerciseLabel(entry)).filter(Boolean));
+      // A home gym may have no machines, so fall back to another movement type.
+      for (const slot of [...new Set([row.slot, 'Isolated', 'Compound'])]) {
+        for (const muscle of order) {
+          const pool = getSlotExerciseOptions({ slotCategory: slot, selectedMuscle: muscle, trainingEnvironment: state.gymType, daySplit: focus })
+            .filter((option) => !usedToday.has(option.name));
+          const picks = getStarredSuggestions(pool, { slot, targetMuscle: muscle }, rows, rowIndex);
+          // Prefer a staple not used yet this week, then any staple, then the best match.
+          const staples = picks.filter((option) => option.tags.includes('top-pick'));
+          const pick = staples.find((option) => !usedThisWeek.has(option.name)) || staples[0] || picks[0];
+          if (!pick) continue;
+          if (slot !== row.slot) {
+            row.slot = slot;
+            if (!row.rxOwn) Object.assign(row, { sets: getSlotPrescription(slot).sets, reps: getSlotPrescription(slot).reps });
+          }
+          setRowExercise(row, pick);
+          usedThisWeek.add(pick.name);
+          return;
+        }
       }
-      state.customDays[state.freq][dayKey] = [...normalizedRows, ...addedRows];
-      state.customDays[state.freq][dayKey].forEach((item, idx) => {
-        if (isAnchorSlot(state.customDays[state.freq][dayKey], idx)) item.targetMuscle = getAutoTargetMuscle(item.slot, idx, dayPriority, dayFocus) || '';
-        if (typeof item.sets !== 'string' || !item.sets) item.sets = getSlotPrescription(item.slot).sets;
-        if (typeof item.reps !== 'string' || !item.reps) item.reps = getSlotPrescription(item.slot).reps;
-      });
-    }
+    });
   });
 }
 
@@ -1507,6 +1394,10 @@ function getSlotPrescription(slotType) {
 
 function calculateWeeklyVolumeTotals() {
   ensureDayPlan();
+  return sumWeeklySets();
+}
+
+function sumWeeklySets() {
   const totals = VOLUME_MUSCLE_GROUPS.reduce((acc, muscle) => {
     acc[muscle] = 0;
     return acc;
@@ -1582,73 +1473,9 @@ function getWeeklyVolumeRows() {
   });
 }
 
-function renderWeeklyVolumeSummary() {
-  const mount = document.getElementById('weekly-volume-summary');
-  if (!mount) return;
-  const rows = getWeeklyVolumeRows();
-  mount.innerHTML = `
-    <div class="weekly-volume-card">
-      <div class="weekly-volume-head">
-        <h3>Weekly Volume Summary</h3>
-        <div class="weekly-volume-goal"><strong>Goal:</strong> ${state.meso}</div>
-      </div>
-      ${state.freq === 3 ? '<p class="step-sub" style="margin-bottom:.5rem;">At 3 days/week each muscle group is trained once, so targets below are scaled to what fits in a single session rather than the 2x/week set totals.</p>' : ''}
-      <div class="weekly-volume-layout">
-        <div class="weekly-volume-pane">
-          <h4>Recommended weekly sets</h4>
-          <ul class="weekly-volume-list">${rows.map((row) => `<li><span>${row.muscle}</span><strong>${row.range ? `${row.range[0]}–${row.range[1]} sets` : 'Not set'}</strong></li>`).join('')}</ul>
-        </div>
-        <div class="weekly-volume-pane">
-          <h4>Current programmed totals</h4>
-          <ul class="weekly-volume-list">${rows.map((row) => `<li><span>${row.muscle} | ${row.total} sets</span><span class="weekly-volume-status ${row.status.key}">${row.status.label}</span></li>`).join('')}</ul>
-        </div>
-      </div>
-      <p class="weekly-volume-insight">${getVolumeInsight(rows)}</p>
-    </div>
-  `;
-}
 
-function hasCompleteBuilderPrescription() {
-  ensureDayPlan();
-  const split = getSplitForFreq();
-  const missing = [];
-  split.forEach((_, idx) => {
-    const dayKey = `d${idx + 1}`;
-    const rows = state.customDays[state.freq]?.[dayKey] || [];
-    rows.forEach((row, rowIndex) => {
-      const selection = normalizeExerciseSelection(row);
-      row.exercise = selection;
-      const hasExercise = selection.source === 'custom' ? !!selection.value : !!resolveExerciseByEntry(row);
-      if (!hasExercise || !row.sets || !row.reps) {
-        missing.push(`Day ${idx + 1}, ${row.slot} slot ${rowIndex + 1}`);
-      }
-    });
-  });
-  return { ok: missing.length === 0, missing };
-}
 
-function syncBuilderStepGate(showWarning = false) {
-  if (state.step !== 8) return;
-  const validation = hasCompleteBuilderPrescription();
-  const msg = document.getElementById('builder-validation-msg');
-  const nextBtn = document.getElementById('next-btn');
-  nextBtn.disabled = !validation.ok;
-  if (!validation.ok && showWarning) {
-    msg.textContent = `Before continuing, select an exercise, sets, and reps for every slot. Missing: ${validation.missing.slice(0, 4).join('; ')}${validation.missing.length > 4 ? '…' : ''}`;
-    return;
-  }
-  msg.textContent = validation.ok ? '' : 'Choose an exercise and set both sets and reps for every movement to unlock Next.';
-}
 
-function getMuscleSuggestion(targetMuscle, slotType, dayRows, rowIndex) {
-  const selected = dayRows.filter((row) => row.targetMuscle).map((row) => row.targetMuscle);
-  const targetCount = selected.filter((muscle) => muscle === targetMuscle).length;
-  if (!targetMuscle) return 'Pick a target muscle to keep your volume intentional.';
-  if (targetCount >= 4) return `You already have ${targetCount} ${targetMuscle} slots today. Consider balancing with another muscle.`;
-  if (slotType === 'Compound' && targetCount === 1) return `Good anchor: first ${targetMuscle} compound sets your main stimulus.`;
-  if (slotType === 'Isolated' && targetCount <= 1) return `This may underwork ${targetMuscle}. Keep at least 2 total slots if it is a day priority.`;
-  return `Balanced so far for ${targetMuscle}. Keep 2–4 quality slots per day priority muscle.`;
-}
 
 function describeSlotIntent(slotType) {
   if (slotType === 'Compound') return 'Best for heavy loading, system-wide stimulus, and progressive overload.';
@@ -1674,7 +1501,7 @@ function getStarredSuggestions(slotPool, item, dayRows, rowIndex) {
     : slotPool;
   if (item.targetMuscle && !targetPool.length) return [];
   const fallbackPool = targetPool.length ? targetPool : slotPool;
-  const previousSelections = dayRows.slice(0, rowIndex)
+  const previousSelections = dayRows.filter((_, index) => index !== rowIndex)
     .map((entry) => resolveExerciseByEntry(entry))
     .filter(Boolean);
 
@@ -1682,8 +1509,9 @@ function getStarredSuggestions(slotPool, item, dayRows, rowIndex) {
     let score = 0;
     if (item.targetMuscle && muscleMatchesTarget(getMuscle(exercise), item.targetMuscle)) score += 140;
     if (matchesSlotType(exercise, item.slot)) score += 120;
-    if (exercise.difficulty === 'Beginner') score += 8;
-    if (exercise.difficulty === 'Novice') score += 4;
+    if (exercise.tags.includes('top-pick')) score += 90;
+    else if (exercise.difficulty === 'Beginner') score += 8;
+    else if (exercise.difficulty === 'Novice') score += 4;
 
     const samePatternCount = previousSelections.filter((sel) => (sel.movementPattern || '') === (exercise.movementPattern || '')).length;
     const sameAngleCount = previousSelections.filter((sel) => (sel.angle || '') && sel.angle === exercise.angle).length;
@@ -1697,7 +1525,7 @@ function getStarredSuggestions(slotPool, item, dayRows, rowIndex) {
     if (previousSelections.some((sel) => sel.name === exercise.name)) score -= 70;
 
     return { exercise, score };
-  }).sort((a, b) => b.score - a.score);
+  }).sort((a, b) => b.score - a.score || (a.exercise.popularity < b.exercise.popularity ? -1 : Number(a.exercise.popularity > b.exercise.popularity)));
 
   const picks = [];
   const seenNames = new Set();
@@ -1728,32 +1556,305 @@ function getStarredSuggestions(slotPool, item, dayRows, rowIndex) {
   return picks.slice(0, 3);
 }
 
-function buildSlotChoiceGuide(item, starredSuggestions, dayMuscles) {
-  if (!item.targetMuscle) {
-    return `<div class="slot-choice-guide">
-      <span class="slot-choice-guide-title">How to choose</span>
-      <ul>
-        <li>Select a target muscle first so recommendations can be personalized for this slot.</li>
-        <li>Pick a movement that matches your equipment and feels stable to progress week to week.</li>
-      </ul>
-    </div>`;
-  }
-  if (!starredSuggestions.length) {
-    return `<div class="slot-choice-guide">
-      <span class="slot-choice-guide-title">How to choose</span>
-      <ul>
-        <li>No exact ${item.targetMuscle} match found for this slot and setup.</li>
-        <li>Try another target muscle from this day (${dayMuscles.join(', ')}) or switch gym environment settings.</li>
-      </ul>
-    </div>`;
-  }
-  const topRecommendations = starredSuggestions.slice(0, 3)
-    .map((option) => `<li><strong>${option.name}</strong> — ${getMuscle(option)} focus · ${option.equipment || 'Bodyweight'} · ${normalizeType(option)} movement.</li>`)
-    .join('');
-  return `<div class="slot-choice-guide">
-    <span class="slot-choice-guide-title">Top picks for ${item.targetMuscle}</span>
-    <ul>${topRecommendations}</ul>
+
+function removeMicrocycleDay(dayNumber) {
+  const dayCount = getSplitForFreq().length;
+  if (dayCount <= 1) return;
+  // Close the gap: every day after the deleted one moves up by one.
+  const shift = (map = {}) => {
+    const next = {};
+    for (let day = 1; day <= dayCount; day += 1) {
+      if (day !== dayNumber && map[`d${day}`] !== undefined) next[`d${day < dayNumber ? day : day - 1}`] = map[`d${day}`];
+    }
+    return next;
+  };
+  state.customDays[state.freq] = shift(state.customDays[state.freq]);
+  state.dayTypes[state.freq] = shift(state.dayTypes[state.freq]);
+  state.dayPriorities = shift(state.dayPriorities);
+  state.activeBuilderDay = Math.max(1, Math.min(state.activeBuilderDay, dayCount - 1));
+  applyPriorityProfileForFrequency();
+}
+
+function addMicrocycleDay() {
+  const nextDay = getSplitForFreq().length + 1;
+  const options = getDayTypeOptionsForFrequency(state.freq);
+  state.dayTypes[state.freq][`d${nextDay}`] = options[(nextDay - 1) % options.length];
+  applyPriorityProfileForFrequency();
+  state.activeBuilderDay = nextDay;
+}
+
+function setDayType(dayKey, type) {
+  state.dayTypes[state.freq][dayKey] = type;
+  applyPriorityProfileForFrequency();
+  const rows = state.customDays[state.freq][dayKey];
+  const muscles = getDayFocusMuscles(type);
+  // Keep picks that still fit the day (and anything typed in); refill the rest.
+  rows.forEach((row) => {
+    const exercise = resolveExerciseByEntry(row);
+    if (exercise && !muscles.includes(getMuscle(exercise))) row.auto = true;
+  });
+  resetAutoRows({ [dayKey]: rows });
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+function segmentMarkup(options, selected, dataKey) {
+  return `<div class="ss-seg">${options.map((option) => {
+    const [value, label] = Array.isArray(option) ? option : [option, option];
+    return `<button type="button" data-${dataKey}="${escapeHtml(value)}" class="${value === selected ? 'on' : ''}" aria-pressed="${value === selected}">${escapeHtml(label)}</button>`;
+  }).join('')}</div>`;
+}
+
+const prettyReps = (reps) => String(reps || '').replace(/\s*-\s*/g, '–');
+let openEditorRow = -1;
+
+function activeDayKey() { return `d${state.activeBuilderDay}`; }
+function activeDayRows() { return state.customDays[state.freq][activeDayKey()]; }
+
+function rowMarkup(row, index, priority) {
+  const exercise = resolveExerciseByEntry(row);
+  const filled = rowIsFilled(row);
+  const name = getExerciseLabel(row);
+  const muscle = exercise ? getMuscle(exercise) : row.targetMuscle;
+  const suggested = getSlotPrescription(row.slot);
+  const editing = openEditorRow === index;
+  const repOptions = REP_OPTIONS.includes(row.reps) ? REP_OPTIONS : [row.reps, ...REP_OPTIONS];
+  const setOptions = SET_OPTIONS.includes(row.sets) ? SET_OPTIONS : [row.sets, ...SET_OPTIONS];
+  return `<div class="ss-ex">
+    <div class="ss-row">
+      <span class="ss-dot${filled ? '' : ' no'}"></span>
+      <div class="ss-name"><b>${filled ? escapeHtml(name) : 'Pick an exercise'}</b><small>${muscle ? `${escapeHtml(muscle)} · ` : ''}${row.slot}</small></div>
+      <button type="button" class="ss-pill ss-rx" data-edit="${index}" aria-expanded="${editing}" aria-label="Change sets and reps: ${row.sets} sets of ${prettyReps(row.reps)}">${row.sets} × ${prettyReps(row.reps)} ▾</button>
+      <button type="button" class="ss-pill go" data-swap="${index}">${filled ? 'Swap' : 'Pick'}</button>
+      ${filled ? `<button type="button" class="ss-clear" data-clear="${index}" aria-label="Clear ${escapeHtml(name)}">✕</button>` : ''}
+    </div>
+    ${editing ? `<div class="ss-edit">
+      <p class="ss-lab">Sets</p>${segmentMarkup(setOptions, row.sets, 'sets')}
+      <p class="ss-lab">Reps</p>${segmentMarkup(repOptions.map((reps) => [reps, prettyReps(reps)]), row.reps, 'reps')}
+      <button type="button" class="ss-link" data-remove-row="${index}">Remove exercise</button>
+    </div>` : ''}
+    <details class="ss-why"><summary>Why this?</summary>
+      <p>${describeSlotIntent(row.slot)} ${muscle ? (muscle === priority ? `${escapeHtml(muscle)} is this day’s Priority Target.` : `Adds ${escapeHtml(muscle)} work alongside your Priority Target, ${escapeHtml(priority)}.`) : ''}</p>
+      <p>${suggested.note} Suggested: ${suggested.sets} sets × ${prettyReps(suggested.reps)} reps.</p>
+      ${exercise ? `<button type="button" class="ss-link" data-help="${index}">How to do it</button>` : ''}
+    </details>
   </div>`;
+}
+
+function renderBuilder() {
+  ensureDayPlan();
+  const plan = state.customDays[state.freq];
+  const split = getSplitForFreq();
+  const focusKey = document.activeElement?.closest?.('#s7') ? [...document.activeElement.attributes].find((attr) => attr.name.startsWith('data-')) : null;
+
+  document.getElementById('builder-day-tabs').innerHTML = split.map((line, i) => {
+    const rows = plan[`d${i + 1}`];
+    const done = rows.filter(rowIsFilled).length;
+    const status = !rows.length ? 'No exercises' : (done === rows.length ? '✓ Ready' : `${done} of ${rows.length} picked`);
+    const on = state.activeBuilderDay === i + 1;
+    return `<button type="button" class="ss-tab${on ? ' on' : ''}" data-day-tab="${i + 1}" aria-pressed="${on}"><b>Day ${i + 1} · ${extractFocusName(line)}</b><small>${status}</small></button>`;
+  }).join('') + (split.length < 7 ? '<button type="button" class="ss-tab add" data-add-day="1">＋ Add Day</button>' : '');
+
+  const dayKey = activeDayKey();
+  const focus = extractFocusName(split[state.activeBuilderDay - 1]);
+  const priority = getPriorityTargetForDay(state.activeBuilderDay - 1);
+  const dayTypes = getDayTypeOptionsForFrequency(state.freq);
+  const priorities = [...new Set([...getDayFocusMuscles(focus), priority])];
+  document.getElementById('builder-out').innerHTML = `
+    <div class="ss-top"><h3>Day ${state.activeBuilderDay}</h3>${split.length > 1 ? '<button type="button" class="ss-link" data-remove-day="1">Delete Day</button>' : ''}</div>
+    ${dayTypes.length > 1 ? `<p class="ss-lab">Day Type</p>${segmentMarkup(dayTypes, focus, 'day-type')}` : ''}
+    <p class="ss-lab">Priority Target</p>${segmentMarkup(priorities, priority, 'priority')}
+    <div class="ss-list">${plan[dayKey].map((row, index) => rowMarkup(row, index, priority)).join('')}</div>
+    <button type="button" class="ss-add" data-add-exercise="1">＋ Add exercise</button>`;
+
+  renderWeekSummary();
+  updateNavButtons();
+  if (focusKey) document.querySelector(`#s7 [${focusKey.name}="${CSS.escape(focusKey.value)}"]`)?.focus({ preventScroll: true });
+}
+
+function renderWeekSummary() {
+  const split = getSplitForFreq();
+  const rows = split.flatMap((_, i) => state.customDays[state.freq][`d${i + 1}`]);
+  const filled = rows.filter(rowIsFilled);
+  const totalSets = filled.reduce((sum, row) => sum + (Number.parseInt(row.sets, 10) || 0), 0);
+  const left = rows.length - filled.length;
+  document.getElementById('week-card').innerHTML = `
+    <p class="ss-k">Your week</p>
+    <h3>${left ? `${left} left to pick` : 'Ready to go'}</h3>
+    <div class="ss-stats"><span>Days<b>${split.length}</b></span><span>Exercises<b>${filled.length}</b></span><span>Total sets<b>${totalSets}</b></span></div>`;
+
+  const volume = getWeeklyVolumeRows();
+  const scale = Math.max(...volume.map((row) => Math.max(row.range[1], row.total))) * 1.1;
+  const colors = { below: '#ffbd59', within: '#77d770', above: '#f02348' };
+  const notes = { below: ' · low', within: '', above: ' · high' };
+  document.getElementById('weekly-volume-summary').innerHTML = `
+    <p class="ss-k">Weekly sets</p>
+    <p class="ss-key">${escapeHtml(state.meso)}. The shaded part of each bar is the target.</p>
+    ${volume.map(({ muscle, range, total, status }) => `<div class="ss-vol">
+      <div><b>${muscle}</b><span>${total} of ${range[0]}–${range[1]}${notes[status.key]}</span></div>
+      <div class="ss-bar"><u style="left:${range[0] / scale * 100}%;width:${(range[1] - range[0]) / scale * 100}%"></u><i style="width:${total / scale * 100}%;background:${colors[status.key]}"></i></div>
+    </div>`).join('')}`;
+}
+
+function buildWorkoutBuilder() {
+  openEditorRow = -1;
+  renderBuilder();
+  if (state.step === SUMMARY_STEP) buildSummary();
+}
+
+function handleBuilderClick(event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  const rows = activeDayRows();
+  const editRow = rows[openEditorRow];
+  if (data.swap !== undefined) { openSwapDialog(Number(data.swap)); return; }
+  if (data.addExercise) { openSwapDialog(-1); return; }
+  if (data.help !== undefined) {
+    const row = rows[Number(data.help)];
+    openExerciseDetailModal(resolveExerciseByEntry(row), row.slot, row.targetMuscle);
+    return;
+  }
+  if (data.edit !== undefined) openEditorRow = openEditorRow === Number(data.edit) ? -1 : Number(data.edit);
+  else if (data.sets && editRow) Object.assign(editRow, { sets: data.sets, rxOwn: true });
+  else if (data.reps && editRow) Object.assign(editRow, { reps: data.reps, rxOwn: true });
+  else if (data.clear !== undefined) {
+    const row = rows[Number(data.clear)];
+    row.exercise = { source: 'matrix', value: '' };
+    row.id = '';
+    row.name = '';
+    row.auto = false;
+  } else {
+    openEditorRow = -1;
+    if (data.dayTab) state.activeBuilderDay = Number(data.dayTab);
+    else if (data.addDay) addMicrocycleDay();
+    else if (data.removeDay) {
+      if (!window.confirm(`Delete Day ${state.activeBuilderDay} and its exercises?`)) return;
+      removeMicrocycleDay(state.activeBuilderDay);
+    } else if (data.removeRow !== undefined) rows.splice(Number(data.removeRow), 1);
+    else if (data.dayType) setDayType(activeDayKey(), data.dayType);
+    else if (data.priority) {
+      state.dayPriorities[activeDayKey()] = data.priority;
+      applyPriorityProfileForFrequency();
+      resetAutoRows({ day: rows });
+    } else return;
+  }
+  renderBuilder();
+  if (data.dayTab || data.addDay) scrollTabsIntoView();
+}
+
+function scrollTabsIntoView() {
+  const tabs = document.getElementById('builder-day-tabs');
+  const tab = tabs.querySelector('.on');
+  if (tab) tabs.scrollLeft = tab.offsetLeft - tabs.offsetLeft - 20;
+}
+
+// ----- Swap list -----
+let swap = { row: -1, type: 'Compound', muscle: '', query: '' };
+
+function openSwapDialog(rowIndex) {
+  const row = activeDayRows()[rowIndex];
+  const focus = extractFocusName(getSplitForFreq()[state.activeBuilderDay - 1]);
+  const muscles = getDayFocusMuscles(focus);
+  const priority = getPriorityTargetForDay(state.activeBuilderDay - 1);
+  const wanted = row?.targetMuscle || priority;
+  swap = { row: rowIndex, type: row?.slot || 'Isolated', muscle: muscles.includes(wanted) ? wanted : muscles[0], query: '' };
+  renderSwapDialog();
+  document.getElementById('swap-dialog').showModal();
+}
+
+function renderSwapDialog() {
+  const focus = extractFocusName(getSplitForFreq()[state.activeBuilderDay - 1]);
+  const row = activeDayRows()[swap.row];
+  document.getElementById('swap-sheet').innerHTML = `
+    <div class="ss-top"><h3>${!row ? 'Add exercise' : (rowIsFilled(row) ? 'Swap exercise' : 'Pick exercise')}</h3><button type="button" class="ss-link" data-close="1">Close</button></div>
+    ${segmentMarkup(['Compound', 'Machine', 'Isolated'], swap.type, 'type')}
+    ${segmentMarkup(getDayFocusMuscles(focus), swap.muscle, 'muscle')}
+    <input id="swap-search" type="search" placeholder="Search exercises" aria-label="Search exercises" value="${escapeHtml(swap.query)}" />
+    <div id="swap-list"></div>
+    <p class="ss-lab">Not listed?</p>
+    <div class="ss-own"><input id="swap-own" type="text" placeholder="Type your own" aria-label="Your own exercise" /><button type="button" class="ss-pill" data-own="1">Add</button></div>`;
+  document.getElementById('swap-search').addEventListener('input', (event) => {
+    swap.query = event.target.value;
+    renderSwapList();
+  });
+  renderSwapList();
+}
+
+function renderSwapList() {
+  const focus = extractFocusName(getSplitForFreq()[state.activeBuilderDay - 1]);
+  const rows = activeDayRows();
+  const currentId = rows[swap.row] ? resolveExerciseByEntry(rows[swap.row])?.id : '';
+  const words = canonicalExerciseName(swap.query).split(' ').filter(Boolean);
+  let top = [];
+  let rest = [];
+  if (words.length) {
+    const allowed = allowedCategories[state.gymType];
+    const muscles = getDayFocusMuscles(focus);
+    rest = EXERCISES.filter((exercise) => {
+      if (!allowed.includes(exercise.category) || !equipmentAllowsExercise(exercise) || !muscles.includes(getMuscle(exercise))) return false;
+      const text = canonicalExerciseName([exercise.name, ...exercise.aliases, getMuscle(exercise), exercise.equipment].join(' '));
+      return words.every((word) => text.includes(word));
+    });
+  } else {
+    const pool = getSlotExerciseOptions({ slotCategory: swap.type, selectedMuscle: swap.muscle, trainingEnvironment: state.gymType, daySplit: focus });
+    const usedToday = new Set(rows.map((row) => resolveExerciseByEntry(row)?.id).filter(Boolean));
+    top = getStarredSuggestions(pool.filter((exercise) => !usedToday.has(exercise.id)), { slot: swap.type, targetMuscle: swap.muscle }, rows, swap.row);
+    rest = pool.filter((exercise) => !top.includes(exercise));
+  }
+  const pick = (exercise) => `<button type="button" class="ss-pick${exercise.id === currentId ? ' on' : ''}" data-pick="${exercise.id}"><span><b>${escapeHtml(exercise.name)}</b><small>${getMuscle(exercise)} · ${exercise.equipment} · ${exercise.difficulty}</small></span>${exercise.id === currentId ? '✓' : ''}</button>`;
+  document.getElementById('swap-list').innerHTML = [
+    top.length ? `<p class="ss-lab">★ Top picks</p>${top.map(pick).join('')}` : '',
+    rest.length ? `<p class="ss-lab">${words.length ? 'Results' : `More ${swap.muscle} · ${swap.type}`}</p>${rest.map(pick).join('')}` : '',
+    !top.length && !rest.length ? `<p class="ss-key">${words.length ? `Nothing for this day matches “${escapeHtml(swap.query)}”. You can type it in below.` : `No ${swap.type} ${swap.muscle} exercise fits your equipment. Try another option above, or add your own below.`}</p>` : ''
+  ].join('');
+}
+
+function commitSwap(apply) {
+  const rows = activeDayRows();
+  let row = rows[swap.row];
+  if (!row) {
+    row = makeRow(swap.type, { custom: true });
+    rows.push(row);
+  }
+  row.auto = false;
+  row.slot = swap.type;
+  apply(row);
+  document.getElementById('swap-dialog').close();
+  openEditorRow = -1;
+  renderBuilder();
+}
+
+function handleSwapClick(event) {
+  if (event.target.id === 'swap-dialog') { event.target.close(); return; }
+  const button = event.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  if (data.close) document.getElementById('swap-dialog').close();
+  else if (data.type || data.muscle) {
+    if (data.type) swap.type = data.type;
+    if (data.muscle) swap.muscle = data.muscle;
+    swap.query = '';
+    renderSwapDialog();
+  } else if (data.pick) {
+    const exercise = EXERCISE_BY_ID.get(data.pick);
+    commitSwap((row) => {
+      // A search can land on another movement type; the row follows the exercise.
+      if (!matchesSlotType(exercise, row.slot)) row.slot = normalizeType(exercise);
+      setRowExercise(row, exercise);
+    });
+  } else if (data.own) {
+    const name = document.getElementById('swap-own').value.trim();
+    if (!name) { document.getElementById('swap-own').focus(); return; }
+    commitSwap((row) => {
+      row.id = '';
+      row.name = name;
+      row.exercise = { source: 'custom', value: name };
+      row.targetMuscle = swap.muscle;
+    });
+  }
 }
 
 function buildPerformanceSteps(exercise, slotType) {
@@ -1832,320 +1933,8 @@ function closeExerciseDetailModal() {
   modal.setAttribute('aria-hidden', 'true');
 }
 
-function removeMicrocycleDay(dayNumber) {
-  const dayCount = getSplitForFreq().length;
-  if (dayCount <= 1) return;
-  const keys = Array.from({ length: dayCount }, (_, index) => `d${index + 1}`);
-  const nextCustomDays = {};
-  const nextDayTypes = {};
-  const nextDayPriorities = {};
-  const customDaysForFreq = state.customDays[state.freq] || {};
-  const dayTypesForFreq = state.dayTypes[state.freq] || {};
 
-  keys.forEach((sourceKey, sourceIndex) => {
-    const sourceDay = sourceIndex + 1;
-    if (sourceDay === dayNumber) return;
-    const targetIndex = sourceDay < dayNumber ? sourceIndex : sourceIndex - 1;
-    const targetKey = `d${targetIndex + 1}`;
-    if (customDaysForFreq[sourceKey]) nextCustomDays[targetKey] = customDaysForFreq[sourceKey];
-    if (dayTypesForFreq[sourceKey]) nextDayTypes[targetKey] = dayTypesForFreq[sourceKey];
-    if (state.dayPriorities[sourceKey]) nextDayPriorities[targetKey] = state.dayPriorities[sourceKey];
-  });
 
-  state.customDays[state.freq] = nextCustomDays;
-  state.dayTypes[state.freq] = nextDayTypes;
-  state.dayPriorities = nextDayPriorities;
-  state.activeBuilderDay = Math.min(state.activeBuilderDay, Math.max(1, dayCount - 1));
-  applyPriorityProfileForFrequency();
-  applyPriorityTargetsToBaseRows();
-}
-
-function renderDayCards() {
-  const slotPattern = getSlotPatternForSession();
-  const split = getSplitForFreq();
-  const dayState = state.customDays[state.freq];
-  const dayTypeOptions = getDayTypeOptionsForFrequency(state.freq);
-  const tabs = document.getElementById('builder-day-tabs');
-  tabs.innerHTML = split.map((line, i) => {
-    const day = i + 1;
-    return `<button type="button" class="builder-day-tab${state.activeBuilderDay === day ? ' on' : ''}" data-day-tab="${day}">Day ${day} · ${extractFocusName(line)}</button>`;
-  }).join('');
-  tabs.querySelectorAll('[data-day-tab]').forEach((btn) => {
-    btn.onclick = () => {
-      state.activeBuilderDay = parseInt(btn.dataset.dayTab, 10);
-      renderDayCards();
-    };
-  });
-  const out = document.getElementById('builder-out');
-  const addDayAction = split.length < 7
-    ? `<div class="builder-day-actions"><button type="button" class="btn" id="builder-add-day-btn">＋ Add Day</button></div>`
-    : '';
-  out.innerHTML = `${addDayAction}${split.map((line, i) => {
-    if (state.activeBuilderDay !== i + 1) return '';
-    const namedLine = line.replace(' (Priority First)', '');
-    const dayFocus = extractFocusName(namedLine);
-    const dayKey = `d${i + 1}`;
-    const explicitDayPriority = state.dayPriorities[dayKey] || '';
-    const dayTarget = explicitDayPriority || getPriorityTargetForDay(i);
-    const dayFocusMuscles = getDayFocusMuscles(dayFocus);
-    const rows = dayState[dayKey].map((item, rowIndex) => {
-      const anchorSlot = isAnchorSlot(dayState[dayKey], rowIndex);
-      const resolvedTargetMuscle = item.targetMuscle || (anchorSlot ? dayTarget : '');
-      const slotPool = getSlotExerciseOptions({
-        slotCategory: item.slot,
-        selectedMuscle: resolvedTargetMuscle,
-        trainingEnvironment: state.gymType,
-        daySplit: dayFocus
-      });
-      const slotOptionsByMuscle = slotPool;
-      const starredSuggestions = getStarredSuggestions(slotPool, { ...item, targetMuscle: resolvedTargetMuscle }, dayState[dayKey], rowIndex);
-      const suggestedIds = starredSuggestions.map((option) => option.id);
-      const suggestionSet = new Set(suggestedIds);
-      const slotOptions = [...starredSuggestions, ...slotPool.filter((option) => !suggestionSet.has(option.id))];
-      const selection = normalizeExerciseSelection(item);
-      item.exercise = selection;
-      const exercise = resolveExerciseByEntry(item);
-      const matches = !!exercise && matchesSlotType(exercise, item.slot) && (!resolvedTargetMuscle || getMuscle(exercise) === resolvedTargetMuscle);
-      const customSelected = selection.source === 'custom';
-      const customValue = customSelected ? selection.value : '';
-      const customError = customSelected && !customValue ? 'Enter an exercise name' : '';
-      const hasSets = !!item.sets;
-      const hasReps = !!item.reps;
-      const hasExercise = customSelected ? !!customValue : !!exercise;
-      const hasAnySelection = hasExercise || hasSets || hasReps;
-      const hasCompletePrescription = hasExercise && hasSets && hasReps;
-      const hasPartialPrescription = hasAnySelection && !hasCompletePrescription;
-      const prescriptionClass = hasCompletePrescription
-        ? 'prescription-complete'
-        : (hasPartialPrescription ? 'prescription-partial' : 'prescription-empty');
-      const prescriptionStatus = hasCompletePrescription
-        ? 'Exercise + sets + reps complete'
-        : (hasPartialPrescription ? 'Partially complete — finish selecting exercise, sets, and reps' : 'No selections yet');
-      const matchStatus = hasExercise ? (matches ? 'Exercise matches this slot' : 'Exercise does not match this slot') : 'No exercise selected';
-      const isCustomRow = !!item.custom;
-      const muscleOptions = ['', ...dayFocusMuscles]
-        .map((muscle) => {
-          const label = muscle || 'Select muscle';
-          const selectedValue = resolvedTargetMuscle;
-          return `<option value="${muscle}"${selectedValue === muscle ? ' selected' : ''}>${label}</option>`;
-        }).join('');
-      const movementOptions = !resolvedTargetMuscle && !anchorSlot
-        ? [`<option value="">Select muscle first</option>`, `<option value="__custom__"${customSelected ? ' selected' : ''}>Custom exercise…</option>`]
-        : (slotOptions.length
-          ? [`<option value="">Select ${item.slot} movement</option>`, ...slotOptions.map((option) => {
-            const selected = selection.source === 'matrix' && selection.value === option.id ? ' selected' : '';
-            const isSuggested = suggestedIds.includes(option.id);
-            const label = formatExerciseLabel(option, isSuggested);
-            return `<option value="${option.id}"${selected} data-suggested="${isSuggested ? '1' : '0'}">${label}</option>`;
-          }), `<option value="__custom__"${customSelected ? ' selected' : ''}>Custom exercise…</option>`]
-          : [`<option value="">No matching exercises for this muscle/category/environment.</option>`, `<option value="__custom__"${customSelected ? ' selected' : ''}>Custom exercise…</option>`]);
-      const muscleLabel = anchorSlot ? `${resolvedTargetMuscle || dayTarget} · Priority default` : (resolvedTargetMuscle || 'Select muscle');
-      const muscleControl = `<select class="slot-muscle-select" data-day="${dayKey}" data-row="${rowIndex}" data-muscle="1"${anchorSlot ? ' disabled title="Set by this day\'s priority target (Step 6)"' : ''}>${muscleOptions}</select>`;
-      return `<div class="slot-row ${prescriptionClass}">
-      <div class="slot-meta">
-        <div class="slot-label">${item.slot} | ${muscleLabel}</div>
-        <span class="slot-status-light" title="${matchStatus} · ${prescriptionStatus}"></span>
-      </div>
-      <div class="slot-controls">
-        ${muscleControl}
-        <select class="slot-select" data-day="${dayKey}" data-row="${rowIndex}" data-select-ex="1">${movementOptions.join('')}</select>
-        <select class="slot-select" data-day="${dayKey}" data-row="${rowIndex}" data-select-sets="1">${setOptions.map((value) => `<option value="${value}"${item.sets === value ? ' selected' : ''}>${value ? `${value} sets` : `Sets`}</option>`).join('')}</select>
-        <select class="slot-select" data-day="${dayKey}" data-row="${rowIndex}" data-select-reps="1">${repOptions.map((value) => `<option value="${value}"${item.reps === value ? ' selected' : ''}>${value ? `${value} reps` : `Reps`}</option>`).join('')}</select>
-        <div class="slot-help-trigger-wrap">${(exercise && !customSelected) ? `<button type="button" class="slot-help-icon rounded-full ring-1 ring-black/10 hover:ring-cc-outline text-xs font-bold w-5 h-5 flex items-center justify-center cursor-pointer" data-view-ex="${dayKey}:${rowIndex}" aria-label="Open exercise help" title="Exercise help">?</button>` : ''}</div>
-        <button type="button" data-clear="${dayKey}:${rowIndex}">✕</button>
-        ${isCustomRow ? `<button type="button" data-remove-row="${dayKey}:${rowIndex}" title="Delete this row">🗑</button>` : ''}
-      </div>
-      ${customSelected ? `<div class="slot-custom-wrap">
-        <input class="slot-custom-input" data-day="${dayKey}" data-row="${rowIndex}" data-custom-ex-input="1" type="text" placeholder="${getCustomPlaceholder(item.slot)}" value="${customValue.replace(/"/g, '&quot;')}" />
-        ${customError ? `<div class="slot-custom-error">${customError}</div>` : ''}
-        <div class="slot-custom-note">No guide available for custom exercises</div>
-      </div>` : ''}
-      <div class="slot-suggestion"><strong>Chasing Change Tip</strong>${getMuscleSuggestion(resolvedTargetMuscle, item.slot, dayState[dayKey], rowIndex)} ${getSlotPrescription(item.slot).note}<span class="slot-suggestion-primary">Suggested Sets + Reps: ${getSlotPrescription(item.slot).sets} sets x ${getSlotPrescription(item.slot).reps}</span>${slotOptionsByMuscle.length ? `<span class="slot-suggestion-priority">Smart-match options available: ${slotOptionsByMuscle.length}.</span>` : ''}</div>
-      ${buildSlotChoiceGuide({ ...item, targetMuscle: resolvedTargetMuscle }, starredSuggestions, dayFocusMuscles)}
-    </div>`;
-    }).join('');
-    const dayTypeControl = `<div class="day-type-control">
-        <label for="day-type-${dayKey}">Day Type</label>
-        <select id="day-type-${dayKey}" data-day-type-builder="${dayKey}">
-          ${dayTypeOptions.map((type) => `<option value="${type}"${dayFocus === type ? ' selected' : ''}>${type}</option>`).join('')}
-        </select>
-      </div>`;
-    const deleteDayButton = split.length > 1
-      ? `<button type="button" class="btn btn-compact" data-remove-day="${i + 1}">Delete Day</button>`
-      : '';
-    return `<div class="day-card${explicitDayPriority ? '' : ' missing-priority'}"><div class="day-heading-row"><h4>Day ${i + 1} · Priority Target: ${explicitDayPriority || 'Not selected'}</h4><div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;">${dayTypeControl}${deleteDayButton}</div></div>${rows}
-      <div class="slot-controls" style="grid-template-columns:minmax(0,1fr) 132px;">
-        <select class="slot-select" data-add-type="${dayKey}">
-          <option value="Compound">Compound</option>
-          <option value="Machine">Machine</option>
-          <option value="Isolated" selected>Isolated</option>
-        </select>
-        <button type="button" class="btn btn-compact" data-add-slot="${dayKey}">＋ Add</button>
-      </div>
-    </div>`;
-  }).join('')}`;
-  const addDayButton = document.getElementById('builder-add-day-btn');
-  if (addDayButton) {
-    addDayButton.onclick = () => {
-      const nextDay = split.length + 1;
-      const dayKey = `d${nextDay}`;
-      if (!state.dayTypes[state.freq]) state.dayTypes[state.freq] = {};
-      const options = getDayTypeOptionsForFrequency(state.freq);
-      state.dayTypes[state.freq][dayKey] = options[(nextDay - 1) % options.length];
-      applyPriorityProfileForFrequency();
-      ensureDayPlan();
-      state.activeBuilderDay = nextDay;
-      renderDayCards();
-      if (state.step >= 9) buildSummary();
-    };
-  }
-  out.querySelectorAll('[data-day-type-builder]').forEach((select) => {
-    select.onchange = () => {
-      const dayKey = select.dataset.dayTypeBuilder;
-      if (!state.dayTypes[state.freq]) state.dayTypes[state.freq] = {};
-      state.dayTypes[state.freq][dayKey] = select.value;
-      applyPriorityProfileForFrequency();
-      applyPriorityTargetsToBaseRows();
-      renderDayCards();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-remove-day]').forEach((btn) => {
-    btn.onclick = () => {
-      const dayNumber = parseInt(btn.dataset.removeDay, 10);
-      removeMicrocycleDay(dayNumber);
-      renderDayCards();
-      buildPriorityRanker();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-muscle]').forEach((select) => {
-    select.onchange = () => {
-      const { day, row } = select.dataset;
-      const rowIndex = parseInt(row, 10);
-      const dayRows = state.customDays[state.freq][day];
-      const entry = dayRows?.[rowIndex];
-      if (!entry || isAnchorSlot(dayRows, rowIndex)) {
-        renderDayCards();
-        return;
-      }
-      entry.targetMuscle = select.value;
-      const current = resolveExerciseByEntry(entry);
-      if (entry.exercise?.source !== 'custom' && current && select.value && getMuscle(current) !== select.value) {
-        entry.id = '';
-        entry.name = '';
-        entry.exercise = { source: 'matrix', value: '' };
-      }
-      renderDayCards();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-select-ex]').forEach((select) => {
-    select.onchange = () => {
-      const { day, row } = select.dataset;
-      const rowEntry = state.customDays[state.freq][day][parseInt(row, 10)];
-      if (select.value === '__custom__') {
-        const existingCustom = rowEntry.exercise?.source === 'custom' ? String(rowEntry.exercise.value || '').trim() : '';
-        rowEntry.exercise = { source: 'custom', value: existingCustom };
-        rowEntry.id = '';
-        rowEntry.name = existingCustom;
-      } else {
-        const chosen = EXERCISES.find((x) => x.id === select.value);
-        rowEntry.id = chosen?.id || '';
-        rowEntry.name = chosen?.name || '';
-        rowEntry.exercise = { source: 'matrix', value: chosen?.id || '' };
-      }
-      renderDayCards();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-custom-ex-input]').forEach((input) => {
-    const syncCustom = () => {
-      const { day, row } = input.dataset;
-      const entry = state.customDays[state.freq][day]?.[parseInt(row, 10)];
-      if (!entry) return;
-      const trimmed = input.value.trim();
-      entry.exercise = { source: 'custom', value: trimmed };
-      entry.id = '';
-      entry.name = trimmed;
-      renderWeeklyVolumeSummary();
-      syncBuilderStepGate();
-      if (state.step >= 9) buildSummary();
-    };
-    input.addEventListener('input', syncCustom);
-  });
-  out.querySelectorAll('[data-select-sets]').forEach((select) => {
-    select.onchange = () => {
-      const { day, row } = select.dataset;
-      state.customDays[state.freq][day][parseInt(row, 10)].sets = select.value;
-      renderWeeklyVolumeSummary();
-      syncBuilderStepGate();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-select-reps]').forEach((select) => {
-    select.onchange = () => {
-      const { day, row } = select.dataset;
-      state.customDays[state.freq][day][parseInt(row, 10)].reps = select.value;
-      syncBuilderStepGate();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-clear]').forEach((btn) => {
-    btn.onclick = () => {
-      const [day, row] = btn.dataset.clear.split(':');
-      const target = state.customDays[state.freq][day][parseInt(row, 10)];
-      target.name = '';
-      target.id = '';
-      target.exercise = { source: 'matrix', value: '' };
-      target.sets = '';
-      target.reps = '';
-      renderDayCards();
-    };
-  });
-  out.querySelectorAll('[data-remove-row]').forEach((btn) => {
-    btn.onclick = () => {
-      const [day, row] = btn.dataset.removeRow.split(':');
-      state.customDays[state.freq][day].splice(parseInt(row, 10), 1);
-      renderDayCards();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-add-slot]').forEach((btn) => {
-    btn.onclick = () => {
-      const dayKey = btn.dataset.addSlot;
-      const addType = out.querySelector(`[data-add-type="${dayKey}"]`)?.value || 'Isolated';
-      state.customDays[state.freq][dayKey].push({
-        custom: true,
-        slot: addType,
-        name: '',
-        id: '',
-        exercise: { source: 'matrix', value: '' },
-        targetMuscle: '',
-        sets: getSlotPrescription(addType).sets,
-        reps: getSlotPrescription(addType).reps
-      });
-      renderDayCards();
-      if (state.step >= 9) buildSummary();
-    };
-  });
-  out.querySelectorAll('[data-view-ex]').forEach((btn) => {
-    btn.onclick = () => {
-      const [day, row] = btn.dataset.viewEx.split(':');
-      const entry = state.customDays[state.freq][day][parseInt(row, 10)];
-      const selectedExercise = resolveExerciseByEntry(entry);
-      if (!selectedExercise) return;
-      openExerciseDetailModal(selectedExercise, entry.slot, entry.targetMuscle);
-    };
-  });
-  renderWeeklyVolumeSummary();
-  syncBuilderStepGate();
-}
-
-function buildWorkoutBuilder() {
-  ensureDayPlan();
-  renderDayCards();
-}
 
 
 function readMacroTargets() {
@@ -2180,7 +1969,7 @@ function buildSummary() {
     const dayType = extractFocusName(line);
     const rows = state.customDays[state.freq][dayKey]
       .map((slot) => {
-        const exerciseName = getExerciseLabel(slot) || '';
+        const exerciseName = escapeHtml(getExerciseLabel(slot) || '');
         const sets = slot.sets || getSlotPrescription(slot.slot).sets;
         const reps = slot.reps || getSlotPrescription(slot.slot).reps;
         const missingClass = exerciseName ? '' : ' missing';
@@ -2188,7 +1977,7 @@ function buildSummary() {
         return `<li class="split-workout-item${missingClass}">
           <div class="split-workout-main">
             <span class="split-workout-meta">${slot.slot} | ${targetMuscleLabel}</span>
-            <span class="split-workout-prescription">${exerciseName || 'Not set'} | ${sets} sets × ${reps} reps</span>
+            <span class="split-workout-prescription">${exerciseName || 'Not set'} | ${sets} sets × ${prettyReps(reps)} reps</span>
           </div>
         </li>`;
       })
@@ -2209,7 +1998,7 @@ function buildSummary() {
       <div class="sum-row"><span class="sum-label">VISION · MESOCYCLE (4 WEEKS)</span><span class="sum-val">${state.meso}</span></div>
       <div class="sum-row"><span class="sum-label">DIET · NUTRITION (3 MONTHS)</span><span class="sum-val">${state.nutrition}</span></div>
       <div class="sum-row"><span class="sum-label">DIET · MACRO PLAN</span><span class="sum-val">${state.macroPlan}</span></div>
-      <div class="sum-row"><span class="sum-label">FITNESS · TRAINING DAYS (1 WEEK)</span><span class="sum-val">${state.freq} training days / week</span></div>
+      <div class="sum-row"><span class="sum-label">FITNESS · TRAINING DAYS (1 WEEK)</span><span class="sum-val">${getSplitForFreq().length} training days / week</span></div>
       <div class="sum-row"><span class="sum-label">FITNESS · PRIORITY (1 MONTH)</span><span class="sum-val">${state.priority}</span></div>
       <div class="sum-row"><span class="sum-label">FITNESS · DAY PRIORITIES</span><span class="sum-val">${Object.entries(state.dayPriorities).map(([day, muscle]) => `${day.toUpperCase()}: ${muscle}`).join(' · ')}</span></div>
       <div class="sum-row"><span class="sum-label">FITNESS · ENVIRONMENT</span><span class="sum-val">${state.gymType}</span></div>
@@ -2256,6 +2045,7 @@ function getSerializableState() {
 
 function restoreState(payload) {
   if (!payload || typeof payload !== 'object') return false;
+  payload = JSON.parse(JSON.stringify(payload)); // edits must not change the saved copy
   state.macro = payload.macro || state.macro;
   state.meso = payload.meso || state.meso;
   state.nutrition = payload.nutrition || state.nutrition;
@@ -2288,20 +2078,23 @@ function restoreState(payload) {
           row.id = '';
           row.name = row.exercise.value;
         }
-        if (typeof row.sets !== 'string' || !row.sets) row.sets = getSlotPrescription(row.slot).sets;
-        if (typeof row.reps !== 'string' || !row.reps) row.reps = getSlotPrescription(row.slot).reps;
+        const suggested = getSlotPrescription(row.slot);
+        if (typeof row.sets !== 'string' || !row.sets) row.sets = suggested.sets;
+        if (typeof row.reps !== 'string' || !row.reps) row.reps = suggested.reps;
+        // Plans saved before `rxOwn` existed: keep anything that isn't the suggestion.
+        if (row.rxOwn === undefined) row.rxOwn = row.sets !== suggested.sets || row.reps !== suggested.reps;
       });
     });
   });
+  state.activeBuilderDay = 1;
+  applyPriorityProfileForFrequency();
   refreshSelectionsFromState();
   buildMesoChips();
   buildNutritionChips();
   buildMacroRule();
   buildFrequencyRule();
   buildGymRule();
-  buildPriorityRanker();
   buildWorkoutBuilder();
-  if (state.step >= 9) buildSummary();
   return true;
 }
 
@@ -2529,7 +2322,7 @@ function renderStartupMacrocycleCard() {
   if (!card) return;
   const savedEntries = getSavedSplitEntries();
   if (!savedEntries.length) {
-    card.innerHTML = `<strong>Start your macrocycle</strong><p class="step-sub">No previous macrocycles found yet. Start a new one below and save it in Step 9.</p>`;
+    card.innerHTML = `<strong>Start your macrocycle</strong><p class="step-sub">No previous macrocycles found yet. Start a new one below and save it in Step 8.</p>`;
     return;
   }
   const options = savedEntries
@@ -2574,28 +2367,35 @@ function renderStartupMacrocycleCard() {
   });
 }
 
-function renderDots() {
-  const dots = document.getElementById('dot-row');
-  dots.innerHTML = '';
-  for (let i = 1; i <= TOTAL_STEPS; i++) {
-    const dot = document.createElement('div');
-    dot.className = `dot${i < state.step ? ' done' : i === state.step ? ' cur' : ''}`;
-    dots.appendChild(dot);
-  }
+
+function updateNavButtons() {
+  const next = document.getElementById('next-btn');
+  const back = document.getElementById('back-btn');
+  const onBuilder = state.step === BUILDER_STEP;
+  const lastDay = getSplitForFreq().length;
+  back.disabled = state.step === 1;
+  next.disabled = state.step === TOTAL_STEPS;
+  next.textContent = onBuilder && state.activeBuilderDay < lastDay ? `Next: Day ${state.activeBuilderDay + 1}` : 'Next';
 }
 
 function showStep(step) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(`s${step}`).classList.add('active');
-  document.querySelectorAll('.timeline .t-block').forEach((x, idx) => x.classList.toggle('active', idx + 1 === step));
-  document.getElementById('step-counter').textContent = `STEP ${step} OF ${TOTAL_STEPS}`;
-  document.getElementById('back-btn').disabled = step === 1;
-  document.getElementById('next-btn').textContent = 'Next';
-  document.getElementById('next-btn').disabled = step === TOTAL_STEPS;
-  document.getElementById('prog').style.width = `${14 + ((step - 1) / (TOTAL_STEPS - 1)) * 86}%`;
-  renderDots();
-  if (step === 8) syncBuilderStepGate();
-  if (step >= 9) buildSummary();
+  document.querySelectorAll('#step-segs button').forEach((x, idx) => {
+    x.className = idx + 1 < step ? 'done' : (idx + 1 === step ? 'cur' : '');
+    x.toggleAttribute('aria-current', idx + 1 === step);
+  });
+  document.getElementById('step-counter').innerHTML = `Step ${step} of ${TOTAL_STEPS} · <b>${STEP_NAMES[step - 1]}</b>`;
+  updateNavButtons();
+  if (step === BUILDER_STEP) renderBuilder();
+  if (step === SUMMARY_STEP) buildSummary();
+}
+
+// Keep the top of the new step (or day) in view instead of leaving people at the bottom.
+function scrollToStepTop() {
+  const target = state.step === BUILDER_STEP ? document.querySelector('#s7 .ss-grid') : document.getElementById('step-progress');
+  if (target.getBoundingClientRect().top < 60) target.scrollIntoView();
+  if (state.step === BUILDER_STEP) scrollTabsIntoView();
 }
 
 oneChip('macro-chips', 'macro');
@@ -2606,12 +2406,12 @@ oneChip('gym-chips', 'gymType');
 oneChip('freq-chips', 'freq', true);
 oneChip('session-time-chips', 'sessionMinutes', true);
 
-buildTimeline();
+buildProgress();
 buildMesoChips();
 buildNutritionChips();
 buildMacroRule();
+ensureBaseDays();
 applyPriorityProfileForFrequency();
-buildPriorityRanker();
 buildFrequencyRule();
 buildGymRule();
 buildWorkoutBuilder();
@@ -2643,6 +2443,8 @@ document.querySelectorAll('[data-summary-tab]').forEach((btn) => {
 
 document.getElementById('split-year-select').addEventListener('change', renderPastSplitSelectors);
 document.getElementById('save-year-select').addEventListener('change', renderPastSplitSelectors);
+document.getElementById('s7').addEventListener('click', handleBuilderClick);
+document.getElementById('swap-dialog').addEventListener('click', handleSwapClick);
 document.getElementById('exercise-detail-close').addEventListener('click', closeExerciseDetailModal);
 document.getElementById('exercise-detail-modal').addEventListener('click', (event) => {
   if (event.target.id === 'exercise-detail-modal') closeExerciseDetailModal();
@@ -2715,25 +2517,28 @@ document.getElementById('coach-split-client-select')?.addEventListener('change',
 });
 
 document.getElementById('next-btn').addEventListener('click', () => {
-  if (state.step === 8) {
-    const validation = hasCompleteBuilderPrescription();
-    if (!validation.ok) {
-      syncBuilderStepGate(true);
-      return;
-    }
-    syncBuilderStepGate();
-  }
-  if (state.step < TOTAL_STEPS) {
+  if (state.step === BUILDER_STEP && state.activeBuilderDay < getSplitForFreq().length) {
+    state.activeBuilderDay += 1;
+    openEditorRow = -1;
+    renderBuilder();
+  } else if (state.step < TOTAL_STEPS) {
     state.step += 1;
+    if (state.step === BUILDER_STEP) state.activeBuilderDay = 1;
     showStep(state.step);
   }
+  scrollToStepTop();
 });
 
 document.getElementById('back-btn').addEventListener('click', () => {
-  if (state.step > 1) {
+  if (state.step === BUILDER_STEP && state.activeBuilderDay > 1) {
+    state.activeBuilderDay -= 1;
+    openEditorRow = -1;
+    renderBuilder();
+  } else if (state.step > 1) {
     state.step -= 1;
     showStep(state.step);
   }
+  scrollToStepTop();
 });
 
 
@@ -2904,7 +2709,7 @@ document.getElementById('save-png-btn').addEventListener('click', async () => {
   const input = document.getElementById(`manual-${key}`);
   input.addEventListener('input', () => {
     state.manualTargets[key] = input.value;
-    if (state.step >= 9) buildSummary();
+    if (state.step === SUMMARY_STEP) buildSummary();
   });
 });
 
