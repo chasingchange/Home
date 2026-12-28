@@ -124,14 +124,21 @@
     return best || (avail.some(function(c){ return c.key === 'body'; }) ? 'body' : avail[0].key);
   }
 
-  // Every library item (articles, extra credit and items with no week too),
-  // by code; items with no code go last, by title.
+  // Every library item, in week order whatever the letters: BN.1, BP.1, BPA.1,
+  // BF.2 … Then items with no week: plain ones (BN), articles (BA, BPA), ones
+  // with no code, and extra credit (BFEC) at the very bottom.
+  function listRank(x){
+    if (x.i.week != null && x.i.week !== '') return 0;
+    return isExtraCredit(x.i) ? 4 : !x.code ? 3 : isArticle(x.i) ? 2 : 1;
+  }
   function listed(core){
     return lib.filter(function(i){ return (i.core_key || 'general') === core; })
       .map(function(i){ return { i: i, code: codeOf(i) }; })
       .sort(function(a, b){
-        return (a.code ? 0 : 1) - (b.code ? 0 : 1)
-          || a.code.localeCompare(b.code, undefined, { numeric: true })
+        var ra = listRank(a), rb = listRank(b);
+        return ra - rb
+          || (ra === 0 ? Number(a.i.week) - Number(b.i.week) || isOffTrack(a.i) - isOffTrack(b.i) : 0)
+          || a.code.localeCompare(b.code)
           || String(a.i.title).localeCompare(String(b.i.title));
       }).map(function(x){ return x.i; });
   }
