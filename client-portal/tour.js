@@ -17,13 +17,15 @@
 (function(){
   'use strict';
 
-  var TOUR_VERSION = 1;
+  var TOUR_VERSION = 2;
   var DONE_KEY = 'cc-portal-tour-done';
 
   var STEPS = [
     { title: 'Welcome to your portal', text: 'A quick look around: about two minutes. Use Next, or the arrow keys.' },
     { target: '[data-portal-tab="portal"]', tab: true, title: 'Your Start Line',
       text: 'Home base. You land here every time you sign in, with your whole week at a glance.' },
+    { target: '#cpVisionImg', title: 'Your vision board',
+      text: 'Your board stays at the top of every tab. Tap it to see the whole thing full screen.' },
     { target: '#cpCoreList', title: 'The Six Cores',
       text: 'Body, Art, Mind, Soul, Career and Life. Tap any core to open its page. Already have a list? Import a CSV or Excel file, or paste it in.' },
     { target: '#cpCoreList [data-core="body"]', title: 'Body: Fitness, Nutrition & Review',
