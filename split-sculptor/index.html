@@ -53,12 +53,6 @@ body.cc-page { background: var(--bg); }
 .startup-choice-controls select { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .45rem .5rem; font-family: 'Muli', sans-serif; background: #fff; color: var(--text); }
 .startup-choice-msg { margin-top: .55rem; font-size: .83rem; color: var(--muted); min-height: 1.1rem; }
 .rule { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid #59c352; border-radius: 0 var(--radius) var(--radius) 0; padding: .75rem .9rem; color: var(--muted); font-size: .86rem; line-height: 1.6; margin-bottom: 1rem; }
-.sum-row { display: flex; justify-content: space-between; gap: 1rem; padding: .58rem 0; border-bottom: 1px solid rgba(7,31,53,0.08); font-size: .92rem; }
-.sum-row:last-child { border-bottom: 0; }
-.sum-label { font-family: 'Raleway', sans-serif; font-size: .7rem; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
-.sum-val { font-weight: 700; text-align: right; }
-.week ul { list-style: none; display: grid; gap: .5rem; }
-.week li { border: 1px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font-size: .9rem; }
 .exercise-detail-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(7,31,53,.45); z-index: 60; padding: 1rem; }
 .exercise-detail-modal.open { display: flex; }
 .exercise-detail-panel { width: min(640px, 100%); background: #fff; border: 1px solid rgba(7,31,53,.05); border-radius: 24px; box-shadow: 0 16px 34px rgba(7,31,53,.16); padding: 1.5rem; }
@@ -98,71 +92,18 @@ body.cc-page { background: var(--bg); }
 .manual-field.soft-pink { background: #e8c8d1; }
 .manual-field label { display: block; font-family: 'Raleway', sans-serif; font-size: .75rem; letter-spacing: .06em; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-bottom: .35rem; }
 .manual-field input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .48rem .55rem; font-family: 'Muli', sans-serif; font-size: 1rem; color: var(--text); background: #fff; }
-.target-grid { display: grid; gap: .6rem; margin-top: .75rem; }
-.target-card { border: 1px solid var(--border); border-radius: 10px; padding: .7rem .8rem; background: #fff; }
-.target-card.target-protein { background: rgba(204, 234, 255, 0.2); border-color: rgba(89, 195, 82, 0.5); }
-.target-card.target-carbs { background: rgba(255, 209, 102, 0.26); border-color: rgba(243, 176, 63, 0.45); }
-.target-card.target-fat { background: rgba(255, 138, 138, 0.2); border-color: rgba(230, 106, 106, 0.45); }
-.target-label { font-family: 'Raleway', sans-serif; font-size: .68rem; letter-spacing: .08em; color: var(--muted); font-weight: 700; text-transform: uppercase; }
-.target-value { margin-top: .2rem; font-size: 1.05rem; font-weight: 700; }
-.week li strong { display: block; margin-bottom: .6rem; }
-.week li ul { margin-top: .3rem; padding-left: 1.1rem; }
-.workout-item { margin-bottom: .65rem; }
-.workout-item:last-child { margin-bottom: 0; }
-.workout-line { margin-bottom: .35rem; }
-.split-day-card { border: 1px solid rgba(7,31,53,0.12); border-radius: 12px; padding: .75rem .85rem; background: #fff; margin-bottom: .6rem; }
-.split-day-card strong { font-family: 'Raleway', sans-serif; font-size: .86rem; letter-spacing: .03em; display: block; margin-bottom: .5rem; color: var(--text); }
-.summary-workout-condensed { list-style: none; padding: 0; margin: .55rem 0 0; display: grid; gap: .5rem; }
-.summary-workout-condensed li { border: 1px solid rgba(7,31,53,0.1); border-radius: 10px; background: #fff; padding: .5rem .6rem; }
-.summary-workout-day { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; font-family: 'Raleway', sans-serif; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: .35rem; }
-.summary-workout-day strong { color: var(--text); font-size: .8rem; letter-spacing: .03em; text-transform: none; font-weight: 700; margin-bottom: 0; }
-.summary-workout-lines { display: grid; gap: .25rem; }
-.summary-workout-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; font-size: .8rem; color: var(--text); line-height: 1.35; }
-.summary-workout-line .lift { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.summary-workout-line .prescription { font-family: 'Raleway', sans-serif; font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; color: rgba(7,31,53,.82); font-weight: 700; white-space: nowrap; }
-.summary-workout-line.missing .lift,
-.summary-workout-line.missing .prescription { color: #8a1f1f; }
-.split-workout-list { list-style: none; padding-left: 0; display: grid; gap: .4rem; }
-.split-workout-item { border: 1px solid rgba(7,31,53,0.1); border-radius: 10px; background: #f8fafc; padding: .48rem .58rem; }
-.split-workout-item.missing { border-color: rgba(196, 48, 48, 0.65); background: rgba(220, 38, 38, 0.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); }
-.split-workout-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem; align-items: start; font-size: .88rem; }
-.split-workout-slot { font-family: 'Raleway', sans-serif; font-size: .72rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
-.split-workout-meta { font-family: 'Raleway', sans-serif; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
-.split-workout-prescription { font-weight: 700; color: var(--text); text-align: right; justify-self: end; max-width: 100%; white-space: nowrap; }
 .split-warning { margin-top: .55rem; border: 1px solid rgba(196, 48, 48, 0.42); border-left: 4px solid #c43030; border-radius: 9px; padding: .52rem .62rem; background: rgba(220, 38, 38, 0.1); color: #7a1515; font-size: .82rem; line-height: 1.55; }
-.summary-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-.summary-tab { border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--muted); font-family: 'Raleway', sans-serif; font-weight: 700; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; padding: .48rem .9rem; cursor: pointer; }
-.summary-tab.on { background: var(--accent-dim); color: var(--text); border-color: #59c352; }
-.summary-panel { display: none; }
-.summary-panel.active { display: block; }
-.info-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: .95rem; box-shadow: 0 10px 24px rgba(7,31,53,0.08); }
-.info-card h3 { font-family: 'Raleway', sans-serif; font-size: 1.05rem; color: var(--text); margin-bottom: .4rem; }
-.info-card .lead { font-size: .9rem; color: var(--muted); margin-bottom: .65rem; line-height: 1.55; }
-.info-card .evidence { font-size: .84rem; color: rgba(7,31,53,0.86); line-height: 1.55; margin-bottom: .6rem; }
-.meal-prep-list { list-style: none; margin: .3rem 0 .2rem; padding: 0; display: grid; gap: .4rem; }
-.meal-prep-list li { font-size: .84rem; line-height: 1.5; color: var(--text); }
-.gear-pick { display: flex; gap: .9rem; align-items: center; flex-wrap: wrap; border: 1px solid rgba(204, 234, 255,0.45); background: rgba(204, 234, 255,0.1); border-radius: 10px; padding: .7rem .8rem; margin-top: .75rem; }
-.gear-pick .gear-info { flex: 1; min-width: 220px; }
-.gear-pick .gear-label { display: block; font-family: 'Raleway', sans-serif; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: #2f7d2b; margin-bottom: .2rem; }
-.gear-pick .gear-info strong { display: block; font-size: .92rem; color: var(--text); margin-bottom: .2rem; }
-.gear-pick .gear-info p { margin: 0; font-size: .82rem; line-height: 1.5; color: rgba(7,31,53,0.9); }
-.gear-pick a.btn { flex-shrink: 0; text-decoration: none; }
-.weekly-volume-list { list-style: none; display: grid; gap: .38rem; padding: 0; margin: 0; }
-.weekly-volume-list li { display: flex; justify-content: space-between; gap: .7rem; border: 1px solid rgba(7,31,53,.08); border-radius: 8px; padding: .42rem .5rem; background: #fff; font-size: .86rem; }
-.weekly-volume-insight { margin-top: .7rem; border: 1px solid rgba(204, 234, 255,.36); border-left: 4px solid #59c352; border-radius: 10px; background: rgba(204, 234, 255,.12); padding: .58rem .72rem; color: var(--text); font-size: .84rem; line-height: 1.56; }
 .summary-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: .8rem; align-items: start; }
 .summary-main { min-width: 0; }
 .summary-side { min-width: 0; }
-.summary-side .week + .week { margin-top: .8rem; }
-#summary-save-card { margin-top: 2.3rem; }
-.past-split-controls { display: grid; gap: .6rem; grid-template-columns: repeat(4, minmax(120px, 1fr)); align-items: end; margin-top: .8rem; }
+.past-split-controls { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; margin-top: .8rem; }
 .past-split-controls label { display: block; font-family: 'Raleway', sans-serif; font-size: .68rem; letter-spacing: .08em; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-bottom: .3rem; }
 .past-split-controls select { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: .45rem .5rem; font-family: 'Muli', sans-serif; background: #fff; color: var(--text); }
 .past-split-actions { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .85rem; }
 .past-split-msg { margin-top: .75rem; font-size: .85rem; color: var(--muted); min-height: 1.2rem; }
 @media (max-width: 840px) { .summary-layout { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .manual-macro-grid { grid-template-columns: 1fr; } .sum-row { flex-direction: column; } .past-split-controls { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .exercise-detail-grid { grid-template-columns: 1fr; } .split-workout-main { grid-template-columns: 1fr; } .split-workout-prescription { text-align: left; justify-self: start; white-space: normal; } .summary-workout-line { grid-template-columns: 1fr; } .summary-workout-line .lift { white-space: normal; } }
+@media (max-width: 700px) { .manual-macro-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .exercise-detail-grid { grid-template-columns: 1fr; } }
 
 /* Progress bar: one tappable segment per step */
 .ss-progress { margin: 0 0 24px; }
@@ -239,11 +180,21 @@ body.cc-page { background: var(--bg); }
 .ss-page .nav .btn { min-height: 50px; padding: 0 30px; border-radius: 25px; background: #fff; color: var(--text); font-weight: 700; font-size: 16px; }
 .ss-page .nav .btn-p { background: var(--text); border-color: var(--text); color: #fff; }
 
-/* Summary cards */
-#s8 .summary-layout { gap: 28px; }
-#s8 .summary-card, #s8 .week { background: #fff; border: 1px solid rgba(7,31,53,.08); border-radius: 24px; box-shadow: 0 18px 44px rgba(7,31,53,.07); padding: 24px 26px; }
-#s8 .summary-main .week { margin-top: 20px; }
-#s8 .week h3 { margin-bottom: .4rem; }
+/* Summary page side cards */
+#s8 .summary-layout { gap: 28px; margin-top: 20px; }
+#s8 .summary-side { display: grid; gap: 16px; }
+#s8 .week { background: #fff; border: 1px solid rgba(7,31,53,.08); border-radius: 24px; box-shadow: 0 18px 44px rgba(7,31,53,.07); padding: 24px 26px; }
+#s8 .week h3 { margin-bottom: 6px; font-family: 'Raleway', sans-serif; font-weight: 800; font-size: 18px; text-transform: none; }
+#s8 .week .step-sub { margin-bottom: 0; font-size: 15px; color: var(--ss-soft); }
+#s8 .week .step-sub a { color: var(--text); font-weight: 700; }
+#s8 .week .btn { width: 100%; min-height: 48px; padding: 0 18px; border-radius: 24px; background: #fff; color: var(--text); font-weight: 700; font-size: 15px; }
+#s8 .week .btn-p { background: var(--text); border-color: var(--text); color: #fff; }
+#s8 .week select, #s8 .week input, #s8 .week textarea { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid rgba(7,31,53,.2); border-radius: 14px; background: #fff; color: var(--text); font-family: 'Muli', 'Mulish', sans-serif; font-size: 16px; }
+#s8 .past-split-controls label { font-size: 13px; letter-spacing: 0; text-transform: none; font-family: 'Muli', 'Mulish', sans-serif; color: var(--ss-soft); }
+#s8 .past-split-msg:empty { display: none; }
+#s8 .split-warning { margin-top: 12px; padding: 0; border: 0; background: none; font-size: 13px; color: var(--ss-soft); }
+.sm-actions { display: grid; gap: 8px; margin-top: 14px; }
+#splitExportActions .cc-coach-export-actions { margin-top: 0 !important; }
 
 /* Swap list */
 .ss-dialog { margin: auto; border: 0; padding: 0; width: min(560px, 100%); max-width: 100%; max-height: 86vh; border-radius: 24px; color: var(--text); background: #fff; box-shadow: 0 24px 60px rgba(7,31,53,.35); }
@@ -271,6 +222,54 @@ body.cc-page { background: var(--bg); }
   .ss-edit, .ss-why { margin-left: 0; }
   .ss-page .ss-seg button, .ss-dialog .ss-seg button { padding: 8px 13px; }
   .ss-dialog { margin: auto 0 0; width: 100%; border-radius: 24px 24px 0 0; }
+}
+</style>
+<!-- The summary itself. Print and Save Image reuse this block, so they always match the page. -->
+<style id="summary-styles">
+.sm { display: grid; gap: 20px; color: #071f35; font-family: 'Muli', 'Mulish', Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sm * { box-sizing: border-box; margin: 0; padding: 0; }
+.sm > * { min-width: 0; }
+.sm h3 { font-family: 'Raleway', sans-serif; font-weight: 800; text-transform: none; font-feature-settings: 'lnum'; }
+.sm-k { font-family: 'Raleway', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(7,31,53,.6); font-feature-settings: 'lnum'; }
+.sm-hero { padding: 26px 28px; border-radius: 24px; background: #071f35; color: #fff; }
+.sm-hero .sm-k { color: rgba(255,255,255,.6); }
+.sm-hero h3 { margin: 8px 0 20px; font-size: 34px; line-height: 1.05; letter-spacing: -.02em; }
+.sm-stats { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.sm-stats span { font-size: 13px; color: rgba(255,255,255,.65); }
+.sm-stats b { display: block; font-size: 22px; color: #fff; }
+.sm-card { padding: 24px 26px; border: 1px solid rgba(7,31,53,.08); border-radius: 24px; background: #fff; box-shadow: 0 18px 44px rgba(7,31,53,.07); }
+.sm-facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 24px; margin-top: 14px; }
+.sm-facts span { display: block; font-size: 13px; color: rgba(7,31,53,.6); }
+.sm-facts b { display: block; margin-top: 2px; font-size: 16px; line-height: 1.35; }
+.sm-macros { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+.sm-macros div { padding: 14px; border-radius: 16px; background: #f5f5f7; }
+.sm-macros span { display: block; font-size: 13px; color: rgba(7,31,53,.6); }
+.sm-macros b { display: block; margin-top: 2px; font-size: 20px; }
+.sm-note { margin-top: 10px; font-size: 14px; line-height: 1.55; color: rgba(7,31,53,.6); }
+.sm-day { break-inside: avoid; }
+.sm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 14px; }
+.sm-head h3 { font-size: 20px; }
+.sm-head span { font-size: 14px; font-weight: 700; color: rgba(7,31,53,.6); }
+.sm-ex { display: grid; grid-template-columns: 10px minmax(0,1fr) auto; gap: 14px; align-items: center; padding: 13px 0; border-top: 1px solid rgba(7,31,53,.12); }
+.sm-ex:last-child { padding-bottom: 0; }
+.sm-dot { width: 10px; height: 10px; border-radius: 99px; background: #77d770; }
+.sm-ex b { display: block; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.sm-ex small { font-size: 14px; color: rgba(7,31,53,.6); }
+.sm-rx { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.sm-ex.missing .sm-dot { background: #f02348; }
+.sm-ex.missing b { color: #c92a2a; }
+.sm-vols { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 28px; margin-top: 16px; }
+.sm-vol div:first-child { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.sm-vol span { color: rgba(7,31,53,.6); }
+.sm-bar { position: relative; height: 7px; margin-top: 6px; border-radius: 99px; overflow: hidden; background: rgba(7,31,53,.08); }
+.sm-bar u, .sm-bar i { position: absolute; top: 0; bottom: 0; }
+.sm-bar u { background: rgba(7,31,53,.13); }
+.sm-bar i { left: 0; border-radius: 99px; }
+@media screen and (max-width: 640px) {
+  .sm-hero, .sm-card { padding: 22px 18px; }
+  .sm-hero h3 { font-size: 28px; }
+  .sm-macros { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .sm-vols { grid-template-columns: minmax(0,1fr); }
 }
 </style>
 </head>
@@ -319,23 +318,6 @@ body.cc-page { background: var(--bg); }
     <p class="step-sub">Select the calorie direction that fits your goal. Protein anchor: ~0.9–1.0g per lb bodyweight.</p>
     <div class="chips" id="nutrition-chips"></div>
     <div class="rule" id="nutrition-rule"></div>
-    <div class="info-card meal-prep-card">
-      <h3>Meal Prep: Make Your Macros Automatic</h3>
-      <p class="lead">Hitting the numbers above is far easier when the food is already made. Prepping two to four days at a time removes daily decisions, keeps portions consistent, and makes it much harder to drift off your calorie direction.</p>
-      <ul class="meal-prep-list">
-        <li><strong>Cook once, portion many.</strong> Batch your protein and carbs, then divide into single-serving containers so each meal already matches your targets.</li>
-        <li><strong>Weigh, don’t guess.</strong> Portioning into identical containers keeps calories and protein consistent from day to day.</li>
-        <li><strong>Stack the routine.</strong> Pick one or two prep days each week and keep grab-and-go meals ready in the fridge.</li>
-      </ul>
-      <div class="gear-pick">
-        <div class="gear-info">
-          <span class="gear-label">Recommended Gear</span>
-          <strong>IKEA 365+ Food Container with Lid (Rectangular, Plastic)</strong>
-          <p>Stackable, leak-resistant containers that make portioning and storing prepped meals simple.</p>
-        </div>
-        <a class="btn btn-p" href="https://www.ikea.com/us/en/p/ikea-365-food-container-with-lid-rectangular-plastic-s39567068/" target="_blank" rel="noopener noreferrer">View on IKEA</a>
-      </div>
-    </div>
   </div>
 
   <div class="screen" id="s4">
@@ -429,19 +411,21 @@ body.cc-page { background: var(--bg); }
   </div>
 
   <div class="screen" id="s8">
-    <div class="step-eyebrow">Macrocycle Summaries</div>
-    <h2 class="step-title">Split</h2>
+    <h2 class="step-eyebrow">Your Split</h2>
     <p class="step-sub">Execute this plan for four weeks, then reassess and modify as needed.</p>
     <div class="summary-layout">
       <div class="summary-main">
-        <div class="summary-tabs">
-          <button type="button" class="summary-tab on" data-summary-tab="overview">Summary + Macros + Split</button>
-        </div>
-        <div class="summary-panel active" id="overview-summary-panel">
-          <div id="overview-summary-content"></div>
-        </div>
+        <div id="overview-summary-content"></div>
       </div>
       <aside class="summary-side" id="summary-save-card">
+        <div class="week">
+          <h3>Take It With You</h3>
+          <div class="sm-actions">
+            <button class="btn btn-p" id="save-png-btn" type="button">Save Image</button>
+            <button class="btn" id="print-summary-btn" type="button">Print</button>
+            <div id="splitExportActions"></div>
+          </div>
+        </div>
         <div class="week">
           <h3>Save This View</h3>
           <p class="step-sub" style="margin-bottom:.6rem;">Save this summary and macro setup to a quarter.</p>
@@ -509,11 +493,6 @@ body.cc-page { background: var(--bg); }
         </div>
       </aside>
     </div>
-    <div class="nav" style="border-top:0;padding-top:.2rem;">
-      <button class="btn" id="print-summary-btn" type="button">Print</button>
-      <button class="btn btn-p" id="save-png-btn" type="button">Save Image</button>
-    </div>
-    <div id="splitExportActions"></div>
   </div>
 
   <div class="nav">
@@ -617,7 +596,7 @@ const mesoByMacro = {
 
 const nutritionByMacro = {
   'Build Visible Muscle': 'Surplus',
-  'Slim Down': 'Slight Deficit',
+  'Slim Down': 'Deficit',
   'Fat Loss': 'Deficit',
   'Increase Strength': 'Slight Surplus',
   'Performance': 'Maintenance'
@@ -1025,7 +1004,7 @@ function buildMesoChips() {
 function buildNutritionChips() {
   const wrap = document.getElementById('nutrition-chips');
   wrap.innerHTML = '';
-  ['Surplus', 'Slight Surplus', 'Maintenance', 'Slight Deficit', 'Deficit'].forEach(option => {
+  ['Surplus', 'Slight Surplus', 'Maintenance', 'Deficit'].forEach(option => {
     const chip = document.createElement('div');
     chip.className = `chip${state.nutrition === option ? ' on' : ''}`;
     chip.dataset.v = option;
@@ -1453,16 +1432,6 @@ function getVolumeStatus(total, range) {
   return { key: 'within', label: 'Within range' };
 }
 
-function getVolumeInsight(rows) {
-  const below = rows.filter((row) => row.status.key === 'below');
-  const above = rows.filter((row) => row.status.key === 'above');
-  if (below.length) return `You are currently under target for ${below[0].muscle.toLowerCase()} volume.`;
-  if (above.length) return `You are currently above target for ${above[0].muscle.toLowerCase()} volume.`;
-  const within = rows.find((row) => row.status.key === 'within' && row.total > 0);
-  if (within) return `Your ${within.muscle.toLowerCase()} volume is in the recommended ${state.meso.toLowerCase()} range.`;
-  return 'Add movements and set counts to start building your weekly volume profile.';
-}
-
 function getWeeklyVolumeRows() {
   const ranges = getVolumeGoalRanges();
   const totals = calculateWeeklyVolumeTotals();
@@ -1674,6 +1643,18 @@ function renderBuilder() {
   if (focusKey) document.querySelector(`#s7 [${focusKey.name}="${CSS.escape(focusKey.value)}"]`)?.focus({ preventScroll: true });
 }
 
+// Weekly set bars, used by the builder (ss) and the summary page (sm).
+function volumeBarsMarkup(prefix) {
+  const volume = getWeeklyVolumeRows();
+  const scale = Math.max(...volume.map((row) => Math.max(row.range[1], row.total))) * 1.1;
+  const colors = { below: '#ffbd59', within: '#77d770', above: '#f02348' };
+  const notes = { below: ' · low', within: '', above: ' · high' };
+  return volume.map(({ muscle, range, total, status }) => `<div class="${prefix}-vol">
+      <div><b>${muscle}</b><span>${total} of ${range[0]}–${range[1]}${notes[status.key]}</span></div>
+      <div class="${prefix}-bar"><u style="left:${range[0] / scale * 100}%;width:${(range[1] - range[0]) / scale * 100}%"></u><i style="width:${total / scale * 100}%;background:${colors[status.key]}"></i></div>
+    </div>`).join('');
+}
+
 function renderWeekSummary() {
   const split = getSplitForFreq();
   const rows = split.flatMap((_, i) => state.customDays[state.freq][`d${i + 1}`]);
@@ -1685,17 +1666,10 @@ function renderWeekSummary() {
     <h3>${left ? `${left} left to pick` : 'Ready to go'}</h3>
     <div class="ss-stats"><span>Days<b>${split.length}</b></span><span>Exercises<b>${filled.length}</b></span><span>Total sets<b>${totalSets}</b></span></div>`;
 
-  const volume = getWeeklyVolumeRows();
-  const scale = Math.max(...volume.map((row) => Math.max(row.range[1], row.total))) * 1.1;
-  const colors = { below: '#ffbd59', within: '#77d770', above: '#f02348' };
-  const notes = { below: ' · low', within: '', above: ' · high' };
   document.getElementById('weekly-volume-summary').innerHTML = `
     <p class="ss-k">Weekly sets</p>
     <p class="ss-key">${escapeHtml(state.meso)}. The shaded part of each bar is the target.</p>
-    ${volume.map(({ muscle, range, total, status }) => `<div class="ss-vol">
-      <div><b>${muscle}</b><span>${total} of ${range[0]}–${range[1]}${notes[status.key]}</span></div>
-      <div class="ss-bar"><u style="left:${range[0] / scale * 100}%;width:${(range[1] - range[0]) / scale * 100}%"></u><i style="width:${total / scale * 100}%;background:${colors[status.key]}"></i></div>
-    </div>`).join('')}`;
+    ${volumeBarsMarkup('ss')}`;
 }
 
 function buildWorkoutBuilder() {
@@ -1955,70 +1929,62 @@ function formatSavedAt(value) {
 function buildSummary() {
   ensureDayPlan();
   const macroTargets = readMacroTargets();
-  const targetMarkup = macroTargets
-    ? `<div class="target-grid">
-        <div class="target-card"><div class="target-label">Calories</div><div class="target-value">${macroTargets.calories} kcal/day</div></div>
-        <div class="target-card target-protein"><div class="target-label">Protein</div><div class="target-value">${macroTargets.protein} g/day</div></div>
-        <div class="target-card target-carbs"><div class="target-label">Carbs</div><div class="target-value">${macroTargets.carbs} g/day</div></div>
-        <div class="target-card target-fat"><div class="target-label">Fat</div><div class="target-value">${macroTargets.fat} g/day</div></div>
-        <div class="target-card"><div class="target-label">Last Calculated</div><div class="target-value">${formatSavedAt(macroTargets.savedAt)}</div></div>
-      </div>`
-    : '<p>No saved macro targets yet. Open Step 4, run the calculator, and save targets to Split Sculptor.</p>';
-  const splitRows = getSplitForFreq().map((line, i) => {
+  const split = getSplitForFreq();
+  const plan = state.customDays[state.freq];
+  const filled = split.flatMap((_, i) => plan[`d${i + 1}`]).filter(rowIsFilled);
+  const totalSets = filled.reduce((sum, row) => sum + (Number.parseInt(row.sets, 10) || 0), 0);
+  const fact = (label, value) => `<div><span>${label}</span><b>${escapeHtml(value)}</b></div>`;
+  const macroMarkup = macroTargets
+    ? `<div class="sm-macros">
+        ${fact('Calories', macroTargets.calories)}
+        ${fact('Protein', `${macroTargets.protein} g`)}
+        ${fact('Carbs', `${macroTargets.carbs} g`)}
+        ${fact('Fat', `${macroTargets.fat} g`)}
+      </div>
+      <p class="sm-note">Per day. Last calculated: ${escapeHtml(formatSavedAt(macroTargets.savedAt))}</p>`
+    : '<p class="sm-note">No saved macro targets yet. Open Step 4, run the calculator, and save targets to Split Sculptor.</p>';
+  const dayCards = split.map((line, i) => {
     const dayKey = `d${i + 1}`;
-    const dayType = extractFocusName(line);
-    const rows = state.customDays[state.freq][dayKey]
-      .map((slot) => {
-        const exerciseName = escapeHtml(getExerciseLabel(slot) || '');
-        const sets = slot.sets || getSlotPrescription(slot.slot).sets;
-        const reps = slot.reps || getSlotPrescription(slot.slot).reps;
-        const missingClass = exerciseName ? '' : ' missing';
-        const targetMuscleLabel = slot.targetMuscle || 'Target not set';
-        return `<li class="split-workout-item${missingClass}">
-          <div class="split-workout-main">
-            <span class="split-workout-meta">${slot.slot} | ${targetMuscleLabel}</span>
-            <span class="split-workout-prescription">${exerciseName || 'Not set'} | ${sets} sets × ${prettyReps(reps)} reps</span>
-          </div>
-        </li>`;
-      })
-      .join('');
-    return `<li class="split-day-card"><strong>Day ${i + 1} | ${dayType} | Priority Target: ${state.dayPriorities[dayKey] || state.priority}</strong><ul class="split-workout-list">${rows}</ul></li>`;
+    const rows = plan[dayKey].map((slot) => {
+      const name = getExerciseLabel(slot);
+      const defaults = getSlotPrescription(slot.slot);
+      return `<div class="sm-ex${name ? '' : ' missing'}">
+        <span class="sm-dot"></span>
+        <div><b>${escapeHtml(name || 'Not picked yet')}</b><small>${escapeHtml(slot.targetMuscle || 'Target not set')} · ${escapeHtml(slot.slot)}</small></div>
+        <span class="sm-rx">${escapeHtml(slot.sets || defaults.sets)} × ${escapeHtml(prettyReps(slot.reps || defaults.reps))}</span>
+      </div>`;
+    }).join('');
+    return `<section class="sm-card sm-day">
+      <div class="sm-head"><h3>Day ${i + 1}: ${escapeHtml(extractFocusName(line))}</h3><span>Priority: ${escapeHtml(state.dayPriorities[dayKey] || state.priority)}</span></div>
+      ${rows}
+    </section>`;
   }).join('');
-  const volumeRows = getWeeklyVolumeRows();
-  const condensedVolumeRows = volumeRows
-    .map((row) => `<li>
-      <span>${row.muscle}</span>
-      <span>${row.total} sets • ${row.range ? `${row.range[0]}–${row.range[1]} target` : 'No target'} • ${row.status.label}</span>
-    </li>`)
-    .join('');
-  document.getElementById('overview-summary-content').innerHTML = `
-    <div class="summary-card">
-      <div class="sum-row"><span class="sum-label">VIEWING PERIOD</span><span class="sum-val">${formatViewPeriod(state.viewYear, state.viewQuarter)}</span></div>
-      <div class="sum-row"><span class="sum-label">VISION · MACROCYCLE (3 MONTHS)</span><span class="sum-val">${state.macro}</span></div>
-      <div class="sum-row"><span class="sum-label">VISION · MESOCYCLE (4 WEEKS)</span><span class="sum-val">${state.meso}</span></div>
-      <div class="sum-row"><span class="sum-label">DIET · NUTRITION (3 MONTHS)</span><span class="sum-val">${state.nutrition}</span></div>
-      <div class="sum-row"><span class="sum-label">DIET · MACRO PLAN</span><span class="sum-val">${state.macroPlan}</span></div>
-      <div class="sum-row"><span class="sum-label">FITNESS · TRAINING DAYS (1 WEEK)</span><span class="sum-val">${getSplitForFreq().length} training days / week</span></div>
-      <div class="sum-row"><span class="sum-label">FITNESS · PRIORITY (1 MONTH)</span><span class="sum-val">${state.priority}</span></div>
-      <div class="sum-row"><span class="sum-label">FITNESS · DAY PRIORITIES</span><span class="sum-val">${Object.entries(state.dayPriorities).map(([day, muscle]) => `${day.toUpperCase()}: ${muscle}`).join(' · ')}</span></div>
-      <div class="sum-row"><span class="sum-label">FITNESS · ENVIRONMENT</span><span class="sum-val">${state.gymType}</span></div>
-    </div>
-    <div class="week">
-      <h3>Calorie + Macro Targets</h3>
-      ${targetMarkup}
-    </div>
-    <div class="week">
-      <h3>Weekly Volume Snapshot</h3>
-      <p class="step-sub">Condensed version of your weekly volume summary for this macro overview.</p>
-      <ul class="weekly-volume-list">${condensedVolumeRows}</ul>
-      <p class="weekly-volume-insight">${getVolumeInsight(volumeRows)}</p>
-    </div>
-    <div class="week">
-      <h3>Split</h3>
-      <p class="step-sub">Any workout row marked red is still not set and needs an exercise selection.</p>
-      <ul>${splitRows}</ul>
-    </div>
-  `;
+  document.getElementById('overview-summary-content').innerHTML = `<div class="sm">
+    <section class="sm-hero">
+      <p class="sm-k">${formatViewPeriod(state.viewYear, state.viewQuarter)}</p>
+      <h3>${escapeHtml(state.macro)}</h3>
+      <div class="sm-stats"><span>Days<b>${split.length}</b></span><span>Exercises<b>${filled.length}</b></span><span>Total sets<b>${totalSets}</b></span></div>
+    </section>
+    <section class="sm-card">
+      <p class="sm-k">Your plan</p>
+      <div class="sm-facts">
+        ${fact('This month', state.meso)}
+        ${fact('Nutrition', state.nutrition)}
+        ${fact('Main priority', state.priority)}
+        ${fact('Where you train', state.gymType)}
+      </div>
+    </section>
+    <section class="sm-card">
+      <p class="sm-k">Daily macros</p>
+      ${macroMarkup}
+    </section>
+    ${dayCards}
+    <section class="sm-card sm-day">
+      <p class="sm-k">Weekly sets</p>
+      <p class="sm-note">The shaded part of each bar is the target.</p>
+      <div class="sm-vols">${volumeBarsMarkup('sm')}</div>
+    </section>
+  </div>`;
 }
 
 function getSerializableState() {
@@ -2048,7 +2014,8 @@ function restoreState(payload) {
   payload = JSON.parse(JSON.stringify(payload)); // edits must not change the saved copy
   state.macro = payload.macro || state.macro;
   state.meso = payload.meso || state.meso;
-  state.nutrition = payload.nutrition || state.nutrition;
+  // Splits saved before 'Slight Deficit' was removed load as 'Deficit'.
+  state.nutrition = payload.nutrition === 'Slight Deficit' ? 'Deficit' : (payload.nutrition || state.nutrition);
   state.macroPlan = payload.macroPlan || state.macroPlan;
   state.priority = payload.priority || state.priority;
   state.priorities = Array.isArray(payload.priorities) && payload.priorities.length ? payload.priorities : state.priorities;
@@ -2374,7 +2341,7 @@ function updateNavButtons() {
   const onBuilder = state.step === BUILDER_STEP;
   const lastDay = getSplitForFreq().length;
   back.disabled = state.step === 1;
-  next.disabled = state.step === TOTAL_STEPS;
+  next.hidden = state.step === TOTAL_STEPS;
   next.textContent = onBuilder && state.activeBuilderDay < lastDay ? `Next: Day ${state.activeBuilderDay + 1}` : 'Next';
 }
 
@@ -2433,14 +2400,6 @@ window.addEventListener('storage', (event) => {
   }
 });
 
-document.querySelectorAll('[data-summary-tab]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('[data-summary-tab]').forEach((node) => node.classList.remove('on'));
-    btn.classList.add('on');
-    document.getElementById('overview-summary-panel').classList.add('active');
-  });
-});
-
 document.getElementById('split-year-select').addEventListener('change', renderPastSplitSelectors);
 document.getElementById('save-year-select').addEventListener('change', renderPastSplitSelectors);
 document.getElementById('s7').addEventListener('click', handleBuilderClick);
@@ -2475,7 +2434,6 @@ document.getElementById('load-selected-split-btn').addEventListener('click', () 
   state.viewQuarter = selectedQuarter || state.viewQuarter;
   buildSummary();
   controls.msg.textContent = `Loaded split from ${key} (saved ${formatSavedAt(found.savedAt)}).`;
-  document.querySelector('[data-summary-tab="overview"]')?.click();
 });
 
 document.getElementById('save-selected-split-btn').addEventListener('click', async () => {
@@ -2570,21 +2528,8 @@ function getExportStyles() {
     .export-logo { width: 58px; height: 58px; border-radius: 12px; border: 1px solid rgba(7,31,53,0.14); }
     .export-brand-copy h1 { margin: 0; font-family: 'Museo Moderno', sans-serif; font-size: 1.6rem; color: #071f35; line-height: 1.1; }
     .export-brand-copy p { margin: 4px 0 0; font-family: 'Raleway', sans-serif; font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; color: #5d6c79; font-weight: 700; }
-    .summary-card,.week { background: #fff; border: 1px solid rgba(7,31,53,0.14); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
-    .sum-row { display:flex; justify-content:space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid rgba(7,31,53,0.08); }
-    .sum-row:last-child { border-bottom: 0; }
-    .sum-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5d6c79; }
-    .sum-val { font-weight: 700; text-align: right; }
-    .week h3 { margin-top: 0; font-family: 'Raleway', sans-serif; }
-    .week ul { list-style: none; padding: 0; }
-    .week li { border: 1px solid rgba(7,31,53,0.14); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-    .target-grid { display: grid; gap: 10px; margin-top: 10px; }
-    .target-card { background: #fff; border: 1px solid rgba(7,31,53,0.14); border-radius: 10px; padding: 10px 12px; }
-    .target-card.target-protein { background: rgba(204, 234, 255,0.2); border-color: rgba(89,195,82,0.5); }
-    .target-card.target-carbs { background: rgba(255,209,102,0.26); border-color: rgba(243,176,63,0.45); }
-    .target-card.target-fat { background: rgba(255,138,138,0.2); border-color: rgba(230,106,106,0.45); }
-    .target-label { font-family: 'Raleway', sans-serif; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5d6c79; font-weight: 700; }
-    .target-value { margin-top: 4px; font-size: 1rem; font-weight: 700; color: #071f35; }
+    ${document.getElementById('summary-styles').textContent}
+    .sm-card { box-shadow: none; }
     button { display: none !important; }
   `;
 }
@@ -2734,10 +2679,10 @@ window.CCCoachExport?.registerTool({
         {
           title: "Plan Snapshot",
           fields: [
-            { label: "Goal", value: state.goal || "—" },
-            { label: "Split Type", value: state.split || "—" },
-            { label: "Days", value: String(state.days || "—") },
-            { label: "Equipment", value: (state.homeEquipment || []).join(", ") || "—" },
+            { label: "Goal", value: state.macro || "—" },
+            { label: "Split Type", value: getSplitForFreq().map(extractFocusName).join(", ") || "—" },
+            { label: "Days", value: String(getSplitForFreq().length) },
+            { label: "Equipment", value: [state.gymType, ...(state.homeEquipment || [])].filter(Boolean).join(", ") || "—" },
           ],
         },
         {
