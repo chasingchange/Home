@@ -135,18 +135,6 @@ body.cc-page { background: var(--bg); }
 .summary-tab.on { background: var(--accent-dim); color: var(--text); border-color: #59c352; }
 .summary-panel { display: none; }
 .summary-panel.active { display: block; }
-.info-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: .95rem; box-shadow: 0 10px 24px rgba(7,31,53,0.08); }
-.info-card h3 { font-family: 'Raleway', sans-serif; font-size: 1.05rem; color: var(--text); margin-bottom: .4rem; }
-.info-card .lead { font-size: .9rem; color: var(--muted); margin-bottom: .65rem; line-height: 1.55; }
-.info-card .evidence { font-size: .84rem; color: rgba(7,31,53,0.86); line-height: 1.55; margin-bottom: .6rem; }
-.meal-prep-list { list-style: none; margin: .3rem 0 .2rem; padding: 0; display: grid; gap: .4rem; }
-.meal-prep-list li { font-size: .84rem; line-height: 1.5; color: var(--text); }
-.gear-pick { display: flex; gap: .9rem; align-items: center; flex-wrap: wrap; border: 1px solid rgba(204, 234, 255,0.45); background: rgba(204, 234, 255,0.1); border-radius: 10px; padding: .7rem .8rem; margin-top: .75rem; }
-.gear-pick .gear-info { flex: 1; min-width: 220px; }
-.gear-pick .gear-label { display: block; font-family: 'Raleway', sans-serif; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: #2f7d2b; margin-bottom: .2rem; }
-.gear-pick .gear-info strong { display: block; font-size: .92rem; color: var(--text); margin-bottom: .2rem; }
-.gear-pick .gear-info p { margin: 0; font-size: .82rem; line-height: 1.5; color: rgba(7,31,53,0.9); }
-.gear-pick a.btn { flex-shrink: 0; text-decoration: none; }
 .weekly-volume-list { list-style: none; display: grid; gap: .38rem; padding: 0; margin: 0; }
 .weekly-volume-list li { display: flex; justify-content: space-between; gap: .7rem; border: 1px solid rgba(7,31,53,.08); border-radius: 8px; padding: .42rem .5rem; background: #fff; font-size: .86rem; }
 .weekly-volume-insight { margin-top: .7rem; border: 1px solid rgba(204, 234, 255,.36); border-left: 4px solid #59c352; border-radius: 10px; background: rgba(204, 234, 255,.12); padding: .58rem .72rem; color: var(--text); font-size: .84rem; line-height: 1.56; }
@@ -319,23 +307,6 @@ body.cc-page { background: var(--bg); }
     <p class="step-sub">Select the calorie direction that fits your goal. Protein anchor: ~0.9–1.0g per lb bodyweight.</p>
     <div class="chips" id="nutrition-chips"></div>
     <div class="rule" id="nutrition-rule"></div>
-    <div class="info-card meal-prep-card">
-      <h3>Meal Prep: Make Your Macros Automatic</h3>
-      <p class="lead">Hitting the numbers above is far easier when the food is already made. Prepping two to four days at a time removes daily decisions, keeps portions consistent, and makes it much harder to drift off your calorie direction.</p>
-      <ul class="meal-prep-list">
-        <li><strong>Cook once, portion many.</strong> Batch your protein and carbs, then divide into single-serving containers so each meal already matches your targets.</li>
-        <li><strong>Weigh, don’t guess.</strong> Portioning into identical containers keeps calories and protein consistent from day to day.</li>
-        <li><strong>Stack the routine.</strong> Pick one or two prep days each week and keep grab-and-go meals ready in the fridge.</li>
-      </ul>
-      <div class="gear-pick">
-        <div class="gear-info">
-          <span class="gear-label">Recommended Gear</span>
-          <strong>IKEA 365+ Food Container with Lid (Rectangular, Plastic)</strong>
-          <p>Stackable, leak-resistant containers that make portioning and storing prepped meals simple.</p>
-        </div>
-        <a class="btn btn-p" href="https://www.ikea.com/us/en/p/ikea-365-food-container-with-lid-rectangular-plastic-s39567068/" target="_blank" rel="noopener noreferrer">View on IKEA</a>
-      </div>
-    </div>
   </div>
 
   <div class="screen" id="s4">
@@ -617,7 +588,7 @@ const mesoByMacro = {
 
 const nutritionByMacro = {
   'Build Visible Muscle': 'Surplus',
-  'Slim Down': 'Slight Deficit',
+  'Slim Down': 'Deficit',
   'Fat Loss': 'Deficit',
   'Increase Strength': 'Slight Surplus',
   'Performance': 'Maintenance'
@@ -1025,7 +996,7 @@ function buildMesoChips() {
 function buildNutritionChips() {
   const wrap = document.getElementById('nutrition-chips');
   wrap.innerHTML = '';
-  ['Surplus', 'Slight Surplus', 'Maintenance', 'Slight Deficit', 'Deficit'].forEach(option => {
+  ['Surplus', 'Slight Surplus', 'Maintenance', 'Deficit'].forEach(option => {
     const chip = document.createElement('div');
     chip.className = `chip${state.nutrition === option ? ' on' : ''}`;
     chip.dataset.v = option;
@@ -2048,7 +2019,8 @@ function restoreState(payload) {
   payload = JSON.parse(JSON.stringify(payload)); // edits must not change the saved copy
   state.macro = payload.macro || state.macro;
   state.meso = payload.meso || state.meso;
-  state.nutrition = payload.nutrition || state.nutrition;
+  // Splits saved before 'Slight Deficit' was removed load as 'Deficit'.
+  state.nutrition = payload.nutrition === 'Slight Deficit' ? 'Deficit' : (payload.nutrition || state.nutrition);
   state.macroPlan = payload.macroPlan || state.macroPlan;
   state.priority = payload.priority || state.priority;
   state.priorities = Array.isArray(payload.priorities) && payload.priorities.length ? payload.priorities : state.priorities;
