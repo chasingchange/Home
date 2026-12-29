@@ -454,6 +454,7 @@
           + '<div class="al-col-core">'+coreChip(i.core_key)+'</div>'
           + '<div class="al-col-comp">'+(String(i.component || '').trim() ? esc(i.component) : '<span class="al-row-meta">—</span>')+'</div>'
           + '<div class="al-col-used al-row-meta">'+(n ? plural(n, 'client') : 'Not yet')+'</div>'
+          + '<div class="al-col-view"><button type="button" class="al-btn al-btn-sm" data-view="'+i.id+'" aria-label="Preview '+esc(i.title)+'" title="See it the way the client will">Preview</button></div>'
           + '</div>';
       }).join('');
     }
@@ -497,14 +498,16 @@
   $('alList').addEventListener('click', function(e){
     var sel = e.target.closest('[data-sel]');
     if (sel) { var id = sel.getAttribute('data-sel'); if (sel.checked) selected[id] = true; else delete selected[id]; renderList(); return; }
+    var view = e.target.closest('[data-view]');
+    if (view) { openView(view.getAttribute('data-view')); return; }
     var row = e.target.closest('.al-row');
     if (row) openEditor(byId(row.getAttribute('data-id')));
   });
 
   // ─── menus ──────────────────────────────────────────────────────────────
   function closeMenus(){
-    ['alImportMenu','alExportMenu'].forEach(function(m){ $(m).hidden = true; });
-    ['alImportBtn','alExportBtn'].forEach(function(b){ $(b).setAttribute('aria-expanded', 'false'); });
+    ['alImportMenu','alExportMenu','alAuditMenu'].forEach(function(m){ $(m).hidden = true; });
+    ['alImportBtn','alExportBtn','alAuditBtn'].forEach(function(b){ $(b).setAttribute('aria-expanded', 'false'); });
   }
   function toggleMenu(btn, menu){
     var willOpen = $(menu).hidden;
@@ -1313,10 +1316,10 @@
       return h.replace(/(?:<a class="hw-embed hw-embed--img"[^>]*><img[^>]*\/><\/a>){2,}/g, '<div class="hw-gallery">$&</div>') + '</div>';
     }).join('');
   }
-  function renderEdPreview(){
-    var f = editorFields();
+  // Shared by the editor's Preview and the Preview button on each row.
+  function previewHtml(f, cover){
     var text = clientText(f).trim();
-    $('alEdPreview').innerHTML = coverHtml(edCover, 'hw-cover') + '<p class="al-kicker">' + (isArticle(f.category) ? 'Article' : 'To Do\'s') + '</p>'
+    return coverHtml(cover, 'hw-cover') + '<p class="al-kicker">' + (isArticle(f.category) ? 'Article' : 'To Do\'s') + '</p>'
       + '<h3 class="al-ed-preview-title">' + (f.title ? esc(f.title) : '<span style="color:rgba(7,31,53,.35)">Untitled assignment</span>') + '</h3>'
       + '<p class="al-ed-preview-note">This is how it will look to the client.</p>'
       + (function(){
@@ -1331,21 +1334,44 @@
       })()
       + (text ? hwHtml(text) : '<p class="al-ed-preview-note">Nothing written yet — empty sections don\'t show up for the client.</p>');
   }
+  function renderEdPreview(){ $('alEdPreview').innerHTML = previewHtml(editorFields(), edCover); }
+
+  // Preview button on a row: the same preview in its own pop-up, read-only.
+  var viewId = null;
+  function renderView(){
+    var i = byId(viewId); if (!i) return;
+    $('alViewBody').innerHTML = previewHtml(i, i.cover_url);
+  }
+  function openView(id){
+    if (!byId(id)) return;
+    viewId = id;
+    renderView();
+    openModal('alView');
+    $('alView').querySelector('.al-sheet').scrollTop = 0;
+    $('alViewEdit').focus();
+  }
+  $('alViewEdit').addEventListener('click', function(){
+    var i = byId(viewId);
+    closeModal('alView');
+    if (i) openEditor(i);
+  });
   // An article link in the preview opens that article the way the client
   // will see it, with a way back to the one being edited.
-  $('alEdPreview').addEventListener('click', function(e){
+  function wireArticleLinks(box, render, title){ box.addEventListener('click', function(e){
     var back = e.target.closest('[data-art-back]');
-    if (back) { e.preventDefault(); renderEdPreview(); $('alEdPreview').scrollIntoView({ block: 'nearest' }); return; }
+    if (back) { e.preventDefault(); render(); box.scrollIntoView({ block: 'nearest' }); return; }
     var a = e.target.closest('a.cc-article-link'); if (!a) return;
     e.preventDefault();
     var i = byId(a.getAttribute('data-article-id'));
     var text = i ? clientText(i).trim() : '';
-    $('alEdPreview').innerHTML = '<p style="margin:0 0 12px;"><a href="#" data-art-back style="font-weight:700;color:#1a6fa8;">← Back to ' + esc(editorFields().title || 'this assignment') + '</a></p>'
+    box.innerHTML = '<p style="margin:0 0 12px;"><a href="#" data-art-back style="font-weight:700;color:#1a6fa8;">← Back to ' + esc(title() || 'this assignment') + '</a></p>'
       + (i ? coverHtml(i.cover_url, 'hw-cover') + '<p class="al-kicker">Article</p><h3 class="al-ed-preview-title">' + esc(i.title || 'Untitled') + '</h3>'
         + '<p class="al-ed-preview-note">This is how the linked article opens for the client.' + (i.archived_at || !isArticle(i.category) ? ' <strong style="color:#c01a38;">It is archived or no longer an Article, so clients can\'t open it.</strong>' : '') + '</p>'
         + (text ? hwHtml(text) : '<p class="al-ed-preview-note">This article is empty.</p>')
         : '<p class="al-ed-preview-note" style="color:#c01a38;font-weight:700;">That article is no longer in the library.</p>');
-  });
+  }); }
+  wireArticleLinks($('alEdPreview'), renderEdPreview, function(){ return editorFields().title; });
+  wireArticleLinks($('alViewBody'), renderView, function(){ return (byId(viewId) || {}).title; });
   function setEdView(view){
     var preview = view === 'preview';
     $('alEdPreviewBtn').setAttribute('aria-pressed', String(preview));
@@ -1372,9 +1398,11 @@
   // off (no Relevance, no week, a duplicate title…), updating as you fix it;
   // edits autosave as usual. "Looks good" marks it reviewed and opens the
   // next. Reviewed ones are remembered in this browser, so starting the audit
-  // again picks up at the first one not yet reviewed.
+  // again picks up at the first one not yet reviewed. The Audit menu runs it
+  // over everything or one core; Reset clears the reviewed marks (only those,
+  // never the assignments).
   var AUDIT_KEY = 'ccAssignLibAudit';
-  var audit = null;   // { ids: [...], pos, gapsOnly }
+  var audit = null;   // { ids: [...], pos, gapsOnly, core }  core: '' = all, 'none' = General, or a core key
   function auditDone(){ try { return JSON.parse(localStorage.getItem(AUDIT_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function auditSave(d){ try { localStorage.setItem(AUDIT_KEY, JSON.stringify(d)); } catch (e) {} }
   function auditGaps(i){
@@ -1413,10 +1441,12 @@
     var wa = a.week == null ? 999 : a.week, wb = b.week == null ? 999 : b.week;
     return wa - wb || ci(a.core_key) - ci(b.core_key) || String(a.title).localeCompare(String(b.title));
   }
-  function auditIds(gapsOnly){
-    return items.filter(function(i){ return !i.archived_at && (!gapsOnly || auditGaps(i).length); })
+  function auditIds(gapsOnly, core){
+    return items.filter(function(i){ return !i.archived_at && (!core || (i.core_key || 'none') === core) && (!gapsOnly || auditGaps(i).length); })
       .sort(auditOrder).map(function(i){ return i.id; });
   }
+  function auditCoreLabel(core){ return core === 'none' ? 'General' : core ? CORE_BY_KEY[core].label : ''; }
+  function auditClear(ids){ var d = auditDone(); ids.forEach(function(id){ delete d[id]; }); auditSave(d); }
   function auditCurrent(){ return audit && audit.ids[audit.pos] != null && audit.ids[audit.pos] === editingId ? byId(editingId) : null; }
   function renderAuditBar(){
     var bar = $('alEdAudit'), item = auditCurrent();
@@ -1426,11 +1456,12 @@
     // Gaps from what's in the editor now, so they clear as you fix them.
     var live = Object.assign({}, item, editorFields());
     var gaps = auditGaps(live);
-    bar.innerHTML = '<div class="al-audit-top"><span class="al-audit-label">Audit</span>'
+    bar.innerHTML = '<div class="al-audit-top"><span class="al-audit-label">' + esc((auditCoreLabel(audit.core) + ' audit').trim()) + '</span>'
       + '<span>' + (audit.pos + 1) + ' of ' + n + ' · ' + reviewed + ' reviewed'
       + (done[item.id] ? ' · <span class="al-audit-done">✓ Reviewed</span>' : '') + '</span>'
       + '<label class="al-check"><input type="checkbox" data-au-gaps' + (audit.gapsOnly ? ' checked' : '') + ' /> Only ones with gaps</label>'
-      + '<button type="button" class="al-btn al-btn-sm al-audit-end" data-au-end>End audit</button></div>'
+      + '<button type="button" class="al-btn al-btn-sm al-audit-end" data-au-reset' + (reviewed ? '' : ' disabled') + ' title="Clear the reviewed marks and start this audit over">Reset</button>'
+      + '<button type="button" class="al-btn al-btn-sm" data-au-end>End audit</button></div>'
       + (gaps.length ? '<ul class="al-audit-gaps">' + gaps.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
         : '<p class="al-audit-ok">Nothing missing. Read it through, then mark it reviewed.</p>')
       + (hasStatus ? '<div class="al-audit-status"><span>Status</span>' + STATUSES.map(function(x){
@@ -1461,11 +1492,12 @@
     if (!audit) return;
     if (!(await auditSettle())) return;
     if (pos >= audit.ids.length) {
+      var name = auditCoreLabel(audit.core);
       var done = auditDone(), left = audit.ids.filter(function(id){ return !done[id]; }).length;
       auditEnd();
       closeModal('alEditor');
-      toast(left ? 'End of the list. ' + plural(left, 'assignment') + ' not reviewed yet; Audit assignments starts at the first of them.'
-        : 'Audit finished: every assignment reviewed.');
+      toast(left ? 'End of the list. ' + plural(left, 'assignment') + ' not reviewed yet; start the ' + (name ? name + ' ' : '') + 'audit again to pick up at the first of them.'
+        : 'Audit finished: every ' + (name ? name + ' ' : '') + 'assignment reviewed.');
       return;
     }
     audit.pos = Math.max(0, pos);
@@ -1480,6 +1512,13 @@
     if (!audit) return;
     var t = e.target;
     if (t.closest('[data-au-end]')) { await auditSettle(); auditEnd(); return; }
+    if (t.closest('[data-au-reset]')) {
+      if (!confirm(auditResetMsg(audit.core))) return;
+      if (!(await auditSettle())) return;
+      auditClear(auditIds(false, audit.core).concat(audit.ids));
+      auditGo(0);
+      return;
+    }
     var st = t.closest('[data-au-status]');
     if (st) { $('alEdStatus').value = st.getAttribute('data-au-status'); $('alEdStatus').dispatchEvent(new Event('change', { bubbles: true })); renderAuditBar(); return; }
     var go = t.closest('[data-au-go]');
@@ -1497,23 +1536,54 @@
     if (!(await auditSettle())) return;
     var cur = editingId;
     audit.gapsOnly = e.target.checked;
-    audit.ids = auditIds(audit.gapsOnly);
-    if (audit.ids.indexOf(cur) === -1 && audit.gapsOnly) audit.ids.unshift(cur);   // stay on this one
+    audit.ids = auditIds(audit.gapsOnly, audit.core);
+    if (audit.ids.indexOf(cur) === -1) audit.ids.unshift(cur);   // stay on this one
     audit.pos = Math.max(0, audit.ids.indexOf(cur));
     if (!audit.ids.length) { auditEnd(); toast('No assignments with gaps.'); return; }
     renderAuditBar();
   });
-  $('alAuditBtn').addEventListener('click', function(){
-    var ids = auditIds(false);
-    if (!ids.length) { toast('No assignments to audit yet.'); return; }
+  function auditResetMsg(core){
+    var name = auditCoreLabel(core);
+    return 'Reset the ' + (name ? name + ' ' : '') + 'audit?\n\nThis clears the “reviewed” marks so you start from the first one. Your assignments and their statuses don’t change.';
+  }
+  function auditStart(core){
+    var ids = auditIds(false, core), name = auditCoreLabel(core);
+    if (!ids.length) { toast('No ' + (name ? name + ' ' : '') + 'assignments to audit yet.'); return; }
     var done = auditDone();
     var first = ids.findIndex(function(id){ return !done[id]; });
     if (first === -1) {
-      if (!confirm('All ' + ids.length + ' assignments are marked reviewed. Start the audit over?')) return;
-      auditSave({}); first = 0;
+      if (!confirm('All ' + ids.length + ' ' + (name ? name + ' ' : '') + 'assignments are marked reviewed. Start the audit over?')) return;
+      auditClear(ids); first = 0;
     }
-    audit = { ids: ids, pos: first, gapsOnly: false };
+    audit = { ids: ids, pos: first, gapsOnly: false, core: core };
     auditGo(first);
+  }
+  // Menu: everything, then each core that has assignments, with progress.
+  function renderAuditMenu(){
+    var done = auditDone(), any = false;
+    $('alAuditMenu').innerHTML = [''].concat(CORE_DEFS.map(function(c){ return c.key; }), ['none']).map(function(core){
+      var ids = auditIds(false, core), n = ids.filter(function(id){ return done[id]; }).length;
+      if (n) any = true;
+      if (core && !ids.length) return '';
+      var c = CORE_BY_KEY[core];
+      return '<button type="button" data-audit-core="' + core + '">'
+        + (core ? '<span class="al-chip-dot" style="display:inline-block;margin-right:8px;background:' + (c ? c.color : GENERAL_COLOR) + '"></span>' + auditCoreLabel(core) + ' only' : 'All assignments')
+        + '<small>' + n + ' of ' + ids.length + ' reviewed</small></button>';
+    }).join('')
+      + '<button type="button" class="al-menu-reset" data-audit-reset' + (any ? '' : ' disabled') + '>Reset audit<small>Clear every reviewed mark and start over</small></button>';
+  }
+  $('alAuditBtn').addEventListener('click', function(e){ e.stopPropagation(); renderAuditMenu(); toggleMenu('alAuditBtn', 'alAuditMenu'); });
+  $('alAuditMenu').addEventListener('click', function(e){
+    if (e.target.closest('[data-audit-reset]')) {
+      closeMenus();
+      if (!confirm(auditResetMsg(''))) return;
+      auditSave({});
+      toast('Audit reset. Every assignment is back to not reviewed.');
+      return;
+    }
+    var b = e.target.closest('[data-audit-core]'); if (!b) return;
+    closeMenus();
+    auditStart(b.getAttribute('data-audit-core'));
   });
 
   $('alNewBtn').addEventListener('click', function(){

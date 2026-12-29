@@ -19,7 +19,7 @@
       body.cc-page{margin:0;background:#eaeaee;color:#071f35;font-family:"Muli","Mulish",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:lining-nums;font-feature-settings:"lnum" 1;}
       body.cc-page *{font-feature-settings:"lnum" 1;}
       [hidden]{display:none !important;}
-      .al-wrap{width:min(100%,1120px);margin:0 auto;padding:24px 24px 140px;box-sizing:border-box;}
+      .al-wrap{width:min(100%,1220px);margin:0 auto;padding:24px 24px 140px;box-sizing:border-box;}
       .al-kicker{font-family:"Raleway",sans-serif;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgba(7,31,53,.45);margin:0;}
       .al-h1{font-family:"Raleway",sans-serif;font-weight:800;letter-spacing:-.02em;font-size:clamp(30px,5vw,44px);margin:12px 0 0;line-height:1.06;}
       .al-lede{margin:12px 0 0;font-size:16px;line-height:1.6;color:rgba(7,31,53,.6);max-width:640px;}
@@ -73,8 +73,8 @@
       .al-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:rgba(7,31,53,.7);cursor:pointer;user-select:none;}
       .al-check input{width:17px;height:17px;accent-color:#071f35;margin:0;}
 
-      .al-list-head{display:grid;grid-template-columns:28px 60px 64px minmax(0,1fr) 112px 84px 76px 92px 100px 90px;gap:12px;align-items:center;padding:10px 16px;font-size:12px;font-weight:700;letter-spacing:.02em;color:rgba(7,31,53,.45);border-bottom:1px solid rgba(7,31,53,.06);}
-      .al-row{display:grid;grid-template-columns:28px 60px 64px minmax(0,1fr) 112px 84px 76px 92px 100px 90px;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(7,31,53,.06);cursor:pointer;transition:background-color .12s;}
+      .al-list-head{display:grid;grid-template-columns:28px 60px 64px minmax(0,1fr) 112px 84px 76px 92px 100px 90px 78px;gap:12px;align-items:center;padding:10px 16px;font-size:12px;font-weight:700;letter-spacing:.02em;color:rgba(7,31,53,.45);border-bottom:1px solid rgba(7,31,53,.06);}
+      .al-row{display:grid;grid-template-columns:28px 60px 64px minmax(0,1fr) 112px 84px 76px 92px 100px 90px 78px;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(7,31,53,.06);cursor:pointer;transition:background-color .12s;}
       .al-row:last-child{border-bottom:0;}
       .al-req{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;}
       .al-req--required{background:rgba(7,31,53,.08);color:#071f35;}
@@ -196,8 +196,9 @@
       .al-bulk .al-btn--primary{background:#fff;color:#071f35;}
       .al-bulk .al-btn--danger{background:rgba(240,35,72,.25);}
 
-      /* modals */
-      .al-modal{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;}
+      /* modals: above the site nav (10020-10024), below the file viewer (10500) */
+      body .cc-tool-pick{z-index:10035;}
+      .al-modal{position:fixed;inset:0;z-index:10030;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;}
       .al-modal-backdrop{position:absolute;inset:0;background:rgba(7,31,53,.45);backdrop-filter:blur(2px);}
       .al-sheet{position:relative;width:100%;max-width:640px;max-height:calc(100vh - 40px);overflow-y:auto;background:#fff;border-radius:22px;padding:26px 26px 22px;box-sizing:border-box;}
       .al-sheet--wide{max-width:860px;}
@@ -255,18 +256,26 @@
       .al-menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:#fff;border:1px solid rgba(7,31,53,.12);border-radius:14px;box-shadow:0 12px 30px rgba(7,31,53,.15);padding:6px;min-width:230px;}
       .al-menu-pop button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:10px 12px;border-radius:9px;font-size:14px;}
       .al-menu-pop button:hover{background:rgba(7,31,53,.05);}
+      .al-menu-pop button.al-menu-reset{color:#c01a38;border-top:1px solid rgba(7,31,53,.08);border-radius:0 0 9px 9px;margin-top:4px;}
+      .al-menu-pop button:disabled{opacity:.45;cursor:not-allowed;}
       .al-menu-pop small{display:block;color:rgba(7,31,53,.45);font-size:12px;margin-top:2px;}
-      .al-toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:400;background:#071f35;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(7,31,53,.25);max-width:calc(100% - 32px);box-sizing:border-box;}
+      .al-toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:10040;background:#071f35;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(7,31,53,.25);max-width:calc(100% - 32px);box-sizing:border-box;}
       .al-toast.is-error{background:#c01a38;}
       .al-toast-link{color:#fff;text-decoration:underline;text-underline-offset:3px;font-weight:800;margin-left:4px;white-space:nowrap;}
 
+      /* Narrower screens: the week is already in the code, so drop its column. */
+      @media (min-width:761px) and (max-width:1180px){
+        .al-list-head,.al-row{grid-template-columns:28px 60px minmax(0,1fr) 112px 84px 76px 92px 100px 90px 78px;}
+        .al-list-head > :nth-child(3),.al-row .al-col-week{display:none;}
+      }
       @media (max-width:760px){
         .al-wrap{padding:16px 16px 160px;}
         .al-stats{grid-template-columns:minmax(0,1fr);}
         .al-list-head{display:none;}
-        .al-row{grid-template-columns:24px minmax(0,1fr);row-gap:6px;}
+        .al-row{grid-template-columns:24px minmax(0,1fr) auto;row-gap:6px;}
+        .al-row .al-col-view{grid-column:3;grid-row:1;}
         .al-row .al-col-code{grid-column:2;grid-row:1;}
-        .al-row > div:nth-child(4){grid-column:2;grid-row:2;}
+        .al-row > div:nth-child(4){grid-column:2 / -1;grid-row:2;}
         .al-row .al-col-week{display:none;}
         .al-row .al-col-core{grid-column:2;grid-row:3;}
         .al-row .al-col-status{grid-column:2;grid-row:4;}
@@ -279,6 +288,7 @@
         .al-modal{padding:10px;align-items:flex-end;}
         .al-preview td.al-snip{display:none;}
         .al-head-actions{width:100%;}
+        .al-menu-pop{right:auto;left:0;}
       }
     </style>
   </head>
@@ -321,7 +331,10 @@
                 <button type="button" data-export="json">Download JSON backup<small>Re-importable here</small></button>
               </div>
             </div>
-            <button type="button" class="al-btn" id="alAuditBtn" title="Go through every assignment in the library, one at a time, and check its title, core, sections and the rest">Audit assignments</button>
+            <div class="al-menu">
+              <button type="button" class="al-btn" id="alAuditBtn" aria-haspopup="true" aria-expanded="false" title="Go through the library one assignment at a time, all of it or just one core">Audit assignments ▾</button>
+              <div class="al-menu-pop" id="alAuditMenu" hidden></div>
+            </div>
             <button type="button" class="al-btn al-btn--primary" id="alNewBtn">+ New assignment</button>
           </div>
         </header>
@@ -359,7 +372,7 @@
           </div>
           <div class="al-list-head">
             <input type="checkbox" id="alSelectAll" aria-label="Select all shown" style="width:17px;height:17px;accent-color:#071f35;margin:0;" />
-            <span>Code</span><span>Week</span><span>Assignment</span><span>Status</span><span>Required</span><span>Due after</span><span>Core</span><span>Component</span><span>Assigned</span>
+            <span>Code</span><span>Week</span><span>Assignment</span><span>Status</span><span>Required</span><span>Due after</span><span>Core</span><span>Component</span><span>Assigned</span><span></span>
           </div>
           <div id="alList"></div>
         </div>
@@ -430,6 +443,22 @@
           <div class="al-sheet-foot-right">
             <span class="al-note" id="alEdNote"></span>
             <button type="button" class="al-btn al-btn--primary" id="alEdSave" title="Changes save on their own when you click out of a box">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preview (from a row) -->
+    <div class="al-modal" id="alView" hidden role="dialog" aria-modal="true" aria-label="Preview of what the client sees">
+      <div class="al-modal-backdrop" data-close="alView"></div>
+      <div class="al-sheet al-sheet--wide">
+        <button type="button" class="al-x" data-close="alView" aria-label="Close">✕</button>
+        <p class="al-kicker" style="margin-bottom:20px;">Preview</p>
+        <div class="al-ed-preview" id="alViewBody"></div>
+        <div class="al-sheet-foot">
+          <div class="al-sheet-foot-right">
+            <button type="button" class="al-btn" id="alViewEdit">Edit</button>
+            <button type="button" class="al-btn al-btn--primary" data-close="alView">Done</button>
           </div>
         </div>
       </div>
@@ -604,6 +633,6 @@
     <script src="../shared-file-viewer.js?v=20261210b"></script>
     <script src="../shared-tools.js?v=20261222c"></script>
     <script src="../shared-text-toolbar.js?v=20261213a"></script>
-    <script src="library.js?v=20261216c"></script>
+    <script src="library.js?v=20261229b"></script>
   </body>
 </html>
